@@ -169,7 +169,7 @@ Be EXTREMELY SPECIFIC about production details.`,
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="audio/*"
+                      accept="audio/mpeg,audio/wav,audio/mp3,audio/ogg,audio/m4a,audio/flac,audio/*"
                       onChange={handleFileSelect}
                       className="hidden"
                     />
