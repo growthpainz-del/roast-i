@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft } from 'lucide-react';
+import { Users, ArrowLeft, Download } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -38,6 +38,15 @@ export default function CoListenRoom({ session, onLeave }) {
     } catch (error) {
       console.error('Failed to update listener count:', error);
     }
+  };
+
+  const handleDownload = () => {
+    const a = document.createElement('a');
+    a.href = session.track_url;
+    a.download = `${session.track_name}.mp3`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   return (
@@ -126,6 +135,18 @@ export default function CoListenRoom({ session, onLeave }) {
                   fileName={session.track_name}
                   onTimeUpdate={setCurrentTime}
                 />
+
+                {/* Download button */}
+                <button
+                  onClick={handleDownload}
+                  className="mt-4 w-full px-4 py-2 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 
+                           border border-[#00ff00]/30 text-[#00ff00] font-mono text-sm rounded 
+                           transition-all flex items-center justify-center gap-2
+                           hover:shadow-[0_0_15px_rgba(0,255,0,0.3)]"
+                >
+                  <Download className="w-4 h-4" />
+                  DOWNLOAD TRACK
+                </button>
               </div>
             </CRTEffect>
 
