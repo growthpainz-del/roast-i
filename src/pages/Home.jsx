@@ -54,6 +54,11 @@ Be EXTREMELY SPECIFIC: mention frequencies, stereo width, compression, reverb ch
 
 Also generate realistic audio metrics.
 
+CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADDRESSES the flaws you identified in your commentary. Format it as:
+"[Genre] track at [BPM] bpm, [specific instruments/sounds that would fix the issues], [mood], [production techniques to address problems]. [Any specific style notes]."
+
+Example: "Electronic pop at 128 bpm, tighter kick drum with sidechain compression, layered synth pads with more reverb, uplifting and energetic, cleaner mix with better stereo separation. Add vocal chops for texture."
+
 Response must feel like a professional producer doing a live track breakdown with savage commentary mixed in.`,
         response_json_schema: {
           type: "object",
