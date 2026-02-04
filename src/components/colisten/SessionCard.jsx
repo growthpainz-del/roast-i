@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Users, Music, PlayCircle } from 'lucide-react';
+import { Users, Music, PlayCircle, Download } from 'lucide-react';
 
-export default function SessionCard({ session, onJoin, index }) {
+export default function SessionCard({ session, onJoin, onExport, index }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -41,14 +41,27 @@ export default function SessionCard({ session, onJoin, index }) {
           </div>
         </div>
 
-        {/* Join button */}
-        <button
-          className="p-3 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 border border-[#00ff00]/30 
-                   rounded-lg transition-all group-hover:border-[#00ff00] 
-                   group-hover:shadow-[0_0_15px_rgba(0,255,0,0.3)]"
-        >
-          <PlayCircle className="w-5 h-5 text-[#00ff00]" />
-        </button>
+        {/* Actions */}
+        <div className="flex gap-2">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onExport(session);
+            }}
+            className="p-3 bg-[#00ff00]/5 hover:bg-[#00ff00]/10 border border-[#00ff00]/20 
+                     rounded-lg transition-all"
+            title="Export session"
+          >
+            <Download className="w-4 h-4 text-[#00ff00]/70" />
+          </button>
+          <button
+            className="p-3 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 border border-[#00ff00]/30 
+                     rounded-lg transition-all group-hover:border-[#00ff00] 
+                     group-hover:shadow-[0_0_15px_rgba(0,255,0,0.3)]"
+          >
+            <PlayCircle className="w-5 h-5 text-[#00ff00]" />
+          </button>
+        </div>
       </div>
     </motion.div>
   );

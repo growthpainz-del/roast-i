@@ -7,6 +7,9 @@ import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
 import LiveCommentaryDisplay from '../components/roast/LiveCommentaryDisplay';
+import RemixPrompt from '../components/roast/RemixPrompt';
+import ComparisonView from '../components/roast/ComparisonView';
+import ExportButton from '../components/export/ExportButton';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
@@ -14,6 +17,8 @@ export default function Home() {
   const [error, setError] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
   const [currentTime, setCurrentTime] = useState(0);
+  const [originalData, setOriginalData] = useState(null);
+  const [isRemix, setIsRemix] = useState(false);
 
   const handleUpload = async (file) => {
     setIsLoading(true);
@@ -84,17 +89,28 @@ Response must feel like a professional producer doing a live track breakdown wit
             overall_verdict: {
               type: "string",
               description: "Final 2-3 sentence verdict"
+            },
+            remix_prompt: {
+              type: "string",
+              description: "Specific suggestions for remixing: what to improve, what to change, production tips"
             }
           },
-          required: ["commentary", "metrics", "overall_verdict"]
+          required: ["commentary", "metrics", "overall_verdict", "remix_prompt"]
         }
       });
 
-      setRoastData({
+      const analysisData = {
+        track_name: file.name,
         commentary: result.commentary,
         metrics: result.metrics,
-        verdict: result.overall_verdict
-      });
+        verdict: result.overall_verdict,
+        remix_prompt: result.remix_prompt
+      };
+
+      // Save to database
+      await base44.entities.Analysis.create(analysisData);
+
+      setRoastData(analysisData);
     } catch (err) {
       console.error('Upload/Analysis failed:', err);
       setError('The roast machine broke. Try uploading again, coward.');
@@ -106,6 +122,15 @@ Response must feel like a professional producer doing a live track breakdown wit
   const handleReset = () => {
     setRoastData(null);
     setError(null);
+    setUploadedFile(null);
+    setOriginalData(null);
+    setIsRemix(false);
+  };
+
+  const handleRemixUpload = () => {
+    setOriginalData(roastData);
+    setIsRemix(true);
+    setRoastData(null);
     setUploadedFile(null);
   };
 
@@ -210,12 +235,26 @@ Response must feel like a professional producer doing a live track breakdown wit
                     )}
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+                    
+                    {roastData?.remix_prompt && !originalData && (
+                      <RemixPrompt prompt={roastData.remix_prompt} />
+                    )}
+
+                    {originalData && isRemix && (
+                      <ComparisonView original={originalData} remix={roastData} />
+                    )}
                   </div>
 
-                  <div className="lg:col-span-1">
+                  <div className="lg:col-span-1 space-y-4">
                     <LiveCommentaryDisplay 
                       commentary={roastData?.commentary || []}
                       currentTime={Math.floor(currentTime)}
+                    />
+                    
+                    <ExportButton 
+                      data={roastData} 
+                      filename={`${roastData.track_name}_analysis.json`}
+                      label="EXPORT ANALYSIS"
                     />
                   </div>
                 </div>
@@ -224,15 +263,25 @@ Response must feel like a professional producer doing a live track breakdown wit
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 1 }}
-                  className="flex justify-center"
+                  className="flex flex-wrap justify-center gap-4"
                 >
+                  {!originalData && (
+                    <button
+                      onClick={handleRemixUpload}
+                      className="px-8 py-3 bg-purple-500/20 border-2 border-purple-500/50 text-purple-400 font-mono text-sm rounded
+                               hover:bg-purple-500/30 hover:border-purple-500 transition-all duration-300
+                               hover:shadow-[0_0_20px_rgba(168,85,247,0.3)]"
+                    >
+                      [ UPLOAD REMIX ]
+                    </button>
+                  )}
                   <button
                     onClick={handleReset}
                     className="px-8 py-3 bg-transparent border-2 border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded
                              hover:bg-[#00ff00]/10 hover:border-[#00ff00] transition-all duration-300
                              hover:shadow-[0_0_20px_rgba(0,255,0,0.3)]"
                   >
-                    [ UPLOAD ANOTHER VICTIM ]
+                    [ START OVER ]
                   </button>
                 </motion.div>
               </motion.div>

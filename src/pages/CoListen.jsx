@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, RefreshCw, Radio } from 'lucide-react';
+import { Plus, RefreshCw, Radio, Download } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import CreateSessionModal from '../components/colisten/CreateSessionModal';
 import SessionCard from '../components/colisten/SessionCard';
 import CoListenRoom from '../components/colisten/CoListenRoom';
+import ExportButton from '../components/export/ExportButton';
 
 export default function CoListen() {
   const [sessions, setSessions] = useState([]);
@@ -51,6 +52,31 @@ export default function CoListen() {
 
   const handleLeaveSession = () => {
     setActiveSession(null);
+  };
+
+  const handleExportSession = async (session) => {
+    const comments = await base44.entities.Comment.filter(
+      { session_id: session.id },
+      'created_date',
+      1000
+    );
+    
+    const exportData = {
+      session,
+      comments,
+      exported_at: new Date().toISOString()
+    };
+
+    const jsonStr = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `session_${session.track_name}_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    URL.revokeObjectURL(url);
+    a.remove();
   };
 
   const handleSessionCreated = (session) => {
@@ -176,6 +202,7 @@ export default function CoListen() {
                     key={session.id}
                     session={session}
                     onJoin={handleJoinSession}
+                    onExport={handleExportSession}
                     index={index}
                   />
                 ))}
