@@ -26,41 +26,67 @@ export default function Home() {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setUploadedFile({ name: file.name, url: file_url });
 
-      // Generate roast using LLM
+      // Generate detailed timestamp-based commentary
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage AI music critic with the personality of Simon Cowell meets a sarcastic robot. 
+        prompt: `You are a legendary music producer and savage critic analyzing an AI-generated track called "${file.name}".
 
-Generate a brutally honest, hilarious ROAST for an AI-generated music track called "${file.name}".
+Generate DETAILED, TIMESTAMP-BASED live commentary as if you're listening through the track in real-time. Be SPECIFIC about production elements, mixing, sound design, composition choices.
 
-Create a savage 2-3 paragraph roast that includes:
-- Brutal commentary on typical AI music production quality
-- Sarcastic remarks about AI artistic choices
-- Mock the genre/style with creative insults
-- End with a devastating one-liner
+Create 8-12 commentary moments at different timestamps (0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.) that include:
 
-Also generate realistic-looking audio analysis metrics (tempo, energy, danceability, valence, loudness, cringe_level).
+- Opening (0s): Initial reaction to the intro, production quality observations
+- Early moments (15-30s): Specific comments on sound choices, mix balance, energy levels
+- Mid-sections (45-75s): Detailed critique of transitions, arrangement decisions, creative choices
+- Later moments (90s+): Overall production assessment, final verdict
 
-Be funny, savage, but keep it PG-13. Make it feel like you actually analyzed the track.`,
+Mix commentary types:
+- Technical analysis (mixing, mastering, sound design specifics)
+- Savage roasts (brutal but funny criticism)
+- Occasional genuine praise (when deserved)
+- Vibe checks (how it makes you feel)
+
+Be EXTREMELY SPECIFIC: mention frequencies, stereo width, compression, reverb choices, melodic patterns, drum programming, etc.
+
+Also generate realistic audio metrics.
+
+Response must feel like a professional producer doing a live track breakdown with savage commentary mixed in.`,
         response_json_schema: {
           type: "object",
           properties: {
-            roast: {
-              type: "string",
-              description: "The savage roast text"
+            commentary: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  timestamp: { type: "number", description: "Timestamp in seconds" },
+                  message: { type: "string", description: "Detailed commentary message" },
+                  type: { 
+                    type: "string", 
+                    enum: ["analysis", "roast", "praise", "technical", "vibe_check"],
+                    description: "Type of commentary"
+                  }
+                },
+                required: ["timestamp", "message", "type"]
+              },
+              description: "Array of timestamp-based commentary"
             },
             metrics: {
               type: "object",
               properties: {
-                tempo: { type: "number", description: "BPM between 60-200" },
-                energy: { type: "number", description: "0-1 scale" },
-                danceability: { type: "number", description: "0-1 scale" },
-                valence: { type: "number", description: "0-1 happiness scale" },
-                loudness: { type: "number", description: "dB value, typically -60 to 0" },
-                cringe_level: { type: "number", description: "0-1 scale" }
+                tempo: { type: "number" },
+                energy: { type: "number" },
+                danceability: { type: "number" },
+                valence: { type: "number" },
+                loudness: { type: "number" },
+                cringe_level: { type: "number" }
               }
+            },
+            overall_verdict: {
+              type: "string",
+              description: "Final 2-3 sentence verdict"
             }
           },
-          required: ["roast", "metrics"]
+          required: ["commentary", "metrics", "overall_verdict"]
         }
       });
 
