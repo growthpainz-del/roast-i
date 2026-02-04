@@ -50,6 +50,7 @@
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
+import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
@@ -61,4 +62,5 @@ export const PAGES = {
 export const pagesConfig = {
     mainPage: "Home",
     Pages: PAGES,
+    Layout: __Layout,
 };
