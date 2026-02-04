@@ -49,11 +49,13 @@
  */
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
+import SessionLibrary from './pages/SessionLibrary';
 
 
 export const PAGES = {
     "CoListen": CoListen,
     "Home": Home,
+    "SessionLibrary": SessionLibrary,
 }
 
 export const pagesConfig = {

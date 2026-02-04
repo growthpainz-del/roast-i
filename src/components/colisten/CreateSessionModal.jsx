@@ -81,6 +81,21 @@ Be EXTREMELY SPECIFIC about production details.`,
       // Generate AI commentary in background
       generateAICommentary(session.id, trackName);
 
+      // Save to session library
+      await base44.entities.SessionLibrary.create({
+        session_type: 'colisten',
+        track_name: trackName,
+        session_date: new Date().toISOString(),
+        user_name: user?.full_name || 'Anonymous',
+        colisten_session_id: session.id,
+        report_data: {
+          session,
+          track_name: trackName,
+          artist_name: artistName || user?.full_name || 'Anonymous',
+          track_url: file_url
+        }
+      });
+
       onSessionCreated(session);
       handleClose();
     } catch (error) {

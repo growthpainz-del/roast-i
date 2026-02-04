@@ -108,7 +108,18 @@ Response must feel like a professional producer doing a live track breakdown wit
       };
 
       // Save to database
-      await base44.entities.Analysis.create(analysisData);
+      const analysis = await base44.entities.Analysis.create(analysisData);
+
+      // Save to session library
+      const user = await base44.auth.me();
+      await base44.entities.SessionLibrary.create({
+        session_type: 'analysis',
+        track_name: file.name,
+        session_date: new Date().toISOString(),
+        user_name: user?.full_name || 'Anonymous',
+        analysis_id: analysis.id,
+        report_data: analysisData
+      });
 
       setRoastData(analysisData);
     } catch (err) {
