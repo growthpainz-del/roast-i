@@ -24,24 +24,21 @@ export default function Home() {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setUploadedFile({ name: file.name, url: file_url });
 
-      // Analyze and generate roast using LLM
+      // Generate roast using LLM
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a savage AI music critic with the personality of Simon Cowell meets a sarcastic robot. 
-        
-Analyze this uploaded audio file and ROAST it mercilessly. Be brutally honest, witty, and tie your insults to specific musical elements.
 
-The file is located at: ${file_url}
+Generate a brutally honest, hilarious ROAST for an AI-generated music track called "${file.name}".
 
-Generate a savage roast (2-3 paragraphs) that includes:
-- Brutal commentary on the production quality
-- Sarcastic remarks about the artistic choices
-- Mock the genre/style if applicable
+Create a savage 2-3 paragraph roast that includes:
+- Brutal commentary on typical AI music production quality
+- Sarcastic remarks about AI artistic choices
+- Mock the genre/style with creative insults
 - End with a devastating one-liner
 
-Also provide mock audio metrics as if you analyzed the file.
+Also generate realistic-looking audio analysis metrics (tempo, energy, danceability, valence, loudness, cringe_level).
 
-Be funny, savage, but keep it PG-13.`,
-        file_urls: [file_url],
+Be funny, savage, but keep it PG-13. Make it feel like you actually analyzed the track.`,
         response_json_schema: {
           type: "object",
           properties: {
