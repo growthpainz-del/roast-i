@@ -1,0 +1,174 @@
+import React, { useState, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Upload, Music } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+
+export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }) {
+  const [trackName, setTrackName] = useState('');
+  const [artistName, setArtistName] = useState('');
+  const [file, setFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!file || !trackName) return;
+
+    setIsUploading(true);
+    try {
+      // Upload file
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+
+      // Create session
+      const user = await base44.auth.me();
+      const session = await base44.entities.Session.create({
+        track_name: trackName,
+        track_url: file_url,
+        artist_name: artistName || user?.full_name || 'Anonymous',
+        is_active: true,
+        listener_count: 0
+      });
+
+      onSessionCreated(session);
+      handleClose();
+    } catch (error) {
+      console.error('Failed to create session:', error);
+      alert('Failed to create session. Try again.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleClose = () => {
+    setTrackName('');
+    setArtistName('');
+    setFile(null);
+    onClose();
+  };
+
+  const handleFileSelect = (e) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+      if (!trackName) {
+        setTrackName(selectedFile.name.replace(/\.[^/.]+$/, ''));
+      }
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <>
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/80 backdrop-blur-sm z-40"
+            onClick={handleClose}
+          />
+
+          {/* Modal */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          >
+            <div className="bg-black border-2 border-[#00ff00]/40 rounded-lg max-w-md w-full p-6">
+              {/* Header */}
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-[#00ff00] font-mono text-xl">START CO-LISTEN SESSION</h2>
+                <button
+                  onClick={handleClose}
+                  className="text-[#00ff00]/50 hover:text-[#00ff00] transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* File upload */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    AUDIO TRACK *
+                  </label>
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-[#00ff00]/30 hover:border-[#00ff00]/50 
+                             rounded-lg p-4 cursor-pointer transition-colors text-center"
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                    {file ? (
+                      <div className="flex items-center justify-center gap-2 text-[#00ff00]">
+                        <Music className="w-4 h-4" />
+                        <span className="font-mono text-sm truncate">{file.name}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center gap-2 text-[#00ff00]/50">
+                        <Upload className="w-4 h-4" />
+                        <span className="font-mono text-sm">Click to upload</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Track name */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    TRACK NAME *
+                  </label>
+                  <input
+                    type="text"
+                    value={trackName}
+                    onChange={(e) => setTrackName(e.target.value)}
+                    placeholder="My AI Banger"
+                    className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
+                             text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
+                             focus:outline-none transition-colors"
+                    required
+                  />
+                </div>
+
+                {/* Artist name */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    ARTIST NAME
+                  </label>
+                  <input
+                    type="text"
+                    value={artistName}
+                    onChange={(e) => setArtistName(e.target.value)}
+                    placeholder="AI Mozart"
+                    className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
+                             text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
+                             focus:outline-none transition-colors"
+                  />
+                </div>
+
+                {/* Submit */}
+                <button
+                  type="submit"
+                  disabled={!file || !trackName || isUploading}
+                  className="w-full bg-[#00ff00]/20 hover:bg-[#00ff00]/30 border border-[#00ff00]/40 
+                           text-[#00ff00] font-mono py-3 rounded transition-all
+                           disabled:opacity-50 disabled:cursor-not-allowed
+                           hover:shadow-[0_0_20px_rgba(0,255,0,0.3)]"
+                >
+                  {isUploading ? '[ UPLOADING... ]' : '[ START SESSION ]'}
+                </button>
+              </form>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
