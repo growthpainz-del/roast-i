@@ -10,6 +10,55 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
 
+  const generateAICommentary = async (sessionId, trackName) => {
+    try {
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `Generate detailed timestamp-based live commentary for an AI music track called "${trackName}".
+
+Create 8-12 specific commentary moments at timestamps (0, 15, 30, 45, 60, 75, 90, 105s, etc.) mixing:
+- Technical analysis (mixing, frequencies, sound design)
+- Savage but constructive critique
+- Occasional genuine praise
+- Vibe checks
+
+Be EXTREMELY SPECIFIC about production details.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            commentary: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  timestamp: { type: "number" },
+                  message: { type: "string" },
+                  type: { 
+                    type: "string", 
+                    enum: ["analysis", "roast", "praise", "technical", "vibe_check"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // Save AI commentary as special comments
+      for (const comment of result.commentary) {
+        await base44.entities.Comment.create({
+          session_id: sessionId,
+          user_name: 'AI Analyst',
+          message: comment.message,
+          timestamp: comment.timestamp,
+          is_ai_commentary: true,
+          commentary_type: comment.type
+        });
+      }
+    } catch (error) {
+      console.error('Failed to generate AI commentary:', error);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!file || !trackName) return;
@@ -28,6 +77,9 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
         is_active: true,
         listener_count: 0
       });
+
+      // Generate AI commentary in background
+      generateAICommentary(session.id, trackName);
 
       onSessionCreated(session);
       handleClose();

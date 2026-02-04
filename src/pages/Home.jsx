@@ -6,12 +6,14 @@ import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
+import LiveCommentaryDisplay from '../components/roast/LiveCommentaryDisplay';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
+  const [currentTime, setCurrentTime] = useState(0);
 
   const handleUpload = async (file) => {
     setIsLoading(true);
@@ -62,7 +64,11 @@ Be funny, savage, but keep it PG-13. Make it feel like you actually analyzed the
         }
       });
 
-      setRoastData(result);
+      setRoastData({
+        commentary: result.commentary,
+        metrics: result.metrics,
+        verdict: result.overall_verdict
+      });
     } catch (err) {
       console.error('Upload/Analysis failed:', err);
       setError('The roast machine broke. Try uploading again, coward.');
@@ -167,11 +173,26 @@ Be funny, savage, but keep it PG-13. Make it feel like you actually analyzed the
                 exit={{ opacity: 0 }}
                 className="space-y-6"
               >
-                {uploadedFile?.url && (
-                  <AudioPlayer fileUrl={uploadedFile.url} fileName={uploadedFile.name} />
-                )}
-                
-                <RoastDisplay data={roastData} />
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="lg:col-span-2 space-y-6">
+                    {uploadedFile?.url && (
+                      <AudioPlayer 
+                        fileUrl={uploadedFile.url} 
+                        fileName={uploadedFile.name}
+                        onTimeUpdate={setCurrentTime}
+                      />
+                    )}
+                    
+                    <RoastDisplay data={roastData} currentTime={currentTime} />
+                  </div>
+
+                  <div className="lg:col-span-1">
+                    <LiveCommentaryDisplay 
+                      commentary={roastData?.commentary || []}
+                      currentTime={Math.floor(currentTime)}
+                    />
+                  </div>
+                </div>
                 
                 <motion.div
                   initial={{ opacity: 0 }}

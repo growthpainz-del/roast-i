@@ -140,8 +140,10 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
               `}
             >
               <div className="flex items-start justify-between gap-2 mb-1">
-                <span className="text-[#00ff00]/70 font-mono text-xs font-semibold">
-                  {comment.user_name}
+                <span className={`font-mono text-xs font-semibold ${
+                  comment.is_ai_commentary ? 'text-purple-400 flex items-center gap-1' : 'text-[#00ff00]/70'
+                }`}>
+                  {comment.is_ai_commentary && '🤖'} {comment.user_name}
                 </span>
                 {comment.timestamp !== undefined && (
                   <span className="text-[#00ff00]/40 font-mono text-xs">

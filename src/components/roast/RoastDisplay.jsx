@@ -3,18 +3,18 @@ import { motion } from 'framer-motion';
 import CRTEffect from '../crt/CRTEffect';
 import MetricsPanel from './MetricsPanel';
 
-export default function RoastDisplay({ data }) {
+export default function RoastDisplay({ data, currentTime }) {
   const [displayedText, setDisplayedText] = useState('');
   const [isTyping, setIsTyping] = useState(true);
 
   useEffect(() => {
-    if (!data?.roast) return;
+    if (!data?.verdict) return;
     
     setDisplayedText('');
     setIsTyping(true);
     
     let index = 0;
-    const text = data.roast;
+    const text = data.verdict;
     
     const typeInterval = setInterval(() => {
       if (index < text.length) {
@@ -27,7 +27,7 @@ export default function RoastDisplay({ data }) {
     }, 20);
 
     return () => clearInterval(typeInterval);
-  }, [data?.roast]);
+  }, [data?.verdict]);
 
   if (!data) return null;
 
@@ -53,9 +53,9 @@ export default function RoastDisplay({ data }) {
                 </span>
               </div>
 
-              {/* Roast content */}
+              {/* Verdict content */}
               <div className="font-mono text-[#00ff00] leading-relaxed">
-                <span className="text-[#00ff00]/50">$ ./roast --savage --no-mercy</span>
+                <span className="text-[#00ff00]/50">$ ./analysis --final-verdict</span>
                 <br /><br />
                 <pre className="whitespace-pre-wrap text-sm md:text-base">
                   {displayedText}
