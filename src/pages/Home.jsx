@@ -5,20 +5,24 @@ import UploadZone from '../components/upload/UploadZone';
 import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
+import AudioPlayer from '../components/audio/AudioPlayer';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [uploadedFile, setUploadedFile] = useState(null);
 
   const handleUpload = async (file) => {
     setIsLoading(true);
     setError(null);
     setRoastData(null);
+    setUploadedFile({ name: file.name, url: null });
 
     try {
       // Upload the file
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setUploadedFile({ name: file.name, url: file_url });
 
       // Analyze and generate roast using LLM
       const result = await base44.integrations.Core.InvokeLLM({
@@ -73,6 +77,7 @@ Be funny, savage, but keep it PG-13.`,
   const handleReset = () => {
     setRoastData(null);
     setError(null);
+    setUploadedFile(null);
   };
 
   return (
@@ -165,6 +170,10 @@ Be funny, savage, but keep it PG-13.`,
                 exit={{ opacity: 0 }}
                 className="space-y-6"
               >
+                {uploadedFile?.url && (
+                  <AudioPlayer fileUrl={uploadedFile.url} fileName={uploadedFile.name} />
+                )}
+                
                 <RoastDisplay data={roastData} />
                 
                 <motion.div

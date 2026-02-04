@@ -1,0 +1,160 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
+
+export default function AudioPlayer({ fileUrl, fileName }) {
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
+    const handleLoadedMetadata = () => setDuration(audio.duration);
+    const handleEnded = () => setIsPlaying(false);
+
+    audio.addEventListener('timeupdate', handleTimeUpdate);
+    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+    audio.addEventListener('ended', handleEnded);
+
+    return () => {
+      audio.removeEventListener('timeupdate', handleTimeUpdate);
+      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.removeEventListener('ended', handleEnded);
+    };
+  }, []);
+
+  const togglePlay = () => {
+    if (isPlaying) {
+      audioRef.current?.pause();
+    } else {
+      audioRef.current?.play();
+    }
+    setIsPlaying(!isPlaying);
+  };
+
+  const handleSeek = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const percentage = x / rect.width;
+    const newTime = percentage * duration;
+    if (audioRef.current) {
+      audioRef.current.currentTime = newTime;
+    }
+  };
+
+  const toggleMute = () => {
+    if (audioRef.current) {
+      audioRef.current.muted = !isMuted;
+      setIsMuted(!isMuted);
+    }
+  };
+
+  const handleVolumeChange = (e) => {
+    const newVolume = parseFloat(e.target.value);
+    setVolume(newVolume);
+    if (audioRef.current) {
+      audioRef.current.volume = newVolume;
+    }
+  };
+
+  const formatTime = (time) => {
+    if (isNaN(time)) return '0:00';
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  };
+
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-black/80 border-2 border-[#00ff00]/40 rounded-lg p-4 backdrop-blur-sm"
+    >
+      <audio ref={audioRef} src={fileUrl} />
+      
+      <div className="space-y-3">
+        {/* File name */}
+        <div className="flex items-center gap-2 text-[#00ff00]/70 font-mono text-xs">
+          <span className="animate-pulse">●</span>
+          <span className="truncate">{fileName || 'Audio Track'}</span>
+        </div>
+
+        {/* Progress bar */}
+        <div 
+          className="h-2 bg-[#00ff00]/10 rounded cursor-pointer relative overflow-hidden group"
+          onClick={handleSeek}
+        >
+          <motion.div
+            className="h-full bg-[#00ff00] rounded"
+            style={{ 
+              width: `${progress}%`,
+              boxShadow: '0 0 10px rgba(0, 255, 0, 0.6)',
+            }}
+          />
+          {/* Hover indicator */}
+          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="h-full bg-[#00ff00]/20" />
+          </div>
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            {/* Play/Pause */}
+            <button
+              onClick={togglePlay}
+              className="w-8 h-8 flex items-center justify-center bg-[#00ff00]/20 hover:bg-[#00ff00]/30 
+                       border border-[#00ff00]/40 rounded transition-all
+                       hover:shadow-[0_0_15px_rgba(0,255,0,0.4)]"
+            >
+              {isPlaying ? (
+                <Pause className="w-4 h-4 text-[#00ff00]" fill="currentColor" />
+              ) : (
+                <Play className="w-4 h-4 text-[#00ff00]" fill="currentColor" />
+              )}
+            </button>
+
+            {/* Time */}
+            <span className="text-[#00ff00] font-mono text-xs">
+              {formatTime(currentTime)} / {formatTime(duration)}
+            </span>
+          </div>
+
+          {/* Volume controls */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleMute}
+              className="text-[#00ff00]/70 hover:text-[#00ff00] transition-colors"
+            >
+              {isMuted ? (
+                <VolumeX className="w-4 h-4" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={isMuted ? 0 : volume}
+              onChange={handleVolumeChange}
+              className="w-16 h-1 bg-[#00ff00]/20 rounded appearance-none cursor-pointer
+                       [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 
+                       [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:bg-[#00ff00] 
+                       [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:cursor-pointer"
+            />
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
