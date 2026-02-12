@@ -5,7 +5,7 @@ import { Upload, Music, X } from 'lucide-react';
 export default function BattleUploadZone({ track1, track2, onTrack1Upload, onTrack2Upload }) {
   const handleFileChange = (e, trackSetter) => {
     const file = e.target.files?.[0];
-    if (file && file.type.startsWith('audio/')) {
+    if (file) {
       trackSetter({ file, name: file.name });
     }
   };
@@ -18,7 +18,7 @@ export default function BattleUploadZone({ track1, track2, onTrack1Upload, onTra
     >
       <input
         type="file"
-        accept="audio/*"
+        accept="*/*"
         onChange={(e) => handleFileChange(e, onUpload)}
         className="hidden"
         id={`${label}-upload`}
