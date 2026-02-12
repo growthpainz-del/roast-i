@@ -1,10 +1,33 @@
+css
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Dark theme (default) */
+  --color-bg-primary: #0a0a0a;
+  --color-bg-secondary: #000000;
+  --color-accent: #00ff00;
+  --color-accent-dim: rgba(0, 255, 0, 0.6);
+  --color-text-primary: #ffffff;
+  --color-text-secondary: rgba(0, 255, 0, 0.8);
+  --color-border: rgba(0, 255, 0, 0.2);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-bg-primary: #f5f5f5;
+    --color-bg-secondary: #ffffff;
+    --color-accent: #00aa00;
+    --color-accent-dim: rgba(0, 170, 0, 0.7);
+    --color-text-primary: #1a1a1a;
+    --color-text-secondary: rgba(0, 170, 0, 0.9);
+    --color-border: rgba(0, 170, 0, 0.3);
+  }
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
-  user-select: none;
 }
 
 body {
@@ -12,9 +35,16 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-button, a, [role="button"] {
-  -webkit-tap-highlight-color: transparent;
+/* Only disable selection on interactive elements */
+button, a, [role="button"], nav, nav *, .lucide, svg {
   user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Ensure text content is selectable */
+p, span, div, h1, h2, h3, h4, h5, h6 {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* Allow text selection for inputs and text areas */
