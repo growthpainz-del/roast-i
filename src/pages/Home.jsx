@@ -129,7 +129,7 @@ Response must feel like a professional producer doing a live track breakdown wit
       setRoastData(analysisData);
     } catch (err) {
       console.error('Upload/Analysis failed:', err);
-      setError('The roast machine broke. Try uploading again, coward.');
+      setError(err.message || 'The roast machine broke. Try uploading again, coward.');
     } finally {
       setIsLoading(false);
     }
