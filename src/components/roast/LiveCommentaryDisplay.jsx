@@ -18,7 +18,7 @@ const commentaryColors = {
   vibe_check: 'text-yellow-500'
 };
 
-export default function LiveCommentaryDisplay({ commentary, currentTime }) {
+export default function LiveCommentaryDisplay({ commentary, currentTime, onSeek }) {
   const [displayedComments, setDisplayedComments] = useState([]);
   const [activeComment, setActiveComment] = useState(null);
   const triggeredTimestamps = useRef(new Set());
@@ -122,9 +122,16 @@ export default function LiveCommentaryDisplay({ commentary, currentTime }) {
                     <Icon className={`w-4 h-4 mt-0.5 flex-shrink-0 ${color}`} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-[#00ff00]/50 font-mono text-xs">
+                        <button
+                          onClick={() => onSeek?.(comment.timestamp)}
+                          className="text-[#00ff00]/50 hover:text-[#00ff00] font-mono text-xs 
+                                   transition-colors cursor-pointer underline decoration-dotted 
+                                   hover:decoration-solid select-none"
+                          style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+                          title="Jump to this moment"
+                        >
                           {Math.floor(comment.timestamp / 60)}:{(comment.timestamp % 60).toString().padStart(2, '0')}
-                        </span>
+                        </button>
                         <span className={`text-xs font-mono ${color}`}>
                           {comment.type.replace('_', ' ')}
                         </span>

@@ -2,13 +2,23 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
-export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate }) {
+export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekReady }) {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+
+  useEffect(() => {
+    if (onSeekReady && audioRef.current) {
+      onSeekReady((time) => {
+        if (audioRef.current) {
+          audioRef.current.currentTime = time;
+        }
+      });
+    }
+  }, [onSeekReady]);
 
   useEffect(() => {
     const audio = audioRef.current;

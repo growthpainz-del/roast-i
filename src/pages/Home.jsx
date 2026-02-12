@@ -19,6 +19,7 @@ export default function Home() {
   const [currentTime, setCurrentTime] = useState(0);
   const [originalData, setOriginalData] = useState(null);
   const [isRemix, setIsRemix] = useState(false);
+  const [seekFunction, setSeekFunction] = useState(null);
 
   const handleUpload = async (file) => {
     setIsLoading(true);
@@ -247,6 +248,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                         fileUrl={uploadedFile.url} 
                         fileName={uploadedFile.name}
                         onTimeUpdate={setCurrentTime}
+                        onSeekReady={(seekFn) => setSeekFunction(() => seekFn)}
                       />
                     )}
                     
@@ -265,6 +267,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     <LiveCommentaryDisplay 
                       commentary={roastData?.commentary || []}
                       currentTime={Math.floor(currentTime)}
+                      onSeek={seekFunction}
                     />
                     
                     <ExportButton 
