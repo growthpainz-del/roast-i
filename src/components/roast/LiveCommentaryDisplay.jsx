@@ -32,9 +32,10 @@ export default function LiveCommentaryDisplay({ commentary, currentTime }) {
       const timestamp = comment.timestamp;
       const timeKey = `${timestamp}`;
       
-      // Trigger if current time is within 0.5s of timestamp and hasn't been triggered yet
+      // Trigger if current time matches or passes timestamp
       if (
-        Math.abs(currentTime - timestamp) < 0.5 && 
+        currentTime >= timestamp && 
+        currentTime < timestamp + 1 &&
         !triggeredTimestamps.current.has(timeKey)
       ) {
         triggeredTimestamps.current.add(timeKey);
