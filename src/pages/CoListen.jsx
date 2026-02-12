@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, RefreshCw, Radio, Download } from 'lucide-react';
+import { Plus, RefreshCw, Radio } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import CreateSessionModal from '../components/colisten/CreateSessionModal';
 import SessionCard from '../components/colisten/SessionCard';
 import CoListenRoom from '../components/colisten/CoListenRoom';
-import ExportButton from '../components/export/ExportButton';
 
 export default function CoListen() {
   const [sessions, setSessions] = useState([]);
