@@ -186,11 +186,10 @@ Response must feel like a professional producer doing a live track breakdown wit
               className="relative"
             >
               <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/1a94c3b16_9E23D406-AD58-4347-96DA-38BBC9A9CEEC.png" 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png" 
                 alt="AI Roaster" 
-                className="w-32 h-32 md:w-40 md:h-40 relative z-10"
+                className="w-40 h-40 md:w-48 md:h-48 relative z-10"
               />
-              <div className="absolute inset-0 blur-2xl bg-[#00ff00]/20 rounded-full scale-150" />
             </motion.div>
           </div>
 
