@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { Library, Download, Calendar, User, Music, Radio, FileText } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 
@@ -8,6 +8,10 @@ export default function SessionLibrary() {
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [showSettings, setShowSettings] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pullStart, setPullStart] = useState(0);
+  const [pullDistance, setPullDistance] = useState(0);
 
   useEffect(() => {
     loadSessions();
@@ -79,7 +83,24 @@ export default function SessionLibrary() {
     : sessions.filter(s => s.session_type === filter);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div 
+      className="min-h-screen bg-[#0a0a0a] text-white"
+      onTouchStart={handlePullStart}
+      onTouchMove={handlePullMove}
+      onTouchEnd={handlePullEnd}
+    >
+      {/* Pull to refresh indicator */}
+      {pullDistance > 0 && (
+        <div 
+          className="fixed top-14 left-0 right-0 flex justify-center z-40 transition-opacity"
+          style={{ opacity: pullDistance / 60 }}
+        >
+          <div className="bg-[#00ff00]/20 border border-[#00ff00]/40 rounded-full p-2">
+            <RefreshCw className={`w-5 h-5 text-[#00ff00] ${isRefreshing ? 'animate-spin' : ''}`} />
+          </div>
+        </div>
+      )}
+
       {/* Background */}
       <div 
         className="fixed inset-0 opacity-5 pointer-events-none"
@@ -99,11 +120,21 @@ export default function SessionLibrary() {
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
         >
-          <div className="flex items-center gap-3 mb-2">
-            <Library className="w-8 h-8 text-[#00ff00]" />
-            <h1 className="text-4xl font-mono font-bold text-[#00ff00]">
-              SESSION LIBRARY
-            </h1>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <Library className="w-8 h-8 text-[#00ff00]" />
+              <h1 className="text-3xl md:text-4xl font-mono font-bold text-[#00ff00]">
+                SESSION LIBRARY
+              </h1>
+            </div>
+            <button
+              onClick={() => setShowSettings(true)}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#00ff00]/70 
+                       hover:text-[#00ff00] transition-colors select-none"
+              style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+            >
+              <Settings className="w-6 h-6" />
+            </button>
           </div>
           <p className="text-[#00ff00]/60 font-mono text-sm">
             Your complete history of roasts and co-listen sessions
@@ -125,11 +156,12 @@ export default function SessionLibrary() {
             <button
               key={option.value}
               onClick={() => setFilter(option.value)}
-              className={`px-4 py-2 font-mono text-xs rounded transition-all ${
+              className={`px-4 py-2 font-mono text-xs rounded transition-all min-h-[44px] select-none ${
                 filter === option.value
                   ? 'bg-[#00ff00]/20 border-2 border-[#00ff00] text-[#00ff00] shadow-[0_0_15px_rgba(0,255,0,0.3)]'
                   : 'bg-black/40 border border-[#00ff00]/30 text-[#00ff00]/70 hover:border-[#00ff00]/50'
               }`}
+              style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
             >
               {option.label}
             </button>
@@ -173,7 +205,9 @@ export default function SessionLibrary() {
                   <button
                     onClick={() => handleDownload(session)}
                     className="p-2 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 border border-[#00ff00]/30 
-                             rounded transition-all hover:shadow-[0_0_10px_rgba(0,255,0,0.3)]"
+                             rounded transition-all hover:shadow-[0_0_10px_rgba(0,255,0,0.3)]
+                             min-w-[44px] min-h-[44px] flex items-center justify-center select-none"
+                    style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
                     title="Download report"
                   >
                     <Download className="w-4 h-4 text-[#00ff00]" />
@@ -204,6 +238,56 @@ export default function SessionLibrary() {
           </div>
         )}
       </div>
+
+      {/* Settings Modal */}
+      <AnimatePresence>
+        {showSettings && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50"
+              onClick={() => setShowSettings(false)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            >
+              <div className="bg-black border-2 border-[#00ff00]/40 rounded-lg max-w-md w-full p-6">
+                <h2 className="text-[#00ff00] font-mono text-2xl mb-6">SETTINGS</h2>
+                
+                <div className="space-y-4">
+                  <div className="border-t border-[#00ff00]/20 pt-4">
+                    <h3 className="text-[#00ff00]/70 font-mono text-sm mb-3">Account</h3>
+                    <button
+                      onClick={handleDeleteAccount}
+                      className="w-full px-4 py-3 bg-red-500/10 hover:bg-red-500/20 border border-red-500/40 
+                               text-red-500 font-mono text-sm rounded transition-all
+                               hover:shadow-[0_0_20px_rgba(255,0,0,0.3)] min-h-[44px] select-none"
+                      style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+                    >
+                      DELETE ACCOUNT
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setShowSettings(false)}
+                  className="mt-6 w-full px-4 py-3 bg-transparent border border-[#00ff00]/30 
+                           text-[#00ff00] font-mono text-sm rounded transition-all
+                           hover:bg-[#00ff00]/10 min-h-[44px] select-none"
+                  style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+                >
+                  CLOSE
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
