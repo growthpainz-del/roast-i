@@ -183,9 +183,13 @@ Response must feel like a professional producer doing a live track breakdown wit
                 repeat: Infinity,
                 ease: "easeInOut"
               }}
-              className="text-7xl md:text-9xl relative"
+              className="relative"
             >
-              <span className="relative z-10">🤖</span>
+              <img 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/1a94c3b16_9E23D406-AD58-4347-96DA-38BBC9A9CEEC.png" 
+                alt="AI Roaster" 
+                className="w-32 h-32 md:w-40 md:h-40 relative z-10"
+              />
               <div className="absolute inset-0 blur-2xl bg-[#00ff00]/20 rounded-full scale-150" />
             </motion.div>
           </div>

@@ -47,18 +47,18 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
+import Battle from './pages/Battle';
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
-import Battle from './pages/Battle';
 import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
+    "Battle": Battle,
     "CoListen": CoListen,
     "Home": Home,
     "SessionLibrary": SessionLibrary,
-    "Battle": Battle,
 }
 
 export const pagesConfig = {

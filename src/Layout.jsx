@@ -59,7 +59,11 @@ export default function Layout({ children, currentPageName }) {
             )}
             
             <div className="flex items-center gap-2 select-none" style={{ userSelect: 'none' }}>
-              <span className="text-2xl">🤖</span>
+              <img 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/1a94c3b16_9E23D406-AD58-4347-96DA-38BBC9A9CEEC.png" 
+                alt="AI Roaster" 
+                className="w-8 h-8"
+              />
               <span className="text-[#00ff00] font-mono font-bold text-lg sm:text-xl">
                 AI ROASTER
               </span>
