@@ -21,34 +21,42 @@ const commentaryColors = {
 export default function LiveCommentaryDisplay({ commentary, currentTime, onSeek }) {
   const [displayedComments, setDisplayedComments] = useState([]);
   const [activeComment, setActiveComment] = useState(null);
-  const triggeredTimestamps = useRef(new Set());
+  const lastTimeRef = useRef(0);
   const feedRef = useRef(null);
 
   useEffect(() => {
     if (!commentary || commentary.length === 0) return;
 
-    // Check if we should trigger any new commentary
-    commentary.forEach(comment => {
-      const timestamp = comment.timestamp;
-      const timeKey = `${timestamp}`;
+    // Filter comments that should be shown (timestamp <= currentTime)
+    const shouldShow = commentary.filter(c => c.timestamp <= currentTime);
+    
+    // Check if time moved backward (seek backward)
+    const movedBackward = currentTime < lastTimeRef.current;
+    lastTimeRef.current = currentTime;
+
+    // If moved backward, reset displayed comments
+    if (movedBackward) {
+      setDisplayedComments(shouldShow);
+      setActiveComment(null);
+      return;
+    }
+
+    // Find newly triggered comment (just passed its timestamp)
+    const newComment = commentary.find(c => 
+      c.timestamp <= currentTime && 
+      c.timestamp > currentTime - 1 &&
+      !displayedComments.find(dc => dc.timestamp === c.timestamp)
+    );
+
+    if (newComment) {
+      setDisplayedComments(prev => [...prev, newComment]);
+      setActiveComment(newComment);
       
-      // Trigger if current time matches or passes timestamp
-      if (
-        currentTime >= timestamp && 
-        currentTime < timestamp + 1 &&
-        !triggeredTimestamps.current.has(timeKey)
-      ) {
-        triggeredTimestamps.current.add(timeKey);
-        setDisplayedComments(prev => [...prev, comment]);
-        setActiveComment(comment);
-        
-        // Clear active comment after 5 seconds
-        setTimeout(() => {
-          setActiveComment(null);
-        }, 5000);
-      }
-    });
-  }, [currentTime, commentary]);
+      setTimeout(() => {
+        setActiveComment(prev => prev?.timestamp === newComment.timestamp ? null : prev);
+      }, 5000);
+    }
+  }, [currentTime, commentary, displayedComments]);
 
   // Auto-scroll to bottom
   useEffect(() => {
