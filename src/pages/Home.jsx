@@ -171,8 +171,17 @@ Response must feel like a professional producer doing a live track breakdown wit
           initial={{ opacity: 0, y: -30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-center mb-12"
+          className="text-center mb-12 relative"
         >
+          {(roastData || isLoading) && (
+            <button
+              onClick={handleReset}
+              className="absolute left-0 top-0 px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
+                       font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
+            >
+              [ MAIN MENU ]
+            </button>
+          )}
           <div className="flex justify-center mb-4">
             <motion.div
               animate={{ 
