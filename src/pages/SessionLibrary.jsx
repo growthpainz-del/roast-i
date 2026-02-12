@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw } from 'lucide-react';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
+import FilterDrawer from '../components/library/FilterDrawer';
 
 export default function SessionLibrary() {
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [showFilterDrawer, setShowFilterDrawer] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pullStart, setPullStart] = useState(0);
@@ -141,31 +143,28 @@ export default function SessionLibrary() {
           </p>
         </motion.div>
 
-        {/* Filter buttons */}
+        {/* Filter selector button */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="flex gap-3 mb-6"
+          className="mb-6"
         >
-          {[
-            { value: 'all', label: 'ALL SESSIONS' },
-            { value: 'analysis', label: 'ANALYSIS' },
-            { value: 'colisten', label: 'CO-LISTEN' }
-          ].map(option => (
-            <button
-              key={option.value}
-              onClick={() => setFilter(option.value)}
-              className={`px-4 py-2 font-mono text-xs rounded transition-all min-h-[44px] select-none ${
-                filter === option.value
-                  ? 'bg-[#00ff00]/20 border-2 border-[#00ff00] text-[#00ff00] shadow-[0_0_15px_rgba(0,255,0,0.3)]'
-                  : 'bg-black/40 border border-[#00ff00]/30 text-[#00ff00]/70 hover:border-[#00ff00]/50'
-              }`}
-              style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
-            >
-              {option.label}
-            </button>
-          ))}
+          <button
+            onClick={() => setShowFilterDrawer(true)}
+            className="w-full bg-black/60 border border-[#00ff00]/30 rounded-lg px-4 py-3
+                     hover:border-[#00ff00]/50 transition-all text-left
+                     min-h-[60px] flex items-center justify-between select-none"
+            style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+          >
+            <div>
+              <p className="text-[#00ff00]/60 font-mono text-xs mb-1">FILTER</p>
+              <p className="text-[#00ff00] font-mono text-base font-bold uppercase">
+                {filter === 'all' ? 'All Sessions' : filter}
+              </p>
+            </div>
+            <ChevronDown className="w-5 h-5 text-[#00ff00]" />
+          </button>
         </motion.div>
 
         {/* Sessions grid */}
@@ -288,6 +287,14 @@ export default function SessionLibrary() {
           </>
         )}
       </AnimatePresence>
+
+      {/* Filter Drawer */}
+      <FilterDrawer
+        isOpen={showFilterDrawer}
+        selected={filter}
+        onChange={setFilter}
+        onClose={() => setShowFilterDrawer(false)}
+      />
     </div>
   );
 }

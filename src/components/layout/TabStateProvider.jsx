@@ -1,19 +1,38 @@
 import React, { createContext, useContext, useRef, useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 const TabStateContext = createContext(null);
 
+// Map of base tab routes
+const BASE_TABS = ['/Home', '/Battle', '/CoListen', '/SessionLibrary'];
+
 export function TabStateProvider({ children }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const scrollPositions = useRef({});
+  const navigationStacks = useRef({});
   const [shouldRestore, setShouldRestore] = useState(false);
 
+  // Get the base tab for a path
+  const getBaseTab = (path) => {
+    return BASE_TABS.find(tab => path.startsWith(tab)) || path;
+  };
+
   useEffect(() => {
-    // Save scroll position before navigation
+    const currentPath = location.pathname;
+    const baseTab = getBaseTab(currentPath);
+    
+    // Initialize stack for this tab if it doesn't exist
+    if (!navigationStacks.current[baseTab]) {
+      navigationStacks.current[baseTab] = [currentPath];
+    } else if (navigationStacks.current[baseTab][navigationStacks.current[baseTab].length - 1] !== currentPath) {
+      // Add to stack if it's a new path
+      navigationStacks.current[baseTab].push(currentPath);
+    }
+
+    // Save scroll position
     return () => {
-      const path = location.pathname;
-      const scrollY = window.scrollY;
-      scrollPositions.current[path] = scrollY;
+      scrollPositions.current[currentPath] = window.scrollY;
     };
   }, [location.pathname]);
 
@@ -22,24 +41,47 @@ export function TabStateProvider({ children }) {
     const path = location.pathname;
     const savedPosition = scrollPositions.current[path];
     
-    if (savedPosition !== undefined && shouldRestore) {
-      // Use requestAnimationFrame to ensure DOM is ready
+    if (savedPosition !== undefined) {
       requestAnimationFrame(() => {
         window.scrollTo(0, savedPosition);
-        setShouldRestore(false);
       });
     } else {
       window.scrollTo(0, 0);
     }
-  }, [location.pathname, shouldRestore]);
+  }, [location.pathname]);
 
-  const saveScrollPosition = (path) => {
-    scrollPositions.current[path] = window.scrollY;
-    setShouldRestore(true);
+  const navigateWithinTab = (path) => {
+    const baseTab = getBaseTab(location.pathname);
+    const targetBaseTab = getBaseTab(path);
+    
+    if (baseTab === targetBaseTab) {
+      // Same tab navigation - preserve stack
+      navigate(path);
+    } else {
+      // Different tab - check if we have a stack for target tab
+      const targetStack = navigationStacks.current[targetBaseTab];
+      if (targetStack && targetStack.length > 0) {
+        // Go to last page in target tab's stack
+        const lastPath = targetStack[targetStack.length - 1];
+        navigate(lastPath);
+      } else {
+        // New tab - go to base
+        navigate(path);
+      }
+    }
+  };
+
+  const resetTabStack = (baseTab) => {
+    navigationStacks.current[baseTab] = [baseTab];
+    navigate(baseTab);
   };
 
   return (
-    <TabStateContext.Provider value={{ saveScrollPosition }}>
+    <TabStateContext.Provider value={{ 
+      navigateWithinTab,
+      resetTabStack,
+      currentStack: navigationStacks.current[getBaseTab(location.pathname)] || []
+    }}>
       {children}
     </TabStateContext.Provider>
   );

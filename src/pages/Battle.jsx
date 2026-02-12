@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { Swords } from 'lucide-react';
+import { Swords, ChevronDown } from 'lucide-react';
 import BattleUploadZone from '../components/battle/BattleUploadZone';
-import PersonalitySelector from '../components/battle/PersonalitySelector';
+import PersonalityDrawer from '../components/battle/PersonalityDrawer';
 import BattleResults from '../components/battle/BattleResults';
 import LoadingState from '../components/roast/LoadingState';
 
@@ -11,6 +11,7 @@ export default function Battle() {
   const [track1, setTrack1] = useState(null);
   const [track2, setTrack2] = useState(null);
   const [personality, setPersonality] = useState('brutal');
+  const [showPersonalityDrawer, setShowPersonalityDrawer] = useState(false);
   const [battleResult, setBattleResult] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState(null);
@@ -195,10 +196,21 @@ Declare a WINNER and explain why in 2-3 sentences. Be definitive - no ties allow
                 exit={{ opacity: 0 }}
                 className="space-y-6"
               >
-                <PersonalitySelector 
-                  selected={personality} 
-                  onChange={setPersonality}
-                />
+                {/* Personality selector button */}
+                <button
+                  onClick={() => setShowPersonalityDrawer(true)}
+                  className="w-full bg-black/60 border border-[#00ff00]/30 rounded-lg p-6 
+                           hover:border-[#00ff00]/50 transition-all text-left
+                           min-h-[80px] flex items-center justify-between"
+                >
+                  <div>
+                    <p className="text-[#00ff00]/60 font-mono text-xs mb-2">AI PERSONALITY</p>
+                    <p className="text-[#00ff00] font-mono text-lg font-bold capitalize">
+                      {personality.replace('_', ' ')}
+                    </p>
+                  </div>
+                  <ChevronDown className="w-5 h-5 text-[#00ff00]" />
+                </button>
 
                 <BattleUploadZone
                   track1={track1}
@@ -271,6 +283,14 @@ Declare a WINNER and explain why in 2-3 sentences. Be definitive - no ties allow
             )}
           </AnimatePresence>
         </div>
+
+        {/* Personality Drawer */}
+        <PersonalityDrawer
+          isOpen={showPersonalityDrawer}
+          selected={personality}
+          onChange={setPersonality}
+          onClose={() => setShowPersonalityDrawer(false)}
+        />
       </div>
     </div>
   );
