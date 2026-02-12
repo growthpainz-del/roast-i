@@ -13,6 +13,43 @@ export default function SessionLibrary() {
     loadSessions();
   }, []);
 
+  const handlePullStart = (e) => {
+    if (window.scrollY === 0) {
+      setPullStart(e.touches[0].clientY);
+    }
+  };
+
+  const handlePullMove = (e) => {
+    if (pullStart > 0 && window.scrollY === 0) {
+      const distance = e.touches[0].clientY - pullStart;
+      if (distance > 0) {
+        setPullDistance(Math.min(distance, 100));
+      }
+    }
+  };
+
+  const handlePullEnd = async () => {
+    if (pullDistance > 60) {
+      setIsRefreshing(true);
+      await loadSessions();
+      setIsRefreshing(false);
+    }
+    setPullStart(0);
+    setPullDistance(0);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+      try {
+        await base44.auth.deleteAccount();
+        window.location.href = '/';
+      } catch (error) {
+        console.error('Failed to delete account:', error);
+        alert('Failed to delete account. Please try again.');
+      }
+    }
+  };
+
   const loadSessions = async () => {
     try {
       const data = await base44.entities.SessionLibrary.list('-session_date', 100);

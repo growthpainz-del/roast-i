@@ -12,6 +12,9 @@ export default function CoListen() {
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [activeSession, setActiveSession] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pullStart, setPullStart] = useState(0);
+  const [pullDistance, setPullDistance] = useState(0);
 
   useEffect(() => {
     loadSessions();
@@ -83,6 +86,31 @@ export default function CoListen() {
     setActiveSession(session);
   };
 
+  const handlePullStart = (e) => {
+    if (window.scrollY === 0) {
+      setPullStart(e.touches[0].clientY);
+    }
+  };
+
+  const handlePullMove = (e) => {
+    if (pullStart > 0 && window.scrollY === 0) {
+      const distance = e.touches[0].clientY - pullStart;
+      if (distance > 0) {
+        setPullDistance(Math.min(distance, 100));
+      }
+    }
+  };
+
+  const handlePullEnd = async () => {
+    if (pullDistance > 60) {
+      setIsRefreshing(true);
+      await loadSessions();
+      setIsRefreshing(false);
+    }
+    setPullStart(0);
+    setPullDistance(0);
+  };
+
   // If in a session, show the room
   if (activeSession) {
     return <CoListenRoom session={activeSession} onLeave={handleLeaveSession} />;
@@ -90,7 +118,24 @@ export default function CoListen() {
 
   // Otherwise show session list
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div 
+      className="min-h-screen bg-[#0a0a0a] text-white"
+      onTouchStart={handlePullStart}
+      onTouchMove={handlePullMove}
+      onTouchEnd={handlePullEnd}
+    >
+      {/* Pull to refresh indicator */}
+      {pullDistance > 0 && (
+        <div 
+          className="fixed top-14 left-0 right-0 flex justify-center z-40 transition-opacity"
+          style={{ opacity: pullDistance / 60 }}
+        >
+          <div className="bg-[#00ff00]/20 border border-[#00ff00]/40 rounded-full p-2">
+            <RefreshCw className={`w-5 h-5 text-[#00ff00] ${isRefreshing ? 'animate-spin' : ''}`} />
+          </div>
+        </div>
+      )}
+
       {/* Background */}
       <div 
         className="fixed inset-0 opacity-5 pointer-events-none"
@@ -142,7 +187,8 @@ export default function CoListen() {
             onClick={() => setShowCreateModal(true)}
             className="px-6 py-3 bg-[#00ff00]/20 hover:bg-[#00ff00]/30 border-2 border-[#00ff00]/40 
                      text-[#00ff00] font-mono rounded transition-all flex items-center gap-2
-                     hover:shadow-[0_0_25px_rgba(0,255,0,0.4)]"
+                     hover:shadow-[0_0_25px_rgba(0,255,0,0.4)] min-h-[44px] select-none"
+            style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
           >
             <Plus className="w-5 h-5" />
             CREATE SESSION
@@ -153,7 +199,8 @@ export default function CoListen() {
             disabled={isLoading}
             className="px-6 py-3 bg-transparent border-2 border-[#00ff00]/30 hover:border-[#00ff00]/50 
                      text-[#00ff00]/70 hover:text-[#00ff00] font-mono rounded transition-all 
-                     flex items-center gap-2 disabled:opacity-50"
+                     flex items-center gap-2 disabled:opacity-50 min-h-[44px] select-none"
+            style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             REFRESH
