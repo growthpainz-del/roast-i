@@ -66,33 +66,69 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
     e.preventDefault();
     if (!message.trim()) return;
 
+    const optimisticComment = {
+      id: `temp-${Date.now()}`,
+      session_id: sessionId,
+      user_name: userName,
+      message: message.trim(),
+      timestamp: Math.floor(currentTime || 0),
+      is_reaction: false,
+      _optimistic: true
+    };
+
+    // Optimistic update
+    setComments(prev => [...prev, optimisticComment]);
+    setMessage('');
+
     try {
-      await base44.entities.Comment.create({
+      const created = await base44.entities.Comment.create({
         session_id: sessionId,
         user_name: userName,
-        message: message.trim(),
-        timestamp: Math.floor(currentTime || 0),
+        message: optimisticComment.message,
+        timestamp: optimisticComment.timestamp,
         is_reaction: false
       });
-      setMessage('');
+      // Replace optimistic with real
+      setComments(prev => prev.map(c => c.id === optimisticComment.id ? created : c));
     } catch (error) {
       console.error('Failed to send comment:', error);
+      // Remove optimistic on failure
+      setComments(prev => prev.filter(c => c.id !== optimisticComment.id));
+      setMessage(optimisticComment.message);
     }
   };
 
   const handleReaction = async (reactionType) => {
+    const optimisticReaction = {
+      id: `temp-${Date.now()}`,
+      session_id: sessionId,
+      user_name: userName,
+      message: reactionIcons[reactionType].label,
+      timestamp: Math.floor(currentTime || 0),
+      is_reaction: true,
+      reaction_type: reactionType,
+      _optimistic: true
+    };
+
+    // Optimistic update
+    setComments(prev => [...prev, optimisticReaction]);
+    setShowReactions(false);
+
     try {
-      await base44.entities.Comment.create({
+      const created = await base44.entities.Comment.create({
         session_id: sessionId,
         user_name: userName,
-        message: reactionIcons[reactionType].label,
-        timestamp: Math.floor(currentTime || 0),
+        message: optimisticReaction.message,
+        timestamp: optimisticReaction.timestamp,
         is_reaction: true,
         reaction_type: reactionType
       });
-      setShowReactions(false);
+      // Replace optimistic with real
+      setComments(prev => prev.map(c => c.id === optimisticReaction.id ? created : c));
     } catch (error) {
       console.error('Failed to send reaction:', error);
+      // Remove optimistic on failure
+      setComments(prev => prev.filter(c => c.id !== optimisticReaction.id));
     }
   };
 
@@ -137,6 +173,7 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
                   ? 'bg-[#00ff00]/5 border-l-2 border-[#00ff00]/30' 
                   : 'bg-black/40'
                 }
+                ${comment._optimistic ? 'opacity-60' : ''}
               `}
             >
               <div className="flex items-start justify-between gap-2 mb-1">

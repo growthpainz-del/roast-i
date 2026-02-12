@@ -1,12 +1,25 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from './utils';
 import { Home, Radio, Library, ChevronLeft, Swords } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { TabStateProvider } from './components/layout/TabStateProvider';
 
 export default function Layout({ children, currentPageName }) {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Prevent page scroll on route change (handled by TabStateProvider)
+  useEffect(() => {
+    const scrollY = sessionStorage.getItem(`scroll-${location.pathname}`);
+    if (scrollY) {
+      window.scrollTo(0, parseInt(scrollY));
+    }
+
+    return () => {
+      sessionStorage.setItem(`scroll-${location.pathname}`, window.scrollY.toString());
+    };
+  }, [location.pathname]);
   
   const navItems = [
     { name: 'Home', icon: Home, path: 'Home' },
@@ -25,6 +38,7 @@ export default function Layout({ children, currentPageName }) {
   };
 
   return (
+    <TabStateProvider>
     <div className="min-h-screen bg-[#0a0a0a] pb-20 md:pb-0">
       {/* Top header - mobile sticky */}
       <header className="sticky top-0 z-50 bg-black/90 backdrop-blur-sm border-b border-[#00ff00]/20 pt-[env(safe-area-inset-top)]">
