@@ -50,6 +50,7 @@
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
+import Battle from './pages/Battle';
 import __Layout from './Layout.jsx';
 
 
@@ -57,6 +58,7 @@ export const PAGES = {
     "CoListen": CoListen,
     "Home": Home,
     "SessionLibrary": SessionLibrary,
+    "Battle": Battle,
 }
 
 export const pagesConfig = {

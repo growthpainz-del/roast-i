@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from './utils';
-import { Home, Radio, Library, ChevronLeft } from 'lucide-react';
+import { Home, Radio, Library, ChevronLeft, Swords } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Layout({ children, currentPageName }) {
@@ -10,6 +10,7 @@ export default function Layout({ children, currentPageName }) {
   
   const navItems = [
     { name: 'Home', icon: Home, path: 'Home' },
+    { name: 'Battle', icon: Swords, path: 'Battle' },
     { name: 'Co-Listen', icon: Radio, path: 'CoListen' },
     { name: 'Library', icon: Library, path: 'SessionLibrary' }
   ];
