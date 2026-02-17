@@ -2,13 +2,23 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
-export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekReady }) {
+const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekReady, initialTime = 0, disabled = false }, ref) => {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(initialTime);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+
+  React.useImperativeHandle(ref, () => ({
+    seekTo: (time) => {
+      if (audioRef.current) {
+        audioRef.current.currentTime = time;
+        setCurrentTime(time);
+      }
+    },
+    isPlaying: isPlaying
+  }));
 
   useEffect(() => {
     if (onSeekReady && audioRef.current) {
@@ -28,7 +38,12 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
       setCurrentTime(audio.currentTime);
       if (onTimeUpdate) onTimeUpdate(audio.currentTime);
     };
-    const handleLoadedMetadata = () => setDuration(audio.duration);
+    const handleLoadedMetadata = () => {
+      setDuration(audio.duration);
+      if (initialTime > 0) {
+        audio.currentTime = initialTime;
+      }
+    };
     const handleEnded = () => setIsPlaying(false);
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -40,9 +55,11 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
       audio.removeEventListener('ended', handleEnded);
     };
-  }, []);
+  }, [initialTime]);
 
   const togglePlay = () => {
+    if (disabled) return;
+    
     if (isPlaying) {
       audioRef.current?.pause();
     } else {
@@ -52,6 +69,8 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
   };
 
   const handleSeek = (e) => {
+    if (disabled) return;
+    
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const percentage = x / rect.width;
@@ -102,7 +121,9 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
 
         {/* Progress bar */}
         <div 
-          className="h-2 bg-[#00ff00]/10 rounded cursor-pointer relative overflow-hidden group"
+          className={`h-2 bg-[#00ff00]/10 rounded relative overflow-hidden group ${
+            disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+          }`}
           onClick={handleSeek}
         >
           <motion.div
@@ -112,10 +133,11 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
               boxShadow: '0 0 10px rgba(0, 255, 0, 0.6)',
             }}
           />
-          {/* Hover indicator */}
-          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity">
-            <div className="h-full bg-[#00ff00]/20" />
-          </div>
+          {!disabled && (
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="h-full bg-[#00ff00]/20" />
+            </div>
+          )}
         </div>
 
         {/* Controls */}
@@ -124,9 +146,11 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
             {/* Play/Pause */}
             <button
               onClick={togglePlay}
+              disabled={disabled}
               className="w-8 h-8 flex items-center justify-center bg-[#00ff00]/20 hover:bg-[#00ff00]/30 
                        border border-[#00ff00]/40 rounded transition-all
-                       hover:shadow-[0_0_15px_rgba(0,255,0,0.4)]"
+                       hover:shadow-[0_0_15px_rgba(0,255,0,0.4)]
+                       disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isPlaying ? (
                 <Pause className="w-4 h-4 text-[#00ff00]" fill="currentColor" />
@@ -170,4 +194,8 @@ export default function AudioPlayer({ fileUrl, fileName, onTimeUpdate, onSeekRea
       </div>
     </motion.div>
   );
-}
+});
+
+AudioPlayer.displayName = 'AudioPlayer';
+
+export default AudioPlayer;
