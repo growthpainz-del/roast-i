@@ -1,33 +1,69 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download } from 'lucide-react';
+import { Users, ArrowLeft, Download, Play, Pause, Crown } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
 import CRTEffect from '../crt/CRTEffect';
 
 export default function CoListenRoom({ session, onLeave }) {
+  const [currentSession, setCurrentSession] = useState(session);
   const [currentTime, setCurrentTime] = useState(0);
   const [listenerCount, setListenerCount] = useState(session.listener_count || 0);
-  const intervalRef = useRef(null);
+  const [isHost, setIsHost] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const audioPlayerRef = useRef(null);
+  const syncIntervalRef = useRef(null);
 
   useEffect(() => {
-    // Increment listener count on join
-    updateListenerCount(1);
+    initializeSession();
 
-    // Update current time periodically
-    intervalRef.current = setInterval(() => {
-      setCurrentTime(prev => prev + 1);
-    }, 1000);
+    // Subscribe to session updates for real-time sync
+    const unsubscribe = base44.entities.Session.subscribe((event) => {
+      if (event.id === session.id && event.type === 'update') {
+        setCurrentSession(event.data);
+        setListenerCount(event.data.listener_count || 0);
+        
+        // Sync playback state if not host
+        if (!isHost && audioPlayerRef.current) {
+          const timeDiff = Math.abs(event.data.current_playback_position - currentTime);
+          if (timeDiff > 2) {
+            audioPlayerRef.current.seekTo(event.data.current_playback_position);
+          }
+        }
+      }
+    });
 
-    // Decrement listener count on leave
     return () => {
       updateListenerCount(-1);
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
+      unsubscribe();
+      if (syncIntervalRef.current) {
+        clearInterval(syncIntervalRef.current);
       }
     };
   }, []);
+
+  const initializeSession = async () => {
+    const user = await base44.auth.me();
+    setCurrentUser(user);
+    setIsHost(user?.email === session.host_user);
+    
+    updateListenerCount(1);
+
+    // Host broadcasts playback position every 2 seconds
+    if (user?.email === session.host_user) {
+      syncIntervalRef.current = setInterval(async () => {
+        try {
+          await base44.entities.Session.update(session.id, {
+            current_playback_position: currentTime,
+            is_playing: audioPlayerRef.current?.isPlaying || false
+          });
+        } catch (error) {
+          console.error('Failed to sync playback:', error);
+        }
+      }, 2000);
+    }
+  };
 
   const updateListenerCount = async (delta) => {
     try {
@@ -79,9 +115,17 @@ export default function CoListenRoom({ session, onLeave }) {
             [ LEAVE SESSION ]
           </button>
 
-          <div className="flex items-center gap-2 text-[#00ff00] font-mono text-sm">
-            <Users className="w-4 h-4" />
-            <span>{listenerCount} listening</span>
+          <div className="flex items-center gap-4">
+            {isHost && (
+              <div className="flex items-center gap-2 text-yellow-500 font-mono text-xs">
+                <Crown className="w-4 h-4" />
+                HOST
+              </div>
+            )}
+            <div className="flex items-center gap-2 text-[#00ff00] font-mono text-sm">
+              <Users className="w-4 h-4" />
+              <span>{listenerCount} listening</span>
+            </div>
           </div>
         </motion.div>
 
@@ -129,12 +173,22 @@ export default function CoListenRoom({ session, onLeave }) {
                   </div>
                 </div>
 
-                {/* Audio player - modified to sync time */}
+                {/* Audio player with sync */}
                 <AudioPlayer 
+                  ref={audioPlayerRef}
                   fileUrl={session.track_url} 
                   fileName={session.track_name}
                   onTimeUpdate={setCurrentTime}
+                  initialTime={currentSession.current_playback_position || 0}
+                  disabled={!isHost}
                 />
+                
+                {!isHost && (
+                  <div className="mt-2 flex items-center justify-center gap-2 text-[#00ff00]/50 font-mono text-xs">
+                    <span className="animate-pulse">●</span>
+                    Synced to host's playback
+                  </div>
+                )}
 
                 {/* Download button */}
                 <button
@@ -170,12 +224,13 @@ export default function CoListenRoom({ session, onLeave }) {
             </div>
           </div>
 
-          {/* Right: Live comment feed */}
+          {/* Right: Live comment feed with AI */}
           <div className="lg:col-span-1">
             <div className="sticky top-6 h-[calc(100vh-8rem)]">
               <LiveCommentFeed 
                 sessionId={session.id} 
                 currentTime={Math.floor(currentTime)}
+                aiPersonality={currentSession.ai_personality || 'brutal'}
               />
             </div>
           </div>

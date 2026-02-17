@@ -12,13 +12,15 @@ const reactionIcons = {
   trash: { icon: Trash2, label: '🗑️ Trash', color: 'text-red-700' }
 };
 
-export default function LiveCommentFeed({ sessionId, currentTime }) {
+export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality }) {
   const [comments, setComments] = useState([]);
   const [message, setMessage] = useState('');
   const [userName, setUserName] = useState('');
   const [showReactions, setShowReactions] = useState(false);
+  const [isAiResponding, setIsAiResponding] = useState(false);
   const feedRef = useRef(null);
   const [autoScroll, setAutoScroll] = useState(true);
+  const lastAiResponseTime = useRef(0);
 
   useEffect(() => {
     loadUserName();
@@ -78,23 +80,53 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
 
     // Optimistic update
     setComments(prev => [...prev, optimisticComment]);
+    const messageText = message.trim();
     setMessage('');
 
     try {
       const created = await base44.entities.Comment.create({
         session_id: sessionId,
         user_name: userName,
-        message: optimisticComment.message,
+        message: messageText,
         timestamp: optimisticComment.timestamp,
         is_reaction: false
       });
       // Replace optimistic with real
       setComments(prev => prev.map(c => c.id === optimisticComment.id ? created : c));
+
+      // Trigger AI response occasionally (every 3rd comment or if enough time passed)
+      const timeSinceLastAi = Date.now() - lastAiResponseTime.current;
+      const shouldTriggerAI = Math.random() > 0.66 || timeSinceLastAi > 30000;
+      
+      if (shouldTriggerAI && !isAiResponding) {
+        triggerAIResponse();
+      }
     } catch (error) {
       console.error('Failed to send comment:', error);
-      // Remove optimistic on failure
       setComments(prev => prev.filter(c => c.id !== optimisticComment.id));
-      setMessage(optimisticComment.message);
+      setMessage(messageText);
+    }
+  };
+
+  const triggerAIResponse = async () => {
+    setIsAiResponding(true);
+    lastAiResponseTime.current = Date.now();
+
+    try {
+      // Get recent non-AI comments for context
+      const recentComments = comments
+        .filter(c => !c.is_ai_commentary && !c.is_reaction)
+        .slice(-5);
+
+      await base44.functions.invoke('generateAIResponse', {
+        session_id: sessionId,
+        recent_comments: recentComments,
+        current_timestamp: Math.floor(currentTime || 0)
+      });
+    } catch (error) {
+      console.error('Failed to generate AI response:', error);
+    } finally {
+      setTimeout(() => setIsAiResponding(false), 2000);
     }
   };
 
@@ -149,10 +181,21 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
     <div className="flex flex-col h-full bg-black/60 border border-[#00ff00]/30 rounded-lg overflow-hidden">
       {/* Header */}
       <div className="p-3 border-b border-[#00ff00]/20 bg-black/40">
-        <h3 className="text-[#00ff00] font-mono text-sm flex items-center gap-2">
-          <span className="animate-pulse">●</span> LIVE FEED
-          <span className="text-[#00ff00]/50 text-xs">({comments.length})</span>
-        </h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-[#00ff00] font-mono text-sm flex items-center gap-2">
+            <span className="animate-pulse">●</span> LIVE CO-ROAST
+            <span className="text-[#00ff00]/50 text-xs">({comments.length})</span>
+          </h3>
+          {isAiResponding && (
+            <div className="flex items-center gap-1 text-purple-400 font-mono text-xs">
+              <span className="animate-pulse">🤖</span>
+              AI typing...
+            </div>
+          )}
+        </div>
+        <p className="text-[#00ff00]/40 font-mono text-xs mt-1">
+          AI: {aiPersonality.replace('_', ' ')} mode
+        </p>
       </div>
 
       {/* Comments feed */}
@@ -178,9 +221,11 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
             >
               <div className="flex items-start justify-between gap-2 mb-1">
                 <span className={`font-mono text-xs font-semibold ${
-                  comment.is_ai_commentary ? 'text-purple-400 flex items-center gap-1' : 'text-[#00ff00]/70'
+                  comment.is_ai_commentary 
+                    ? 'text-purple-400 flex items-center gap-1' 
+                    : 'text-[#00ff00]/70'
                 }`}>
-                  {comment.is_ai_commentary && '🤖'} {comment.user_name}
+                  {comment.is_ai_commentary ? '🤖 AI DJ' : comment.user_name}
                 </span>
                 {comment.timestamp !== undefined && (
                   <span className="text-[#00ff00]/40 font-mono text-xs">
@@ -188,11 +233,22 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
                   </span>
                 )}
               </div>
-              <p className={`text-sm font-mono ${
-                comment.is_reaction ? 'text-[#00ff00] font-bold' : 'text-[#00ff00]/80'
+              <p className={`text-sm font-mono leading-relaxed ${
+                comment.is_ai_commentary 
+                  ? 'text-purple-300' 
+                  : comment.is_reaction 
+                    ? 'text-[#00ff00] font-bold' 
+                    : 'text-[#00ff00]/80'
               }`}>
                 {comment.message}
               </p>
+              {comment.is_ai_commentary && comment.commentary_type && (
+                <div className="mt-1">
+                  <span className="text-purple-400/60 font-mono text-xs">
+                    [{comment.commentary_type.replace('_', ' ')}]
+                  </span>
+                </div>
+              )}
             </motion.div>
           ))}
         </AnimatePresence>
@@ -206,7 +262,7 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
               type="text"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Drop a comment..."
+              placeholder="Chat with AI and others..."
               className="flex-1 bg-black border border-[#00ff00]/30 rounded px-3 py-2 
                        text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
                        focus:outline-none transition-colors"
@@ -221,6 +277,18 @@ export default function LiveCommentFeed({ sessionId, currentTime }) {
               <Send className="w-4 h-4" />
             </button>
           </div>
+          
+          <button
+            type="button"
+            onClick={triggerAIResponse}
+            disabled={isAiResponding}
+            className="w-full px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 
+                     border border-purple-500/30 text-purple-400 font-mono text-xs 
+                     rounded transition-all disabled:opacity-50
+                     hover:shadow-[0_0_15px_rgba(168,85,247,0.3)]"
+          >
+            {isAiResponding ? '🤖 AI is typing...' : '🤖 Ask AI for feedback'}
+          </button>
 
           {/* Quick reactions */}
           <div className="relative">
