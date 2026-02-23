@@ -100,31 +100,7 @@ export default function Layout({ children, currentPageName }) {
           </AnimatePresence>
         </main>
 
-        {/* Mobile bottom navigation — 4 equal columns */}
-        <nav
-          className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-sm border-t border-[#00ff00]/20"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }} className="w-full pt-2 pb-2">
-            {NAV_ITEMS.map(item => {
-              const Icon = item.icon;
-              const isActive = currentPageName === item.path;
-              return (
-                <Link
-                  key={item.path}
-                  to={createPageUrl(item.path)}
-                  className={`flex flex-col items-center gap-0.5 py-1 transition-all ${
-                    isActive ? 'text-[#00ff00]' : 'text-[#00ff00]/50'
-                  }`}
-                  style={{ WebkitTapHighlightColor: 'transparent' }}
-                >
-                  <Icon style={{ width: 20, height: 20 }} />
-                  <span className="font-mono" style={{ fontSize: 9 }}>{item.name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
+        {/* Mobile nav — inside top header area, shown below logo on mobile */}
       </div>
     </TabStateProvider>
   );
