@@ -29,7 +29,7 @@ export default function Layout({ children, currentPageName }) {
 
   return (
     <TabStateProvider>
-      <div className="min-h-screen bg-[#0a0a0a] pb-20 md:pb-0">
+      <div className="min-h-screen bg-[#0a0a0a]">
         {/* Top header */}
         <header className="sticky top-0 z-50 bg-black/90 backdrop-blur-sm border-b border-[#00ff00]/20 pt-[env(safe-area-inset-top)]">
           <div className="container mx-auto px-4 h-14 flex items-center justify-between">
