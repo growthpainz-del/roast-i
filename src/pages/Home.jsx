@@ -290,31 +290,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                   </div>
                 </div>
                 
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 1 }}
-                  className="flex flex-wrap justify-center gap-4"
-                >
-                  {!originalData && (
-                    <button
-                      onClick={handleRemixUpload}
-                      className="px-8 py-3 bg-purple-500/20 border-2 border-purple-500/50 text-purple-400 font-mono text-sm rounded
-                               hover:bg-purple-500/30 hover:border-purple-500 transition-all duration-300
-                               hover:shadow-[0_0_20px_rgba(168,85,247,0.3)]"
-                    >
-                      [ UPLOAD REMIX ]
-                    </button>
-                  )}
-                  <button
-                    onClick={handleReset}
-                    className="px-8 py-3 bg-transparent border-2 border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded
-                             hover:bg-[#00ff00]/10 hover:border-[#00ff00] transition-all duration-300
-                             hover:shadow-[0_0_20px_rgba(0,255,0,0.3)]"
-                  >
-                    [ START OVER ]
-                  </button>
-                </motion.div>
+
               </motion.div>
             )}
           </AnimatePresence>
