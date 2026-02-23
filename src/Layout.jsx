@@ -9,7 +9,6 @@ export default function Layout({ children, currentPageName }) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Prevent page scroll on route change (handled by TabStateProvider)
   useEffect(() => {
     const scrollY = sessionStorage.getItem(`scroll-${location.pathname}`);
     if (scrollY) {
@@ -120,7 +119,7 @@ export default function Layout({ children, currentPageName }) {
         {/* Mobile bottom navigation */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-sm 
                       border-t border-[#00ff00]/20 pb-[env(safe-area-inset-bottom)]">
-          <div className="flex items-center justify-around px-1 pt-2">
+          <div className="grid grid-cols-4 w-full pt-2">
             {navItems.map(item => {
               const Icon = item.icon;
               const isActive = currentPageName === item.path;
@@ -129,8 +128,7 @@ export default function Layout({ children, currentPageName }) {
                 <Link
                   key={item.path}
                   to={createPageUrl(item.path)}
-                  className={`flex flex-col items-center gap-0.5 px-2 py-2 rounded transition-all select-none
-                            flex-1 justify-center ${
+                  className={`flex flex-col items-center gap-0.5 py-2 rounded transition-all select-none ${
                     isActive
                       ? 'text-[#00ff00]'
                       : 'text-[#00ff00]/50'
