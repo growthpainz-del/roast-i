@@ -58,6 +58,29 @@ export default function Layout({ children, currentPageName }) {
           </div>
         </header>
 
+        {/* Mobile top navigation */}
+        <nav className="md:hidden border-b border-[#00ff00]/20 bg-black/90">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)' }} className="w-full py-1">
+            {NAV_ITEMS.map(item => {
+              const Icon = item.icon;
+              const isActive = currentPageName === item.path;
+              return (
+                <Link
+                  key={item.path}
+                  to={createPageUrl(item.path)}
+                  className={`flex flex-col items-center gap-0.5 py-1 transition-all ${
+                    isActive ? 'text-[#00ff00]' : 'text-[#00ff00]/50'
+                  }`}
+                  style={{ WebkitTapHighlightColor: 'transparent' }}
+                >
+                  <Icon style={{ width: 20, height: 20 }} />
+                  <span className="font-mono" style={{ fontSize: 9 }}>{item.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
         {/* Desktop navigation */}
         <nav className="hidden md:block border-b border-[#00ff00]/20 bg-black/40 backdrop-blur-sm">
           <div className="container mx-auto px-4">
