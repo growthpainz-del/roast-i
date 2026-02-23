@@ -117,7 +117,8 @@ Response must feel like a professional producer doing a live track breakdown wit
       const analysis = await base44.entities.Analysis.create(analysisData);
 
       // Save to session library
-      const user = await base44.auth.me();
+      let user = null;
+      try { user = await base44.auth.me(); } catch (_) {}
       await base44.entities.SessionLibrary.create({
         session_type: 'analysis',
         track_name: file.name,
