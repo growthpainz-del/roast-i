@@ -120,7 +120,7 @@ export default function Layout({ children, currentPageName }) {
         {/* Mobile bottom navigation */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-sm 
                       border-t border-[#00ff00]/20 pb-[env(safe-area-inset-bottom)]">
-          <div className="flex items-center justify-around px-2 pt-2">
+          <div className="flex items-center justify-around px-1 pt-2">
             {navItems.map(item => {
               const Icon = item.icon;
               const isActive = currentPageName === item.path;
@@ -129,16 +129,16 @@ export default function Layout({ children, currentPageName }) {
                 <Link
                   key={item.path}
                   to={createPageUrl(item.path)}
-                  className={`flex flex-col items-center gap-1 px-4 py-2 rounded transition-all select-none
-                            min-w-[44px] min-h-[44px] justify-center ${
+                  className={`flex flex-col items-center gap-0.5 px-2 py-2 rounded transition-all select-none
+                            flex-1 justify-center ${
                     isActive
                       ? 'text-[#00ff00]'
                       : 'text-[#00ff00]/50'
                   }`}
                   style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
                 >
-                  <Icon className="w-6 h-6" />
-                  <span className="font-mono text-[10px]">{item.name}</span>
+                  <Icon className="w-5 h-5" />
+                  <span className="font-mono text-[9px]">{item.name}</span>
                 </Link>
               );
             })}
