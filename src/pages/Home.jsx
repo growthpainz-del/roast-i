@@ -174,14 +174,25 @@ Response must feel like a professional producer doing a live track breakdown wit
           className="text-center mb-12 relative"
         >
           {(roastData || isLoading) && (
-            <button
-              onClick={handleReset}
-              className="absolute left-0 top-0 px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
-                       font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
-            >
-              [ MAIN MENU ]
-            </button>
-          )}
+              <div className="absolute left-0 top-0 flex gap-2">
+                <button
+                  onClick={handleReset}
+                  className="px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
+                           font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
+                >
+                  [ MAIN MENU ]
+                </button>
+                {roastData && !originalData && (
+                  <button
+                    onClick={handleRemixUpload}
+                    className="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-400 
+                             font-mono text-xs rounded hover:bg-purple-500/30 transition-all"
+                  >
+                    [ UPLOAD REMIX ]
+                  </button>
+                )}
+              </div>
+            )}
           <div className="flex justify-center mb-4">
             <motion.div
               animate={{ 
