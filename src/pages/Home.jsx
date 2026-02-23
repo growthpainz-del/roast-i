@@ -300,6 +300,11 @@ Response must feel like a professional producer doing a live track breakdown wit
                       filename={`${roastData.track_name}_analysis.json`}
                       label="EXPORT ANALYSIS"
                     />
+
+                    <ShareButtons
+                      trackName={roastData.track_name}
+                      verdict={roastData.verdict}
+                    />
                   </div>
                 </div>
                 
