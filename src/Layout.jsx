@@ -23,9 +23,9 @@ export default function Layout({ children, currentPageName }) {
   
   const navItems = [
     { name: 'Home', icon: Home, path: 'Home' },
-    { name: 'Battle', icon: Swords, path: 'Battle' },
     { name: 'Co-Listen', icon: Radio, path: 'CoListen' },
-    { name: 'Library', icon: Library, path: 'SessionLibrary' }
+    { name: 'Library', icon: Library, path: 'SessionLibrary' },
+    { name: 'Battle', icon: Swords, path: 'Battle' },
   ];
 
   const isRootPage = currentPageName === 'Home';
