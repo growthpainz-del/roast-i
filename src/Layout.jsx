@@ -119,7 +119,7 @@ export default function Layout({ children, currentPageName }) {
         {/* Mobile bottom navigation */}
         <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-sm 
                       border-t border-[#00ff00]/20 pb-[env(safe-area-inset-bottom)]">
-          <div className="grid grid-cols-4 w-full pt-2">
+          <div className="grid grid-cols-4 w-full pt-1 pb-1">
             {navItems.map(item => {
               const Icon = item.icon;
               const isActive = currentPageName === item.path;
