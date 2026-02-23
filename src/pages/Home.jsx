@@ -10,6 +10,7 @@ import LiveCommentaryDisplay from '../components/roast/LiveCommentaryDisplay';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import ExportButton from '../components/export/ExportButton';
+import ShareButtons from '../components/roast/ShareButtons';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
