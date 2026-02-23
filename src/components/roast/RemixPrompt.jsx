@@ -32,33 +32,45 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const generatePrompt = async () => {
     setIsGenerating(true);
     try {
-      const platformGuide = PLATFORM_GUIDES[platform];
-      const metricsInfo = analysisData?.metrics
-        ? `Metrics: BPM ~${analysisData.metrics.tempo || '?'}, Energy ${analysisData.metrics.energy || '?'}/10, Danceability ${analysisData.metrics.danceability || '?'}/10`
-        : '';
-      const verdictInfo = analysisData?.verdict ? `Verdict: ${analysisData.verdict}` : '';
-      const userContext = userNotes.trim() ? `User's remix vision: ${userNotes}` : '';
+      const metrics = analysisData?.metrics || {};
+      const metricsInfo = `BPM ~${metrics.tempo || '?'}, Energy ${metrics.energy || '?'}/10, Danceability ${metrics.danceability || '?'}/10, Valence ${metrics.valence || '?'}/10, Loudness ${metrics.loudness || '?'} dB, Cringe Level ${metrics.cringe_level || '?'}/10`;
+
+      // Pull the actual roast commentary — this is the gold
+      const roastComments = (analysisData?.commentary || [])
+        .filter(c => c.type === 'roast' || c.type === 'technical' || c.type === 'analysis')
+        .map(c => `[${c.type.toUpperCase()} @ ${c.timestamp}s] ${c.message}`)
+        .join('\n');
+
+      const verdictInfo = analysisData?.verdict || '';
+      const userContext = userNotes.trim() ? `\nUser wants: "${userNotes}"` : '';
+
+      const platformInstructions = {
+        suno: `Format as comma-separated style tags for Suno. Example: "lo-fi hip hop, 85 bpm, dusty drums, warm bass, chill vibes, vinyl crackle, jazz samples"`,
+        udio: `Format as a flowing descriptive sentence for Udio. Example: "A downtempo lo-fi hip hop track at 85 BPM with dusty sampled drums, a warm walking bass line, muted jazz guitar chops, and a nostalgic melancholic mood."`,
+        generic: `Format as a clear paragraph description usable in any AI music tool.`,
+      };
 
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are an expert AI music prompt engineer.
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.
 
-Generate a ${platform.toUpperCase()}-optimized remix prompt for a track called "${analysisData?.track_name || 'this track'}".
+TRACK: "${analysisData?.track_name || 'Unknown'}"
+METRICS: ${metricsInfo}
+VERDICT: ${verdictInfo}
 
-${metricsInfo}
-${verdictInfo}
+ROAST COMMENTARY (these are the EXACT problems to fix):
+${roastComments || 'No commentary available'}
 ${userContext}
 
-Previous prompt for reference: "${prompt}"
+PLATFORM: ${platform.toUpperCase()}
+${platformInstructions[platform]}
 
-${platformGuide}
+Rules:
+- Reference SPECIFIC issues from the commentary above (e.g. if the kick was weak, say "punchy 808 kick with sidechain compression")
+- Name specific genres, instruments, production techniques that would FIX the problems
+- Be surgical and detailed — not vague like "better production"
+- Keep it under 3 sentences / 80 words
 
-Generate a BETTER remix prompt that:
-1. Fixes the key issues identified in the analysis
-2. Maintains the core vibe but elevates the production quality
-3. Is specific and actionable for an AI music generator
-4. Is 1-3 sentences max — concise and punchy
-
-Return ONLY the prompt text, nothing else.`,
+Return ONLY the prompt text. No preamble, no explanation.`,
       });
 
       setPrompt(result);
