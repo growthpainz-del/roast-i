@@ -45,6 +45,13 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Glitch-Phonk | Distorted 808, trap hi-hats, glamour distortion, glitchy FX, dark melody over punchy kick]',
   },
   {
+    id: 'glitch-stomp-rebellion',
+    label: 'Glitch-Stomp Rebellion',
+    engineType: 'High-Velocity Glitch-Stomp',
+    swaggerRating: 9.2,
+    contextTag: '[Style: Glitch-Stomp Rebellion] + [Logic: Zero-Silence] + [BPM: 140] + [Signature: Revision 31 Master] | Upbeat Folktronica, EDM, New Wave Bass, Chill House, Suitcase Drum Stomp, Glitchy Acoustic Fingerpicking, Syncopated Percussion, Distorted Male Vocals, Lo-fi Grain, Found-sound textures, Shouting Choral Stacks, Pulsing Sub-bass, Hectic and Kinetic, Cold Stop.',
+  },
+  {
     id: 'none',
     label: 'No Preset',
     engineType: null,
