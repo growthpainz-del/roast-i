@@ -53,6 +53,18 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [editedLyrics, setEditedLyrics] = React.useState('');
   const [appliedTrims, setAppliedTrims] = React.useState([]);
 
+  // Force sync roasterData.lyrics to displayLyrics on mount
+  React.useEffect(() => {
+    if (!displayLyrics && analysisData?.lyrics) {
+      setDisplayLyrics({
+        track_name: analysisData.track_name,
+        lyrics_fixed_export: analysisData.lyrics,
+        syllable_audit: 'Synced from upload',
+        project_status: 'analysis'
+      });
+    }
+  }, [analysisData?.lyrics, displayLyrics]);
+
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
     setCopied(true);
