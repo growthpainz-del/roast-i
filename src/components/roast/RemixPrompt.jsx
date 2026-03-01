@@ -60,7 +60,6 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   };
 
   const fetchTribalChromeLyrics = async () => {
-    if (architecture !== 'inappropriate') return;
     try {
       const response = await base44.functions.invoke('roasterProtocolV3', {
         track_name: analysisData?.track_name || 'Unknown',
@@ -70,7 +69,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
       });
       const lyricData = response.data || response;
       setDisplayLyrics(lyricData);
-      if (onTribalChromeLyrics) {
+      if (onTribalChromeLyrics && lyricData.lyrics_fixed_export) {
         onTribalChromeLyrics(lyricData.lyrics_fixed_export);
       }
     } catch (err) {
