@@ -16,6 +16,7 @@ import BibleLog from '../components/roast/BibleLog';
 import HelpDrawer from '../components/roast/HelpDrawer';
 import MasteryCertificate from '../components/roast/MasteryCertificate';
 import CorrectionOverlay from '../components/roast/CorrectionOverlay';
+import SuggestionEngine from '../components/roast/SuggestionEngine';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
