@@ -343,8 +343,16 @@ Response must feel like a professional producer doing a live track breakdown wit
                                       <RemixPrompt prompt={roastData.remix_prompt} analysisData={roastData} />
                                     )}
 
-                    {originalData && isRemix && (
-                      <ComparisonView original={originalData} remix={roastData} />
+                    {originalData && isRemix && roastData && (
+                      <>
+                        {revisionComparison && (
+                          <RevisionComparisonTable 
+                            comparison={revisionComparison.comparison}
+                            autoCheckBoxes={autoAuditChecks}
+                          />
+                        )}
+                        <ComparisonView original={originalData} remix={roastData} />
+                      </>
                     )}
                   </div>
 
