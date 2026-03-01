@@ -24,6 +24,27 @@ import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
 import SunoTransferPayload from '../components/roast/SunoTransferPayload';
 
+function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
+  const suggestions = [];
+  const seen = new Set();
+  commentary.forEach(item => {
+    const msg = item.message?.toLowerCase() || '';
+    if ((msg.includes('vocal') || msg.includes('syllable') || msg.includes('lyric') || msg.includes('word') || msg.includes('verse')) && !seen.has('VOCAL_FIX')) {
+      seen.add('VOCAL_FIX');
+      suggestions.push({
+        id: 'VOCAL_FIX',
+        type: 'LYRIC_FIX',
+        label: 'SYLLABLE AUDIT',
+        action: 'Trim excess syllables to fit 143 BPM pocket',
+        tag: '[POCKET_TRIM]',
+        original: lyrics,
+        replacement: lyrics
+      });
+    }
+  });
+  return suggestions;
+}
+
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
