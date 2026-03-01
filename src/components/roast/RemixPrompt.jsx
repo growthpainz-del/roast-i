@@ -96,8 +96,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-gradient-to-r from-purple-900/20 via-pink-900/20 to-purple-900/20 
-                 border border-purple-500/40 rounded-lg p-4 space-y-4"
+      className="bg-[#0a0a0a] border border-[#333] rounded-lg p-4 space-y-4"
+      style={{ boxShadow: '0 0 20px rgba(0,0,0,0.8)' }}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
