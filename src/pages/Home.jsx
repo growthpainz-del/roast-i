@@ -346,11 +346,16 @@ Response must feel like a professional producer doing a live track breakdown wit
                     )}
                   </div>
 
-                  <div className="lg:col-span-1">
+                  <div className="lg:col-span-1 space-y-4">
                     <LyricArchitect 
                       roasterData={roastData}
                       analysisId={sessionStorage.getItem('currentAnalysisId')}
                       onLyricsVaulted={() => {}}
+                    />
+                    
+                    <SunoTransferPayload 
+                      roasterData={roastData}
+                      lyrics={sessionStorage.getItem('currentLyrics') || ''}
                     />
                   </div>
 
