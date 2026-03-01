@@ -95,9 +95,9 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
       )}
 
       {/* ANALYSIS REVEAL MODE - After bypass or listen complete */}
-      {(userBypassed || !isListening) && (
+      {(userBypassed || !isListening) && !vaultedLyrics && (
         <>
-          {/* Header */}
+           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#00ff00]/20">
             <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_ARCHITECT_v76</span>
             
