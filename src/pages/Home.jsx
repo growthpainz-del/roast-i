@@ -292,8 +292,23 @@ Response must feel like a professional producer doing a live track breakdown wit
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                className="space-y-4"
               >
-                <UploadZone onUpload={handleUpload} isLoading={isLoading} />
+                <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
+                <LyricsInput 
+                  onSubmit={setPendingLyrics}
+                  isLoading={isLoading}
+                />
+                {pendingLyrics && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded
+                             font-mono text-xs text-[#00ff00]/70"
+                  >
+                    ✓ Lyrics ready for analysis
+                  </motion.div>
+                )}
               </motion.div>
             )}
 
