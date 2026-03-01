@@ -374,6 +374,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                       roasterData={roastData}
                       analysisId={sessionStorage.getItem('currentAnalysisId')}
                       onLyricsVaulted={() => {}}
+                      autoAuditChecks={autoAuditChecks}
                     />
                     
                     <SunoTransferPayload 
