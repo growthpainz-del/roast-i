@@ -183,6 +183,26 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         />
       </div>
 
+      {/* Engine Status HUD */}
+      {architecture !== 'none' && (() => {
+        const arch = ARCHITECTURES.find(a => a.id === architecture);
+        if (!arch) return null;
+        return (
+          <div className="flex items-center gap-3 px-3 py-2 flex-wrap"
+            style={{ background: 'rgba(204,255,0,0.04)', border: '1px solid rgba(204,255,0,0.15)' }}>
+            <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#CCFF00' }}>
+              ACTIVE_ENGINE: <strong>{arch.label.toUpperCase()}</strong>
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-widest animate-pulse" style={{ color: '#fff' }}>
+              SWAGGER_LOCK: {arch.swaggerRating}/10
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#444' }}>
+              REV: 75+
+            </span>
+          </div>
+        );
+      })()}
+
       {/* Action buttons */}
       <div className="flex gap-2">
         <button
