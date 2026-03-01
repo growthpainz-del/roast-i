@@ -379,6 +379,7 @@ Response must feel like a professional producer doing a live track breakdown wit
 
                     <LyricEditor 
                       commentary={roastData?.commentary || []} 
+                      lyrics={roastData?.lyrics || ''}
                       suggestions={suggestions}
                       onLyricsSaved={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
                     />

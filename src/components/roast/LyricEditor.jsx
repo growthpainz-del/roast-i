@@ -12,8 +12,8 @@ function getAlerts(commentary = []) {
   return alerts;
 }
 
-export default function LyricEditor({ commentary = [], onLyricsSaved, suggestions = [] }) {
-  const [lyrics, setLyrics] = useState('');
+export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '', onLyricsSaved, suggestions = [] }) {
+  const [lyrics, setLyrics] = useState(initialLyrics);
   const [saved, setSaved] = useState(false);
 
   const alerts = useMemo(() => getAlerts(commentary), [commentary]);
