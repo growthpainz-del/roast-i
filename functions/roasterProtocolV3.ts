@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { track_name, commentary, metrics, verdict } = await req.json();
+    const { track_name, commentary, metrics, verdict, lyrics } = await req.json();
 
     // Identify flaws from commentary
     const flaws = commentary
