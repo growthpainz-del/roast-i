@@ -240,7 +240,35 @@ Return ONLY the prompt text. No preamble, no explanation.`,
                 REV: 76+
               </span>
             </div>
-            {arch.syllableTrims && <SyllableTrimsPanel trims={arch.syllableTrims} />}
+            {arch.syllableTrims && (
+              <div className="space-y-2">
+                <SyllableTrimsPanel trims={arch.syllableTrims} />
+                <button
+                  onClick={() => {
+                    setAppliedTrims(arch.syllableTrims);
+                    const updated = { ...displayLyrics };
+                    arch.syllableTrims.forEach(trim => {
+                      if (updated.lyrics_fixed_export) {
+                        Object.keys(updated.lyrics_fixed_export).forEach(key => {
+                          if (Array.isArray(updated.lyrics_fixed_export[key])) {
+                            updated.lyrics_fixed_export[key] = updated.lyrics_fixed_export[key].map(line =>
+                              line.replace(trim.original, trim.trimmed)
+                            );
+                          } else if (typeof updated.lyrics_fixed_export[key] === 'string') {
+                            updated.lyrics_fixed_export[key] = updated.lyrics_fixed_export[key].replace(trim.original, trim.trimmed);
+                          }
+                        });
+                      }
+                    });
+                    setDisplayLyrics(updated);
+                  }}
+                  className="w-full px-3 py-1 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs 
+                           text-[#00ff00] hover:bg-[#00ff00]/20 transition-all"
+                >
+                  ✓ APPLY SYLLABLE TRIMS
+                </button>
+              </div>
+            )}
             
             {architecture === 'inappropriate' && displayLyrics && (
               <div className="px-3 py-2 rounded" style={{ background: 'rgba(204,255,0,0.04)', border: '1px dashed rgba(204,255,0,0.3)' }}>
