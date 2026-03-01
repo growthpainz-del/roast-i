@@ -181,7 +181,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         >
           {isGenerating
             ? <><RefreshCw className="w-3 h-3 animate-spin" /> GENERATING...</>
-            : <><Wand2 className="w-3 h-3" /> {prompt ? 'REGENERATE' : 'GENERATE'}{toneFix !== 'none' ? ' + FIX' : ''} PROMPT</>
+            : <><Wand2 className="w-3 h-3" /> {prompt ? 'REGENERATE' : 'GENERATE'}{toneFix !== 'none' ? ' + FIX' : ''}</>
           }
         </button>
         <button
