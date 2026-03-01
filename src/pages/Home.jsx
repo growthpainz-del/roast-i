@@ -383,6 +383,10 @@ Response must feel like a professional producer doing a live track breakdown wit
           </AnimatePresence>
         </div>
 
+        {showCertificate && (
+          <MasteryCertificate data={roastData} onClose={() => setShowCertificate(false)} />
+        )}
+
         {/* Footer */}
         <motion.footer
           initial={{ opacity: 0 }}
