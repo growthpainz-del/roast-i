@@ -147,6 +147,18 @@ Response must feel like a professional producer doing a live track breakdown wit
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       // Store analysis ID for LyricArchitect vault
       sessionStorage.setItem('currentAnalysisId', analysis.id);
+
+      // If this is a remix, trigger revision comparison
+      if (isRemix && originalData) {
+        const comparisonResult = await base44.functions.invoke('analyzeRevisionSuccess', {
+          oldData: originalData,
+          newData: analysisData
+        });
+        if (comparisonResult.data) {
+          setRevisionComparison(comparisonResult.data);
+          setAutoAuditChecks(comparisonResult.data.auto_audit_checks || {});
+        }
+      }
     } catch (err) {
       console.error('Upload/Analysis failed:', err);
       setError(err.message || 'The roast machine broke. Try uploading again, coward.');
