@@ -279,10 +279,13 @@ Return ONLY the prompt text. No preamble, no explanation.`,
                     });
                     setDisplayLyrics(updated);
                   }}
-                  className="w-full px-3 py-1 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs 
-                           text-[#00ff00] hover:bg-[#00ff00]/20 transition-all"
+                  className={`w-full px-3 py-1 rounded font-mono text-xs transition-all ${
+                    appliedTrims.length > 0
+                      ? 'bg-[#00ff00]/30 border border-[#00ff00]/60 text-[#00ff00] font-bold'
+                      : 'bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/20'
+                  }`}
                 >
-                  ✓ APPLY SYLLABLE TRIMS
+                  {appliedTrims.length > 0 ? '✓✓ TRIMS APPLIED' : '✓ APPLY SYLLABLE TRIMS'}
                 </button>
                 {appliedTrims.length > 0 && (
                   <div className="text-[10px] font-mono text-[#00ff00]/70 px-2 py-1 rounded bg-[#00ff00]/5 border border-[#00ff00]/20">
