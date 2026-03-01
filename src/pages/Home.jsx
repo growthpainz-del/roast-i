@@ -392,7 +392,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     
                     <SunoTransferPayload 
                       roasterData={roastData}
-                      lyrics={sessionStorage.getItem('currentLyrics') || ''}
+                      lyrics={tribalChromeLyrics || sessionStorage.getItem('currentLyrics') || ''}
                     />
 
                     <LiveCommentaryDisplay 
