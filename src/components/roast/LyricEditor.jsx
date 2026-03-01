@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 
 function getAlerts(commentary = []) {
@@ -14,6 +14,12 @@ function getAlerts(commentary = []) {
 
 export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '', onLyricsSaved, suggestions = [] }) {
   const [lyrics, setLyrics] = useState(initialLyrics);
+
+  useEffect(() => {
+    if (initialLyrics) {
+      setLyrics(initialLyrics);
+    }
+  }, [initialLyrics]);
   const [saved, setSaved] = useState(false);
 
   const alerts = useMemo(() => getAlerts(commentary), [commentary]);
