@@ -142,6 +142,8 @@ Response must feel like a professional producer doing a live track breakdown wit
 
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
+      // Store analysis ID for LyricArchitect vault
+      sessionStorage.setItem('currentAnalysisId', analysis.id);
     } catch (err) {
       console.error('Upload/Analysis failed:', err);
       setError(err.message || 'The roast machine broke. Try uploading again, coward.');
