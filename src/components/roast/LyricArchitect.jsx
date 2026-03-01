@@ -192,6 +192,42 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
           </div>
           </>
           )}
+
+          {vaultedLyrics && (
+          <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="flex flex-col h-full p-4 space-y-3"
+          >
+          <div className="flex items-center justify-between">
+           <span className="font-mono text-[#00ff00] text-xs tracking-widest font-black">✓ VAULTED_LYRICS</span>
+           <button
+             onClick={() => setVaultedLyrics(null)}
+             className="px-2 py-1 text-[10px] font-mono text-[#00ff00]/60 hover:text-[#00ff00] 
+                      border border-[#00ff00]/30 rounded hover:border-[#00ff00]/60 transition-all"
+           >
+             EDIT_MORE
+           </button>
+          </div>
+
+          <div className="flex-grow overflow-y-auto bg-[#0a0a0a] border border-[#00ff00]/20 rounded p-3">
+           <p className="font-mono text-xs leading-relaxed whitespace-pre-wrap" style={{ color: 'rgba(200,255,0,0.8)' }}>
+             {vaultedLyrics}
+           </p>
+          </div>
+
+          <button
+           onClick={() => {
+             navigator.clipboard.writeText(vaultedLyrics);
+             setTimeout(() => setVaultedLyrics(null), 1500);
+           }}
+           className="w-full px-3 py-2 bg-[#CCFF00]/10 border border-[#CCFF00]/40 rounded font-mono text-xs 
+                    text-[#CCFF00] hover:bg-[#CCFF00]/20 transition-all"
+          >
+           📋 COPY_AND_CLOSE
+          </button>
+          </motion.div>
+          )}
           </motion.div>
           );
           }
