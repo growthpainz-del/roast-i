@@ -91,60 +91,109 @@ export default function BibleLog({ analyses = [], onCompare }) {
                 </div>
               )}
 
-              {/* Log entries */}
-              <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                {analyses.length === 0 ? (
-                  <div className="text-center py-12">
-                    <p className="text-[#00ff00]/30 font-mono text-xs">No revisions logged yet.</p>
-                    <p className="text-[#00ff00]/20 font-mono text-[10px] mt-1">Upload a track to begin.</p>
-                  </div>
-                ) : (
-                  analyses.map((a, i) => {
-                    const isSelected = selectedIds.includes(a.id);
-                    const masteryScore = a.metrics ? Math.round(
-                      Object.values(a.metrics).reduce((s, v) => s + (v <= 1 ? v * 100 : v), 0) /
-                      Object.keys(a.metrics).length
-                    ) : null;
-
-                    return (
-                      <motion.div
-                        key={a.id}
-                        initial={{ opacity: 0, x: 20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.05 }}
-                        onClick={() => toggleSelect(a.id)}
-                        className={`p-3 rounded border cursor-pointer transition-all ${
-                          isSelected
-                            ? 'border-cyan-500/60 bg-cyan-500/10'
-                            : 'border-[#00ff00]/20 bg-black/40 hover:border-[#00ff00]/40'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-white font-mono text-xs truncate">{a.track_name}</p>
-                            <p className="text-[#00ff00]/40 font-mono text-[10px] mt-0.5">
-                              {new Date(a.created_date).toLocaleDateString()}
-                            </p>
-                            {a.verdict && (
-                              <p className="text-white/40 font-mono text-[9px] mt-1 line-clamp-2">{a.verdict}</p>
-                            )}
-                          </div>
-                          <div className="ml-2 flex flex-col items-end gap-1">
-                            {masteryScore !== null && (
-                              <span className={`font-mono text-xs font-bold ${
-                                masteryScore >= 80 ? 'text-cyan-400' : masteryScore >= 60 ? 'text-[#00ff00]' : 'text-red-400'
-                              }`}>
-                                {masteryScore}%
-                              </span>
-                            )}
-                            {isSelected && <ChevronRight className="w-3 h-3 text-cyan-400" />}
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })
-                )}
+              {/* Tab: Registry | Sessions */}
+              <div className="flex border-b border-[#00ff00]/20">
+                {['REGISTRY', 'SESSIONS'].map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`flex-1 py-2 font-mono text-[10px] uppercase tracking-widest transition-all ${
+                      activeTab === tab
+                        ? 'text-[#CCFF00] border-b-2 border-[#CCFF00]'
+                        : 'text-[#00ff00]/30 hover:text-[#00ff00]/60'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+                ))}
               </div>
+
+              {/* Registry tab */}
+              {activeTab === 'REGISTRY' && (
+                <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                  {REGISTRY.map((arch, i) => (
+                    <motion.div
+                      key={arch.id}
+                      initial={{ opacity: 0, x: 20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.06 }}
+                      className="pb-3 border-b border-[#1a1a1a]"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-white font-mono text-sm">{arch.label}</span>
+                        <span
+                          className="font-mono text-[10px] px-2 py-0.5 text-black font-bold"
+                          style={{ background: '#CCFF00', boxShadow: '0 0 10px rgba(204,255,0,0.4)' }}
+                        >
+                          {arch.swaggerRating}/10
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[#444] font-mono text-[10px] uppercase tracking-tighter">Session:</span>
+                        <HoveredMask id={arch.privateSessionId} />
+                      </div>
+                      <p className="text-[#555] font-mono text-[9px] uppercase italic">Engine: {arch.engineType}</p>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+
+              {/* Sessions tab */}
+              {activeTab === 'SESSIONS' && (
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  {analyses.length === 0 ? (
+                    <div className="text-center py-12">
+                      <p className="text-[#00ff00]/30 font-mono text-xs">No revisions logged yet.</p>
+                      <p className="text-[#00ff00]/20 font-mono text-[10px] mt-1">Upload a track to begin.</p>
+                    </div>
+                  ) : (
+                    analyses.map((a, i) => {
+                      const isSelected = selectedIds.includes(a.id);
+                      const masteryScore = a.metrics ? Math.round(
+                        Object.values(a.metrics).reduce((s, v) => s + (v <= 1 ? v * 100 : v), 0) /
+                        Object.keys(a.metrics).length
+                      ) : null;
+                      return (
+                        <motion.div
+                          key={a.id}
+                          initial={{ opacity: 0, x: 20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: i * 0.05 }}
+                          onClick={() => toggleSelect(a.id)}
+                          className={`p-3 border cursor-pointer transition-all ${
+                            isSelected
+                              ? 'border-cyan-500/60 bg-cyan-500/10'
+                              : 'border-[#00ff00]/20 bg-black/40 hover:border-[#00ff00]/40'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-white font-mono text-xs truncate">{a.track_name}</p>
+                              <p className="text-[#00ff00]/40 font-mono text-[10px] mt-0.5">
+                                {new Date(a.created_date).toLocaleDateString()}
+                              </p>
+                              {a.verdict && (
+                                <p className="text-white/40 font-mono text-[9px] mt-1 line-clamp-2">{a.verdict}</p>
+                              )}
+                            </div>
+                            <div className="ml-2 flex flex-col items-end gap-1">
+                              {masteryScore !== null && (
+                                <span className={`font-mono text-xs font-bold ${
+                                  masteryScore >= 80 ? 'text-cyan-400' : masteryScore >= 60 ? 'text-[#00ff00]' : 'text-red-400'
+                                }`}>
+                                  {masteryScore}%
+                                </span>
+                              )}
+                              {isSelected && <ChevronRight className="w-3 h-3 text-cyan-400" />}
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            
 
               {/* Footer */}
               <div className="p-3 border-t border-[#00ff00]/20">
