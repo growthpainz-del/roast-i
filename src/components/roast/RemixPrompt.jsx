@@ -123,6 +123,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       });
 
       setPrompt(result);
+      if (onPromptUpdate) onPromptUpdate(result);
       setShowNotes(false);
     } catch (err) {
       console.error('Prompt generation failed:', err);
