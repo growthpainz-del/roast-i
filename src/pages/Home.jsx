@@ -22,7 +22,7 @@ import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
-import SunoTransferPayload from '../components/roast/SunoTransferPayload';
+
 
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
   const suggestions = [];
@@ -60,9 +60,7 @@ export default function Home() {
   const [revisionComparison, setRevisionComparison] = useState(null);
   const [autoAuditChecks, setAutoAuditChecks] = useState({});
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
-  const [tribalChromeLyrics, setTribalChromeLyrics] = useState(null);
   const [pendingLyrics, setPendingLyrics] = useState(null);
-  const [remixPromptForSuno, setRemixPromptForSuno] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
 
   const handleUpload = async (file, lyrics = null) => {
@@ -415,8 +413,6 @@ Response must feel like a professional producer doing a live track breakdown wit
                                       <RemixPrompt 
                                         prompt={roastData.remix_prompt} 
                                         analysisData={roastData}
-                                        onTribalChromeLyrics={setTribalChromeLyrics}
-                                        onPromptUpdate={setRemixPromptForSuno}
                                       />
                                     )}
 
@@ -439,12 +435,6 @@ Response must feel like a professional producer doing a live track breakdown wit
                       analysisId={sessionStorage.getItem('currentAnalysisId')}
                       onLyricsVaulted={() => {}}
                       autoAuditChecks={autoAuditChecks}
-                    />
-                    
-                    <SunoTransferPayload 
-                      roasterData={roastData}
-                      remixPrompt={remixPromptForSuno || roastData?.remix_prompt}
-                      lyrics={tribalChromeLyrics}
                     />
 
                     <LiveCommentaryDisplay 
