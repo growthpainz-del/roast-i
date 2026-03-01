@@ -13,6 +13,7 @@ import ExportButton from '../components/export/ExportButton';
 import ShareButtons from '../components/roast/ShareButtons';
 import MasteryBreakdown from '../components/roast/MasteryBreakdown';
 import BibleLog from '../components/roast/BibleLog';
+import HelpDrawer from '../components/roast/HelpDrawer';
 import MasteryCertificate from '../components/roast/MasteryCertificate';
 
 export default function Home() {
