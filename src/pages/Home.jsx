@@ -296,6 +296,11 @@ Response must feel like a professional producer doing a live track breakdown wit
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
 
+                    <CorrectionOverlay 
+                      data={roastData} 
+                      onCorrectionApplied={(prompt) => setRoastData(prev => ({ ...prev, remix_prompt: prompt }))}
+                    />
+
                     <MasteryBreakdown
                       scores={compareData ? compareData.a?.metrics && {
                         vocal: compareData.a.metrics.energy ? Math.round(compareData.a.metrics.energy * 100) : 28,
