@@ -337,6 +337,15 @@ Response must feel like a professional producer doing a live track breakdown wit
                       label="EXPORT ANALYSIS"
                     />
 
+                    <button
+                      onClick={() => setShowCertificate(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2 
+                                 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 
+                                 font-mono text-xs rounded hover:bg-cyan-500/20 transition-all"
+                    >
+                      🏆 MASTERY CERTIFICATE
+                    </button>
+
                     <ShareButtons
                       trackName={roastData.track_name}
                       verdict={roastData.verdict}
