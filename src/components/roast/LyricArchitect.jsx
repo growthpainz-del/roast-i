@@ -186,8 +186,10 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
           }`}
         >
           {isVaulting ? '[ VAULTING... ]' : vaultedState ? '[ VAULTED ✓ ]' : allChecksComplete ? '[ VAULT_READY ]' : '[ COMPLETE_AUDIT ]'}
-        </button>
-      </div>
-    </motion.div>
-  );
-}
+          </button>
+          </div>
+          </>
+          )}
+          </motion.div>
+          );
+          }
