@@ -262,6 +262,70 @@ export default function BibleLog({ analyses = [], onCompare }) {
               )}
             
 
+              {/* Admin / Severance Tab */}
+              {activeTab === '⚙' && (
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {!adminUnlocked ? (
+                    <div className="flex flex-col items-center gap-4 pt-8">
+                      <Shield className="w-8 h-8 text-[#CCFF00]/40" />
+                      <p className="text-[#CCFF00]/60 font-mono text-xs text-center">ADMIN ZONE<br/>PASSCODE REQUIRED</p>
+                      {showPasscodeInput ? (
+                        <div className="w-full space-y-2">
+                          <input
+                            type="password"
+                            value={passcode}
+                            onChange={e => setPasscode(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && handlePasscodeSubmit()}
+                            placeholder="ENTER PASSCODE"
+                            className="w-full bg-black border border-[#CCFF00]/30 text-[#CCFF00] font-mono text-xs px-3 py-2 text-center tracking-widest focus:outline-none focus:border-[#CCFF00]"
+                          />
+                          <button
+                            onClick={handlePasscodeSubmit}
+                            className="w-full py-2 font-mono text-xs tracking-widest uppercase"
+                            style={{ background: '#CCFF00', color: '#000' }}
+                          >
+                            UNLOCK
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setShowPasscodeInput(true)}
+                          className="flex items-center gap-2 px-4 py-2 border border-[#CCFF00]/30 text-[#CCFF00]/60 font-mono text-xs hover:border-[#CCFF00]/60 transition-all"
+                        >
+                          <Lock className="w-3 h-3" /> ENTER ADMIN
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2">
+                        <Shield className="w-4 h-4 text-[#CCFF00]" />
+                        <span className="text-[#CCFF00] font-mono text-xs tracking-widest">ADMIN UNLOCKED</span>
+                      </div>
+                      <div className="p-3 border border-red-500/30 bg-red-500/5 space-y-2">
+                        <p className="text-red-400 font-mono text-[10px] uppercase tracking-widest">MASTER SEVERANCE</p>
+                        <p className="text-[#555] font-mono text-[9px]">Pulls all ArchitectureManifest + Analysis records into a local JSON trunk file.</p>
+                        <button
+                          onClick={handleSeverance}
+                          disabled={exportStatus === 'pulling'}
+                          className="w-full flex items-center justify-center gap-2 py-2 font-mono text-xs uppercase tracking-widest transition-all disabled:opacity-50"
+                          style={{ background: exportStatus === 'done' ? '#00ff00' : '#1a0000', border: '1px solid #ff3333', color: exportStatus === 'done' ? '#000' : '#ff3333' }}
+                        >
+                          <Download className="w-3 h-3" />
+                          {exportStatus === 'pulling' ? 'PULLING DATA...' : exportStatus === 'done' ? 'TRUNK SAVED ✓' : exportStatus === 'error' ? 'PULL FAILED' : 'EXECUTE SEVERANCE'}
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => { setAdminUnlocked(false); setShowPasscodeInput(false); }}
+                        className="w-full py-1 text-[#333] font-mono text-[9px] hover:text-[#555] transition-all"
+                      >
+                        LOCK ADMIN
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Footer */}
               <div className="p-3 border-t border-[#00ff00]/20">
                 <p className="text-[#00ff00]/30 font-mono text-[9px] text-center">
