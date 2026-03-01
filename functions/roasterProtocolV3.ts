@@ -79,6 +79,7 @@ Deno.serve(async (req) => {
         "[PULSE: 741HZ_ALGO_REBELLION]"
       ],
       lyrics_fixed_export: TRIBAL_CHROME_LYRICS,
+      lyrics: lyrics || null,
       syllable_audit: "Clean. All lines verified for 120 BPM staccato. Emphasized consonants on 'Bite', 'Lick', and 'TikTok'.",
       identified_flaws: flaws,
       metrics_snapshot: metrics,
