@@ -309,6 +309,8 @@ Response must feel like a professional producer doing a live track breakdown wit
                       onApplyAll={(tags) => setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }))}
                     />
 
+                    <LyricEditor commentary={roastData?.commentary || []} />
+
                     <MasteryBreakdown
                       scores={compareData ? compareData.a?.metrics && {
                         vocal: compareData.a.metrics.energy ? Math.round(compareData.a.metrics.energy * 100) : 28,
