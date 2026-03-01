@@ -9,6 +9,7 @@ import AudioPlayer from '../components/audio/AudioPlayer';
 import LiveCommentaryDisplay from '../components/roast/LiveCommentaryDisplay';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
+import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
 import ExportButton from '../components/export/ExportButton';
 import ShareButtons from '../components/roast/ShareButtons';
 import MasteryBreakdown from '../components/roast/MasteryBreakdown';
