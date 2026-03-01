@@ -9,7 +9,6 @@ export default function LyricsInput({ onLyricsChange, onSubmit, isLoading }) {
   const handleSubmit = () => {
     if (lyrics.trim()) {
       onSubmit(lyrics);
-      setLyrics('');
       setShowInput(false);
     }
   };
