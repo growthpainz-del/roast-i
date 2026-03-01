@@ -27,10 +27,20 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
 
     setIsVaulting(true);
     try {
-      await base44.entities.Analysis.update(analysisId, { lyrics });
-      setVaultedState(true);
-      setTimeout(() => setVaultedState(false), 2000);
-      if (onLyricsVaulted) onLyricsVaulted(lyrics);
+      // Call generateManifest backend function to create & vault the manifest
+      const response = await base44.functions.invoke('generateManifest', {
+        analysisId,
+        lyrics,
+        sessionId: `IN-APPROPRIATE-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`
+      });
+
+      if (response.data?.success) {
+        setVaultedState(true);
+        setTimeout(() => setVaultedState(false), 2000);
+        if (onLyricsVaulted) onLyricsVaulted(lyrics);
+      } else {
+        console.error('Manifest generation failed:', response.data?.error);
+      }
     } catch (err) {
       console.error('Vault failed:', err);
     } finally {
