@@ -16,10 +16,11 @@ const PLATFORM_GUIDES = {
 };
 
 const TONE_FIXES = {
-  none: { label: 'No Fix', tag: '' },
+  none:    { label: 'No Fix', tag: '' },
   plastic: { label: 'Fix Plastic Bass', tag: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]' },
   dead:    { label: 'Dead Bass Revival', tag: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]' },
   thin:    { label: 'Thicken Sub', tag: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]' },
+  mud:     { label: 'Mud Cleaner', tag: '[EQ: Surgical cut 200Hz-500Hz, remove boxy resonances from guitars/synths, boost 3kHz presence, sidechain low-mids to snare]' },
 };
 
 export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
