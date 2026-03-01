@@ -142,7 +142,7 @@ Response must feel like a professional producer doing a live track breakdown wit
         lyrics: lyrics
       };
 
-      // Save to database
+      // Save to database (including lyrics if provided)
       const analysis = await base44.entities.Analysis.create(analysisData);
 
       // Save to session library
