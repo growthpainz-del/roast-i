@@ -15,6 +15,7 @@ import MasteryBreakdown from '../components/roast/MasteryBreakdown';
 import BibleLog from '../components/roast/BibleLog';
 import HelpDrawer from '../components/roast/HelpDrawer';
 import MasteryCertificate from '../components/roast/MasteryCertificate';
+import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
