@@ -17,6 +17,12 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
   const [lyrics, setLyrics] = useState('');
   const [isVaulting, setIsVaulting] = useState(false);
   const [vaultedState, setVaultedState] = useState(false);
+  const [auditChecks, setAuditChecks] = useState({
+    tempoLock: false,
+    mudCheck: false,
+    syllableMath: false,
+    swaggerCheck: false
+  });
 
   const alerts = useMemo(() => getAlerts(roasterData?.commentary || []), [roasterData?.commentary]);
   const targetBpm = 143;
