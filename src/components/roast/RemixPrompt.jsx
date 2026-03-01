@@ -32,6 +32,8 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [userNotes, setUserNotes] = React.useState('');
   const [showNotes, setShowNotes] = React.useState(false);
   const [toneFix, setToneFix] = React.useState('none');
+  const [architecture, setArchitecture] = React.useState('none');
+  const [archTag, setArchTag] = React.useState('');
 
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
