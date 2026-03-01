@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpen, X, ChevronRight, GitCompare } from 'lucide-react';
+import { ARCHITECTURES } from './ArchitectureSwitcher';
+
+const REGISTRY = ARCHITECTURES.filter(a => a.id !== 'none').map((a, i) => ({
+  ...a,
+  privateSessionId: `${a.id.toUpperCase()}-REX${(i + 1).toString().padStart(3, '0')}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
+}));
 
 export default function BibleLog({ analyses = [], onCompare }) {
   const [isOpen, setIsOpen] = useState(false);
