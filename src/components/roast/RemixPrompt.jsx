@@ -102,7 +102,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-purple-400" />
+          <Sparkles className="w-5 h-5 text-[#00ff41]" />
           <h3 className="text-[#00ff41] font-mono text-sm font-bold tracking-widest uppercase">AI Remix Prompt</h3>
         </div>
         <button
