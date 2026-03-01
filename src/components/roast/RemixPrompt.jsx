@@ -249,17 +249,18 @@ Return ONLY the prompt text. No preamble, no explanation.`,
                 <SyllableTrimsPanel trims={arch.syllableTrims} />
                 <button
                   onClick={() => {
+                    if (!displayLyrics?.lyrics_fixed_export) return;
                     setAppliedTrims(arch.syllableTrims);
-                    const updated = { ...displayLyrics };
+                    const updated = JSON.parse(JSON.stringify(displayLyrics));
                     arch.syllableTrims.forEach(trim => {
                       if (updated.lyrics_fixed_export) {
                         Object.keys(updated.lyrics_fixed_export).forEach(key => {
                           if (Array.isArray(updated.lyrics_fixed_export[key])) {
                             updated.lyrics_fixed_export[key] = updated.lyrics_fixed_export[key].map(line =>
-                              line.replace(trim.original, trim.trimmed)
+                              line.replace(new RegExp(trim.original, 'g'), trim.trimmed)
                             );
                           } else if (typeof updated.lyrics_fixed_export[key] === 'string') {
-                            updated.lyrics_fixed_export[key] = updated.lyrics_fixed_export[key].replace(trim.original, trim.trimmed);
+                            updated.lyrics_fixed_export[key] = updated.lyrics_fixed_export[key].replace(new RegExp(trim.original, 'g'), trim.trimmed);
                           }
                         });
                       }
