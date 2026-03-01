@@ -8,9 +8,32 @@ const REGISTRY = ARCHITECTURES.filter(a => a.id !== 'none').map((a, i) => ({
   privateSessionId: `${a.id.toUpperCase()}-REX${(i + 1).toString().padStart(3, '0')}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
 }));
 
+function HoveredMask({ id }) {
+  const [revealed, setRevealed] = useState(false);
+  const masked = id.split('-')[0] + '-***';
+  return (
+    <span
+      onMouseEnter={() => setRevealed(true)}
+      onMouseLeave={() => setRevealed(false)}
+      className="font-mono text-[10px] px-2 py-0.5 transition-all cursor-default"
+      style={{
+        background: '#0a0a0a',
+        border: `1px solid ${revealed ? '#CCFF00' : '#333'}`,
+        color: '#CCFF00',
+        letterSpacing: '2px',
+        boxShadow: 'inset 0 0 5px #000',
+        borderRadius: 2,
+      }}
+    >
+      {revealed ? id : masked}
+    </span>
+  );
+}
+
 export default function BibleLog({ analyses = [], onCompare }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [activeTab, setActiveTab] = useState('REGISTRY');
 
   const toggleSelect = (id) => {
     setSelectedIds(prev =>
