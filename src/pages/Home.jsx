@@ -182,6 +182,13 @@ Response must feel like a professional producer doing a live track breakdown wit
           transition={{ duration: 0.6 }}
           className="text-center mb-12 relative"
         >
+          <div className="absolute right-0 top-0">
+            <BibleLog
+              analyses={analyses}
+              onCompare={(a, b) => setCompareData({ a, b })}
+            />
+          </div>
+
           {(roastData || isLoading) && (
               <div className="absolute left-0 top-0 flex gap-2">
                 <button
