@@ -99,7 +99,17 @@ export default function LyricEditor({ commentary = [], onLyricsSaved, suggestion
       </div>
 
       {/* Footer */}
-      <div className="px-4 pb-4 flex justify-end">
+      <div className="px-4 pb-4 flex gap-2 justify-end">
+        {suggestions.length > 0 && (
+          <button
+            onClick={handleApplySuggestions}
+            className="px-4 py-2 font-mono text-xs rounded tracking-widest transition-all
+                       bg-purple-500/10 border border-purple-500/40 text-purple-400 
+                       hover:bg-purple-500/20"
+          >
+            [ APPLY FIXES ]
+          </button>
+        )}
         <button
           onClick={handleSave}
           disabled={!lyrics.trim()}
