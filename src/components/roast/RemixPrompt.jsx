@@ -55,6 +55,21 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const fetchTribalChromeLyrics = async () => {
+    if (architecture !== 'inappropriate') return;
+    try {
+      const result = await base44.functions.invoke('roasterProtocolV3', {
+        track_name: analysisData?.track_name || 'Unknown',
+        commentary: analysisData?.commentary || [],
+        metrics: analysisData?.metrics || {},
+        verdict: analysisData?.verdict || ''
+      });
+      setDisplayLyrics(result);
+    } catch (err) {
+      console.error('Failed to fetch Tribal Chrome lyrics:', err);
+    }
+  };
+
   const generatePrompt = async () => {
     setIsGenerating(true);
     try {
