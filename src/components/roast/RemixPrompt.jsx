@@ -199,7 +199,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         </button>
       </div>
 
-      <p className="text-[#00ff41]/30 font-mono text-xs tracking-wide">{PLATFORM_GUIDES[platform]}</p>
+      <p className="font-mono text-xs tracking-wide" style={{ color: 'rgba(204,255,0,0.3)' }}>{PLATFORM_GUIDES[platform]}</p>
     </motion.div>
   );
 }
