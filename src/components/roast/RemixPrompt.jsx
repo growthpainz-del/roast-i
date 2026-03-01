@@ -218,7 +218,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         />
       </div>
 
-      {/* Engine Status HUD */}
+      {/* Engine Status HUD + Tribal Chrome Export */}
       {architecture !== 'none' && (() => {
         const arch = ARCHITECTURES.find(a => a.id === architecture);
         if (!arch) return null;
@@ -237,6 +237,33 @@ Return ONLY the prompt text. No preamble, no explanation.`,
               </span>
             </div>
             {arch.syllableTrims && <SyllableTrimsPanel trims={arch.syllableTrims} />}
+            
+            {architecture === 'inappropriate' && displayLyrics && (
+              <div className="px-3 py-2 rounded" style={{ background: 'rgba(204,255,0,0.04)', border: '1px dashed rgba(204,255,0,0.3)' }}>
+                <p className="font-mono text-[10px] uppercase tracking-widest mb-2" style={{ color: '#CCFF00' }}>
+                  ROASTER_PROTOCOL_V3
+                </p>
+                <p className="font-mono text-xs mb-3" style={{ color: 'rgba(204,255,0,0.7)' }}>
+                  {displayLyrics.syllable_audit}
+                </p>
+                <button
+                  onClick={() => {
+                    const json = JSON.stringify(displayLyrics, null, 2);
+                    const blob = new Blob([json], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${displayLyrics.track_name}_tribal-chrome-export.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="w-full px-3 py-1 bg-[#CCFF00]/10 border border-[#CCFF00]/40 rounded font-mono text-xs 
+                           text-[#CCFF00] hover:bg-[#CCFF00]/20 transition-all"
+                >
+                  📥 EXPORT FIXED_LYRICS.JSON
+                </button>
+              </div>
+            )}
           </>
         );
       })()}
