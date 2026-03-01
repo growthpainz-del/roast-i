@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Sparkles, Copy, Check, RefreshCw, Wand2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import ArchitectureSwitcher, { ARCHITECTURES } from './ArchitectureSwitcher';
+import SyllableTrimsPanel from './SyllableTrimsPanel';
 
 const PLATFORMS = [
   { id: 'suno', label: 'Suno', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20' },
