@@ -159,12 +159,12 @@ Return ONLY the prompt text. No preamble, no explanation.`,
             onClick={() => setToneFix(key)}
             style={
               toneFix === key && key !== 'none'
-                ? { background: 'transparent', border: '1px solid #CCFF00', color: '#CCFF00', boxShadow: '0 0 10px rgba(204,255,0,0.4)' }
+                ? { border: '1px solid #CCFF00' }
                 : toneFix === key
                 ? { background: '#1a1a1a', border: '1px solid #444', color: '#888' }
                 : { background: '#1a1a1a', border: '1px solid #333', color: '#555' }
             }
-            className="px-2 py-0.5 rounded font-mono text-xs uppercase tracking-wider transition-all cursor-crosshair hover:border-[#CCFF00]/50 hover:text-[#CCFF00]/70"
+            className={`mix-macro-btn px-2 py-0.5 rounded font-mono text-xs uppercase tracking-wider transition-all cursor-crosshair ${toneFix === key && key !== 'none' ? 'active' : ''}`}
           >
             {label}
           </button>
