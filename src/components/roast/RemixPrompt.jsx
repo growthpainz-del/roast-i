@@ -68,7 +68,11 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
         metrics: analysisData?.metrics || {},
         verdict: analysisData?.verdict || ''
       });
-      setDisplayLyrics(response.data || response);
+      const lyricData = response.data || response;
+      setDisplayLyrics(lyricData);
+      if (onTribalChromeLyrics) {
+        onTribalChromeLyrics(lyricData.lyrics_fixed_export);
+      }
     } catch (err) {
       console.error('Failed to fetch Tribal Chrome lyrics:', err);
     }
