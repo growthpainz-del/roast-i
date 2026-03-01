@@ -118,16 +118,41 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
           </motion.div>
         </div>
 
+        {/* Revision 76 Audit Checklist */}
+        <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(0,255,0,0.05)', border: '1px solid rgba(0,255,0,0.2)' }}>
+          <p className="font-mono text-[#00ff00]/60 text-[10px] tracking-widest uppercase">REV 76 AUDIT:</p>
+          <div className="space-y-1">
+            {[
+              { key: 'tempoLock', label: 'Tempo Lock (143 BPM locked?)' },
+              { key: 'mudCheck', label: 'Mud Check (300Hz gone?)' },
+              { key: 'syllableMath', label: 'Syllable Math ("delivered" trimmed?)' },
+              { key: 'swaggerCheck', label: 'Swagger Check (10.0 quality?)' }
+            ].map(({ key, label }) => (
+              <label key={key} className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition">
+                <input
+                  type="checkbox"
+                  checked={auditChecks[key]}
+                  onChange={e => setAuditChecks(prev => ({ ...prev, [key]: e.target.checked }))}
+                  className="w-3 h-3 rounded accent-[#00ff00]"
+                />
+                <span className="font-mono text-[9px] text-[#00ff00]/70">{label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
         <button
           onClick={handleVault}
-          disabled={!lyrics.trim() || isVaulting}
+          disabled={!lyrics.trim() || isVaulting || !allChecksComplete}
           className={`w-full py-2 font-mono text-xs font-black rounded tracking-widest transition-all ${
-            vaultedState
+            allChecksComplete && !vaultedState
+              ? 'bg-[#c8ff00] border-2 border-[#c8ff00] text-black hover:shadow-[0_0_20px_rgba(200,255,0,0.5)]'
+              : vaultedState
               ? 'bg-[#c8ff00]/30 border-2 border-[#c8ff00] text-[#c8ff00]'
-              : 'bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/20 disabled:opacity-30'
+              : 'bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] disabled:opacity-30'
           }`}
         >
-          {isVaulting ? '[ VAULTING... ]' : vaultedState ? '[ VAULTED ✓ ]' : '[ VAULT_TO_BIBLE ]'}
+          {isVaulting ? '[ VAULTING... ]' : vaultedState ? '[ VAULTED ✓ ]' : allChecksComplete ? '[ VAULT_READY ]' : '[ COMPLETE_AUDIT ]'}
         </button>
       </div>
     </motion.div>
