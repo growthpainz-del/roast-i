@@ -14,9 +14,9 @@ export default function SunoTransferPayload({ roasterData, remixPrompt, lyrics }
     const formatLyrics = () => {
       const lyricsData = lyrics || roasterData?.lyrics;
       if (!lyricsData) return '(Paste trimmed lyrics here)';
-      if (typeof lyrics === 'string') return lyrics;
-      if (typeof lyrics === 'object') {
-        return Object.entries(lyrics).map(([section, content]) => {
+      if (typeof lyricsData === 'string') return lyricsData;
+      if (typeof lyricsData === 'object') {
+        return Object.entries(lyricsData).map(([section, content]) => {
           const sectionLabel = section.replace(/_/g, ' ').toUpperCase();
           if (Array.isArray(content)) return `[${sectionLabel}]\n${content.join('\n')}`;
           return `[${sectionLabel}]\n${content}`;
