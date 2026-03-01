@@ -1,0 +1,80 @@
+import React from 'react';
+import { ChevronDown } from 'lucide-react';
+
+const ARCHITECTURES = [
+  {
+    id: 'tribal-chrome',
+    label: 'Tribal-Chrome',
+    engineType: 'Syncopated Rave MC',
+    swaggerRating: 10.0,
+    contextTag: '[ARCH: Tribal-Chrome | 808-tail sidechain, heavy sub-bass, syncopated hi-hats, saturation high-contrast, mid-scoop for vocal clarity]',
+  },
+  {
+    id: 'shattered-earth',
+    label: 'Shattered-Earth',
+    engineType: 'Gothic Folk Stomp',
+    swaggerRating: 9.0,
+    contextTag: '[ARCH: Shattered-Earth | Acoustic resonance, stomping low-end, gothic atmosphere, natural room reverb, layered vocals]',
+  },
+  {
+    id: 'glitch-phonk',
+    label: 'Glitch-Phonk',
+    engineType: 'High-Fashion Phonk',
+    swaggerRating: 10.0,
+    contextTag: '[ARCH: Glitch-Phonk | Distorted 808, trap hi-hats, glamour distortion, glitchy FX, dark melody over punchy kick]',
+  },
+  {
+    id: 'none',
+    label: 'No Preset',
+    engineType: null,
+    swaggerRating: null,
+    contextTag: '',
+  },
+];
+
+export { ARCHITECTURES };
+
+export default function ArchitectureSwitcher({ value, onChange }) {
+  const [open, setOpen] = React.useState(false);
+  const selected = ARCHITECTURES.find(a => a.id === value) || ARCHITECTURES[3];
+
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="flex items-center gap-2 px-3 py-1 font-mono text-xs uppercase tracking-widest transition-all"
+        style={{
+          background: selected.id !== 'none' ? 'rgba(204,255,0,0.08)' : '#111',
+          border: `1px solid ${selected.id !== 'none' ? '#CCFF00' : '#333'}`,
+          color: selected.id !== 'none' ? '#CCFF00' : '#555',
+          borderRadius: 2,
+        }}
+      >
+        <span>{selected.id !== 'none' ? `⬡ ${selected.label}` : 'ARCH: NONE'}</span>
+        {selected.swaggerRating && (
+          <span className="opacity-60">{selected.swaggerRating}/10</span>
+        )}
+        <ChevronDown className="w-3 h-3 opacity-50" />
+      </button>
+
+      {open && (
+        <div
+          className="absolute left-0 top-full mt-1 z-50 min-w-[180px]"
+          style={{ background: '#0a0a0a', border: '1px solid #CCFF00', borderRadius: 2 }}
+        >
+          {ARCHITECTURES.map(arch => (
+            <button
+              key={arch.id}
+              onClick={() => { onChange(arch.id, arch.contextTag); setOpen(false); }}
+              className="w-full text-left px-3 py-2 font-mono text-xs uppercase tracking-wider transition-all hover:bg-[#CCFF00]/10"
+              style={{ color: arch.id === value ? '#CCFF00' : '#555', borderBottom: '1px solid #1a1a1a' }}
+            >
+              <div>{arch.label}</div>
+              {arch.engineType && <div className="opacity-40 normal-case tracking-normal">{arch.engineType}</div>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
