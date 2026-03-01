@@ -13,15 +13,15 @@ function getAlerts(commentary = []) {
   return alerts;
 }
 
-export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulted }) {
+export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulted, autoAuditChecks = {} }) {
   const [lyrics, setLyrics] = useState('');
   const [isVaulting, setIsVaulting] = useState(false);
   const [vaultedState, setVaultedState] = useState(false);
   const [auditChecks, setAuditChecks] = useState({
-    tempoLock: false,
-    mudCheck: false,
-    syllableMath: false,
-    swaggerCheck: false
+    tempoLock: autoAuditChecks.tempoLock || false,
+    mudCheck: autoAuditChecks.mudCheck || false,
+    syllableMath: autoAuditChecks.syllableMath || false,
+    swaggerCheck: autoAuditChecks.swaggerCheck || false
   });
   const [isListening, setIsListening] = useState(true);
   const [userBypassed, setUserBypassed] = useState(false);
