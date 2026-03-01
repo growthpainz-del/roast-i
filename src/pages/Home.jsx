@@ -54,6 +54,12 @@ export default function Home() {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic analyzing an AI-generated track called "${file.name}".
 
+ROASTER REMEDIATION PROTOCOL:
+Step 1: Identify the flaw (e.g., "Muddy low-end," "Cluttered lyrics," "Weak kick").
+Step 2: Generate a [PROMPT] to fix the audio production.
+Step 3: Generate a [LYRIC_FIX] block that trims syllables for optimal BPM flow (if applicable).
+Step 4: Export both in the final JSON under "applied_fixes" with the remediated output.
+
 Generate DETAILED, TIMESTAMP-BASED live commentary as if you're listening through the track in real-time. Be SPECIFIC about production elements, mixing, sound design, composition choices.
 
 Create 8-12 commentary moments at different timestamps (0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.) that include:
