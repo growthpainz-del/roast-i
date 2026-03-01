@@ -292,6 +292,28 @@ Response must feel like a professional producer doing a live track breakdown wit
                     )}
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+
+                    <MasteryBreakdown
+                      scores={compareData ? compareData.a?.metrics && {
+                        vocal: compareData.a.metrics.energy ? Math.round(compareData.a.metrics.energy * 100) : 28,
+                        pocket: compareData.a.metrics.danceability ? Math.round(compareData.a.metrics.danceability * 100) : 45,
+                        health: compareData.a.metrics.valence ? Math.round(compareData.a.metrics.valence * 100) : 52,
+                        grit: compareData.a.metrics.cringe_level ? Math.round((1 - compareData.a.metrics.cringe_level / 100) * 100) : 35,
+                      } : roastData?.metrics && {
+                        vocal: Math.round((roastData.metrics.energy ?? 0.5) * 100),
+                        pocket: Math.round((roastData.metrics.danceability ?? 0.5) * 100),
+                        health: Math.round((roastData.metrics.valence ?? 0.5) * 100),
+                        grit: Math.round((1 - (roastData.metrics.cringe_level ?? 50) / 100) * 100),
+                      }}
+                      compareScores={compareData ? {
+                        vocal: Math.round((compareData.b?.metrics?.energy ?? 0.98) * 100),
+                        pocket: Math.round((compareData.b?.metrics?.danceability ?? 0.92) * 100),
+                        health: Math.round((compareData.b?.metrics?.valence ?? 0.85) * 100),
+                        grit: Math.round((1 - (compareData.b?.metrics?.cringe_level ?? 0) / 100) * 100),
+                      } : null}
+                      label={compareData?.a?.track_name}
+                      compareLabel={compareData?.b?.track_name}
+                    />
                     
                     {roastData?.remix_prompt && !originalData && (
                                       <RemixPrompt prompt={roastData.remix_prompt} analysisData={roastData} />
