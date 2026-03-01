@@ -46,6 +46,7 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
       });
 
       if (response.data?.success) {
+        setVaultedLyrics(lyrics);
         setVaultedState(true);
         setTimeout(() => setVaultedState(false), 2000);
         if (onLyricsVaulted) onLyricsVaulted(lyrics);
