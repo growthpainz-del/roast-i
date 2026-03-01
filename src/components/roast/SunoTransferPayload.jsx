@@ -12,7 +12,8 @@ export default function SunoTransferPayload({ roasterData, remixPrompt, lyrics }
     const negativePrompts = '[Avoid: muddy reverb, acoustic guitars, plastic synths, thin 808s]';
     
     const formatLyrics = () => {
-      if (!lyrics) return '(Paste trimmed lyrics here)';
+      const lyricsData = lyrics || roasterData?.lyrics;
+      if (!lyricsData) return '(Paste trimmed lyrics here)';
       if (typeof lyrics === 'string') return lyrics;
       if (typeof lyrics === 'object') {
         return Object.entries(lyrics).map(([section, content]) => {
