@@ -302,6 +302,12 @@ Response must feel like a professional producer doing a live track breakdown wit
                       onCorrectionApplied={(prompt) => setRoastData(prev => ({ ...prev, remix_prompt: prompt }))}
                     />
 
+                    <SuggestionEngine
+                      commentary={roastData?.commentary || []}
+                      remixPrompt={roastData?.remix_prompt}
+                      onApplyAll={(tags) => setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }))}
+                    />
+
                     <MasteryBreakdown
                       scores={compareData ? compareData.a?.metrics && {
                         vocal: compareData.a.metrics.energy ? Math.round(compareData.a.metrics.energy * 100) : 28,
