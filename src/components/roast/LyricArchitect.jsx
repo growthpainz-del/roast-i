@@ -1,0 +1,117 @@
+import React, { useState, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { base44 } from '@/api/base44Client';
+
+function getAlerts(commentary = []) {
+  const alerts = { mud: false, tempo: false, sub: false };
+  commentary.forEach(c => {
+    const m = c.message?.toLowerCase() || '';
+    if (m.includes('200') || m.includes('300') || m.includes('400') || m.includes('muddy') || m.includes('mud')) alerts.mud = true;
+    if (m.includes('bpm') || m.includes('dragging') || m.includes('tempo') || m.includes('lag')) alerts.tempo = true;
+    if (m.includes('60 hz') || m.includes('sub') || m.includes('missing body') || m.includes('808')) alerts.sub = true;
+  });
+  return alerts;
+}
+
+export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulted }) {
+  const [lyrics, setLyrics] = useState('');
+  const [isVaulting, setIsVaulting] = useState(false);
+  const [vaultedState, setVaultedState] = useState(false);
+
+  const alerts = useMemo(() => getAlerts(roasterData?.commentary || []), [roasterData?.commentary]);
+  const targetBpm = 143;
+  const currentBpm = roasterData?.metrics?.tempo || 120;
+
+  const handleVault = async () => {
+    if (!lyrics.trim() || !analysisId) return;
+
+    setIsVaulting(true);
+    try {
+      await base44.entities.Analysis.update(analysisId, { lyrics });
+      setVaultedState(true);
+      setTimeout(() => setVaultedState(false), 2000);
+      if (onLyricsVaulted) onLyricsVaulted(lyrics);
+    } catch (err) {
+      console.error('Vault failed:', err);
+    } finally {
+      setIsVaulting(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      className="bg-black border border-[#00ff00]/20 rounded-lg overflow-hidden flex flex-col h-full"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[#00ff00]/20">
+        <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_ARCHITECT_v75</span>
+        
+        {/* Mud Cleaner Flash Alert */}
+        {alerts.mud && (
+          <motion.button
+            animate={{ opacity: [1, 0.2, 1] }}
+            transition={{ duration: 0.6, repeat: Infinity }}
+            className="px-3 py-1 font-mono text-[10px] font-black text-white bg-red-600 rounded
+                       shadow-[0_0_20px_#ff0000] tracking-widest"
+          >
+            ⚠ CUT_300Hz_NOW
+          </motion.button>
+        )}
+      </div>
+
+      {/* Alert bar */}
+      {(alerts.mud || alerts.tempo || alerts.sub) && (
+        <div className="px-4 py-2 bg-red-950/30 border-b border-red-500/20">
+          <p className="font-mono text-red-400 text-[10px] tracking-wide leading-tight">
+            {alerts.mud && 'MUD DETECTED IN 200-300Hz • '}
+            {alerts.tempo && 'BPM MISMATCH • '}
+            {alerts.sub && 'WEAK SUB PRESENCE'}
+          </p>
+        </div>
+      )}
+
+      {/* Lyric Textarea */}
+      <div className="flex-grow p-4 overflow-hidden">
+        <textarea
+          value={lyrics}
+          onChange={e => { setLyrics(e.target.value); setVaultedState(false); }}
+          placeholder={"[VERSE 1]\nPaste your lyrics here...\n\n[CHORUS]\n...\n\n[VERSE 2]\n..."}
+          className="w-full h-full bg-[#0a0a0a] border border-[#00ff00]/20 rounded p-3 
+                     font-mono text-[#c8ff00] text-xs leading-relaxed resize-none
+                     focus:outline-none focus:border-[#00ff00]/50 placeholder-[#00ff00]/20"
+        />
+      </div>
+
+      {/* BPM Warning & Vault Footer */}
+      <div className="px-4 py-3 border-t border-[#00ff00]/20 space-y-3">
+        <div className="flex items-center justify-between">
+          <motion.div
+            animate={currentBpm < targetBpm ? { x: [0, -2, 2, -1, 1, 0] } : {}}
+            transition={{ duration: 0.4, repeat: currentBpm < targetBpm ? Infinity : 0, repeatDelay: 1 }}
+            className={`text-sm font-black p-2 rounded ${
+              currentBpm < targetBpm
+                ? 'bg-red-900/30 text-red-400 border border-red-500/50'
+                : 'text-[#00ff00] bg-[#00ff00]/5'
+            }`}
+          >
+            TARGET: {targetBpm} BPM | CURRENT: {Math.round(currentBpm)} BPM
+          </motion.div>
+        </div>
+
+        <button
+          onClick={handleVault}
+          disabled={!lyrics.trim() || isVaulting}
+          className={`w-full py-2 font-mono text-xs font-black rounded tracking-widest transition-all ${
+            vaultedState
+              ? 'bg-[#c8ff00]/30 border-2 border-[#c8ff00] text-[#c8ff00]'
+              : 'bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/20 disabled:opacity-30'
+          }`}
+        >
+          {isVaulting ? '[ VAULTING... ]' : vaultedState ? '[ VAULTED ✓ ]' : '[ VAULT_TO_BIBLE ]'}
+        </button>
+      </div>
+    </motion.div>
+  );
+}
