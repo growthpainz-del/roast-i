@@ -414,7 +414,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     <SunoTransferPayload 
                       roasterData={roastData}
                       remixPrompt={remixPromptForSuno || roastData?.remix_prompt}
-                      lyrics={tribalChromeLyrics || sessionStorage.getItem('currentLyrics') || ''}
+                      lyrics={tribalChromeLyrics || roastData?.lyrics || ''}
                     />
 
                     <LiveCommentaryDisplay 
