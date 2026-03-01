@@ -3,6 +3,35 @@ css
 @tailwind components;
 @tailwind utilities;
 
+@keyframes neon-pulse {
+  0% {
+    box-shadow: 0 0 5px rgba(204, 255, 0, 0.4), inset 0 0 2px rgba(204, 255, 0, 0.2);
+    border-color: #CCFF00;
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(204, 255, 0, 0.8), inset 0 0 8px rgba(204, 255, 0, 0.4);
+    border-color: #ffffff;
+  }
+  100% {
+    box-shadow: 0 0 5px rgba(204, 255, 0, 0.4), inset 0 0 2px rgba(204, 255, 0, 0.2);
+    border-color: #CCFF00;
+  }
+}
+
+.mix-macro-btn.active {
+  background: transparent;
+  color: #CCFF00;
+  font-weight: 900;
+  animation: neon-pulse 1.5s infinite ease-in-out;
+}
+
+.mix-macro-btn:hover:not(.active) {
+  background: rgba(204, 255, 0, 0.08);
+  border-color: rgba(204, 255, 0, 0.5);
+  color: rgba(204, 255, 0, 0.7);
+  transition: all 0.3s;
+}
+
 :root {
   /* Dark theme (default) */
   --color-bg-primary: #0a0a0a;
