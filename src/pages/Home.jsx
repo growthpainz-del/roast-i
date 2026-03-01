@@ -11,6 +11,9 @@ import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import ExportButton from '../components/export/ExportButton';
 import ShareButtons from '../components/roast/ShareButtons';
+import MasteryBreakdown from '../components/roast/MasteryBreakdown';
+import BibleLog from '../components/roast/BibleLog';
+import MasteryCertificate from '../components/roast/MasteryCertificate';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
