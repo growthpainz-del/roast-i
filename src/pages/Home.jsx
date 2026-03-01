@@ -362,7 +362,11 @@ Response must feel like a professional producer doing a live track breakdown wit
                     />
                     
                     {roastData?.remix_prompt && !originalData && (
-                                      <RemixPrompt prompt={roastData.remix_prompt} analysisData={roastData} />
+                                      <RemixPrompt 
+                                        prompt={roastData.remix_prompt} 
+                                        analysisData={roastData}
+                                        onTribalChromeLyrics={setTribalChromeLyrics}
+                                      />
                                     )}
 
                     {originalData && isRemix && roastData && (
