@@ -15,6 +15,13 @@ const PLATFORM_GUIDES = {
   generic: 'General purpose prompt for any AI music generator',
 };
 
+const TONE_FIXES = {
+  none: { label: 'No Fix', tag: '' },
+  plastic: { label: 'Fix Plastic Bass', tag: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]' },
+  dead:    { label: 'Dead Bass Revival', tag: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]' },
+  thin:    { label: 'Thicken Sub', tag: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]' },
+};
+
 export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
@@ -22,14 +29,6 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [userNotes, setUserNotes] = React.useState('');
   const [showNotes, setShowNotes] = React.useState(false);
-  const [toneFix, setToneFix] = React.useState('none');
-
-  const TONE_PRESETS = {
-    none: '',
-    plastic: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]',
-    dead: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]',
-    thin: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]',
-  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
