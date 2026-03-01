@@ -38,7 +38,7 @@ const NEGATIVE_PROMPTS = [
   'Boxy 200-300Hz mud',
 ];
 
-export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics }) {
+export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
   const [platform, setPlatform] = React.useState('suno');
@@ -81,19 +81,6 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const generatePrompt = async () => {
     setIsGenerating(true);
     try {
-      // Fetch architecture manifest if using an architecture
-      let fetchedArchTag = archTag;
-      if (architecture !== 'none' && !archTag) {
-        try {
-          const archs = await base44.entities.ArchitectureManifest.filter({ arch_id: architecture });
-          if (archs.length > 0) {
-            fetchedArchTag = archs[0].context_tag || '';
-          }
-        } catch (err) {
-          console.warn('Could not fetch architecture manifest:', err);
-        }
-      }
-
       const metrics = analysisData?.metrics || {};
       const metricsInfo = `BPM ~${metrics.tempo || '?'}, Energy ${metrics.energy || '?'}/10, Danceability ${metrics.danceability || '?'}/10, Valence ${metrics.valence || '?'}/10, Loudness ${metrics.loudness || '?'} dB, Cringe Level ${metrics.cringe_level || '?'}/10`;
 
@@ -113,7 +100,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
       };
 
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${fetchedArchTag ? `\n\nARCHITECTURE PRESET: ${fetchedArchTag}` : ''}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}
 
 TRACK: "${analysisData?.track_name || 'Unknown'}"
 METRICS: ${metricsInfo}
