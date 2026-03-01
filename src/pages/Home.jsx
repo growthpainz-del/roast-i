@@ -377,7 +377,11 @@ Response must feel like a professional producer doing a live track breakdown wit
                       }}
                     />
 
-                    <LyricEditor commentary={roastData?.commentary || []} />
+                    <LyricEditor 
+                      commentary={roastData?.commentary || []} 
+                      suggestions={suggestions}
+                      onLyricsSaved={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
+                    />
 
                     <MasteryBreakdown
                       scores={compareData ? compareData.a?.metrics && {
