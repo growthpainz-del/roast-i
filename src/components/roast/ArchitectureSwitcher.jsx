@@ -21,14 +21,7 @@ const ARCHITECTURES = [
     label: 'Tribal-Quicksilver',
     engineType: 'Algo Rebellion / Tribal Quicksilver V1',
     swaggerRating: 10.0,
-    contextTag: '[STYLE_ID: TRIBAL_QUICKSILVER_V1] [COMMAND: APPLY_LIQUID_METALLIC] [TEXTURE: SHIMMER_MIRROR_FINISH] [BPM_LOCK: 120] [EQ: BOOST_60HZ_KICK_PRESENCE] [TONE: CLASSY_FILTH_LIQUID_MERCURY] [SPEED: STACCATO_ADAPTIVE] [CHARACTER: Toxic beauty, fast-moving, corrosive elegance]',
-    syllableTrims: [
-      { original: 'Riddled ya, with mad libs to fill ya in', trimmed: 'Riddled ya—mad libs—fill ya in', emphasis: 'Liquid shimmer after "Riddled"' },
-      { original: 'Slide in reverberation—impacting', trimmed: 'Slide in reverb—impacting', emphasis: 'Quick (1 beat) reflective pause after impacting' },
-      { original: 'Reprogramming, like a dom on psilocybin', trimmed: 'Reprogramming—dom on psilocybin', emphasis: 'Mercury-like glint on "dom"' },
-      { original: 'Nursery pyrotechnics', trimmed: 'Nursery pyro', emphasis: 'Staccato liquid burst before "pyro"' },
-      { original: 'Result driven, measured in units of...vulnerable connection', trimmed: 'Result driven—measured in units—vulnerable connection', emphasis: 'Quick silence (0.5 beat) after "driven"—corrosive effect' },
-    ]
+    contextTag: '[STYLE_ID: TRIBAL_QUICKSILVER_V1] [COMMAND: APPLY_LIQUID_METALLIC] [TEXTURE: SHIMMER_MIRROR_FINISH] [BPM_LOCK: 120] [EQ: BOOST_60HZ_KICK_PRESENCE] [TONE: CLASSY_FILTH_LIQUID_MERCURY] [SPEED: STACCATO_ADAPTIVE] [CHARACTER: Toxic beauty, fast-moving, corrosive elegance]'
   },
   {
     id: 'tribal-chrome-v3',
