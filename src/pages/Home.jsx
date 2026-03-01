@@ -183,7 +183,8 @@ Response must feel like a professional producer doing a live track breakdown wit
           transition={{ duration: 0.6 }}
           className="text-center mb-12 relative"
         >
-          <div className="absolute right-0 top-0">
+          <div className="absolute right-0 top-0 flex items-center gap-2">
+            <HelpDrawer />
             <BibleLog
               analyses={analyses}
               onCompare={(a, b) => setCompareData({ a, b })}
