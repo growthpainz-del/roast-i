@@ -208,7 +208,13 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(204,255,0,0.6)' }}>ARCH:</span>
         <ArchitectureSwitcher
           value={architecture}
-          onChange={(id, tag) => { setArchitecture(id); setArchTag(tag); }}
+          onChange={(id, tag) => { 
+            setArchitecture(id); 
+            setArchTag(tag);
+            if (id === 'inappropriate') {
+              fetchTribalChromeLyrics();
+            }
+          }}
         />
       </div>
 
