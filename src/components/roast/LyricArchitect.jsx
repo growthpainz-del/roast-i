@@ -23,6 +23,8 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
     syllableMath: false,
     swaggerCheck: false
   });
+  const [isListening, setIsListening] = useState(true);
+  const [userBypassed, setUserBypassed] = useState(false);
 
   const alerts = useMemo(() => getAlerts(roasterData?.commentary || []), [roasterData?.commentary]);
   const targetBpm = 143;
@@ -62,33 +64,64 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
       animate={{ opacity: 1, x: 0 }}
       className="bg-black border border-[#00ff00]/20 rounded-lg overflow-hidden flex flex-col h-full"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[#00ff00]/20">
-        <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_ARCHITECT_v75</span>
-        
-        {/* Mud Cleaner Flash Alert */}
-        {alerts.mud && (
-          <motion.button
-            animate={{ opacity: [1, 0.2, 1] }}
-            transition={{ duration: 0.6, repeat: Infinity }}
-            className="px-3 py-1 font-mono text-[10px] font-black text-white bg-red-600 rounded
-                       shadow-[0_0_20px_#ff0000] tracking-widest"
-          >
-            ⚠ CUT_300Hz_NOW
-          </motion.button>
-        )}
-      </div>
+      {/* ARCHITECT'S SILENCE MODE - Pure Listen Zone */}
+      {isListening && !userBypassed && (
+        <div className="flex flex-col h-full justify-center items-center p-6 space-y-4">
+          <div className="text-center space-y-3">
+            <p className="font-mono text-[#00ff00] text-xs tracking-widest uppercase font-black">
+              [ LIVE_LISTEN_IN_PROGRESS ]
+            </p>
+            <p className="font-mono text-[#00ff00]/50 text-[10px] leading-relaxed">
+              Architect is silent.<br />
+              Trust your ears.<br />
+              Identify the 300Hz mud manually.
+            </p>
+          </div>
 
-      {/* Alert bar */}
-      {(alerts.mud || alerts.tempo || alerts.sub) && (
-        <div className="px-4 py-2 bg-red-950/30 border-b border-red-500/20">
-          <p className="font-mono text-red-400 text-[10px] tracking-wide leading-tight">
-            {alerts.mud && 'MUD DETECTED IN 200-300Hz • '}
-            {alerts.tempo && 'BPM MISMATCH • '}
-            {alerts.sub && 'WEAK SUB PRESENCE'}
+          <button 
+            onClick={() => setUserBypassed(true)}
+            className="mt-6 px-4 py-2 font-mono text-[9px] text-[#00ff00]/60 hover:text-[#00ff00] 
+                       border border-[#00ff00]/30 rounded hover:border-[#00ff00]/60 transition-all"
+          >
+            SKIP_LIVE_LISTEN_AND_ANALYZE
+          </button>
+
+          <p className="font-mono text-[8px] text-[#00ff00]/30 mt-4 text-center max-w-xs">
+            Your "Ear" is the primary sensor. AI analysis will reveal after you finish listening or click above.
           </p>
         </div>
       )}
+
+      {/* ANALYSIS REVEAL MODE - After bypass or listen complete */}
+      {(userBypassed || !isListening) && (
+        <>
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[#00ff00]/20">
+            <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_ARCHITECT_v76</span>
+            
+            {/* Mud Cleaner Flash Alert */}
+            {alerts.mud && (
+              <motion.button
+                animate={{ opacity: [1, 0.2, 1] }}
+                transition={{ duration: 0.6, repeat: Infinity }}
+                className="px-3 py-1 font-mono text-[10px] font-black text-white bg-red-600 rounded
+                           shadow-[0_0_20px_#ff0000] tracking-widest"
+              >
+                ⚠ CUT_300Hz_NOW
+              </motion.button>
+            )}
+          </div>
+
+          {/* Alert bar */}
+          {(alerts.mud || alerts.tempo || alerts.sub) && (
+            <div className="px-4 py-2 bg-red-950/30 border-b border-red-500/20">
+              <p className="font-mono text-red-400 text-[10px] tracking-wide leading-tight">
+                {alerts.mud && 'MUD DETECTED IN 200-300Hz • '}
+                {alerts.tempo && 'BPM MISMATCH • '}
+                {alerts.sub && 'WEAK SUB PRESENCE'}
+              </p>
+            </div>
+          )}
 
       {/* Lyric Textarea */}
       <div className="flex-grow p-4 overflow-hidden">
