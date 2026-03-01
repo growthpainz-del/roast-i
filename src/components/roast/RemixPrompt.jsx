@@ -151,19 +151,19 @@ Return ONLY the prompt text. No preamble, no explanation.`,
 
       {/* Tone Fixer */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[#00ff41]/60 font-mono text-xs tracking-widest uppercase">MIX FIX:</span>
+        <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(204,255,0,0.6)' }}>MIX FIX:</span>
         {Object.entries(TONE_FIXES).map(([key, { label }]) => (
           <button
             key={key}
             onClick={() => setToneFix(key)}
-            style={toneFix === key && key !== 'none' ? { boxShadow: '0 0 10px #00ff41' } : {}}
-            className={`px-2 py-0.5 border rounded font-mono text-xs uppercase tracking-wider transition-all cursor-crosshair ${
+            style={
               toneFix === key && key !== 'none'
-                ? 'bg-[#00ff41]/10 border-[#00ff41] text-[#00ff41]'
+                ? { background: 'transparent', border: '1px solid #CCFF00', color: '#CCFF00', boxShadow: '0 0 10px rgba(204,255,0,0.4)' }
                 : toneFix === key
-                ? 'bg-[#1a1a1a] border-[#444] text-[#888]'
-                : 'bg-[#1a1a1a] border-[#333] text-[#555] hover:border-[#00ff41]/50 hover:text-[#00ff41]/70'
-            }`}
+                ? { background: '#1a1a1a', border: '1px solid #444', color: '#888' }
+                : { background: '#1a1a1a', border: '1px solid #333', color: '#555' }
+            }
+            className="px-2 py-0.5 rounded font-mono text-xs uppercase tracking-wider transition-all cursor-crosshair hover:border-[#CCFF00]/50 hover:text-[#CCFF00]/70"
           >
             {label}
           </button>
