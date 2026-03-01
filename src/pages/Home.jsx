@@ -37,6 +37,7 @@ export default function Home() {
   const [compareData, setCompareData] = useState(null); // { a, b }
   const [revisionComparison, setRevisionComparison] = useState(null);
   const [autoAuditChecks, setAutoAuditChecks] = useState({});
+  const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
 
   const handleUpload = async (file) => {
     setIsLoading(true);
