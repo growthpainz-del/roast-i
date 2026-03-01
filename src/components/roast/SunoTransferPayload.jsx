@@ -2,11 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Copy, Check } from 'lucide-react';
 
-export default function SunoTransferPayload({ roasterData, lyrics }) {
+export default function SunoTransferPayload({ roasterData, remixPrompt, lyrics }) {
   const [copied, setCopied] = useState(false);
 
   const payload = useMemo(() => {
-    const stylePrompt = roasterData?.remix_prompt || '';
+    const stylePrompt = remixPrompt || roasterData?.remix_prompt || '';
     const tempoLock = '[143 BPM Pocket Lock]';
     const mudFix = '[Surgical Mid-Range Cut at 300Hz]';
     const negativePrompts = '[Avoid: muddy reverb, acoustic guitars, plastic synths, thin 808s]';
