@@ -121,8 +121,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           <button
             key={p.id}
             onClick={() => setPlatform(p.id)}
-            className={`px-3 py-1 border rounded font-mono text-xs transition-all ${p.color} ${
-              platform === p.id ? 'ring-1 ring-purple-400' : 'opacity-60'
+            className={`px-3 py-1 border rounded font-mono text-xs uppercase tracking-wider transition-all ${p.color} ${
+              platform === p.id ? 'ring-1 ring-[#00ff41]/50 opacity-100' : 'opacity-40 hover:opacity-70'
             }`}
           >
             {p.label}
