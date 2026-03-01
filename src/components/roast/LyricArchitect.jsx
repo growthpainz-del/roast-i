@@ -28,8 +28,10 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
   const targetBpm = 143;
   const currentBpm = roasterData?.metrics?.tempo || 120;
 
+  const allChecksComplete = Object.values(auditChecks).every(v => v === true);
+
   const handleVault = async () => {
-    if (!lyrics.trim() || !analysisId) return;
+    if (!lyrics.trim() || !analysisId || !allChecksComplete) return;
 
     setIsVaulting(true);
     try {
