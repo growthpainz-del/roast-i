@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, X, ChevronRight, GitCompare } from 'lucide-react';
+import { BookOpen, X, ChevronRight, GitCompare, Download, Shield, Lock } from 'lucide-react';
 import { ARCHITECTURES } from './ArchitectureSwitcher';
+import { base44 } from '@/api/base44Client';
 
 const REGISTRY = ARCHITECTURES.filter(a => a.id !== 'none').map((a, i) => ({
   ...a,
