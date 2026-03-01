@@ -216,6 +216,24 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         );
       })()}
 
+      {/* Negative Prompt Section */}
+      <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(255,100,100,0.05)', border: '1px solid rgba(255,100,100,0.2)' }}>
+        <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(255,100,100,0.8)' }}>
+          AVOID (NEGATIVE PROMPTS)
+        </span>
+        <div className="flex flex-wrap gap-2">
+          {NEGATIVE_PROMPTS.map((item, idx) => (
+            <span
+              key={idx}
+              className="px-2 py-1 rounded text-[10px] font-mono"
+              style={{ background: 'rgba(255,100,100,0.1)', color: 'rgba(255,100,100,0.6)', border: '1px solid rgba(255,100,100,0.2)' }}
+            >
+              ✗ {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Action buttons */}
       <div className="flex gap-2">
         <button
