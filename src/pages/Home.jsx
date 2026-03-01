@@ -33,6 +33,8 @@ export default function Home() {
   const [analyses, setAnalyses] = useState([]);
   const [showCertificate, setShowCertificate] = useState(false);
   const [compareData, setCompareData] = useState(null); // { a, b }
+  const [revisionComparison, setRevisionComparison] = useState(null);
+  const [autoAuditChecks, setAutoAuditChecks] = useState({});
 
   const handleUpload = async (file) => {
     setIsLoading(true);
