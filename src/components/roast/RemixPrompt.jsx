@@ -190,8 +190,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         </button>
         <button
           onClick={() => setShowNotes(!showNotes)}
-          className="px-3 py-2 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 
-                   text-purple-400/70 font-mono text-xs rounded transition-all"
+          className="px-3 py-2 bg-[#1a1a1a] hover:bg-[#222] border border-[#333] hover:border-[#555]
+                   text-[#888] hover:text-[#aaa] font-mono text-xs rounded transition-all"
         >
           {showNotes ? 'HIDE' : '+ NOTES'}
         </button>
