@@ -149,7 +149,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-black rounded p-4 space-y-4"
+      className="bg-black rounded p-4 space-y-4 max-h-96 overflow-y-auto"
       style={{ border: '1px dashed #CCFF00', boxShadow: '0 0 20px rgba(204,255,0,0.08)' }}
     >
       {/* Header */}
