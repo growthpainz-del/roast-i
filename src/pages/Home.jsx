@@ -181,6 +181,7 @@ Response must feel like a professional producer doing a live track breakdown wit
 
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
+      setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
       // Store analysis ID for LyricArchitect vault
       sessionStorage.setItem('currentAnalysisId', analysis.id);
 
