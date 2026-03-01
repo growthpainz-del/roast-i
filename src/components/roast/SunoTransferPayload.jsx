@@ -11,10 +11,23 @@ export default function SunoTransferPayload({ roasterData, lyrics }) {
     const mudFix = '[Surgical Mid-Range Cut at 300Hz]';
     const negativePrompts = '[Avoid: muddy reverb, acoustic guitars, plastic synths, thin 808s]';
     
+    const formatLyrics = () => {
+      if (!lyrics) return '(Paste trimmed lyrics here)';
+      if (typeof lyrics === 'string') return lyrics;
+      if (typeof lyrics === 'object') {
+        return Object.entries(lyrics).map(([section, content]) => {
+          const sectionLabel = section.replace(/_/g, ' ').toUpperCase();
+          if (Array.isArray(content)) return `[${sectionLabel}]\n${content.join('\n')}`;
+          return `[${sectionLabel}]\n${content}`;
+        }).join('\n\n');
+      }
+      return '(Paste trimmed lyrics here)';
+    };
+    
     const fullPayload = `=== REVISION 76 SUNO STUDIO TRANSFER ===
 
 [LYRICS]
-${lyrics || '(Paste trimmed lyrics here)'}
+${formatLyrics()}
 
 [PRODUCTION_STYLE]
 ${stylePrompt}
