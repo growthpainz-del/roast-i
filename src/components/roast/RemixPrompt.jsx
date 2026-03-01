@@ -15,6 +15,13 @@ const PLATFORM_GUIDES = {
   generic: 'General purpose prompt for any AI music generator',
 };
 
+const TONE_FIXES = {
+  none: { label: 'No Fix', tag: '' },
+  plastic: { label: 'Fix Plastic Bass', tag: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]' },
+  dead:    { label: 'Dead Bass Revival', tag: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]' },
+  thin:    { label: 'Thicken Sub', tag: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]' },
+};
+
 export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
@@ -23,13 +30,6 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [userNotes, setUserNotes] = React.useState('');
   const [showNotes, setShowNotes] = React.useState(false);
   const [toneFix, setToneFix] = React.useState('none');
-
-  const TONE_PRESETS = {
-    none: '',
-    plastic: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]',
-    dead: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]',
-    thin: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]',
-  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
@@ -58,10 +58,8 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
         generic: `Format as a clear paragraph description usable in any AI music tool.`,
       };
 
-      const toneInjection = TONE_PRESETS[toneFix] ? `\nTONE CORRECTION: ${TONE_PRESETS[toneFix]}` : '';
-
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}
 
 TRACK: "${analysisData?.track_name || 'Unknown'}"
 METRICS: ${metricsInfo}
@@ -79,7 +77,6 @@ Rules:
 - Name specific genres, instruments, production techniques that would FIX the problems
 - Be surgical and detailed — not vague like "better production"
 - Keep it under 3 sentences / 80 words
-${toneInjection}
 
 Return ONLY the prompt text. No preamble, no explanation.`,
       });
