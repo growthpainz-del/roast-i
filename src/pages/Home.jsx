@@ -24,6 +24,9 @@ export default function Home() {
   const [originalData, setOriginalData] = useState(null);
   const [isRemix, setIsRemix] = useState(false);
   const [seekFunction, setSeekFunction] = useState(null);
+  const [analyses, setAnalyses] = useState([]);
+  const [showCertificate, setShowCertificate] = useState(false);
+  const [compareData, setCompareData] = useState(null); // { a, b }
 
   const handleUpload = async (file) => {
     setIsLoading(true);
