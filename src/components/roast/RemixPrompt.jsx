@@ -110,7 +110,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           className="px-3 py-1 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 
                    rounded text-purple-400 text-xs font-mono transition-all flex items-center gap-2"
         >
-          {copied ? <Check className="w-3 h-3 text-[#00ff41]" /> : <Copy className="w-3 h-3" />}
+          {copied ? <Check className="w-3 h-3 text-[#CCFF00]" /> : <Copy className="w-3 h-3" />}
           {copied ? 'COPIED' : 'COPY'}
         </button>
       </div>
