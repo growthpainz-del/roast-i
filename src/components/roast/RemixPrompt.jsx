@@ -325,6 +325,58 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       </div>
 
       <p className="font-mono text-xs tracking-wide" style={{ color: 'rgba(204,255,0,0.3)' }}>{PLATFORM_GUIDES[platform]}</p>
+    
+    {architecture === 'inappropriate' && displayLyrics && editMode && (
+      <motion.div
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height: 'auto' }}
+        className="space-y-2 px-3 py-2 rounded"
+        style={{ background: 'rgba(204,255,0,0.05)', border: '1px dashed rgba(204,255,0,0.3)' }}
+      >
+        <p className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#CCFF00' }}>
+          EDIT LYRICS
+        </p>
+        <textarea
+          value={editedLyrics}
+          onChange={e => setEditedLyrics(e.target.value)}
+          className="w-full bg-black/60 border border-[#CCFF00]/30 rounded px-3 py-2 
+                   text-[#CCFF00] font-mono text-xs focus:border-[#CCFF00] 
+                   focus:outline-none resize-none h-24 transition-colors"
+        />
+        <div className="flex gap-2">
+          <button
+            onClick={() => {
+              setDisplayLyrics({ ...displayLyrics, lyrics_fixed_export: JSON.parse(editedLyrics) });
+              setEditMode(false);
+            }}
+            className="flex-1 px-3 py-1 bg-[#CCFF00]/20 border border-[#CCFF00]/60 rounded font-mono text-xs 
+                     text-[#CCFF00] hover:bg-[#CCFF00]/30 transition-all"
+          >
+            SAVE
+          </button>
+          <button
+            onClick={() => setEditMode(false)}
+            className="px-3 py-1 bg-[#333]/40 border border-[#555]/40 rounded font-mono text-xs 
+                     text-[#888] hover:text-[#aaa] transition-all"
+          >
+            CANCEL
+          </button>
+        </div>
+      </motion.div>
+    )}
+    
+    {architecture === 'inappropriate' && displayLyrics && !editMode && (
+      <button
+        onClick={() => {
+          setEditedLyrics(JSON.stringify(displayLyrics.lyrics_fixed_export, null, 2));
+          setEditMode(true);
+        }}
+        className="w-full px-3 py-1 bg-[#555]/20 border border-[#666]/40 rounded font-mono text-xs 
+                 text-[#aaa] hover:bg-[#666]/30 transition-all"
+      >
+        ✏️ EDIT LYRICS
+      </button>
+    )}
     </motion.div>
   );
 }
