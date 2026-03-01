@@ -356,24 +356,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                       remixPrompt={roastData?.remix_prompt}
                       onApplyAll={(tags) => {
                         setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }));
-                        const newSuggestions = [];
-                        const seen = new Set();
-                        (roastData?.commentary || []).forEach(item => {
-                          const msg = item.message?.toLowerCase() || '';
-                          if ((msg.includes('vocal') || msg.includes('syllable') || msg.includes('lyric') || msg.includes('word') || msg.includes('verse')) && !seen.has('VOCAL_FIX')) {
-                            seen.add('VOCAL_FIX');
-                            newSuggestions.push({
-                              id: 'VOCAL_FIX',
-                              type: 'LYRIC_FIX',
-                              label: 'SYLLABLE AUDIT',
-                              action: 'Trim excess syllables to fit 143 BPM pocket',
-                              tag: '[POCKET_TRIM]',
-                              original: roastData?.lyrics,
-                              replacement: roastData?.lyrics
-                            });
-                          }
-                        });
-                        setSuggestions(newSuggestions);
+                        setSuggestions(parseSuggestionsForLyrics(roastData?.commentary || [], roastData?.lyrics));
                       }}
                     />
 
