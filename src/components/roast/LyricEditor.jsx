@@ -12,11 +12,23 @@ function getAlerts(commentary = []) {
   return alerts;
 }
 
-export default function LyricEditor({ commentary = [], onLyricsSaved }) {
+export default function LyricEditor({ commentary = [], onLyricsSaved, suggestions = [] }) {
   const [lyrics, setLyrics] = useState('');
   const [saved, setSaved] = useState(false);
 
   const alerts = useMemo(() => getAlerts(commentary), [commentary]);
+
+  const handleApplySuggestions = () => {
+    if (suggestions.length === 0) return;
+    let updated = lyrics;
+    suggestions.forEach(suggestion => {
+      if (suggestion.original && suggestion.replacement) {
+        updated = updated.replace(new RegExp(suggestion.original, 'g'), suggestion.replacement);
+      }
+    });
+    setLyrics(updated);
+    setSaved(false);
+  };
 
   const handleSave = () => {
     if (onLyricsSaved) onLyricsSaved(lyrics);
