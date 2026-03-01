@@ -138,7 +138,8 @@ Response must feel like a professional producer doing a live track breakdown wit
         commentary: result.commentary,
         metrics: result.metrics,
         verdict: result.overall_verdict,
-        remix_prompt: result.remix_prompt
+        remix_prompt: result.remix_prompt,
+        lyrics: lyrics
       };
 
       // Save to database
