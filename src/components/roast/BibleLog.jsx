@@ -1,0 +1,155 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { BookOpen, X, ChevronRight, GitCompare } from 'lucide-react';
+
+export default function BibleLog({ analyses = [], onCompare }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  const toggleSelect = (id) => {
+    setSelectedIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : prev.length < 2 ? [...prev, id] : [prev[1], id]
+    );
+  };
+
+  const handleCompare = () => {
+    if (selectedIds.length === 2 && onCompare) {
+      const [a, b] = selectedIds.map(id => analyses.find(x => x.id === id));
+      onCompare(a, b);
+    }
+  };
+
+  return (
+    <>
+      {/* Trigger button */}
+      <motion.button
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        onClick={() => setIsOpen(true)}
+        className="flex items-center gap-2 px-4 py-2 bg-black/60 border border-[#00ff00]/30 
+                   text-[#00ff00] font-mono text-xs rounded hover:border-[#00ff00]/60 transition-all"
+      >
+        <BookOpen className="w-4 h-4" />
+        BIBLE LOG
+        {analyses.length > 0 && (
+          <span className="bg-[#00ff00]/20 text-[#00ff00] rounded px-1">{analyses.length}</span>
+        )}
+      </motion.button>
+
+      {/* Side panel */}
+      <AnimatePresence>
+        {isOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsOpen(false)}
+              className="fixed inset-0 bg-black/50 z-40"
+            />
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed right-0 top-0 h-full w-80 bg-[#0a0a0a] border-l border-[#00ff00]/20 z-50 flex flex-col"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between p-4 border-b border-[#00ff00]/20">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-[#00ff00]" />
+                  <span className="text-[#00ff00] font-mono text-sm font-bold">CREATIVE BIBLE</span>
+                </div>
+                <button onClick={() => setIsOpen(false)} className="text-[#00ff00]/50 hover:text-[#00ff00]">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Compare controls */}
+              {selectedIds.length === 2 && (
+                <div className="p-3 bg-cyan-500/10 border-b border-cyan-500/20">
+                  <button
+                    onClick={handleCompare}
+                    className="w-full flex items-center justify-center gap-2 py-2 bg-cyan-500/20 
+                               border border-cyan-500/40 text-cyan-400 font-mono text-xs rounded 
+                               hover:bg-cyan-500/30 transition-all"
+                  >
+                    <GitCompare className="w-3 h-3" />
+                    COMBAT MODE: COMPARE
+                  </button>
+                </div>
+              )}
+              {selectedIds.length === 1 && (
+                <div className="p-3 border-b border-[#00ff00]/10">
+                  <p className="text-[#00ff00]/40 font-mono text-[10px] text-center">Select one more to compare</p>
+                </div>
+              )}
+
+              {/* Log entries */}
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                {analyses.length === 0 ? (
+                  <div className="text-center py-12">
+                    <p className="text-[#00ff00]/30 font-mono text-xs">No revisions logged yet.</p>
+                    <p className="text-[#00ff00]/20 font-mono text-[10px] mt-1">Upload a track to begin.</p>
+                  </div>
+                ) : (
+                  analyses.map((a, i) => {
+                    const isSelected = selectedIds.includes(a.id);
+                    const masteryScore = a.metrics ? Math.round(
+                      Object.values(a.metrics).reduce((s, v) => s + (v <= 1 ? v * 100 : v), 0) /
+                      Object.keys(a.metrics).length
+                    ) : null;
+
+                    return (
+                      <motion.div
+                        key={a.id}
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: i * 0.05 }}
+                        onClick={() => toggleSelect(a.id)}
+                        className={`p-3 rounded border cursor-pointer transition-all ${
+                          isSelected
+                            ? 'border-cyan-500/60 bg-cyan-500/10'
+                            : 'border-[#00ff00]/20 bg-black/40 hover:border-[#00ff00]/40'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white font-mono text-xs truncate">{a.track_name}</p>
+                            <p className="text-[#00ff00]/40 font-mono text-[10px] mt-0.5">
+                              {new Date(a.created_date).toLocaleDateString()}
+                            </p>
+                            {a.verdict && (
+                              <p className="text-white/40 font-mono text-[9px] mt-1 line-clamp-2">{a.verdict}</p>
+                            )}
+                          </div>
+                          <div className="ml-2 flex flex-col items-end gap-1">
+                            {masteryScore !== null && (
+                              <span className={`font-mono text-xs font-bold ${
+                                masteryScore >= 80 ? 'text-cyan-400' : masteryScore >= 60 ? 'text-[#00ff00]' : 'text-red-400'
+                              }`}>
+                                {masteryScore}%
+                              </span>
+                            )}
+                            {isSelected && <ChevronRight className="w-3 h-3 text-cyan-400" />}
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-3 border-t border-[#00ff00]/20">
+                <p className="text-[#00ff00]/30 font-mono text-[9px] text-center">
+                  SELECT 2 REVISIONS FOR COMBAT MODE
+                </p>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
