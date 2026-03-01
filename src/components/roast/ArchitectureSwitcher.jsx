@@ -3,6 +3,20 @@ import { ChevronDown } from 'lucide-react';
 
 const ARCHITECTURES = [
   {
+    id: 'tribal-chrome-v3',
+    label: 'Tribal-Chrome V3',
+    engineType: 'Curtain-Textured MC (120 BPM)',
+    swaggerRating: 10.0,
+    contextTag: '[COMMAND: APPLY_TRIBAL_CHROME_V3] [ARCH: Tribal-Chrome V3 | Texture: Integrate curtain sounds—metallic shimmers, sliding velvet textures, sharp mechanical clicks on every transition. Rhythm: Force 120 BPM staccato pocket. Trim multi-syllabic words over 4th beat. Space: 1/4 bar silences after punchlines. Tone: Non-synthetic, high-definition Akira-style textures. Add Granular Synthetic Curtains on "no filter, step light but certain"]',
+    syllableTrims: [
+      { original: 'Riddled ya, with mad libs to fill ya in', trimmed: 'Riddled ya—mad libs—fill ya in', emphasis: 'Curtain slide sound after "Riddled"' },
+      { original: 'Slide in reverberation, impactin', trimmed: 'Slide in reverb—impacting', emphasis: 'Pause (2 beats) after impacting' },
+      { original: 'Reprogramming, like a dom on psilocybin', trimmed: 'Reprogramming—dom on psilocybin', emphasis: 'Metallic "shink" sound on "dom"' },
+      { original: 'Nursery pyrotechnics', trimmed: 'Nursery pyro', emphasis: 'Mechanical click before "pyro"' },
+      { original: 'Result driven, measured in units of...', trimmed: 'Result driven—measured in units', emphasis: 'Dead silence for 1 beat after "driven"' },
+    ]
+  },
+  {
     id: 'tribal-chrome',
     label: 'Tribal-Chrome',
     engineType: 'Syncopated Rave MC',
