@@ -389,9 +389,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                       roasterData={roastData}
                       lyrics={sessionStorage.getItem('currentLyrics') || ''}
                     />
-                  </div>
 
-                  <div className="lg:col-span-1 space-y-4">
                     <LiveCommentaryDisplay 
                       commentary={roastData?.commentary || []}
                       currentTime={Math.floor(currentTime)}
