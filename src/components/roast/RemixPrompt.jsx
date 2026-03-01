@@ -174,6 +174,15 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         ))}
       </div>
 
+      {/* Architecture Switcher */}
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(204,255,0,0.6)' }}>ARCH:</span>
+        <ArchitectureSwitcher
+          value={architecture}
+          onChange={(id, tag) => { setArchitecture(id); setArchTag(tag); }}
+        />
+      </div>
+
       {/* Action buttons */}
       <div className="flex gap-2">
         <button
