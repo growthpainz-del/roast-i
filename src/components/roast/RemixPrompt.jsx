@@ -24,6 +24,19 @@ const TONE_FIXES = {
   mud:     { label: 'Mud Cleaner', tag: '[EQ: Surgical cut 200Hz-500Hz, remove boxy resonances from guitars/synths, boost 3kHz presence, sidechain low-mids to snare]' },
 };
 
+const NEGATIVE_PROMPTS = [
+  'Plastic acoustic guitars',
+  'Muddy reverb tail',
+  'Hollow transients',
+  'Over-compressed vocals',
+  'Thin bass response',
+  'Cookie-cutter loops',
+  'Washed-out synth pads',
+  'Clipped hi-hats',
+  'Dragging tempo',
+  'Boxy 200-300Hz mud',
+];
+
 export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
