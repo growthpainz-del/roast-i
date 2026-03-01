@@ -396,6 +396,9 @@ Response must feel like a professional producer doing a live track breakdown wit
                       onSeek={seekFunction}
                     />
                     
+                  </div>
+
+                  <div className="lg:col-span-1 space-y-4">
                     <ExportButton 
                       data={roastData} 
                       filename={`${roastData.track_name}_analysis.json`}
