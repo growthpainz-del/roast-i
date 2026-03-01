@@ -22,6 +22,14 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData }) {
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [userNotes, setUserNotes] = React.useState('');
   const [showNotes, setShowNotes] = React.useState(false);
+  const [toneFix, setToneFix] = React.useState('none');
+
+  const TONE_PRESETS = {
+    none: '',
+    plastic: '[MIX_FIX: Remove hollow transients, replace with Analog Tube Saturation, boost 60Hz fundamental]',
+    dead: '[BASS_FIX: Add harmonic overtones, 808-distorted tail, increase sustain and sidechain pump]',
+    thin: '[SUB_FIX: Layer deep sub-harmonics, thicken low-mids, add floor-tom resonance]',
+  };
 
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
