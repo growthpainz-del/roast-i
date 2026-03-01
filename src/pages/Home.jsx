@@ -40,6 +40,7 @@ export default function Home() {
   const [autoAuditChecks, setAutoAuditChecks] = useState({});
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
   const [tribalChromeLyrics, setTribalChromeLyrics] = useState(null);
+  const [pendingLyrics, setPendingLyrics] = useState(null);
 
   const handleUpload = async (file, lyrics = null) => {
     setIsLoading(true);
