@@ -40,7 +40,7 @@ export default function Home() {
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
   const [tribalChromeLyrics, setTribalChromeLyrics] = useState(null);
 
-  const handleUpload = async (file) => {
+  const handleUpload = async (file, lyrics = null) => {
     setIsLoading(true);
     setError(null);
     setRoastData(null);
@@ -52,6 +52,7 @@ export default function Home() {
       setUploadedFile({ name: file.name, url: file_url });
 
       // Generate detailed timestamp-based commentary
+      const lyricsContext = lyrics ? `\n\nREFERENCE LYRICS:\n${lyrics}` : '';
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic analyzing an AI-generated track called "${file.name}".
 
