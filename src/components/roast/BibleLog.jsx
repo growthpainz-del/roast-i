@@ -35,6 +35,49 @@ export default function BibleLog({ analyses = [], onCompare }) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [activeTab, setActiveTab] = useState('REGISTRY');
+  const [passcode, setPasscode] = useState('');
+  const [adminUnlocked, setAdminUnlocked] = useState(false);
+  const [showPasscodeInput, setShowPasscodeInput] = useState(false);
+  const [exportStatus, setExportStatus] = useState(null);
+  const ADMIN_PASSCODE = 'REX75';
+
+  const handlePasscodeSubmit = () => {
+    if (passcode === ADMIN_PASSCODE) {
+      setAdminUnlocked(true);
+      setShowPasscodeInput(false);
+      setPasscode('');
+    } else {
+      setPasscode('');
+    }
+  };
+
+  const handleSeverance = async () => {
+    setExportStatus('pulling');
+    try {
+      const [architectures, sessions] = await Promise.all([
+        base44.entities.ArchitectureManifest.list(),
+        base44.entities.Analysis.list(),
+      ]);
+      const trunk = {
+        timestamp: new Date().toISOString(),
+        version: 'REX_75_TRUNK',
+        architect: 'Rex_v2.1',
+        payload: { architectures, sessions },
+      };
+      const blob = new Blob([JSON.stringify(trunk, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `BASE44_TRUNK_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportStatus('done');
+      setTimeout(() => setExportStatus(null), 3000);
+    } catch (err) {
+      setExportStatus('error');
+      setTimeout(() => setExportStatus(null), 3000);
+    }
+  };
 
   const toggleSelect = (id) => {
     setSelectedIds(prev =>
