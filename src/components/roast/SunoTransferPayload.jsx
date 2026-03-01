@@ -45,7 +45,7 @@ Clean • Punchy • Vocal-Forward • Professional Mix
 === END TRANSFER ===`;
 
     return fullPayload;
-  }, [roasterData?.remix_prompt, lyrics]);
+  }, [remixPrompt, roasterData?.remix_prompt, lyrics]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(payload);
