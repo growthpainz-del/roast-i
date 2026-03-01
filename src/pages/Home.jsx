@@ -19,6 +19,7 @@ import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
+import SunoTransferPayload from '../components/roast/SunoTransferPayload';
 
 export default function Home() {
   const [roastData, setRoastData] = useState(null);
