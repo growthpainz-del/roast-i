@@ -175,9 +175,13 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         <button
           onClick={generatePrompt}
           disabled={isGenerating}
-          className="flex-1 px-4 py-2 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 
-                   text-purple-300 font-mono text-xs rounded transition-all flex items-center justify-center gap-2
-                   hover:shadow-[0_0_15px_rgba(168,85,247,0.3)] disabled:opacity-50"
+          style={{
+            background: 'linear-gradient(45deg, #ff0055, #7000ff)',
+            clipPath: 'polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
+          }}
+          className="flex-1 px-6 py-2 text-white font-mono font-extrabold text-xs uppercase tracking-widest
+                   transition-all flex items-center justify-center gap-2
+                   active:scale-95 active:brightness-125 disabled:opacity-50"
         >
           {isGenerating
             ? <><RefreshCw className="w-3 h-3 animate-spin" /> GENERATING...</>
