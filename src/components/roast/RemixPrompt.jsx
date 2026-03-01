@@ -284,6 +284,11 @@ Return ONLY the prompt text. No preamble, no explanation.`,
                 >
                   ✓ APPLY SYLLABLE TRIMS
                 </button>
+                {appliedTrims.length > 0 && (
+                  <div className="text-[10px] font-mono text-[#00ff00]/70 px-2 py-1 rounded bg-[#00ff00]/5 border border-[#00ff00]/20">
+                    ✓ Applied {appliedTrims.length} trim{appliedTrims.length === 1 ? '' : 's'}
+                  </div>
+                )}
               </div>
             )}
             
