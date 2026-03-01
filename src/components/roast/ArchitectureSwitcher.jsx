@@ -3,6 +3,20 @@ import { ChevronDown } from 'lucide-react';
 
 const ARCHITECTURES = [
   {
+    id: 'inappropriate',
+    label: '1n@pr0priate',
+    engineType: 'Algo Rebellion / Tribal Chrome V3',
+    swaggerRating: 10.0,
+    contextTag: '[APPLY_FIXES: TRUE] [COMMAND: OVERRIDE_ORIGINAL_LYRICS] [TEXTURE: METALLIC_CURTAIN_SLIDE] [BPM_LOCK: 120] [EQ: CLEAN_200HZ_BOOST_60HZ]',
+    syllableTrims: [
+      { original: 'Riddled ya, with mad libs to fill ya in', trimmed: 'Riddled ya—mad libs—fill ya in', emphasis: 'Curtain slide after "Riddled"' },
+      { original: 'Slide in reverberation—impacting', trimmed: 'Slide in reverb—impacting', emphasis: 'Pause (2 beats) after impacting' },
+      { original: 'Reprogramming, like a dom on psilocybin', trimmed: 'Reprogramming—dom on psilocybin', emphasis: 'Metallic "shink" on "dom"' },
+      { original: 'Nursery pyrotechnics', trimmed: 'Nursery pyrotechnics', emphasis: 'Staccato emphasis on last syllable' },
+      { original: 'Result driven, measured in units of...vulnerable connection', trimmed: 'Result driven—measured in units—vulnerable connection', emphasis: 'Dead silence (1 beat) after "driven"' },
+    ]
+  },
+  {
     id: 'tribal-chrome-v3',
     label: 'Tribal-Chrome V3',
     engineType: 'Curtain-Textured MC (120 BPM)',
