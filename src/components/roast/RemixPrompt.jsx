@@ -249,7 +249,13 @@ Return ONLY the prompt text. No preamble, no explanation.`,
                 </p>
                 <button
                   onClick={() => {
-                    const json = JSON.stringify(displayLyrics, null, 2);
+                    const json = JSON.stringify({
+                      track_name: displayLyrics.track_name,
+                      status: displayLyrics.project_status,
+                      lyrics_fixed: displayLyrics.lyrics_fixed_export,
+                      audio_directives: displayLyrics.audio_engine_directives,
+                      syllable_audit: displayLyrics.syllable_audit
+                    }, null, 2);
                     const blob = new Blob([json], { type: 'application/json' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
