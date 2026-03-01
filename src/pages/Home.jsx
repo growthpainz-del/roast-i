@@ -42,6 +42,7 @@ export default function Home() {
   const [tribalChromeLyrics, setTribalChromeLyrics] = useState(null);
   const [pendingLyrics, setPendingLyrics] = useState(null);
   const [remixPromptForSuno, setRemixPromptForSuno] = useState(null);
+  const [suggestions, setSuggestions] = useState([]);
 
   const handleUpload = async (file, lyrics = null) => {
     setIsLoading(true);
