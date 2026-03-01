@@ -158,9 +158,9 @@ export default function BibleLog({ analyses = [], onCompare }) {
                 </div>
               )}
 
-              {/* Tab: Registry | Sessions */}
+              {/* Tab: Registry | Sessions | Admin */}
               <div className="flex border-b border-[#00ff00]/20">
-                {['REGISTRY', 'SESSIONS'].map(tab => (
+                {['REGISTRY', 'SESSIONS', '⚙'].map(tab => (
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
