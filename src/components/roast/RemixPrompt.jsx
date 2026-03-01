@@ -131,8 +131,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       </div>
 
       {/* Prompt display */}
-      <p className="text-purple-300/90 font-mono text-sm leading-relaxed min-h-[3rem]">
-        {prompt || <span className="opacity-40">Generate a prompt to get started...</span>}
+      <p className="text-[#00ff41]/90 font-mono text-sm leading-relaxed min-h-[3rem]">
+        {prompt || <span className="text-[#444]">Generate a prompt to get started...</span>}
       </p>
 
       {/* Optional notes */}
