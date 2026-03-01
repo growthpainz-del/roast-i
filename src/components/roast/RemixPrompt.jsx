@@ -151,15 +151,18 @@ Return ONLY the prompt text. No preamble, no explanation.`,
 
       {/* Tone Fixer */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-purple-400/60 font-mono text-xs">MIX CORRECTION:</span>
+        <span className="text-[#00ff41]/60 font-mono text-xs tracking-widest uppercase">MIX FIX:</span>
         {Object.entries(TONE_FIXES).map(([key, { label }]) => (
           <button
             key={key}
             onClick={() => setToneFix(key)}
-            className={`px-2 py-0.5 border rounded font-mono text-xs transition-all ${
-              toneFix === key
-                ? 'bg-orange-500/20 border-orange-500/60 text-orange-300'
-                : 'bg-black/30 border-purple-500/20 text-purple-400/50 hover:border-purple-500/40 hover:text-purple-400/80'
+            style={toneFix === key && key !== 'none' ? { boxShadow: '0 0 10px #00ff41' } : {}}
+            className={`px-2 py-0.5 border rounded font-mono text-xs uppercase tracking-wider transition-all cursor-crosshair ${
+              toneFix === key && key !== 'none'
+                ? 'bg-[#00ff41]/10 border-[#00ff41] text-[#00ff41]'
+                : toneFix === key
+                ? 'bg-[#1a1a1a] border-[#444] text-[#888]'
+                : 'bg-[#1a1a1a] border-[#333] text-[#555] hover:border-[#00ff41]/50 hover:text-[#00ff41]/70'
             }`}
           >
             {label}
