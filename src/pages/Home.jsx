@@ -415,6 +415,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                                       <RemixPrompt 
                                         prompt={roastData.remix_prompt} 
                                         analysisData={roastData}
+                                        onArchChange={(arch) => setActiveArchDna(arch?.dna || null)}
                                       />
                                     )}
 
