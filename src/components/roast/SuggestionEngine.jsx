@@ -61,7 +61,10 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
   const [fixed, setFixed] = useState({});
   const [expanded, setExpanded] = useState(null);
 
-  if (suggestions.length === 0) return null;
+  const syllableTrims = activeArchDna?.syllableTrims || [];
+  const archApplyAllTag = activeArchDna?.applyAllTags || '';
+
+  if (suggestions.length === 0 && syllableTrims.length === 0) return null;
 
   const allFixed = suggestions.every(s => fixed[s.id]);
 
