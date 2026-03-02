@@ -45,6 +45,13 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Glitch-Phonk | Distorted 808, trap hi-hats, glamour distortion, glitchy FX, dark melody over punchy kick]',
   },
   {
+    id: 'dreamz-harmonic-stomp',
+    label: 'Dreamz Harmonic Stomp',
+    engineType: 'Kinetic-Folktronica V42 [SUB-HEAVY]',
+    swaggerRating: 10.0,
+    contextTag: '[STYLE_ID: DREAMZ_HARMONIC_STOMP_V42] [STYLE_INTEGRITY: HARD-LOCK] [BPM_LOCK: 140] [VOCAL_SHIELDING: BONE-DRY_CENTERED_MONO] [LOW_END: SUB-HEAVY_808] | Style: Upbeat Folktronica, New Wave Bass, Aggressive Suitcase Drum Stomp, 140 BPM, SUB-HEAVY MIX, POUNDING 808 PULSE, Organic Percussion Accents, Wood-block Syncopation, Found-sound textures, Glitchy Acoustic Fingerpicking, Distorted Male Vocals, Lush Ethereal Harmonies, Shouting Choral Stacks, Hectic and Kinetic, BONE-DRY CENTERED MONO VOCALS, Dreamy Reverb Trails on Chorus, Cold Stop. | REQUIRED_TEXTURES: [Static-Saturation] [Woody-Percussion-Impact] [Panned-Vocal-Layers] [808-Pulse-Drive] | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
+  },
+  {
     id: 'glitch-stomp-rebellion',
     label: 'Glitch-Stomp Rebellion',
     engineType: 'Kinetic-Folktronica V37 [HARD-LOCK]',
