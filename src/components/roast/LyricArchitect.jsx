@@ -153,6 +153,15 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
               </motion.div>
             </div>
 
+            {/* Vault Rule Banner */}
+            <div className="px-3 py-2 rounded" style={{ background: 'rgba(204,255,0,0.06)', border: '1px solid rgba(204,255,0,0.25)' }}>
+              <p className="font-mono text-[#CCFF00] text-[9px] tracking-widest uppercase font-black">⚠ VAULT RULE</p>
+              <p className="font-mono text-[#CCFF00]/60 text-[9px] leading-relaxed mt-1">
+                Complete ALL 4 audit checks <span className="text-white/60">BEFORE</span> vaulting.<br />
+                Vault locks the lyrics for Remix Prompt + Syllable Architect use.
+              </p>
+            </div>
+
             {/* Revision 76 Audit Checklist */}
             <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(0,255,0,0.05)', border: '1px solid rgba(0,255,0,0.2)' }}>
               <p className="font-mono text-[#00ff00]/60 text-[10px] tracking-widest uppercase">REV 76 AUDIT:</p>
