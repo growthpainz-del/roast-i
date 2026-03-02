@@ -441,6 +441,8 @@ Response must feel like a professional producer doing a live track breakdown wit
                       autoAuditChecks={autoAuditChecks}
                     />
 
+                    <SongStructureVisualizer roastData={roastData} />
+
                     <LiveCommentaryDisplay 
                       commentary={roastData?.commentary || []}
                       currentTime={Math.floor(currentTime)}
