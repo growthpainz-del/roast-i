@@ -77,7 +77,9 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
     const allFixed = {};
     suggestions.forEach(s => { allFixed[s.id] = true; });
     setFixed(allFixed);
-    if (onApplyAll) onApplyAll(suggestions.map(s => s.tag).join(' '));
+    const baseTags = suggestions.map(s => s.tag).join(' ');
+    const finalTags = archApplyAllTag ? `${baseTags} ${archApplyAllTag}`.trim() : baseTags;
+    if (onApplyAll) onApplyAll(finalTags);
   };
 
   return (
