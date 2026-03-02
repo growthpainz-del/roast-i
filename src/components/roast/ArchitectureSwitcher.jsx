@@ -7,7 +7,16 @@ const ARCHITECTURES = [
     label: '1n@pr0priate',
     engineType: 'Algo Rebellion / Tribal Chrome V3',
     swaggerRating: 10.0,
-    contextTag: '[APPLY_FIXES: TRUE] [COMMAND: OVERRIDE_ORIGINAL_LYRICS] [TEXTURE: METALLIC_CURTAIN_SLIDE] [BPM_LOCK: 120] [EQ: CLEAN_200HZ_BOOST_60HZ]'
+    contextTag: '[APPLY_FIXES: TRUE] [COMMAND: OVERRIDE_ORIGINAL_LYRICS] [TEXTURE: METALLIC_CURTAIN_SLIDE] [BPM_LOCK: 120] [EQ: CLEAN_200HZ_BOOST_60HZ]',
+    dna: {
+      bpm: 120,
+      applyAllTags: '[SFX: Metallic Curtain Slide] [TEXTURE: CHROME_REBELLION] [EQ: 200HZ_BOOST_60HZ]',
+      syllableTrims: [
+        { original: 'beautiful', trimmed: 'beau-tiful', emphasis: 'Clip to 3 syllables max — staccato chrome pocket' },
+        { original: 'everything', trimmed: "ev'rything", emphasis: 'Elide mid-vowel — 120 BPM grid lock' },
+        { original: 'understand', trimmed: "un'stand", emphasis: 'Drop center syllable — Tribal-Chrome flow' },
+      ],
+    }
   },
   {
     id: 'tribal-quicksilver',
