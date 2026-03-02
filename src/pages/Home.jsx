@@ -22,6 +22,7 @@ import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
+import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
 
 
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
