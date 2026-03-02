@@ -29,7 +29,8 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
     let updated = lyrics;
     suggestions.forEach(suggestion => {
       if (suggestion.original && suggestion.replacement) {
-        updated = updated.replace(new RegExp(suggestion.original, 'g'), suggestion.replacement);
+        const escaped = suggestion.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        updated = updated.replace(new RegExp(escaped, 'g'), suggestion.replacement);
       }
     });
     setLyrics(updated);
