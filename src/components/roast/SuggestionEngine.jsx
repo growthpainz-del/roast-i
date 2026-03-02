@@ -57,6 +57,170 @@ function parseSuggestions(commentary = []) {
   return suggestions;
 }
 
+// Count syllables in a line (simple heuristic)
+function countSyllables(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (word.length <= 3) return 1;
+  word = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
+  word = word.replace(/^y/, '');
+  const m = word.match(/[aeiouy]{1,2}/g);
+  return m ? m.length : 1;
+}
+function lineSyllableCount(line) {
+  return line.trim().split(/\s+/).filter(Boolean).reduce((acc, w) => acc + countSyllables(w), 0);
+}
+
+function LiveAuditPanel({ activeArchDna }) {
+  const [lyrics, setLyrics] = useState('');
+  const [auditResult, setAuditResult] = useState(null);
+  const [isRunning, setIsRunning] = useState(false);
+
+  const cap = activeArchDna?.syllableTrimConfig?.targetCap;
+  const flex = activeArchDna?.flexibility_index;
+  const flexLabel = flex <= 0.3 ? 'SYLLABLE SURGEON' : flex >= 0.7 ? 'FLOW COACH' : 'HYBRID MODE';
+  const flexColor = flex <= 0.3 ? '#ff4444' : flex >= 0.7 ? '#44ff99' : '#ffaa00';
+
+  const runAudit = async () => {
+    if (!lyrics.trim() || !cap) return;
+    setIsRunning(true);
+
+    const lines = lyrics.split('\n').filter(l => l.trim());
+    const flagged = lines.map(line => {
+      const count = lineSyllableCount(line);
+      return { line, count, over: count > cap };
+    });
+
+    const overLines = flagged.filter(f => f.over);
+
+    if (overLines.length === 0) {
+      setAuditResult({ flagged, suggestions: [], pass: true });
+      setIsRunning(false);
+      return;
+    }
+
+    const archInfo = activeArchDna ? `Architecture: ${activeArchDna.bpm}BPM, targetCap=${cap}, mode=${flexLabel}, primaryDriver=${activeArchDna.dnaMapping?.primaryDriver || 'unknown'}` : '';
+
+    const result = await base44.integrations.Core.InvokeLLM({
+      prompt: `You are a syllable architect for AI music production.
+${archInfo}
+
+These lyric lines exceed the target cap of ${cap} syllables:
+${overLines.map(o => `"${o.line}" (${o.count} syllables)`).join('\n')}
+
+For each line, suggest a minimal trim — drop "The", "And", elide a word, or compress a multi-syllable word. Do NOT rewrite the whole meaning. Just tighten to fit under ${cap} syllables.
+Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0.7 ? 'be gentle, only cut the worst offenders.' : 'balance flow and pocket — suggest cuts but allow minor overruns for feel.'}`,
+      response_json_schema: {
+        type: 'object',
+        properties: {
+          suggestions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                original: { type: 'string' },
+                trimmed: { type: 'string' },
+                cut: { type: 'string' },
+                syllables_after: { type: 'number' }
+              },
+              required: ['original', 'trimmed', 'cut']
+            }
+          }
+        },
+        required: ['suggestions']
+      }
+    });
+
+    setAuditResult({ flagged, suggestions: result.suggestions || [], pass: false });
+    setIsRunning(false);
+  };
+
+  if (!activeArchDna || !cap) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-3 px-3 py-3 rounded"
+      style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(204,255,0,0.2)' }}
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <span className="font-mono text-[10px] tracking-widest uppercase" style={{ color: '#CCFF00' }}>
+          ⬡ LIVE SYLLABLE AUDIT
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[9px] px-2 py-0.5 rounded" style={{ background: 'rgba(204,255,0,0.1)', color: '#CCFF00', border: '1px solid rgba(204,255,0,0.3)' }}>
+            CAP: {cap} syl
+          </span>
+          <span className="font-mono text-[9px] px-2 py-0.5 rounded font-black" style={{ color: flexColor, border: `1px solid ${flexColor}55`, background: `${flexColor}11` }}>
+            [{flexLabel}]
+          </span>
+        </div>
+      </div>
+
+      <textarea
+        value={lyrics}
+        onChange={e => { setLyrics(e.target.value); setAuditResult(null); }}
+        placeholder={"Paste lyrics here to audit against the active arch...\nEach line will be checked against the target cap."}
+        rows={5}
+        className="w-full bg-black border rounded px-3 py-2 font-mono text-xs text-[#CCFF00]/80 resize-none focus:outline-none placeholder-white/20 leading-relaxed"
+        style={{ borderColor: 'rgba(204,255,0,0.2)' }}
+      />
+
+      {/* Per-line live counter */}
+      {lyrics.trim() && !auditResult && (
+        <div className="space-y-1">
+          {lyrics.split('\n').filter(l => l.trim()).map((line, i) => {
+            const count = lineSyllableCount(line);
+            const over = count > cap;
+            return (
+              <div key={i} className="flex items-center gap-2 justify-between">
+                <span className="font-mono text-[9px] text-white/40 truncate flex-1">{line.slice(0, 50)}{line.length > 50 ? '…' : ''}</span>
+                <span className="font-mono text-[9px] font-black shrink-0" style={{ color: over ? '#ff4444' : '#44ff99' }}>
+                  {count}syl {over ? `▲+${count - cap}` : '✓'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <button
+        onClick={runAudit}
+        disabled={!lyrics.trim() || isRunning}
+        className="w-full py-1.5 font-mono text-[10px] uppercase tracking-widest transition-all disabled:opacity-30"
+        style={{ background: 'rgba(204,255,0,0.15)', border: '1px solid rgba(204,255,0,0.4)', color: '#CCFF00', borderRadius: 2 }}
+      >
+        {isRunning ? '⟳ AUDITING...' : 'RUN ARCH AUDIT'}
+      </button>
+
+      {/* Results */}
+      {auditResult && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-2">
+          {auditResult.pass ? (
+            <p className="font-mono text-[10px] text-[#44ff99] tracking-widest">✓ ALL LINES PASS — UNDER {cap} SYLLABLES</p>
+          ) : (
+            <>
+              <p className="font-mono text-[9px] text-red-400/70 uppercase tracking-widest">
+                ⚠ {auditResult.flagged.filter(f => f.over).length} LINE{auditResult.flagged.filter(f => f.over).length > 1 ? 'S' : ''} EXCEED CAP
+              </p>
+              <div className="space-y-2">
+                {auditResult.suggestions.map((s, i) => (
+                  <div key={i} className="px-2 py-2 rounded space-y-1" style={{ background: 'rgba(255,0,0,0.06)', border: '1px solid rgba(255,60,60,0.2)' }}>
+                    <p className="font-mono text-[9px] text-red-400/70 line-through leading-snug">{s.original}</p>
+                    <p className="font-mono text-[10px] text-[#CCFF00] font-bold leading-snug">{s.trimmed}</p>
+                    <p className="font-mono text-[9px] text-white/40 italic">✂ {s.cut}{s.syllables_after ? ` → ${s.syllables_after}syl` : ''}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </motion.div>
+      )}
+    </motion.div>
+  );
+}
+
 export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, activeArchDna = null }) {
   const suggestions = useMemo(() => parseSuggestions(commentary), [commentary]);
   const [fixed, setFixed] = useState({});
