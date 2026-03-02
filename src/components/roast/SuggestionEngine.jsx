@@ -204,17 +204,24 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
             <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: '#CCFF00' }}>
               SYLLABLE_TRIMS ({syllableTrims.length}) — {activeArchDna?.bpm}BPM
             </span>
-            {activeArchDna?.flexibility_index !== undefined && (
-              <span className="font-mono text-[9px]" style={{
-                color: activeArchDna.flexibility_index <= 0.3 ? '#ff4444' :
-                       activeArchDna.flexibility_index >= 0.7 ? '#44ff99' : '#ffaa00'
-              }}>
-                FLEX: {activeArchDna.flexibility_index.toFixed(1)} — {
-                  activeArchDna.flexibility_index <= 0.3 ? 'SYLLABLE SURGEON' :
-                  activeArchDna.flexibility_index >= 0.7 ? 'FLOW COACH' : 'HYBRID MODE'
-                }
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {activeArchDna?.syllableTrimConfig?.targetCap && (
+                <span className="font-mono text-[9px] text-white/40">
+                  CAP: {activeArchDna.syllableTrimConfig.targetCap}syl
+                </span>
+              )}
+              {activeArchDna?.flexibility_index !== undefined && (
+                <span className="font-mono text-[9px]" style={{
+                  color: activeArchDna.flexibility_index <= 0.3 ? '#ff4444' :
+                         activeArchDna.flexibility_index >= 0.7 ? '#44ff99' : '#ffaa00'
+                }}>
+                  FLEX:{activeArchDna.flexibility_index.toFixed(1)} {
+                    activeArchDna.flexibility_index <= 0.3 ? '✦ SURGEON' :
+                    activeArchDna.flexibility_index >= 0.7 ? '✦ FLOW COACH' : '✦ HYBRID'
+                  }
+                </span>
+              )}
+            </div>
           </div>
           <div className="space-y-2 mt-1">
             {syllableTrims.map((trim, idx) => (
