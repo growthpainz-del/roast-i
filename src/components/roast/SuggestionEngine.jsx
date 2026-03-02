@@ -191,6 +191,32 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
           );
         })}
       </div>
+
+      {/* Syllable Trims from active Architecture DNA */}
+      {syllableTrims.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: 'auto' }}
+          className="space-y-2 px-3 py-2 rounded"
+          style={{ background: 'rgba(0,255,0,0.04)', border: '1px solid rgba(0,255,0,0.2)' }}
+        >
+          <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: '#CCFF00' }}>
+            SYLLABLE_TRIMS ({syllableTrims.length}) — {activeArchDna?.bpm}BPM POCKET
+          </span>
+          <div className="space-y-2 mt-1">
+            {syllableTrims.map((trim, idx) => (
+              <div key={idx} className="px-2 py-1 rounded" style={{ background: 'rgba(0,255,0,0.05)', border: '1px solid rgba(0,255,0,0.1)' }}>
+                <div className="flex items-center gap-2">
+                  <p className="font-mono text-[10px] text-red-400/70 line-through">{trim.original}</p>
+                  <span className="font-mono text-[9px] text-white/30">→</span>
+                  <p className="font-mono text-[10px] text-[#00ff00] font-bold">{trim.trimmed}</p>
+                </div>
+                <p className="font-mono text-[9px] text-[#00ff00]/50 italic mt-0.5">{trim.emphasis}</p>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
     </motion.div>
   );
 }
