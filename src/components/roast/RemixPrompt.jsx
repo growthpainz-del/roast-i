@@ -231,6 +231,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           onChange={(id, tag) => { 
             setArchitecture(id); 
             setArchTag(tag);
+            const arch = ARCHITECTURES.find(a => a.id === id);
+            if (onArchChange) onArchChange(arch || null);
             if (id === 'inappropriate') {
               fetchTribalChromeLyrics();
             }
