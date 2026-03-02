@@ -62,6 +62,7 @@ export default function Home() {
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
   const [pendingLyrics, setPendingLyrics] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
+  const [activeArchDna, setActiveArchDna] = useState(null);
 
   const handleUpload = async (file, lyrics = null) => {
     setIsLoading(true);
