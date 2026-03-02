@@ -56,7 +56,7 @@ function parseSuggestions(commentary = []) {
   return suggestions;
 }
 
-export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll }) {
+export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, activeArchDna = null }) {
   const suggestions = useMemo(() => parseSuggestions(commentary), [commentary]);
   const [fixed, setFixed] = useState({});
   const [expanded, setExpanded] = useState(null);
