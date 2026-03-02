@@ -70,10 +70,11 @@ function lineSyllableCount(line) {
   return line.trim().split(/\s+/).filter(Boolean).reduce((acc, w) => acc + countSyllables(w), 0);
 }
 
-function LiveAuditPanel({ activeArchDna }) {
+function LiveAuditPanel({ activeArchDna, onLyricsChanged }) {
   const [lyrics, setLyrics] = useState('');
   const [auditResult, setAuditResult] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [appliedTrimmed, setAppliedTrimmed] = useState(false);
 
   const cap = activeArchDna?.syllableTrimConfig?.targetCap;
   const flex = activeArchDna?.flexibility_index;
