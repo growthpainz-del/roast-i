@@ -149,7 +149,7 @@ const ARCHITECTURES = [
   },
   // ─── New Signatures ───────────────────────────────────────────────
   {
-    id: 'keep-your-dream-life',
+    id: 'arch_keep_dream_v42',
     label: 'Keep Your Dream Life',
     engineType: 'Glitch-Stomp / Fragmented Flow',
     swaggerRating: 9.5,
@@ -157,6 +157,19 @@ const ARCHITECTURES = [
     dna: {
       bpm: 138,
       flexibility_index: 0.65,
+      styleSignature: 'Glitch_Dream',
+      dnaMapping: {
+        primaryDriver: 'Glitch_Stomp',
+        secondaryDriver: 'Dream_Pop_Wash',
+        flexibilityIndex: 0.65,
+        radioHitThreshold: 0.85,
+      },
+      syllableTrimConfig: {
+        targetCap: 10,
+        strictness: 'moderate',
+        preferredMeter: 'Fragmented_Free_Verse',
+        velocityCurve: 'glitch_rebellion',
+      },
       applyAllTags: '[SFX: Fractured Dream Glitch] [VOCAL: DOUBLE_TRACK_DISTORT] [LOW_END: GLITCH_808_STOMP] [TEXTURE: LO_FI_GRAIN]',
       syllableTrims: [
         { original: 'dreaming', trimmed: "dream'n", emphasis: 'Fragmented drop — glitch break pocket' },
@@ -167,7 +180,7 @@ const ARCHITECTURES = [
     }
   },
   {
-    id: 'in-you-end-ohs',
+    id: 'arch_in_you_end_v7',
     label: 'In-you-end-OHS',
     engineType: 'Tribal Rave / High-Speed Repetition',
     swaggerRating: 9.8,
@@ -175,6 +188,19 @@ const ARCHITECTURES = [
     dna: {
       bpm: 150,
       flexibility_index: 0.2,
+      styleSignature: 'Tribal_Rave_Hypnotic',
+      dnaMapping: {
+        primaryDriver: 'Tribal_Rave',
+        secondaryDriver: 'Chant_Stack',
+        flexibilityIndex: 0.2,
+        radioHitThreshold: 0.9,
+      },
+      syllableTrimConfig: {
+        targetCap: 12,
+        strictness: 'strict',
+        preferredMeter: 'Rave_Tempo_Grid',
+        velocityCurve: 'hypnotic_repetition',
+      },
       applyAllTags: '[SFX: Tribal Rave Kick Slam] [VOCAL: HYPNOTIC_CHANT_STACK] [TEXTURE: RAVE_ESCALATION] [HH: HIGH_SPEED_TRIBAL]',
       syllableTrims: [
         { original: 'inside', trimmed: 'in-SIDE', emphasis: 'Accent the end — tribal repetition lock' },
@@ -186,7 +212,7 @@ const ARCHITECTURES = [
     }
   },
   {
-    id: 'esa-labia-sucia',
+    id: 'arch_labia_sucia_v8',
     label: 'ESA LABIA SUCIA',
     engineType: 'Latin Club / Syncopated Vowel Flow',
     swaggerRating: 9.7,
@@ -194,6 +220,19 @@ const ARCHITECTURES = [
     dna: {
       bpm: 128,
       flexibility_index: 0.75,
+      styleSignature: 'Latin_Club_Syncopated',
+      dnaMapping: {
+        primaryDriver: 'Latin_Club',
+        secondaryDriver: 'Vowel_Roll_Warmth',
+        flexibilityIndex: 0.75,
+        radioHitThreshold: 0.88,
+      },
+      syllableTrimConfig: {
+        targetCap: 11,
+        strictness: 'loose',
+        preferredMeter: 'latin_club_sync',
+        velocityCurve: 'dembow_syncopated',
+      },
       applyAllTags: '[SFX: Dembow Rhythm Snap] [VOCAL: LATIN_SYNCOPATED_FLOW] [LOW_END: REGGAETON_808] [TEXTURE: VOWEL_ROLL_WARMTH]',
       syllableTrims: [
         { original: 'labios', trimmed: 'la-BIOS', emphasis: 'Vowel-heavy accent — dembow pocket' },
