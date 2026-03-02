@@ -375,6 +375,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     <SuggestionEngine
                       commentary={roastData?.commentary || []}
                       remixPrompt={roastData?.remix_prompt}
+                      activeArchDna={activeArchDna}
                       onApplyAll={(tags) => {
                         setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }));
                         setSuggestions(parseSuggestionsForLyrics(roastData?.commentary || [], roastData?.lyrics));
