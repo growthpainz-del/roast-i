@@ -101,7 +101,7 @@ const ARCHITECTURES = [
     }
   },
   {
-    id: 'steel-wings-v45',
+    id: 'arch_steel_wingz_v2',
     label: 'Steel Wings V45',
     engineType: 'Industrial Folktronica V45 [GOLD-LOCK]',
     swaggerRating: 10.0,
@@ -109,6 +109,19 @@ const ARCHITECTURES = [
     dna: {
       bpm: 140,
       flexibility_index: 0.6,
+      styleSignature: 'Industrial_Ethereal',
+      dnaMapping: {
+        primaryDriver: 'Industrial_Stomp',
+        secondaryDriver: 'Ethereal_Wash',
+        flexibilityIndex: 0.6,
+        radioHitThreshold: 0.95,
+      },
+      syllableTrimConfig: {
+        targetCap: 9,
+        strictness: 'moderate',
+        preferredMeter: 'Iambic_Tetrameter',
+        velocityCurve: 'aggressive_stomp',
+      },
       applyAllTags: '[SFX: Industrial Suitcase Stomp] [VOCAL: BONE_DRY_MONO] [LOW_END: HIGH_COMP_808_KICK] [FLEX: INDUSTRIAL_STOMP+ETHEREAL_BREATHE]',
       syllableTrims: [
         { original: 'industrial', trimmed: "indus'trial", emphasis: '140 BPM stomp — steel wings pocket' },
