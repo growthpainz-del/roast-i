@@ -381,6 +381,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                         setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }));
                         setSuggestions(parseSuggestionsForLyrics(roastData?.commentary || [], roastData?.lyrics));
                       }}
+                      onLyricsChanged={(updatedLyrics) => setRoastData(prev => ({ ...prev, lyrics: updatedLyrics }))}
                     />
 
                     <LyricEditor 
