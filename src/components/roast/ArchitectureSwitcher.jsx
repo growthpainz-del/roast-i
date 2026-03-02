@@ -47,9 +47,9 @@ const ARCHITECTURES = [
   {
     id: 'glitch-stomp-rebellion',
     label: 'Glitch-Stomp Rebellion',
-    engineType: 'High-Velocity Glitch-Stomp',
+    engineType: 'Kinetic-Folktronica V37 [HARD-LOCK]',
     swaggerRating: 9.2,
-    contextTag: '[Style: Glitch-Stomp Rebellion] + [Logic: Zero-Silence] + [BPM: 140] + [Signature: Revision 31 Master] | Upbeat Folktronica, EDM, New Wave Bass, Chill House, Suitcase Drum Stomp, Glitchy Acoustic Fingerpicking, Syncopated Percussion, Distorted Male Vocals, Lo-fi Grain, Found-sound textures, Shouting Choral Stacks, Pulsing Sub-bass, Hectic and Kinetic, Cold Stop.',
+    contextTag: '[STYLE_ID: GLITCH_STOMP_REBELLION_V37] [STYLE_INTEGRITY: HARD-LOCK] [BPM_LOCK: 140] [Logic: Zero-Silence] | Style: Upbeat Folktronica, EDM, New Wave Bass, Chill House, Suitcase Drum Stomp, Glitchy Acoustic Fingerpicking, Syncopated Percussion, Distorted Male Vocals, Lo-fi Grain, Found-sound textures, Shouting Choral Stacks, Pulsing Sub-bass, Hectic and Kinetic, Cold Stop. | REQUIRED_TEXTURES: [Static-Saturation] [Woody-Percussion-Impact] [Panned-Vocal-Layers] | SPECTRAL_BASELINE: 100Hz kick, Bone-Dry vocal pocket, stereo-locked image | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
   },
   {
     id: 'none',
