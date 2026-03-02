@@ -200,9 +200,22 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
           className="space-y-2 px-3 py-2 rounded"
           style={{ background: 'rgba(0,255,0,0.04)', border: '1px solid rgba(0,255,0,0.2)' }}
         >
-          <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: '#CCFF00' }}>
-            SYLLABLE_TRIMS ({syllableTrims.length}) — {activeArchDna?.bpm}BPM POCKET
-          </span>
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[9px] tracking-widest uppercase" style={{ color: '#CCFF00' }}>
+              SYLLABLE_TRIMS ({syllableTrims.length}) — {activeArchDna?.bpm}BPM
+            </span>
+            {activeArchDna?.flexibility_index !== undefined && (
+              <span className="font-mono text-[9px]" style={{
+                color: activeArchDna.flexibility_index <= 0.3 ? '#ff4444' :
+                       activeArchDna.flexibility_index >= 0.7 ? '#44ff99' : '#ffaa00'
+              }}>
+                FLEX: {activeArchDna.flexibility_index.toFixed(1)} — {
+                  activeArchDna.flexibility_index <= 0.3 ? 'SYLLABLE SURGEON' :
+                  activeArchDna.flexibility_index >= 0.7 ? 'FLOW COACH' : 'HYBRID MODE'
+                }
+              </span>
+            )}
+          </div>
           <div className="space-y-2 mt-1">
             {syllableTrims.map((trim, idx) => (
               <div key={idx} className="px-2 py-1 rounded" style={{ background: 'rgba(0,255,0,0.05)', border: '1px solid rgba(0,255,0,0.1)' }}>
