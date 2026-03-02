@@ -147,6 +147,38 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── Blue Dance Shackles Branch ───────────────────────────────────
+  {
+    id: 'arch_night_hound_v1',
+    label: 'Blue Dance Shackles',
+    engineType: 'Blues-Alternative / House Hybrid [BRANCH: Steel Wingz v48]',
+    swaggerRating: 9.6,
+    contextTag: '[STYLE_ID: ARCH_NIGHT_HOUND_V1] [PARENT: STEEL_WINGZ_V2] [STATUS: BRANCHED_v48] [BPM_LOCK: 90] [VOCAL: EVERLAST_GRIT_VEDDER_BARITONE] [LOW_END: BLUES_HOUSE_STOMP] | Style: 90 BPM swing & stomp, gritty loop-station energy, Everlast-style baritone delivery, acoustic blues stabs over house kick, "Sleepover" lo-fi warmth, dusty reverb, slow-burning chorus swell, occasional cold stop. | DNA_NOTE: Mutated from Industrial_Stomp — engine swapped to Blues_House_Hybrid.',
+    dna: {
+      bpm: 90,
+      flexibility_index: 0.55,
+      styleSignature: 'Blues_House_Hybrid',
+      dnaMapping: {
+        primaryDriver: 'Blues_House_Stomp',
+        secondaryDriver: 'Gritty_Loop_Station',
+        flexibilityIndex: 0.55,
+        radioHitThreshold: 0.88,
+      },
+      syllableTrimConfig: {
+        targetCap: 9,
+        strictness: 'moderate',
+        preferredMeter: 'Blues_Swing_Pocket',
+        velocityCurve: 'swing_stomp',
+      },
+      applyAllTags: '[SFX: Blues House Kick Stomp] [VOCAL: GRIT_BARITONE_DRY] [LOW_END: BLUES_SWING_808] [TEXTURE: LO_FI_LOOP_WARMTH]',
+      syllableTrims: [
+        { original: 'shackles', trimmed: "shack'ls", emphasis: '90 BPM swing pocket — blues snap' },
+        { original: 'dancing', trimmed: "danc'n", emphasis: 'Grit elision — loop-station lock' },
+        { original: 'freedom', trimmed: "free-DOM", emphasis: 'Accent the landing — Vedder baritone' },
+        { original: 'remember', trimmed: "re-MEM'r", emphasis: 'Swing compress — blues house stomp' },
+      ],
+    }
+  },
   // ─── New Signatures ───────────────────────────────────────────────
   {
     id: 'arch_keep_dream_v42',
