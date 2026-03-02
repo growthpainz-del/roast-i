@@ -84,6 +84,7 @@ function LiveAuditPanel({ activeArchDna, onLyricsChanged }) {
   const runAudit = async () => {
     if (!lyrics.trim() || !cap) return;
     setIsRunning(true);
+    setAppliedTrimmed(false);
 
     const lines = lyrics.split('\n').filter(l => l.trim());
     const flagged = lines.map(line => {
