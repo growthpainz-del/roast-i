@@ -38,7 +38,7 @@ const NEGATIVE_PROMPTS = [
   'Boxy 200-300Hz mud',
 ];
 
-export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate }) {
+export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate, onArchChange }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
   const [platform, setPlatform] = React.useState('suno');
