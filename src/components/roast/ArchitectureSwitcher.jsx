@@ -10,6 +10,7 @@ const ARCHITECTURES = [
     contextTag: '[APPLY_FIXES: TRUE] [COMMAND: OVERRIDE_ORIGINAL_LYRICS] [TEXTURE: METALLIC_CURTAIN_SLIDE] [BPM_LOCK: 120] [EQ: CLEAN_200HZ_BOOST_60HZ]',
     dna: {
       bpm: 120,
+      flexibility_index: 0.2,
       applyAllTags: '[SFX: Metallic Curtain Slide] [TEXTURE: CHROME_REBELLION] [EQ: 200HZ_BOOST_60HZ]',
       syllableTrims: [
         { original: 'beautiful', trimmed: 'beau-tiful', emphasis: 'Clip to 3 syllables max — staccato chrome pocket' },
@@ -26,6 +27,7 @@ const ARCHITECTURES = [
     contextTag: '[STYLE_ID: TRIBAL_QUICKSILVER_V1] [COMMAND: APPLY_LIQUID_METALLIC] [TEXTURE: SHIMMER_MIRROR_FINISH] [BPM_LOCK: 120] [EQ: BOOST_60HZ_KICK_PRESENCE] [TONE: CLASSY_FILTH_LIQUID_MERCURY] [SPEED: STACCATO_ADAPTIVE] [CHARACTER: Toxic beauty, fast-moving, corrosive elegance]',
     dna: {
       bpm: 120,
+      flexibility_index: 0.5,
       applyAllTags: '[SFX: Liquid Mercury Shimmer] [TONE: CLASSY_FILTH] [TEXTURE: MIRROR_FINISH]',
       syllableTrims: [
         { original: 'forever', trimmed: "for'ver", emphasis: 'Quicksilver elision — liquid phonetic flow' },
@@ -41,6 +43,7 @@ const ARCHITECTURES = [
     contextTag: '[COMMAND: APPLY_TRIBAL_CHROME_V3] [ARCH: Tribal-Chrome V3 | Texture: Integrate curtain sounds—metallic shimmers, sliding velvet textures, sharp mechanical clicks on every transition. Rhythm: Force 120 BPM staccato pocket. Trim multi-syllabic words over 4th beat. Space: 1/4 bar silences after punchlines. Tone: Non-synthetic, high-definition Akira-style textures. Add Granular Synthetic Curtains on "no filter, step light but certain"]',
     dna: {
       bpm: 120,
+      flexibility_index: 0.2,
       applyAllTags: '[SFX: Metallic Curtain Click] [TEXTURE: VELVET_SLIDE] [SPACE: QUARTER_BAR_SILENCE]',
       syllableTrims: [
         { original: 'certain', trimmed: "cer'n", emphasis: 'Akira-style — drop vowel, mechanical delivery' },
@@ -57,6 +60,7 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Tribal-Chrome | 808-tail sidechain, heavy sub-bass, syncopated hi-hats, saturation high-contrast, mid-scoop for vocal clarity]',
     dna: {
       bpm: 143,
+      flexibility_index: 0.3,
       applyAllTags: '[SFX: Heavy 808 Tail Sidechain] [TEXTURE: SUB_BASS_SATURATE] [HH: SYNCOPATED_HIHAT]',
       syllableTrims: [
         { original: 'acceleration', trimmed: "accel'ration", emphasis: 'Snap to 143 BPM rave pocket' },
@@ -72,6 +76,7 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Shattered-Earth | Acoustic resonance, stomping low-end, gothic atmosphere, natural room reverb, layered vocals]',
     dna: {
       bpm: 95,
+      flexibility_index: 0.7,
       applyAllTags: '[Vocal: Gothic Choir Layer] [SFX: Acoustic Stomp Resonance] [REVERB: NATURAL_ROOM]',
       syllableTrims: [
         { original: 'darkness', trimmed: 'dark-ness', emphasis: 'Full weight on each syllable — gothic stomp' },
@@ -87,6 +92,7 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Glitch-Phonk | Distorted 808, trap hi-hats, glamour distortion, glitchy FX, dark melody over punchy kick]',
     dna: {
       bpm: 130,
+      flexibility_index: 0.4,
       applyAllTags: '[SFX: Bit-crushed Distortion Spike] [TEXTURE: GLITCH_STUTTER] [808: GLAMOUR_DISTORT]',
       syllableTrims: [
         { original: 'phenomenal', trimmed: "phen'menal", emphasis: 'Glitch-stutter delivery — trap grid lock' },
@@ -102,11 +108,13 @@ const ARCHITECTURES = [
     contextTag: '[STYLE_ID: STEEL_WINGS_V45] [STYLE_INTEGRITY: GOLD-LOCK] [STATUS: MASTER_FILE_LOCKED] [BPM_LOCK: 140] [VOCAL_SHIELDING: MAXIMUM_BONE-DRY] [LOW_END: INDUSTRIAL_STOMP] | Style: 140 BPM, HEAVY SUITCASE DRUM STOMP, GRITTY ACOUSTIC GUITAR STABS, High-Compression 808 Kick, Overdriven Folktronica, Industrial Percussion, Wood-block Syncopation, Distorted Male Vocals, LUSH ETHEREAL CHORAL STACKS (CHORUS ONLY), Sharp Transients, NO SYNTH PADS, BONE-DRY CENTERED MONO VOCALS, Shimmering Reverb Trails on Chorus, Sudden Cold Stop. | MASTERS: [A_CLEAN: https://suno.com/s/zQe7sJBUX71FQ7q9] [B_GRIT: https://suno.com/s/3nZ59pg23qgja5GK] | PARENT_ARCH: Glitch-Stomp Rebellion | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
     dna: {
       bpm: 140,
-      applyAllTags: '[SFX: Industrial Suitcase Stomp] [VOCAL: BONE_DRY_MONO] [LOW_END: HIGH_COMP_808_KICK]',
+      flexibility_index: 0.6,
+      applyAllTags: '[SFX: Industrial Suitcase Stomp] [VOCAL: BONE_DRY_MONO] [LOW_END: HIGH_COMP_808_KICK] [FLEX: INDUSTRIAL_STOMP+ETHEREAL_BREATHE]',
       syllableTrims: [
         { original: 'industrial', trimmed: "indus'trial", emphasis: '140 BPM stomp — steel wings pocket' },
         { original: 'together', trimmed: "to-geth'r", emphasis: 'Folktronica elision — wood-block lock' },
         { original: 'surrender', trimmed: "surren'der", emphasis: 'Bone-dry mono — cold stop landing' },
+        { original: 'ethereal', trimmed: "eth'real", emphasis: 'Chorus breath — let it float (flex zone)' },
       ],
     }
   },
@@ -118,10 +126,68 @@ const ARCHITECTURES = [
     contextTag: '[STYLE_ID: GLITCH_STOMP_REBELLION_V37] [STYLE_INTEGRITY: HARD-LOCK] [BPM_LOCK: 140] [Logic: Zero-Silence] | Style: Upbeat Folktronica, EDM, New Wave Bass, Chill House, Suitcase Drum Stomp, Glitchy Acoustic Fingerpicking, Syncopated Percussion, Distorted Male Vocals, Lo-fi Grain, Found-sound textures, Shouting Choral Stacks, Pulsing Sub-bass, Hectic and Kinetic, Cold Stop. | REQUIRED_TEXTURES: [Static-Saturation] [Woody-Percussion-Impact] [Panned-Vocal-Layers] | SPECTRAL_BASELINE: 100Hz kick, Bone-Dry vocal pocket, stereo-locked image | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
     dna: {
       bpm: 140,
+      flexibility_index: 0.3,
       applyAllTags: '[SFX: Woody Percussion Impact] [TEXTURE: STATIC_SATURATION] [VOCAL: PANNED_LAYERS]',
       syllableTrims: [
         { original: 'rebellion', trimmed: "rebel'ion", emphasis: 'Kinetic stomp — hard-lock 140 grid' },
         { original: 'electricity', trimmed: "elec'icity", emphasis: 'Glitch-drop — folktronica snap pocket' },
+      ],
+    }
+  },
+  // ─── New Signatures ───────────────────────────────────────────────
+  {
+    id: 'keep-your-dream-life',
+    label: 'Keep Your Dream Life',
+    engineType: 'Glitch-Stomp / Fragmented Flow',
+    swaggerRating: 9.5,
+    contextTag: '[STYLE_ID: KEEP_YOUR_DREAM_LIFE] [PRIMARY_DRIVER: GLITCH_STOMP] [SYLLABLE_MODE: FRAGMENTED_NONLINEAR] [BPM_LOCK: 138] [VOCAL: FRACTURED_DOUBLE_TRACK] [LOW_END: STOMPING_GLITCH_808] | Style: Fragmented melodic phrases, abrupt rhythmic breaks, distorted dream-pop vocals layered over industrial stomp, lo-fi grain on verses, swelling reverb on hooks, cold-cut endings.',
+    dna: {
+      bpm: 138,
+      flexibility_index: 0.65,
+      applyAllTags: '[SFX: Fractured Dream Glitch] [VOCAL: DOUBLE_TRACK_DISTORT] [LOW_END: GLITCH_808_STOMP] [TEXTURE: LO_FI_GRAIN]',
+      syllableTrims: [
+        { original: 'dreaming', trimmed: "dream'n", emphasis: 'Fragmented drop — glitch break pocket' },
+        { original: 'forever', trimmed: "for'v'r", emphasis: 'Non-linear elision — double-syllable cut' },
+        { original: 'beautiful', trimmed: "beau'ful", emphasis: 'Dream-pop stutter — lo-fi grain lock' },
+        { original: 'holding', trimmed: "hold'n", emphasis: 'Stomp landing — 138 BPM grid snap' },
+      ],
+    }
+  },
+  {
+    id: 'in-you-end-ohs',
+    label: 'In-you-end-OHS',
+    engineType: 'Tribal Rave / High-Speed Repetition',
+    swaggerRating: 9.8,
+    contextTag: '[STYLE_ID: IN_YOU_END_OHS] [PRIMARY_DRIVER: TRIBAL_RAVE] [SYLLABLE_MODE: HIGH_SPEED_RHYTHMIC_REPETITION] [BPM_LOCK: 150] [VOCAL: CHANT_STACK_HYPNOTIC] [LOW_END: RAVE_KICK_TRIBAL_PERCUSSION] | Style: Hypnotic repetitive chant vocals, tribal percussion layers, high-speed rave energy, syncopated vowel-driven delivery, punishing kick every beat, no silence allowed, escalating tension builds.',
+    dna: {
+      bpm: 150,
+      flexibility_index: 0.2,
+      applyAllTags: '[SFX: Tribal Rave Kick Slam] [VOCAL: HYPNOTIC_CHANT_STACK] [TEXTURE: RAVE_ESCALATION] [HH: HIGH_SPEED_TRIBAL]',
+      syllableTrims: [
+        { original: 'inside', trimmed: 'in-SIDE', emphasis: 'Accent the end — tribal repetition lock' },
+        { original: 'energy', trimmed: "en'gy", emphasis: 'Speed-compress — 150 BPM rave grid' },
+        { original: 'together', trimmed: "to-GETH'R", emphasis: 'Chant accent final beat — hypnotic lock' },
+        { original: 'infinite', trimmed: "in'nite", emphasis: 'Drop mid — tribal speed pocket' },
+        { original: 'vibration', trimmed: "vib'tion", emphasis: 'Hard cut — rave kick landing' },
+      ],
+    }
+  },
+  {
+    id: 'esa-labia-sucia',
+    label: 'ESA LABIA SUCIA',
+    engineType: 'Latin Club / Syncopated Vowel Flow',
+    swaggerRating: 9.7,
+    contextTag: '[STYLE_ID: ESA_LABIA_SUCIA] [PRIMARY_DRIVER: LATIN_CLUB] [SYLLABLE_MODE: SYNCOPATED_VOWEL_HEAVY] [BPM_LOCK: 128] [VOCAL: SENSUAL_SYNCOPATED_LATIN] [LOW_END: REGGAETON_808_DEMBOW] | Style: Dembow rhythm backbone, vowel-rich syncopated flow, sensual latin club energy, heavy bass with mid-frequency vocal warmth, playful staccato breaks, rolling "r" textures, unexpected beat drops.',
+    dna: {
+      bpm: 128,
+      flexibility_index: 0.75,
+      applyAllTags: '[SFX: Dembow Rhythm Snap] [VOCAL: LATIN_SYNCOPATED_FLOW] [LOW_END: REGGAETON_808] [TEXTURE: VOWEL_ROLL_WARMTH]',
+      syllableTrims: [
+        { original: 'labios', trimmed: 'la-BIOS', emphasis: 'Vowel-heavy accent — dembow pocket' },
+        { original: 'corazón', trimmed: "cora-ZÓN", emphasis: 'Roll to final accent — latin club lock' },
+        { original: 'sucia', trimmed: 'SU-cia', emphasis: 'Front-load accent — syncopated snap' },
+        { original: 'fuego', trimmed: 'fue-GO', emphasis: 'Vowel stretch ending — 128 BPM flow' },
+        { original: 'bailando', trimmed: "bail'ndo", emphasis: 'Compress mid — rolling dembow grid' },
       ],
     }
   },
