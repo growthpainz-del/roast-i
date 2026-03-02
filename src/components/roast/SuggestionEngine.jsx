@@ -215,6 +215,32 @@ Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0
                   </div>
                 ))}
               </div>
+              {auditResult.suggestions.length > 0 && (
+                <button
+                  disabled={appliedTrimmed}
+                  onClick={() => {
+                    let updated = lyrics;
+                    auditResult.suggestions.forEach(s => {
+                      if (s.original && s.trimmed) {
+                        updated = updated.replace(s.original, s.trimmed);
+                      }
+                    });
+                    setLyrics(updated);
+                    setAuditResult(null);
+                    setAppliedTrimmed(true);
+                    if (onLyricsChanged) onLyricsChanged(updated);
+                  }}
+                  className="w-full py-1.5 font-mono text-[10px] uppercase tracking-widest transition-all"
+                  style={{
+                    background: appliedTrimmed ? 'rgba(0,255,0,0.2)' : 'rgba(204,255,0,0.2)',
+                    border: `1px solid ${appliedTrimmed ? '#44ff99' : 'rgba(204,255,0,0.5)'}`,
+                    color: appliedTrimmed ? '#44ff99' : '#CCFF00',
+                    borderRadius: 2
+                  }}
+                >
+                  {appliedTrimmed ? '✓ TRIMS APPLIED' : '⚡ APPLY AUDIT TRIMS'}
+                </button>
+              )}
             </>
           )}
         </motion.div>
