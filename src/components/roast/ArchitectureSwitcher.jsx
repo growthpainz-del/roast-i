@@ -45,11 +45,11 @@ const ARCHITECTURES = [
     contextTag: '[ARCH: Glitch-Phonk | Distorted 808, trap hi-hats, glamour distortion, glitchy FX, dark melody over punchy kick]',
   },
   {
-    id: 'dreamz-harmonic-stomp',
-    label: 'Dreamz Harmonic Stomp',
-    engineType: 'Kinetic-Folktronica V42 [SUB-HEAVY]',
+    id: 'steel-wings-v45',
+    label: 'Steel Wings V45',
+    engineType: 'Industrial Folktronica V45 [GOLD-LOCK]',
     swaggerRating: 10.0,
-    contextTag: '[STYLE_ID: DREAMZ_HARMONIC_STOMP_V42] [STYLE_INTEGRITY: HARD-LOCK] [BPM_LOCK: 140] [VOCAL_SHIELDING: BONE-DRY_CENTERED_MONO] [LOW_END: SUB-HEAVY_808] | Style: Upbeat Folktronica, New Wave Bass, Aggressive Suitcase Drum Stomp, 140 BPM, SUB-HEAVY MIX, POUNDING 808 PULSE, Organic Percussion Accents, Wood-block Syncopation, Found-sound textures, Glitchy Acoustic Fingerpicking, Distorted Male Vocals, Lush Ethereal Harmonies, Shouting Choral Stacks, Hectic and Kinetic, BONE-DRY CENTERED MONO VOCALS, Dreamy Reverb Trails on Chorus, Cold Stop. | REQUIRED_TEXTURES: [Static-Saturation] [Woody-Percussion-Impact] [Panned-Vocal-Layers] [808-Pulse-Drive] | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
+    contextTag: '[STYLE_ID: STEEL_WINGS_V45] [STYLE_INTEGRITY: GOLD-LOCK] [STATUS: MASTER_FILE_LOCKED] [BPM_LOCK: 140] [VOCAL_SHIELDING: MAXIMUM_BONE-DRY] [LOW_END: INDUSTRIAL_STOMP] | Style: 140 BPM, HEAVY SUITCASE DRUM STOMP, GRITTY ACOUSTIC GUITAR STABS, High-Compression 808 Kick, Overdriven Folktronica, Industrial Percussion, Wood-block Syncopation, Distorted Male Vocals, LUSH ETHEREAL CHORAL STACKS (CHORUS ONLY), Sharp Transients, NO SYNTH PADS, BONE-DRY CENTERED MONO VOCALS, Shimmering Reverb Trails on Chorus, Sudden Cold Stop. | MASTERS: [A_CLEAN: https://suno.com/s/zQe7sJBUX71FQ7q9] [B_GRIT: https://suno.com/s/3nZ59pg23qgja5GK] | PARENT_ARCH: Glitch-Stomp Rebellion | QC: Pocket-Test + Vocal-Test + Cold-Stop-Tail',
   },
   {
     id: 'glitch-stomp-rebellion',
