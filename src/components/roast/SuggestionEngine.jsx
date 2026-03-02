@@ -103,14 +103,14 @@ function LiveAuditPanel({ activeArchDna, onLyricsChanged }) {
     const archInfo = activeArchDna ? `Architecture: ${activeArchDna.bpm}BPM, targetCap=${cap}, mode=${flexLabel}, primaryDriver=${activeArchDna.dnaMapping?.primaryDriver || 'unknown'}` : '';
 
     const result = await base44.integrations.Core.InvokeLLM({
-      prompt: `You are a syllable architect for AI music production.
+      prompt: `You are a syllable architect for AI music production. Your goal is RADIO-READY flow first, syllable count second.
 ${archInfo}
 
 These lyric lines exceed the target cap of ${cap} syllables:
 ${overLines.map(o => `"${o.line}" (${o.count} syllables)`).join('\n')}
 
 For each line, suggest a minimal trim — drop "The", "And", elide a word, or compress a multi-syllable word. Do NOT rewrite the whole meaning. Just tighten to fit under ${cap} syllables.
-Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0.7 ? 'be gentle, only cut the worst offenders.' : 'balance flow and pocket — suggest cuts but allow minor overruns for feel.'}`,
+Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0.7 ? 'be gentle, only cut the worst offenders.' : 'HYBRID MODE: Prioritize natural speech rhythm and radio-hit cadence. A line at cap+1 with great flow beats a robotic line at cap-2. Only cut when the line feels cluttered, not just to hit the lowest count possible.'}`,
       response_json_schema: {
         type: 'object',
         properties: {
