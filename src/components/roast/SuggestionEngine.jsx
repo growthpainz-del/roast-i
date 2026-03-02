@@ -389,7 +389,7 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
       </div>
 
       {/* Live Syllable Audit Panel */}
-      <LiveAuditPanel activeArchDna={activeArchDna} />
+      <LiveAuditPanel activeArchDna={activeArchDna} onLyricsChanged={onLyricsChanged} />
 
       {/* Syllable Trims from active Architecture DNA */}
       {syllableTrims.length > 0 && (
