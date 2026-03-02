@@ -118,6 +118,14 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
         )}
       </div>
 
+      {/* Architecture DNA tag */}
+      {activeArchDna && (
+        <div className="px-2 py-1 rounded font-mono text-[9px]"
+          style={{ background: 'rgba(204,255,0,0.05)', border: '1px solid rgba(204,255,0,0.2)', color: 'rgba(204,255,0,0.5)' }}>
+          ARCH_DNA: {activeArchDna.bpm}BPM — {archApplyAllTag}
+        </div>
+      )}
+
       {/* Suggestion cards */}
       <div className="grid grid-cols-2 gap-2">
         {suggestions.map(s => {
