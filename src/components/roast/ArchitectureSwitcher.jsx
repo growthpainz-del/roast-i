@@ -153,7 +153,7 @@ const ARCHITECTURES = [
     label: 'Blue Dance Shackles',
     engineType: 'Blues-Alternative / House Hybrid [BRANCH: Steel Wingz v48]',
     swaggerRating: 9.6,
-    contextTag: '[STYLE_ID: ARCH_NIGHT_HOUND_V1] [PARENT: STEEL_WINGZ_V2] [STATUS: BRANCHED_v48] [BPM_LOCK: 90] [VOCAL: EVERLAST_GRIT_VEDDER_BARITONE] [LOW_END: BLUES_HOUSE_STOMP] | Style: 90 BPM swing & stomp, gritty loop-station energy, Everlast-style baritone delivery, acoustic blues stabs over house kick, "Sleepover" lo-fi warmth, dusty reverb, slow-burning chorus swell, occasional cold stop. | DNA_NOTE: Mutated from Industrial_Stomp — engine swapped to Blues_House_Hybrid.',
+    contextTag: '[STYLE_ID: ARCH_NIGHT_HOUND_V1] [PARENT: STEEL_WINGZ_V2] [STATUS: BRANCHED_v48] [BPM_LOCK: 90] [SWING_FEEL: ON] [VOCAL: RASPY_BARITONE — Everlast_grit / Vedder_soul — bone-dry centered mono, no pitch correction] [RHYTHMIC_SPINE: ACOUSTIC_SLAP_LOOP_STATION] [LOW_END: BLUES_HOUSE_KICK — organic percussive thud, no synthetic 808 sub-sweep] [ENGINE: BLUES_HOUSE / INDUSTRIAL_ACOUSTIC_HYBRID] | Style: 90 BPM stomp-and-swing groove, mechanical loop-pedal repetition, acoustic guitar slabs with distorted edge, percussive hand-clap backbeat, dusty lo-fi room reverb on verses, slow-burning swell into chorus, no fast-trap grid — every beat has weight and breath. Vocal delivery: drawn-out soulful phrasing, syllables land on the stomp not the grid. Cold stop endings. | CONTRAST_NOTE: NOT 140 BPM Intellectual Trap. NOT synthetic sub-bass heartbeat. NOT bone-dry cyber-noir. This is grit, soul, and swing. | DNA_NOTE: Mutated from Steel_Wingz Industrial_Stomp — engine fully replaced with Blues_House_Hybrid / Robotic_Ed_Sheeran logic.',
     dna: {
       bpm: 90,
       flexibility_index: 0.55,
