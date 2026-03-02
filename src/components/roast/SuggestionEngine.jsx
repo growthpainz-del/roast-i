@@ -50,19 +50,7 @@ function parseSuggestions(commentary = []) {
       });
     }
 
-    if ((msg.includes('vocal') || msg.includes('syllable') || msg.includes('lyric') || msg.includes('word') || msg.includes('verse')) && !seen.has('VOCAL_FIX')) {
-      seen.add('VOCAL_FIX');
-      suggestions.push({
-        id: 'VOCAL_FIX',
-        type: 'LYRIC_FIX',
-        label: 'SYLLABLE AUDIT',
-        action: 'Trim excess syllables to fit 143 BPM pocket',
-        tag: '[POCKET_TRIM]',
-        color: '#ff4488',
-        fixedColor: '#CCFF00',
-        trigger: item.message,
-      });
-    }
+
   });
 
   return suggestions;
