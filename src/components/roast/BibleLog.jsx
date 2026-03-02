@@ -302,6 +302,28 @@ export default function BibleLog({ analyses = [], onCompare }) {
                         <Shield className="w-4 h-4 text-[#CCFF00]" />
                         <span className="text-[#CCFF00] font-mono text-xs tracking-widest">ADMIN UNLOCKED</span>
                       </div>
+                      <div className="p-3 border border-[#CCFF00]/30 bg-[#CCFF00]/5 space-y-2">
+                        <p className="text-[#CCFF00] font-mono text-[10px] uppercase tracking-widest">EXPORT MANIFEST</p>
+                        <p className="text-[#555] font-mono text-[9px]">Download all ArchitectureManifest records as a local blueprint JSON file.</p>
+                        <button
+                          onClick={async () => {
+                            const manifests = await base44.entities.ArchitectureManifest.list();
+                            const blob = new Blob([JSON.stringify({ timestamp: new Date().toISOString(), manifests }, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `CREATIVE_BIBLE_MANIFESTS_${Date.now()}.json`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="w-full flex items-center justify-center gap-2 py-2 font-mono text-xs uppercase tracking-widest transition-all"
+                          style={{ background: '#0a1a00', border: '1px solid #CCFF00', color: '#CCFF00' }}
+                        >
+                          <Download className="w-3 h-3" />
+                          DOWNLOAD BLUEPRINTS
+                        </button>
+                      </div>
+
                       <div className="p-3 border border-red-500/30 bg-red-500/5 space-y-2">
                         <p className="text-red-400 font-mono text-[10px] uppercase tracking-widest">MASTER SEVERANCE</p>
                         <p className="text-[#555] font-mono text-[9px]">Pulls all ArchitectureManifest + Analysis records into a local JSON trunk file.</p>
