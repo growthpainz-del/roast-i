@@ -221,10 +221,13 @@ Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0
   );
 }
 
-export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, activeArchDna = null }) {
+export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, onLyricsChanged, activeArchDna = null }) {
   const suggestions = useMemo(() => parseSuggestions(commentary), [commentary]);
   const [fixed, setFixed] = useState({});
   const [expanded, setExpanded] = useState(null);
+
+  // Reset fixed state whenever commentary changes (new analysis loaded)
+  React.useEffect(() => { setFixed({}); }, [commentary]);
 
   const syllableTrims = activeArchDna?.syllableTrims || [];
   const archApplyAllTag = activeArchDna?.applyAllTags || '';
