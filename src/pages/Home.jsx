@@ -66,6 +66,55 @@ export default function Home() {
   const [suggestions, setSuggestions] = useState([]);
   const [activeArchDna, setActiveArchDna] = useState(null);
 
+  const handleSunoTrack = async ({ audioUrl, trackName }) => {
+    setIsLoading(true);
+    setError(null);
+    setRoastData(null);
+    setUploadedFile({ name: trackName, url: audioUrl });
+
+    try {
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a legendary music producer and savage critic analyzing an AI-generated Suno track called "${trackName}".
+
+ROASTER REMEDIATION PROTOCOL:
+Step 1: Identify the flaw (e.g., "Muddy low-end," "Cluttered lyrics," "Weak kick").
+Step 2: Generate a [PROMPT] to fix the audio production.
+Step 3: Generate a [LYRIC_FIX] block that trims syllables for optimal BPM flow (if applicable).
+Step 4: Export both in the final JSON under "applied_fixes" with the remediated output.
+
+Generate DETAILED, TIMESTAMP-BASED live commentary as if you're listening through the track in real-time. Be SPECIFIC about production elements, mixing, sound design, composition choices. Create 8-12 commentary moments at different timestamps.
+
+Mix commentary types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: mention frequencies, stereo width, compression, reverb choices, melodic patterns, drum programming, etc. Also generate realistic audio metrics.
+
+CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADDRESSES the flaws you identified. Format it as: "[Genre] track at [BPM] bpm, [specific instruments/sounds that would fix the issues], [mood], [production techniques]."`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            commentary: { type: "array", items: { type: "object", properties: { timestamp: { type: "number" }, message: { type: "string" }, type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] } }, required: ["timestamp","message","type"] } },
+            metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } } },
+            overall_verdict: { type: "string" },
+            remix_prompt: { type: "string" }
+          },
+          required: ["commentary","metrics","overall_verdict","remix_prompt"]
+        }
+      });
+
+      const analysisData = { track_name: trackName, commentary: result.commentary, metrics: result.metrics, verdict: result.overall_verdict, remix_prompt: result.remix_prompt, lyrics: null };
+      const analysis = await base44.entities.Analysis.create(analysisData);
+      let user = null;
+      try { user = await base44.auth.me(); } catch (_) {}
+      await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: trackName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
+      setRoastData(analysisData);
+      setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
+      setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], ''));
+      sessionStorage.setItem('currentAnalysisId', analysis.id);
+    } catch (err) {
+      setError(err.message || 'Failed to load Suno track.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleUpload = async (file, lyrics = null) => {
     setIsLoading(true);
     setError(null);
