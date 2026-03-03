@@ -369,6 +369,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                 className="space-y-4"
               >
                 <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
+                <SunoLinkInput onSunoTrack={handleSunoTrack} />
                 <LyricsInput 
                   onSubmit={setPendingLyrics}
                   isLoading={isLoading}
