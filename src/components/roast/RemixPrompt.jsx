@@ -175,17 +175,32 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-[#CCFF00]" />
+          <Sparkles className="w-5 h-5 text-[#CCFF00]" onClick={handleAdminTap} className="w-5 h-5 text-[#CCFF00] cursor-pointer" />
           <h3 className="text-[#CCFF00] font-mono text-sm font-bold tracking-widest uppercase">AI Remix Prompt</h3>
         </div>
-        <button
-          onClick={handleCopy}
-          className="px-3 py-1 border rounded font-mono text-xs transition-all flex items-center gap-2"
-          style={{ background: 'transparent', borderColor: '#CCFF00', color: '#CCFF00' }}
-        >
-          {copied ? <Check className="w-3 h-3 text-[#CCFF00]" /> : <Copy className="w-3 h-3" />}
-          {copied ? 'COPIED' : 'COPY'}
-        </button>
+        <div className="flex items-center gap-2">
+          {showAdminToggle && (
+            <button
+              onClick={toggleGhost}
+              className="px-2 py-1 border rounded font-mono text-[10px] transition-all flex items-center gap-1"
+              style={{
+                background: ghostMode ? 'rgba(255,100,0,0.15)' : 'rgba(0,255,0,0.1)',
+                borderColor: ghostMode ? '#ff6400' : '#44ff99',
+                color: ghostMode ? '#ff6400' : '#44ff99',
+              }}
+            >
+              {ghostMode ? '👻 GHOST ON' : '👁 GHOST OFF'}
+            </button>
+          )}
+          <button
+            onClick={handleCopy}
+            className="px-3 py-1 border rounded font-mono text-xs transition-all flex items-center gap-2"
+            style={{ background: 'transparent', borderColor: '#CCFF00', color: '#CCFF00' }}
+          >
+            {copied ? <Check className="w-3 h-3 text-[#CCFF00]" /> : <Copy className="w-3 h-3" />}
+            {copied ? 'COPIED' : 'COPY'}
+          </button>
+        </div>
       </div>
 
       {/* Platform selector */}
