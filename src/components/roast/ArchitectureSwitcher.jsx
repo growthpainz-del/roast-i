@@ -179,6 +179,39 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── 2 G00D — Delta Kick-Scratch Frenzy ──────────────────────────
+  {
+    id: 'arch_delta_kick_scratch_frenzy_v1',
+    label: '2 G00D',
+    engineType: 'Delta Kick-Scratch / Boom Bap Island-MC [v1.0]',
+    swaggerRating: 9.7,
+    contextTag: '[STYLE_ID: ARCH_DELTA_KICK_SCRATCH_FRENZY_V1] [STATUS: ACTIVE_VAULTED] [BPM_LOCK: 110] [VOCAL: ENERGETIC_FEMALE_ISLAND_MC — Island flair, loose syllable swagger, no pitch correction] [RHYTHMIC_SPINE: BOOM_BAP_DELTA_BREAK — percussive acoustic body-slaps + heavy drum break] [LOW_END: COMPLEX_SUB_BASS_LICKS — lo-fi stable stabs + high-fidelity sub licks] [ENGINE: DELTA_BLUES / BOOM_BAP / ISLAND_MC_HYBRID] [SFX_PALETTE: DJ_RECORD_SCRATCH, CASH_REGISTER_CHING, STACCATO_BRASS_FANFARE, DRY_AUDIBLE_YAWN, SEDUCTIVE_GASP, DISTORTED_MEGAPHONE, STEREO_PANNING_ECHO, WET_ELECTRIC_SLIDE, HEAVY_INDUSTRIAL_METAL_PERC, LOW_FREQ_BASS_GROWL, HIGH_FREQ_SYNTH_WHISTLE, BOOM_BAP_DRUM_ABRUPT_STOP, SHIMMERING_REVERB_DELTA_FADE, FINAL_DISTANT_CASH_REGISTER_PING] | Style: 110 BPM Delta Blues compressed slide guitar riffs over heavy Boom Bap drum break with dance percussion. Deep sultry 4/4 electronic dance pulse. Energetic female island-flair MC rapper vocals. Tremolo funky electric piano. Lo-fi stable stabs with high-fidelity complex sub-bass licks. DJ record scratching and staccato brass. Moody, fun, hypnotic, swaggering. High-pass filter @ 250Hz — NO REVERB MUD — dry intimate proximity. | VOCAL_NOTE: Breathy stutter-echo on intro. Spoken ad-libs ("no thank you!"). Seductive gasps. Megaphone filter on "pay attention!" | STRUCTURE: Intro (sub-bass swell + body-slaps) → Verse 1 → Build (funky synth-bass + finger snaps) → Chorus (heavy syncopated dance-stomp + delta slide lick) → Verse Switch (music stops — only sub-bass pulse) → Bridge (DJ Cut, vocal glitch loop) → Final Chorus (maximum saturation + layered brass) → Outro (Electro-Shine: boom bap stops → delta slide fades → electric piano arpeggios → total silence)',
+    dna: {
+      bpm: 110,
+      flexibility_index: 0.6,
+      styleSignature: 'Delta_BoomBap_IslandMC',
+      dnaMapping: {
+        primaryDriver: 'Delta_Kick_Scratch',
+        secondaryDriver: 'Island_MC_Swagger',
+        flexibilityIndex: 0.6,
+        radioHitThreshold: 0.91,
+      },
+      syllableTrimConfig: {
+        targetCap: 10,
+        strictness: 'moderate',
+        preferredMeter: 'Island_Swing_Pocket',
+        velocityCurve: 'boom_bap_island_bounce',
+      },
+      applyAllTags: '[SFX: Boom Bap Delta Break] [VOCAL: ISLAND_MC_DRY_SWAGGER] [LOW_END: COMPLEX_SUB_BASS_STAB] [TEXTURE: LO_FI_DELTA_WARMTH] [FX: DJ_SCRATCH_GATE]',
+      syllableTrims: [
+        { original: 'favourited', trimmed: "fave-ritted", emphasis: '110 BPM island pocket — compress center' },
+        { original: 'satisfaction', trimmed: "satis-FAC'ion", emphasis: 'Accent the landing — boom bap delta snap' },
+        { original: 'professional', trimmed: "pro-fleshion", emphasis: 'Island elision — swagger delivery' },
+        { original: 'domestic', trimmed: "dom'stic", emphasis: 'Drop mid — lo-fi stab lock' },
+        { original: 'generous', trimmed: "gen'rous", emphasis: 'Compress vowel — cash register landing' },
+      ],
+    }
+  },
   // ─── New Signatures ───────────────────────────────────────────────
   {
     id: 'arch_keep_dream_v42',
