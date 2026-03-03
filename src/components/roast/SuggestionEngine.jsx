@@ -176,7 +176,7 @@ Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0
       {lyrics.trim() && !auditResult && (
         <div className="space-y-1">
           {lyrics.split('\n').filter(l => l.trim()).map((line, i) => {
-            const count = lineSyllableCount(line);
+            const count = lineSyllableCount(stripTags(line));
             const over = count > cap;
             return (
               <div key={i} className="flex items-center gap-2 justify-between">
