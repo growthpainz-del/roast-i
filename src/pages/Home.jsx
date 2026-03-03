@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import UploadZone from '../components/upload/UploadZone';
 import LyricsInput from '../components/upload/LyricsInput';
+import SunoLinkInput from '../components/upload/SunoLinkInput';
 import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
