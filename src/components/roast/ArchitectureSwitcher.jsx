@@ -212,6 +212,38 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── Salty Acid Stomp ─────────────────────────────────────────────
+  {
+    id: 'arch_salty_acid_v2',
+    label: 'Salty Acid Stomp',
+    engineType: 'Maritime Chaos / Steel Kazoo Acid [HOUSE_STYLE — v2.0: Stick to Us]',
+    swaggerRating: 10.0,
+    contextTag: '[STYLE_ID: ARCH_SALTY_ACID_V2] [PROJECT: SALTY_ACID_STOMP] [SUBTITLE: STICK_TO_US] [REVISION: 12] [DATE: 2026-03-03] [STATUS: MASTER_VAULTED] [COMPLETION: 100%] [RATING: MAXIMUM_MARITIME_CHAOS] [RESONANCE: STEEL_KAZOO_MARKERS] [CRUSH_ZONE: WARNING_HIGH_SPEED_DELIVERY — maintain grit, no wash-out] [SYLLABLE_MODE: TIGHT_REVISION_12] | Style: High-speed maritime stomp, acid-bass undertow, steel kazoo resonance on melodic hooks, salty lo-fi grain, percussive chaos breaks, gritty vocal delivery — no clean reverb wash — raw and relentless. | ENGINE: ACID_STOMP / MARITIME_CHAOS_HYBRID',
+    dna: {
+      bpm: 125,
+      flexibility_index: 0.35,
+      styleSignature: 'Acid_Maritime_Stomp',
+      dnaMapping: {
+        primaryDriver: 'Acid_Stomp',
+        secondaryDriver: 'Steel_Kazoo_Resonance',
+        flexibilityIndex: 0.35,
+        radioHitThreshold: 0.9,
+      },
+      syllableTrimConfig: {
+        targetCap: 10,
+        strictness: 'strict',
+        preferredMeter: 'Maritime_Chaos_Pocket',
+        velocityCurve: 'high_speed_grit',
+      },
+      applyAllTags: '[SFX: Steel Kazoo Resonance Snap] [VOCAL: GRIT_DRY_MARITIME] [LOW_END: ACID_BASS_UNDERTOW] [TEXTURE: SALTY_LO_FI_GRAIN] [CRUSH_ZONE: ACTIVE]',
+      syllableTrims: [
+        { original: 'together', trimmed: "to-GETH'r", emphasis: 'Maritime stomp — acid pocket lock' },
+        { original: 'relentless', trimmed: "re-LENT'ss", emphasis: 'Crush zone — high-speed grit snap' },
+        { original: 'salted', trimmed: "salt'd", emphasis: 'Steel kazoo landing — chaos grid' },
+        { original: 'underneath', trimmed: "un'neath", emphasis: 'Acid undertow compress — v2 tight' },
+      ],
+    }
+  },
   // ─── New Signatures ───────────────────────────────────────────────
   {
     id: 'arch_keep_dream_v42',
