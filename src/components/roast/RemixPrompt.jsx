@@ -219,9 +219,18 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       </div>
 
       {/* Prompt display */}
-      <p className="font-mono text-sm leading-relaxed min-h-[3rem]" style={{ color: 'rgba(204,255,0,0.9)' }}>
-        {prompt || <span className="text-[#444]">Generate a prompt to get started...</span>}
-      </p>
+      {!ghostMode ? (
+        <p className="font-mono text-sm leading-relaxed min-h-[3rem]" style={{ color: 'rgba(204,255,0,0.9)' }}>
+          {prompt || <span className="text-[#444]">Generate a prompt to get started...</span>}
+        </p>
+      ) : (
+        <div className="min-h-[3rem] flex items-center gap-3 px-3 py-2 rounded"
+          style={{ background: 'rgba(255,100,0,0.06)', border: '1px solid rgba(255,100,0,0.2)' }}>
+          <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: 'rgba(255,100,0,0.6)' }}>
+            👻 PROMPT GHOSTED — CLICK COPY TO USE
+          </span>
+        </div>
+      )}
 
       {/* Optional notes */}
       {showNotes && (
