@@ -81,6 +81,8 @@ function LiveAuditPanel({ activeArchDna, onLyricsChanged }) {
   const flexLabel = flex <= 0.3 ? 'SYLLABLE SURGEON' : flex >= 0.7 ? 'FLOW COACH' : 'HYBRID MODE';
   const flexColor = flex <= 0.3 ? '#ff4444' : flex >= 0.7 ? '#44ff99' : '#ffaa00';
 
+  const stripTags = (line) => line.replace(/\[.*?\]/g, '').trim();
+
   const runAudit = async () => {
     if (!lyrics.trim() || !cap) return;
     setIsRunning(true);
@@ -88,7 +90,8 @@ function LiveAuditPanel({ activeArchDna, onLyricsChanged }) {
 
     const lines = lyrics.split('\n').filter(l => l.trim());
     const flagged = lines.map(line => {
-      const count = lineSyllableCount(line);
+      const stripped = stripTags(line);
+      const count = lineSyllableCount(stripped);
       return { line, count, over: count > cap };
     });
 
