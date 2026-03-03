@@ -38,9 +38,14 @@ const NEGATIVE_PROMPTS = [
   'Boxy 200-300Hz mud',
 ];
 
+const GHOST_KEY = 'prompt_ghosting_enabled';
+
 export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate, onArchChange }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
+  const [ghostMode, setGhostMode] = React.useState(() => localStorage.getItem(GHOST_KEY) === 'true');
+  const [showAdminToggle, setShowAdminToggle] = React.useState(false);
+  const [adminClickCount, setAdminClickCount] = React.useState(0);
   const [platform, setPlatform] = React.useState('suno');
   const [isGenerating, setIsGenerating] = React.useState(false);
   const [userNotes, setUserNotes] = React.useState('');
