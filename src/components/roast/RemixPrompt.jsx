@@ -76,6 +76,21 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleAdminTap = () => {
+    const next = adminClickCount + 1;
+    setAdminClickCount(next);
+    if (next >= 5) {
+      setShowAdminToggle(true);
+      setAdminClickCount(0);
+    }
+  };
+
+  const toggleGhost = () => {
+    const next = !ghostMode;
+    setGhostMode(next);
+    localStorage.setItem(GHOST_KEY, String(next));
+  };
+
   const fetchTribalChromeLyrics = async () => {
     try {
       const response = await base44.functions.invoke('roasterProtocolV3', {
