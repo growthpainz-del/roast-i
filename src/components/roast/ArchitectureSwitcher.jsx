@@ -218,9 +218,9 @@ const ARCHITECTURES = [
     label: 'Salty Acid Stomp',
     engineType: 'Maritime Chaos / Steel Kazoo Acid [HOUSE_STYLE — v2.0: Stick to Us]',
     swaggerRating: 10.0,
-    contextTag: '[STYLE_ID: ARCH_SALTY_ACID_V2] [PROJECT: SALTY_ACID_STOMP] [SUBTITLE: STICK_TO_US] [REVISION: 12] [DATE: 2026-03-03] [STATUS: MASTER_VAULTED] [COMPLETION: 100%] [RATING: MAXIMUM_MARITIME_CHAOS] [RESONANCE: STEEL_KAZOO_MARKERS] [CRUSH_ZONE: WARNING_HIGH_SPEED_DELIVERY — maintain grit, no wash-out] [SYLLABLE_MODE: TIGHT_REVISION_12] | Style: High-speed maritime stomp, acid-bass undertow, steel kazoo resonance on melodic hooks, salty lo-fi grain, percussive chaos breaks, gritty vocal delivery — no clean reverb wash — raw and relentless. | ENGINE: ACID_STOMP / MARITIME_CHAOS_HYBRID',
+    contextTag: '[STYLE_ID: ARCH_SALTY_ACID_V2] [PROJECT: SALTY_ACID_STOMP] [SUBTITLE: STICK_TO_US] [VERSION: 2.0] [REVISION: 12] [DATE: 2026-03-03] [STATUS: FINALIZED_FOR_RENDER] [COMPLETION: 100%] [IMPROVEMENT: 95%] [RATING: MAXIMUM_MARITIME_CHAOS] [BPM_LOCK: 155] [RESONANCE: STEEL_KAZOO_TB303_ACID] [CRUSH_ZONE_1: CHORUS="loving every strain and I\'ll always" — 8th-note rapid delivery] [CRUSH_ZONE_2: VERSE2="disturb the bad vibes" — staccato phrasing] [VOCAL: MALE_GRAVELLY_EAST_COAST_BARITONE — 1950s slap-back echo, urgent rhythmic delivery] [RHYTHMIC_SPINE: HEAVY_ACOUSTIC_BOOT_STOMP + DISTORTED_ELECTRONIC_4/4_KICK] [INSTRUMENTATION: Frantic_High_Speed_Banjo + Acoustic_Guitar_Wood_Slaps + Steel_Kazoo_TB303_Lead + Bright_Tambourine + Maritime_Dub_Walking_Bass] [FX: High_Pass_Synth_Filters + Bit_Crushed_Glitch + Analog_Saturation + Rockabilly_Slapback_Echo] | Style: 155 BPM frantic high-speed banjo over boot-stomp kick, TB-303 Steel Kazoo acid synth lead with ear-piercing resonance, thick Maritime-Dub walking bassline, gravelly East Coast baritone with 1950s slap-back — no clean reverb wash — raw, urgent, relentless chaos. Cold stop endings. | ENGINE: ACID_STOMP / MARITIME_CHAOS_HYBRID / ROCKABILLY_SLAPBACK',
     dna: {
-      bpm: 125,
+      bpm: 155,
       flexibility_index: 0.35,
       styleSignature: 'Acid_Maritime_Stomp',
       dnaMapping: {
