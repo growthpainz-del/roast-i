@@ -34,6 +34,12 @@ export default function Architect() {
 
   const update = (key, val) => setState(prev => ({ ...prev, [key]: val }));
   const loadProject = (data) => { setState(data); setGenerated(null); };
+  const applyPatch = (patch) => setState(prev => ({
+    ...prev,
+    ...patch,
+    phonetic: patch.phonetic ? { ...prev.phonetic, ...patch.phonetic } : prev.phonetic,
+    sections: patch.sections || prev.sections,
+  }));
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
