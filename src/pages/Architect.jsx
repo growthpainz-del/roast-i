@@ -45,12 +45,17 @@ export default function Architect() {
       />
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-5xl">
         <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-mono font-bold text-[#00ff00] mb-1">
-            [ ARRANGEMENT ARCHITECT ]
-          </h1>
-          <p className="text-[#00ff00]/50 font-mono text-sm">
-            Build your track blueprint → generate Suno prompt → export vault JSON
-          </p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1 className="text-3xl md:text-4xl font-mono font-bold text-[#00ff00] mb-1">
+                [ ARRANGEMENT ARCHITECT ]
+              </h1>
+              <p className="text-[#00ff00]/50 font-mono text-sm">
+                Build your track blueprint → generate Suno prompt → export vault JSON
+              </p>
+            </div>
+            <ProjectVault currentState={state} onLoad={loadProject} />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
