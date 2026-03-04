@@ -157,6 +157,19 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       setPrompt(result);
       if (onPromptUpdate) onPromptUpdate(result);
       setShowNotes(false);
+
+      // Save to history
+      const arch = ARCHITECTURES.find(a => a.id === architecture);
+      saveToHistory({
+        prompt: result,
+        platform,
+        architecture,
+        architectureLabel: arch?.label || architecture,
+        toneFix,
+        toneFixLabel: TONE_FIXES[toneFix]?.label,
+        userNotes,
+        trackName: analysisData?.track_name || '',
+      });
     } catch (err) {
       console.error('Prompt generation failed:', err);
     } finally {
