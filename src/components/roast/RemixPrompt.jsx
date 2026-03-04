@@ -92,6 +92,20 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
     localStorage.setItem(GHOST_KEY, String(next));
   };
 
+  const handleRestoreHistory = (entry) => {
+    setPrompt(entry.prompt);
+    setPlatform(entry.platform || 'suno');
+    setToneFix(entry.toneFix || 'none');
+    setUserNotes(entry.userNotes || '');
+    if (entry.architecture) {
+      const arch = ARCHITECTURES.find(a => a.id === entry.architecture);
+      setArchitecture(entry.architecture);
+      setArchTag(arch?.contextTag || '');
+      if (onArchChange) onArchChange(arch || null);
+    }
+    if (onPromptUpdate) onPromptUpdate(entry.prompt);
+  };
+
   const fetchTribalChromeLyrics = async () => {
     try {
       const response = await base44.functions.invoke('roasterProtocolV3', {
