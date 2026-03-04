@@ -4,6 +4,7 @@ import GlobalSettings from '@/components/architect/GlobalSettings';
 import PhoneticDNA from '@/components/architect/PhoneticDNA';
 import PromptOutput from '@/components/architect/PromptOutput';
 import ProjectVault from '@/components/architect/ProjectVault';
+import GeminiConsole from '@/components/admin/GeminiConsole';
 
 const DEFAULT_STATE = {
   project_name: "Ay'LEE'UHSSS Own-L'ay",
