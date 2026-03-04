@@ -69,6 +69,8 @@ export default function Home() {
   const [pendingLyrics, setPendingLyrics] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [activeArchDna, setActiveArchDna] = useState(null);
+  const [betaSessionId, setBetaSessionId] = useState(null);
+  const [showBetaModal, setShowBetaModal] = useState(false);
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
