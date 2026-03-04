@@ -603,6 +603,16 @@ Response must feel like a professional producer doing a live track breakdown wit
           <MasteryCertificate data={roastData} onClose={() => setShowCertificate(false)} />
         )}
 
+        <AnimatePresence>
+          {showBetaModal && (
+            <BetaFeedbackModal
+              sessionId={betaSessionId}
+              trackName={roastData?.track_name}
+              onClose={() => setShowBetaModal(false)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Footer */}
         <motion.footer
           initial={{ opacity: 0 }}
