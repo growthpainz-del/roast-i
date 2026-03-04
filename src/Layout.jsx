@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { name: 'Listen', icon: Radio, path: 'CoListen' },
   { name: 'Library', icon: Library, path: 'SessionLibrary' },
   { name: 'Battle', icon: Swords, path: 'Battle' },
+  { name: 'Forge', icon: Layers, path: 'Architect' },
 ];
 
 export default function Layout({ children, currentPageName }) {
