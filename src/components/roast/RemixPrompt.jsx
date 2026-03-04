@@ -220,6 +220,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
               {ghostMode ? '👻 GHOST ON' : '👁 GHOST OFF'}
             </button>
           )}
+          <PromptHistory onRestore={handleRestoreHistory} />
           <button
             onClick={handleCopy}
             className="px-3 py-1 border rounded font-mono text-xs transition-all flex items-center gap-2"
