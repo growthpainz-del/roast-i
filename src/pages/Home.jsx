@@ -373,6 +373,12 @@ Response must feel like a professional producer doing a live track breakdown wit
               >
                 <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
                 <SunoLinkInput onSunoTrack={handleSunoTrack} />
+                <Link
+                  to={createPageUrl('Architect')}
+                  className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#00ff00]/20 text-[#00ff00]/50 font-mono text-xs rounded hover:bg-[#00ff00]/10 hover:text-[#00ff00] transition-all"
+                >
+                  ⚡ OPEN ARCHI — COMMAND CENTER
+                </Link>
                 <LyricsInput 
                   onSubmit={setPendingLyrics}
                   isLoading={isLoading}
