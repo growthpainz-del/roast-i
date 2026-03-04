@@ -385,6 +385,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     ✓ Lyrics ready for analysis
                   </motion.div>
                 )}
+                <DataVault analysisData={null} />
               </motion.div>
             )}
 
