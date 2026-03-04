@@ -114,6 +114,15 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], ''));
       sessionStorage.setItem('currentAnalysisId', analysis.id);
+      // Beta session tracking
+      const betaSession = await base44.entities.BetaSession.create({
+        tester_email: user?.email || '',
+        tester_name: user?.full_name || 'Anonymous',
+        track_name: trackName,
+        verdict: result.overall_verdict,
+        metrics: result.metrics
+      });
+      setBetaSessionId(betaSession.id);
     } catch (err) {
       setError(err.message || 'Failed to load Suno track.');
     } finally {
