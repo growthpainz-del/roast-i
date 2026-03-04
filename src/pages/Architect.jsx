@@ -32,6 +32,7 @@ export default function Architect() {
   const [generated, setGenerated] = useState(null);
 
   const update = (key, val) => setState(prev => ({ ...prev, [key]: val }));
+  const loadProject = (data) => { setState(data); setGenerated(null); };
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
