@@ -70,7 +70,7 @@ export default function GeminiConsole({ currentState, onPatch }) {
       >
         <div className="flex items-center gap-2 text-cyan-400 font-mono text-xs">
           <Cpu className="w-3.5 h-3.5" />
-          <span>BASE_44_GEMINI_CONSOLE</span>
+          <span>ARCHI</span>
           {loading && <span className="text-yellow-400 animate-pulse ml-2">● PROCESSING</span>}
         </div>
         {isOpen
