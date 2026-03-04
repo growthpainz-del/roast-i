@@ -136,18 +136,20 @@ export default function GeminiConsole({ currentState, onPatch }) {
       {/* Floating logo bubble button */}
       <motion.button
         onClick={() => setIsOpen(v => !v)}
+        animate={{ y: [0, -12, 0] }}
+        transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.94 }}
-        className="relative w-14 h-14 rounded-full shadow-lg shadow-cyan-500/20 border-2 border-cyan-500/40 overflow-hidden bg-black flex items-center justify-center"
-        style={{ boxShadow: '0 0 18px rgba(0,255,200,0.25)' }}
+        className="relative w-20 h-20 rounded-full shadow-lg shadow-cyan-500/20 border-2 border-cyan-500/40 overflow-hidden bg-black flex items-center justify-center"
+        style={{ boxShadow: '0 0 28px rgba(0,255,200,0.3)' }}
       >
         <img
           src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png"
           alt="Archi"
-          className="w-10 h-10"
+          className="w-16 h-16"
         />
         {/* Online dot */}
-        <span className="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-[#00ff00] border border-black" />
+        <span className="absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-[#00ff00] border-2 border-black" />
       </motion.button>
     </div>
   );
