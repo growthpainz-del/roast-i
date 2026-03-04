@@ -27,6 +27,7 @@ import SuggestionEngine from '../components/roast/SuggestionEngine';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
 import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
+import BetaFeedbackModal from '../components/beta/BetaFeedbackModal';
 
 
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
