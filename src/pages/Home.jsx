@@ -14,6 +14,7 @@ import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
 import TribalChromeAudit from '../components/roast/TribalChromeAudit';
 import ExportButton from '../components/export/ExportButton';
+import DataVault from '../components/export/DataVault';
 import ShareButtons from '../components/roast/ShareButtons';
 import MasteryBreakdown from '../components/roast/MasteryBreakdown';
 import BibleLog from '../components/roast/BibleLog';
