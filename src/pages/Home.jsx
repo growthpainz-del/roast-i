@@ -247,8 +247,16 @@ Response must feel like a professional producer doing a live track breakdown wit
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
-      // Store analysis ID for LyricArchitect vault
       sessionStorage.setItem('currentAnalysisId', analysis.id);
+      // Beta session tracking
+      const betaSession = await base44.entities.BetaSession.create({
+        tester_email: user?.email || '',
+        tester_name: user?.full_name || 'Anonymous',
+        track_name: file.name,
+        verdict: result.overall_verdict,
+        metrics: result.metrics
+      });
+      setBetaSessionId(betaSession.id);
 
       // If this is a remix, trigger revision comparison
       if (isRemix && originalData) {
