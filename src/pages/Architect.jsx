@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { createPageUrl } from '@/utils';
 import { Link } from 'react-router-dom';
-import ArrangementBuilder from '../components/architect/ArrangementBuilder';
-import GlobalSettings from '../components/architect/GlobalSettings';
-import PhoneticDNA from '../components/architect/PhoneticDNA';
-import PromptOutput from '../components/architect/PromptOutput';
+import ArrangementBuilder from '@/components/architect/ArrangementBuilder';
+import GlobalSettings from '@/components/architect/GlobalSettings';
+import PhoneticDNA from '@/components/architect/PhoneticDNA';
+import PromptOutput from '@/components/architect/PromptOutput';
 
 const DEFAULT_STATE = {
   project_name: "Ay'LEE'UHSSS Own-L'ay",
