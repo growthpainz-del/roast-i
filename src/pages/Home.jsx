@@ -511,6 +511,8 @@ Response must feel like a professional producer doing a live track breakdown wit
                       label="EXPORT ANALYSIS"
                     />
 
+                    <DataVault analysisData={roastData} />
+
                     <button
                       onClick={() => setShowCertificate(true)}
                       className="w-full flex items-center justify-center gap-2 py-2 
