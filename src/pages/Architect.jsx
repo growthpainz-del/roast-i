@@ -82,6 +82,7 @@ export default function Architect() {
           </div>
         </div>
       </div>
+      <GeminiConsole currentState={state} onPatch={applyPatch} />
     </div>
   );
 }
