@@ -555,6 +555,17 @@ Response must feel like a professional producer doing a live track breakdown wit
                       trackName={roastData.track_name}
                       verdict={roastData.verdict}
                     />
+
+                    {betaSessionId && (
+                      <button
+                        onClick={() => setShowBetaModal(true)}
+                        className="w-full flex items-center justify-center gap-2 py-2 
+                                   bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 
+                                   font-mono text-xs rounded hover:bg-yellow-500/20 transition-all"
+                      >
+                        📋 SUBMIT BETA REPORT
+                      </button>
+                    )}
                   </div>
                 </div>
                 
