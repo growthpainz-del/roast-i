@@ -91,7 +91,7 @@ export default function ArchiBetaGuide({ sessionContext, onOpenFeedback }) {
             <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-500/20 bg-black/70">
               <div className="flex items-center gap-2">
                 <img
-                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png"
+                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png"
                   alt="Archi"
                   className="w-7 h-7"
                 />
@@ -122,7 +122,7 @@ export default function ArchiBetaGuide({ sessionContext, onOpenFeedback }) {
                 <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {m.role === 'model' && (
                     <img
-                      src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png"
+                      src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png"
                       className="w-5 h-5 shrink-0 mt-0.5"
                       alt="Archi"
                     />
@@ -139,7 +139,7 @@ export default function ArchiBetaGuide({ sessionContext, onOpenFeedback }) {
               {loading && (
                 <div className="flex gap-2 items-center">
                   <img
-                    src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png"
+                    src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png"
                     className="w-5 h-5 shrink-0"
                     alt="Archi"
                   />
@@ -195,7 +195,7 @@ export default function ArchiBetaGuide({ sessionContext, onOpenFeedback }) {
         style={{ boxShadow: '0 0 28px rgba(0,255,200,0.25)' }}
       >
         <img
-          src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png"
+          src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png"
           alt="Archi"
           className="w-16 h-16"
         />
