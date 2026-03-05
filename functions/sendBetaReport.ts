@@ -5,7 +5,7 @@ const ADMIN_EMAIL = 'GrowthpAInz@protonmail.com';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const { sessionId, feedbackNotes, feedbackRating } = await req.json();
+    const { sessionId, feedbackNotes, feedbackRating, surveyAnswers } = await req.json();
 
     // Fetch the beta session
     const session = await base44.asServiceRole.entities.BetaSession.get(sessionId);
