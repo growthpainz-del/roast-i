@@ -47,22 +47,22 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
+import Architect from './pages/Architect';
 import Battle from './pages/Battle';
+import BetaAdmin from './pages/BetaAdmin';
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
-import Architect from './pages/Architect';
-import BetaAdmin from './pages/BetaAdmin';
 import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
+    "Architect": Architect,
     "Battle": Battle,
+    "BetaAdmin": BetaAdmin,
     "CoListen": CoListen,
     "Home": Home,
     "SessionLibrary": SessionLibrary,
-    "Architect": Architect,
-    "BetaAdmin": BetaAdmin,
 }
 
 export const pagesConfig = {
