@@ -78,10 +78,12 @@ Deno.serve(async (req) => {
         <table style="width:100%;border-collapse:collapse">${metricsHtml}</table>
       </div>` : ''}
 
+      ${surveyHtml}
+
       ${feedbackNotes ? `
       <div style="background:#000;border:1px solid #ffff0030;border-radius:6px;padding:16px">
-        <p style="color:#ffff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">TESTER FEEDBACK</p>
-        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6">${feedbackNotes}</p>
+        <p style="color:#ffff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">OPEN FEEDBACK</p>
+        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6;white-space:pre-wrap">${feedbackNotes}</p>
       </div>` : ''}
     </div>
     <div style="padding:12px 24px;background:#000;border-top:1px solid #00ff0020">
