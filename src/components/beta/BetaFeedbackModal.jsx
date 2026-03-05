@@ -209,9 +209,8 @@ function StepSurvey({ answers, setAnswer, onBack, onNext }) {
   );
 }
 
-function StepNotes({ notes, setNotes, sending, onBack, onSubmit }) {
+function StepNotes({ notes, setNotes, textAnswers, setTextAnswers, sending, onBack, onSubmit }) {
   const textQs = SURVEY_QUESTIONS.filter(q => q.type === 'text');
-  const [textAnswers, setTextAnswers] = useState({});
 
   const combinedNotes = [
     ...textQs.map(q => textAnswers[q.id] ? `${q.label}\n${textAnswers[q.id]}` : null).filter(Boolean),
