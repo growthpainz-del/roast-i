@@ -29,6 +29,7 @@ import LyricArchitect from '../components/roast/LyricArchitect';
 import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
 import BetaFeedbackModal from '../components/beta/BetaFeedbackModal';
 import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
+import LEDBarGraph from '../components/ui/LEDBarGraph';
 
 
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
