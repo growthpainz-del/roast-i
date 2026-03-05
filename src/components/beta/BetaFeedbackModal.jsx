@@ -52,11 +52,13 @@ export default function BetaFeedbackModal({ sessionId, trackName, onClose }) {
 
   const setAnswer = (id, val) => setAnswers(prev => ({ ...prev, [id]: val }));
 
-  const handleSubmit = async () => {
+  const [textAnswers, setTextAnswers] = useState({});
+
+  const handleSubmit = async (combinedNotes) => {
     setSending(true);
     await base44.functions.invoke('sendBetaReport', {
       sessionId,
-      feedbackNotes: notes,
+      feedbackNotes: combinedNotes || notes,
       feedbackRating: rating || undefined,
       surveyAnswers: answers,
     });
