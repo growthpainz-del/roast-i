@@ -6,6 +6,7 @@ import PromptOutput from '@/components/architect/PromptOutput';
 import ProjectVault from '@/components/architect/ProjectVault';
 import GeminiConsole from '@/components/admin/GeminiConsole';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
+import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 
 const DEFAULT_STATE = {
   project_name: "Ay'LEE'UHSSS Own-L'ay",
