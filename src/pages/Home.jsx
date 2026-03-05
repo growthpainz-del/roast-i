@@ -351,12 +351,14 @@ Response must feel like a professional producer doing a live track breakdown wit
               className="relative"
               style={{ width: 192, height: 192 }}
             >
-              <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/2bc44e613_F7254464-0F55-4CF0-BF46-1E63163ACE7B.png" 
-                alt="AI Roaster" 
-                className="w-40 h-40 md:w-48 md:h-48 relative z-10"
-                style={{ display: 'block' }}
-              />
+              <Link to={createPageUrl('Architect')}>
+                <img 
+                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png" 
+                  alt="Archi Chat" 
+                  className="w-40 h-40 md:w-48 md:h-48 relative z-10 cursor-pointer hover:scale-105 transition-transform"
+                  style={{ display: 'block' }}
+                />
+              </Link>
               <LEDBarGraph width={192} height={192} />
             </motion.div>
           </div>
