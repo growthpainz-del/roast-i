@@ -614,6 +614,18 @@ Response must feel like a professional producer doing a live track breakdown wit
           )}
         </AnimatePresence>
 
+        {betaSessionId && (
+          <ArchiBetaGuide
+            sessionContext={{
+              trackName: roastData?.track_name,
+              verdict: roastData?.verdict,
+              metrics: roastData?.metrics,
+              betaSessionId,
+            }}
+            onOpenFeedback={() => setShowBetaModal(true)}
+          />
+        )}
+
         {/* Footer */}
         <motion.footer
           initial={{ opacity: 0 }}
