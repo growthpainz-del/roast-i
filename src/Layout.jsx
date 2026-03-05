@@ -48,7 +48,7 @@ export default function Layout({ children, currentPageName }) {
 
             <div className="flex items-center gap-2" style={{ userSelect: 'none' }}>
               <img
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/2bc44e613_F7254464-0F55-4CF0-BF46-1E63163ACE7B.png"
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png"
                 alt="AI Roaster"
                 className="w-10 h-10 rounded"
               />
