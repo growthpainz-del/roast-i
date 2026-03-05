@@ -108,6 +108,7 @@ export default function BetaFeedbackModal({ sessionId, trackName, onClose }) {
           )}
           {step === 'notes' && (
             <StepNotes notes={notes} setNotes={setNotes}
+              textAnswers={textAnswers} setTextAnswers={setTextAnswers}
               sending={sending}
               onBack={() => setStep('survey')}
               onSubmit={handleSubmit}
