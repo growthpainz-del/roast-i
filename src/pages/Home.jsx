@@ -352,7 +352,7 @@ Response must feel like a professional producer doing a live track breakdown wit
               style={{ width: 192, height: 192 }}
             >
               <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/481c6cfb7_IMG_7643.jpeg" 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/2bc44e613_F7254464-0F55-4CF0-BF46-1E63163ACE7B.png" 
                 alt="AI Roaster" 
                 className="w-40 h-40 md:w-48 md:h-48 relative z-10"
                 style={{ display: 'block', mixBlendMode: 'screen', backgroundColor: 'transparent' }}
