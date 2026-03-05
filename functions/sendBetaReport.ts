@@ -22,6 +22,19 @@ Deno.serve(async (req) => {
       });
     }
 
+    const surveyHtml = surveyAnswers && Object.keys(surveyAnswers).length > 0
+      ? `<div style="background:#000;border:1px solid #00ffff30;border-radius:6px;padding:16px;margin-bottom:20px">
+           <p style="color:#00ffff80;font-size:11px;letter-spacing:2px;margin:0 0 12px">QUESTIONNAIRE</p>
+           <table style="width:100%;border-collapse:collapse">
+             ${Object.entries(surveyAnswers).map(([k, v]) => `
+               <tr>
+                 <td style="padding:5px 10px;color:#888;font-size:11px;font-family:monospace;vertical-align:top;white-space:nowrap">${k}</td>
+                 <td style="padding:5px 10px;color:#fff;font-size:11px;font-family:monospace">${v}</td>
+               </tr>`).join('')}
+           </table>
+         </div>`
+      : '';
+
     const metrics = session.metrics || {};
     const metricsHtml = Object.entries(metrics)
       .map(([k, v]) => `<tr><td style="padding:4px 12px;color:#aaa;font-family:monospace">${k}</td><td style="padding:4px 12px;font-family:monospace;color:#00ff88">${typeof v === 'number' ? (v <= 1 ? (v * 100).toFixed(0) + '%' : v) : v}</td></tr>`)
