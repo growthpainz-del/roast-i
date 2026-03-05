@@ -346,21 +346,18 @@ Response must feel like a professional producer doing a live track breakdown wit
             )}
           <div className="flex justify-center mb-4">
             <motion.div
-              animate={{ 
-                y: [0, -8, 0],
-              }}
-              transition={{ 
-                duration: 3, 
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
+              animate={{ y: [0, -8, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
               className="relative"
+              style={{ width: 192, height: 192 }}
             >
               <img 
-                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/a110c0a8a_35E741B6-68CC-462E-8387-A577D40C8253.png" 
+                src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/4fc58455a_IMG_7643.jpeg" 
                 alt="AI Roaster" 
                 className="w-40 h-40 md:w-48 md:h-48 relative z-10"
+                style={{ display: 'block' }}
               />
+              <LEDBarGraph width={192} height={192} />
             </motion.div>
           </div>
 
