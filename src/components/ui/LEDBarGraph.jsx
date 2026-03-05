@@ -125,6 +125,7 @@ export default function LEDBarGraph({ width = 160, height = 160 }) {
         height: '100%',
         pointerEvents: 'none',
         mixBlendMode: 'screen',
+        borderRadius: '50%',
       }}
     />
   );
