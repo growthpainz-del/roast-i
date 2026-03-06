@@ -65,7 +65,8 @@ export default function PromptOutput({ state, onGenerate, generated }) {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a Suno AI prompt engineer. Based on this arrangement architecture, generate a single optimized Suno prompt string. Keep it under 300 words. Be specific about instrumentation, BPM, mood, vocal styles, and phonetic brand tag. Architecture:\n\n${promptText}`,
       });
-      onGenerate(result);
+      const output = typeof result === 'string' ? result : (result?.output || result?.text || result?.content || JSON.stringify(result));
+      onGenerate(output);
       // Store in sessionStorage for Home page RemixPrompt to pick up
       sessionStorage.setItem('architectPrompt', result);
     } catch (e) {
