@@ -9,24 +9,24 @@ import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 
 const DEFAULT_STATE = {
-  project_name: "Ay'LEE'UHSSS Own-L'ay",
-  bpm: 140,
-  mood: "Sassy Island Trap-Club Hybrid",
-  vocal_persona: "Frenzy sassy island vibe MC",
-  sub_genre: "Island Cherry Trap",
+  project_name: "Frenzied Boom Cherry Tech",
+  bpm: 142,
+  mood: "Aggressive Glitch-Tech Saturated Trap",
+  vocal_persona: "The Frenzied Architect — high-velocity technical commander fighting the machine",
+  sub_genre: "Frenzied Boom Cherry Tech (FBCT)",
   phonetic: {
-    brand_tag: "Ay'LEE'UHSSS Own-L'ay",
-    staccato_locks: ["prihSsizion", "pryVahSea", "nnnnever'drop't"],
-    vowel_spells: { focus: "Foh-kuss", hop: "Hawp", second: "Sekahn" },
-    hook_extension: "we move with no Flawzz"
+    brand_tag: "F-F-Frenzied B-O-M Cher-Ree T-E-K",
+    staccato_locks: ["F-F-Frenzied", "B-O-M", "T-E-K", "Cher-Ree", "Won"],
+    vowel_spells: { Frenzied: "F-F-Frenzied", Boom: "B-O-M", Cherry: "Cher-Ree", Tech: "T-E-K" },
+    hook_extension: "Won."
   },
   sections: [
-    { id: '1', type: 'intro',    label: 'Intro',           energy: 'Eerie / Haunting',        vocal_style: 'No vocal / FX only',           production: ['Reversed vocal chops', 'Ascending risers'] },
-    { id: '2', type: 'verse',    label: 'Verse 1',         energy: 'Energetic Trap MC',        vocal_style: 'Staccato MC / Machete Rule',   production: ['Half-time pocket', '808 sub'] },
-    { id: '3', type: 'chorus',   label: 'Chorus',          energy: '90s Hip-Hop Soul',         vocal_style: 'Soulful Female Diva',          production: ['Full R&B bloom', 'Dual vocal harmony'] },
-    { id: '4', type: 'verse',    label: 'Verse 2',         energy: 'Confident / Relaxed',      vocal_style: 'Confident MC flow',            production: ['Percussive breakdown', '808 + Woodblock only'] },
-    { id: '5', type: 'drop',     label: 'The Drop',        energy: 'Maximum Vibe',             vocal_style: 'Reversed ad-libs',             production: ['No Flawzz extension', 'Synth bloom'] },
-    { id: '6', type: 'outro',    label: 'Outro',           energy: 'Wind-down / Decay',        vocal_style: 'Robotic autotune phrase-tails', production: ['808 decay', 'Reverb tail'] },
+    { id: '1', type: 'intro',   label: 'Intro',    energy: 'Cold Technical Authority',    vocal_style: 'Triple-F stutter motif — F-F-Frenzied / B-O-M / T-E-K / Won',  production: ['HIGH_FREQUENCY_DIGITAL_SCREAM SFX', 'LOW_BOM_PULSE SFX', 'Cardiac flatline pulses'] },
+    { id: '2', type: 'chorus',  label: 'Chorus',   energy: 'Maximum Frenzied Impact',     vocal_style: 'Staccato bursts + sibilant decays, 1x dry center + 2x wide whispers', production: ['Heavy distorted 808 slides', 'Glitchy digital stutters', 'Saturated high-end grit'] },
+    { id: '3', type: 'verse',   label: 'Verse 1',  energy: 'Technical Aggression',        vocal_style: 'Guillotine syllabic audit — cut soft vowels, anchor nouns on snare', production: ['OVERDRIVEN_808_SLIDE SFX', 'TRIPLE_STUTTER_CRACK snare', 'MPC-60 swing'] },
+    { id: '4', type: 'verse',   label: 'Verse 2',  energy: 'Syllabic Compression Mode',   vocal_style: 'Two-syllable trigger compression, downbeat noun lock',               production: ['Bit-crush digital', 'Tape-stop-reverse', 'High-pass filter sweep'] },
+    { id: '5', type: 'drop',    label: 'The Drop',  energy: 'Sub-Harmonic Boom Weight',   vocal_style: 'Reversed ad-libs + stereo-widened whispers',                        production: ['Sub-harmonic 808 slides', 'Stereo-widened whispers', 'Industrial trap percussion'] },
+    { id: '6', type: 'outro',   label: 'Outro',    energy: 'Decay / System Shutdown',     vocal_style: 'Robotic phonetic phrase-tails',                                      production: ['808 decay', 'Digital bit-crush fade', 'Reverb tail'] },
   ]
 };
 
