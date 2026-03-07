@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
       ${projectJson ? `
       <div style="background:#000;border:1px solid #ffff0030;border-radius:6px;padding:16px">
         <p style="color:#ffff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">PROJECT STATUS (JSON)</p>
-        <pre style="color:#ffff00;font-size:11px;margin:0;line-height:1.6;white-space:pre-wrap;font-family:monospace">${JSON.stringify(projectJson, null, 2)}</pre>
+        <pre style="color:#ffff00;font-size:11px;margin:0;line-height:1.6;white-space:pre-wrap;font-family:monospace">${JSON.stringify(liveProjectData, null, 2)}</pre>
       </div>` : ''}
 
     </div>
