@@ -8,7 +8,23 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { projectName, styleBox, lyrics, projectJson } = await req.json();
+    const { projectName, styleBox, lyrics, projectJson, archId } = await req.json();
+
+    // Pull latest revision data from ArchitectProject if archId provided
+    let liveProjectData = projectJson;
+    if (archId) {
+      const records = await base44.asServiceRole.entities.ArchitectProject.filter({ arch_id: archId });
+      if (records.length > 0) {
+        const saved = records[0];
+        liveProjectData = {
+          ...projectJson,
+          revision_number: saved.project_data?.revision_number || projectJson?.revision_number || 1,
+          project_completion_percentage: saved.project_data?.project_completion_percentage || projectJson?.project_completion_percentage || null,
+          improvement_rating: saved.project_data?.improvement_rating || projectJson?.improvement_rating || null,
+          status: saved.project_data?.status || projectJson?.status || null,
+        };
+      }
+    }
 
     const emailBody = `
 <!DOCTYPE html>

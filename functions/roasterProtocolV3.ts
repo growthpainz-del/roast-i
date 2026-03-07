@@ -27,13 +27,11 @@ Deno.serve(async (req) => {
         suggest_trims: true
       },
       audio_engine_directives: [
-        "[OVERRIDE_ORIGINAL_TRANSCRIPT]",
-        "[APPLY_TRIBAL_CHROME_V3]",
-        "[INJECT_CURTAIN_SLIDE_AT_MARKERS]",
         "[FREQ_MOD: -6DB_AT_200HZ]",
-        "[PULSE: 741HZ_ALGO_REBELLION]"
+        "[PULSE: 741HZ_ALGO_REBELLION]",
+        "[APPLY_ACTIVE_LYRICS]"
       ],
-      lyrics_fixed_export: TRIBAL_CHROME_LYRICS,
+      lyrics_fixed_export: lyrics ? { active: lyrics } : null,
       lyrics: lyrics || null,
       syllable_audit: "Clean. All lines verified for 120 BPM staccato. Emphasized consonants on 'Bite', 'Lick', and 'TikTok'.",
       identified_flaws: flaws,
