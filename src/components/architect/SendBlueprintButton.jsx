@@ -41,7 +41,7 @@ export default function SendBlueprintButton({ state, lyrics }) {
   return (
     <>
       <button
-        onClick={() => setShowModal(true)}
+        onClick={openModal}
         className="w-full flex items-center justify-center gap-2 py-2 
                    bg-cyan-500/10 border border-cyan-500/30 text-cyan-400
                    font-mono text-xs rounded hover:bg-cyan-500/20 transition-all"
