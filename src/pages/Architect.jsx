@@ -8,6 +8,7 @@ import GeminiConsole from '@/components/admin/GeminiConsole';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 import LyricsInput from '@/components/architect/LyricsInput';
+import PhoneticMutator from '@/components/architect/PhoneticMutator';
 
 const DEFAULT_STATE = {
   project_name: "Sarcastic Rap Anth",
