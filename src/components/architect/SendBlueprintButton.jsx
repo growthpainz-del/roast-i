@@ -5,8 +5,13 @@ import { base44 } from '@/api/base44Client';
 export default function SendBlueprintButton({ state, lyrics }) {
   const [status, setStatus] = useState('idle'); // idle | sending | sent | error
   const [showModal, setShowModal] = useState(false);
-  const [lyricsInput, setLyricsInput] = useState(lyrics || '');
+  const [lyricsInput, setLyricsInput] = useState('');
   const [styleBox, setStyleBox] = useState('');
+
+  const openModal = () => {
+    setLyricsInput(state.lyrics || lyrics || '');
+    setShowModal(true);
+  };
 
   const handleSend = async () => {
     setStatus('sending');
