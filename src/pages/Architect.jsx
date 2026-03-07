@@ -96,7 +96,6 @@ export default function Architect() {
           <div className="space-y-4">
             <StyleTransferPanel onApplyPatch={applyPatch} />
             <PromptOutput state={state} onGenerate={setGenerated} generated={generated} />
-            <SendBlueprintButton state={state} />
           </div>
         </div>
       </div>
