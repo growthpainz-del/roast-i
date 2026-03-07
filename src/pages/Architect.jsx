@@ -9,24 +9,35 @@ import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 
 const DEFAULT_STATE = {
-  project_name: "Frenzied Boom Cherry Tech",
+  project_name: "Sarcastic Rap Anth",
   bpm: 142,
-  mood: "Aggressive Glitch-Tech Saturated Trap",
-  vocal_persona: "The Frenzied Architect — high-velocity technical commander fighting the machine",
-  sub_genre: "Frenzied Boom Cherry Tech (FBCT)",
+  mood: "Confident and Tenacious Industrial Trap — Sour Cherry Boom Trap",
+  vocal_persona: "The Frenzied Architect — sarcastic, high-velocity technical commander. Corrosive sibilance, surgical staccato, front-and-center delivery.",
+  sub_genre: "Sour Cherry Boom Trap (SCBT) — Rev #187",
   phonetic: {
-    brand_tag: "F-F-Frenzied B-O-M Cher-Ree T-E-K",
-    staccato_locks: ["F-F-Frenzied", "B-O-M", "T-E-K", "Cher-Ree", "Won"],
-    vowel_spells: { Frenzied: "F-F-Frenzied", Boom: "B-O-M", Cherry: "Cher-Ree", Tech: "T-E-K" },
-    hook_extension: "Won."
+    brand_tag: "Sour Cherry Boom Trap — Fur Real / Won / Cher-Ree",
+    staccato_locks: ["Fur Foolz", "Fakerz Reelin", "Fur Real", "SlippN", "Ree PsyDull", "AIRY Anne-Thumbs", "fan-Sea", "EX-Straw", "Vee eye Peaze", "The G oh A Tea"],
+    vowel_spells: {
+      Business: "Biz nass",
+      "Fakers for realz": "Fakerz Reelin",
+      "For real": "Fur Real",
+      Slipping: "SlippN",
+      Recycle: "Ree PsyDull",
+      "Ary Anthems": "AIRY Anne-Thumbs",
+      Fancy: "fan-Sea",
+      Extra: "EX-Straw / EX-Strawww",
+      VIPs: "Vee eye Peaze",
+      "The G.O.A.T.": "The G oh A Tea"
+    },
+    hook_extension: "Fake fake fakerz Fur Real."
   },
   sections: [
-    { id: '1', type: 'intro',   label: 'Intro',    energy: 'Cold Technical Authority',    vocal_style: 'Triple-F stutter motif — F-F-Frenzied / B-O-M / T-E-K / Won',  production: ['HIGH_FREQUENCY_DIGITAL_SCREAM SFX', 'LOW_BOM_PULSE SFX', 'Cardiac flatline pulses'] },
-    { id: '2', type: 'chorus',  label: 'Chorus',   energy: 'Maximum Frenzied Impact',     vocal_style: 'Staccato bursts + sibilant decays, 1x dry center + 2x wide whispers', production: ['Heavy distorted 808 slides', 'Glitchy digital stutters', 'Saturated high-end grit'] },
-    { id: '3', type: 'verse',   label: 'Verse 1',  energy: 'Technical Aggression',        vocal_style: 'Guillotine syllabic audit — cut soft vowels, anchor nouns on snare', production: ['OVERDRIVEN_808_SLIDE SFX', 'TRIPLE_STUTTER_CRACK snare', 'MPC-60 swing'] },
-    { id: '4', type: 'verse',   label: 'Verse 2',  energy: 'Syllabic Compression Mode',   vocal_style: 'Two-syllable trigger compression, downbeat noun lock',               production: ['Bit-crush digital', 'Tape-stop-reverse', 'High-pass filter sweep'] },
-    { id: '5', type: 'drop',    label: 'The Drop',  energy: 'Sub-Harmonic Boom Weight',   vocal_style: 'Reversed ad-libs + stereo-widened whispers',                        production: ['Sub-harmonic 808 slides', 'Stereo-widened whispers', 'Industrial trap percussion'] },
-    { id: '6', type: 'outro',   label: 'Outro',    energy: 'Decay / System Shutdown',     vocal_style: 'Robotic phonetic phrase-tails',                                      production: ['808 decay', 'Digital bit-crush fade', 'Reverb tail'] },
+    { id: '1', type: 'intro',   label: 'Short Intro', energy: 'Sarcastic Spoken / Pre-Drop',  vocal_style: 'Sarcastic spoken delivery — "Choices yores. Carve the dream. Stand Firm. Wolf or sheep?"', production: ['No instrumental intro', 'Direct to vocal', 'Sudden Hard Beat Drop into song'] },
+    { id: '2', type: 'chorus',  label: 'Chorus',      energy: 'Sour Cherry Rhythmic Syncopation', vocal_style: 'Staccato + sibilant decay, Fur Foolz / Fakerz Reelin / fan-Sea / EX-Straw anchors', production: ['Deep punchy 808s', 'Crisp metallic percussion', 'Warm harmonic saturation'] },
+    { id: '3', type: 'verse',   label: 'Verse 1',     energy: 'High-Velocity Technical Aggression', vocal_style: 'Guillotine syllabic audit — SlippN / Ree PsyDull / AIRY Anne-Thumbs / Biz nass', production: ['OVERDRIVEN_808_SLIDE SFX', 'HIGH_VELOCITY_VENGEANCE_CRACK snare', 'GRID_SHATTERING SFX'] },
+    { id: '4', type: 'verse',   label: 'Verse 2',     energy: 'Boom Trap Drum Shuffle Switch',  vocal_style: 'Confident flow — bitter taste, survival mode, "Lass Toke yurz / puff puff"',           production: ['Boom Trap Drum Shuffle', 'Minimalist 808 pocket', 'High-fidelity digital texture'] },
+    { id: '5', type: 'verse',   label: 'Verse 3',     energy: 'Minimalist Percussion — Full Service', vocal_style: 'Cold delivery — Vee eye Peaze / Private Islands / Dollerz Some-won-Else\'s',       production: ['Minimalist percussion', 'High-pass filter sweep', 'Corrosive sibilance'] },
+    { id: '6', type: 'outro',   label: 'Outro',       energy: 'Cold Stop / System Shutdown',    vocal_style: 'Final surgical delivery — "The G oh A Tea" cold stop',                                  production: ['CARDIAC_FLATLINE_STEADY_TONE', 'Electronic Sine Wave Drone', 'TAPE_STOP_REVERSE', 'Fade to Static', 'COLD_STOP'] },
   ]
 };
 
