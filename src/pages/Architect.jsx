@@ -88,6 +88,8 @@ export default function Architect() {
               sections={state.sections}
               onChange={val => update('sections', val)}
             />
+            <LyricsInput value={state.lyrics} onChange={val => update('lyrics', val)} />
+            <SendBlueprintButton state={state} />
           </div>
 
           {/* Right column */}
