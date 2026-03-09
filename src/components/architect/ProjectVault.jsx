@@ -22,6 +22,7 @@ export default function ProjectVault({ currentState, onLoad }) {
   const [tab, setTab] = useState('db'); // 'db' | 'drafts'
   const [dbProjects, setDbProjects] = useState([]);
   const [drafts, setDrafts] = useState(getDrafts);
+  const [harvest, setHarvest] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef();
