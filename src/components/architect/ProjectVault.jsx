@@ -31,9 +31,13 @@ export default function ProjectVault({ currentState, onLoad }) {
     setOpen(true);
     setLoading(true);
     try {
-      const list = await base44.entities.ArchitectProject.list('-created_date', 50);
+      const [list, sigs] = await Promise.all([
+        base44.entities.ArchitectProject.list('-created_date', 50),
+        base44.entities.MarketextureSignature.list('-created_date', 50),
+      ]);
       setDbProjects(list);
-    } catch (e) { setDbProjects([]); }
+      setHarvest(sigs);
+    } catch (e) { setDbProjects([]); setHarvest([]); }
     setLoading(false);
   };
 
