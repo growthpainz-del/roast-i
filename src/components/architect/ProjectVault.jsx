@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { FolderOpen, Save, Upload, Trash2, ChevronRight, X, Database, HardDrive } from 'lucide-react';
+import { FolderOpen, Save, Upload, Trash2, ChevronRight, X, Database, HardDrive, Layers } from 'lucide-react';
 
 const DRAFT_KEY = 'architect_drafts';
 
