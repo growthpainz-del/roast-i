@@ -187,6 +187,19 @@ export default function ProjectVault({ currentState, onLoad }) {
                   />
                 ))
               )}
+              {tab === 'harvest' && (
+                harvest.length === 0 ? (
+                  <p className="text-[#00ff00]/30 font-mono text-xs text-center py-6">NO HARVEST SIGNATURES</p>
+                ) : harvest.map(s => (
+                  <ProjectCard
+                    key={s.id}
+                    name={s.track_name}
+                    meta={`${s.arch_id} · ${s.bpm || '?'} BPM · ${s.harvest_status}`}
+                    onLoad={() => loadProject({ project_name: s.track_name, bpm: s.bpm || 120, mood: s.marketexture_summary || '', sub_genre: s.arch_id, phonetic: { brand_tag: '', staccato_locks: [], vowel_spells: {}, hook_extension: '' }, sections: [] })}
+                    onDelete={null}
+                  />
+                ))
+              )}
               {tab === 'drafts' && (
                 drafts.length === 0 ? (
                   <p className="text-[#00ff00]/30 font-mono text-xs text-center py-6">NO LOCAL DRAFTS</p>
