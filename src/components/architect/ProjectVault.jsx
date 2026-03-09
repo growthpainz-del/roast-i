@@ -159,7 +159,7 @@ export default function ProjectVault({ currentState, onLoad }) {
 
             {/* Tabs */}
             <div className="flex border-b border-[#00ff00]/10">
-              {['db', 'drafts'].map(t => (
+              {['db', 'harvest', 'drafts'].map(t => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
