@@ -232,12 +232,14 @@ function ProjectCard({ name, meta, onLoad, onDelete }) {
         <p className="font-mono text-[#00ff00]/40 text-xs truncate">{meta}</p>
       </div>
       <div className="flex items-center gap-1 flex-shrink-0">
-        <button
-          onClick={onDelete}
-          className="opacity-0 group-hover:opacity-100 text-red-500/60 hover:text-red-400 transition-all p-1"
-        >
-          <Trash2 className="w-3 h-3" />
-        </button>
+        {onDelete && (
+          <button
+            onClick={onDelete}
+            className="opacity-0 group-hover:opacity-100 text-red-500/60 hover:text-red-400 transition-all p-1"
+          >
+            <Trash2 className="w-3 h-3" />
+          </button>
+        )}
         <ChevronRight className="w-3.5 h-3.5 text-[#00ff00]/30 group-hover:text-[#00ff00]" />
       </div>
     </div>
