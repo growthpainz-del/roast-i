@@ -369,7 +369,7 @@ Response must feel like a professional producer doing a live track breakdown wit
           </h1>
           
           <p className="text-[#00ff00]/60 font-mono text-sm md:text-base max-w-lg mx-auto">
-            Every track roasted. Every pattern vaulted. Building the world's first behavioural dataset of AI music creators.
+            Harvesting the emotional gap between human delivery and AI vocal output — glitch by glitch.
           </p>
 
           {/* Decorative line */}
