@@ -165,7 +165,7 @@ export default function ProjectVault({ currentState, onLoad }) {
                   onClick={() => setTab(t)}
                   className={`flex-1 py-2 font-mono text-xs flex items-center justify-center gap-1.5 transition-all ${tab === t ? 'text-[#00ff00] border-b border-[#00ff00]' : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'}`}
                 >
-                  {t === 'db' ? <><Database className="w-3 h-3" /> DB SAVED</> : <><HardDrive className="w-3 h-3" /> DRAFTS ({drafts.length})</>}
+                  {t === 'db' ? <><Database className="w-3 h-3" /> DB SAVED</> : t === 'harvest' ? <><Layers className="w-3 h-3" /> HARVEST ({harvest.length})</> : <><HardDrive className="w-3 h-3" /> DRAFTS ({drafts.length})</>}
                 </button>
               ))}
             </div>
