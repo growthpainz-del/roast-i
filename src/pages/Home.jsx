@@ -520,7 +520,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     <LyricArchitect 
                       roasterData={roastData}
                       analysisId={sessionStorage.getItem('currentAnalysisId')}
-                      onLyricsVaulted={() => {}}
+                      onLyricsVaulted={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
                       autoAuditChecks={autoAuditChecks}
                     />
 
