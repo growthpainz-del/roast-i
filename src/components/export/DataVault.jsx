@@ -56,15 +56,41 @@ export default function DataVault({ analysisData }) {
     desc: analysisData ? `"${analysisData.track_name}"` : 'No analysis loaded',
     color: '#ff9944',
     disabled: !analysisData,
-    getData: () => ({
-      exported_at: new Date().toISOString(),
-      track_name: analysisData?.track_name,
-      verdict: analysisData?.verdict,
-      metrics: analysisData?.metrics,
-      commentary: analysisData?.commentary,
-      remix_prompt: analysisData?.remix_prompt,
-      lyrics: analysisData?.lyrics || null,
-    }),
+    getData: () => {
+      const rawLyrics = analysisData?.lyrics || null;
+      let lyricsStructured = null;
+      if (rawLyrics) {
+        const sections = [];
+        const lines = rawLyrics.split('\n');
+        let currentTag = null;
+        let currentLines = [];
+        lines.forEach(line => {
+          const tagMatch = line.match(/^\[([^\]]+)\]/);
+          if (tagMatch) {
+            if (currentTag !== null) {
+              sections.push({ tag: `[${currentTag}]`, content: currentLines.join('\n').trim() });
+            }
+            currentTag = tagMatch[1];
+            currentLines = [];
+          } else {
+            currentLines.push(line);
+          }
+        });
+        if (currentTag !== null) {
+          sections.push({ tag: `[${currentTag}]`, content: currentLines.join('\n').trim() });
+        }
+        lyricsStructured = { raw: rawLyrics, sections };
+      }
+      return {
+        exported_at: new Date().toISOString(),
+        track_name: analysisData?.track_name,
+        verdict: analysisData?.verdict,
+        metrics: analysisData?.metrics,
+        commentary: analysisData?.commentary,
+        remix_prompt: analysisData?.remix_prompt,
+        lyrics: lyricsStructured,
+      };
+    },
     filename: () => `${analysisData?.track_name?.replace(/\s+/g, '_') || 'analysis'}_${Date.now()}.json`,
   };
 
