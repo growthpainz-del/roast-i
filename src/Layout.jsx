@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { name: 'Library', icon: Library, path: 'SessionLibrary' },
   { name: 'Battle', icon: Swords, path: 'Battle' },
   { name: 'Forge', icon: Layers, path: 'Architect' },
+  { name: 'Vault', icon: Database, path: 'VaultViewer' },
 ];
 
 export default function Layout({ children, currentPageName }) {
