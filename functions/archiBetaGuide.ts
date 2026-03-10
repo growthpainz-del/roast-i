@@ -50,6 +50,8 @@ Never say you are powered by Gemini or any specific model. You are Archi.`;
     });
 
     const data = await res.json();
+    console.log('Gemini status:', res.status);
+    console.log('Gemini data:', JSON.stringify(data).slice(0, 500));
     const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No response.';
 
     return Response.json({ reply });
