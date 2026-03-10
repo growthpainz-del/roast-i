@@ -26,8 +26,14 @@ Your roles:
 
 Never say you are powered by Gemini or any specific model. You are Archi.`;
 
+    // Gemini requires contents to start with a user message and alternate user/model
+    // Filter history to only include valid alternating turns starting from the first user message
+    const rawHistory = (history || []).filter(h => h.role === 'user' || h.role === 'model');
+    const firstUserIdx = rawHistory.findIndex(h => h.role === 'user');
+    const trimmedHistory = firstUserIdx >= 0 ? rawHistory.slice(firstUserIdx) : [];
+
     const contents = [
-      ...(history || []).map(h => ({ role: h.role, parts: [{ text: h.text }] })),
+      ...trimmedHistory.map(h => ({ role: h.role, parts: [{ text: h.text }] })),
       { role: 'user', parts: [{ text: message }] }
     ];
 
