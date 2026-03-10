@@ -53,6 +53,7 @@ import BetaAdmin from './pages/BetaAdmin';
 import CoListen from './pages/CoListen';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
+import VaultViewer from './pages/VaultViewer';
 import __Layout from './Layout.jsx';
 
 
@@ -63,6 +64,7 @@ export const PAGES = {
     "CoListen": CoListen,
     "Home": Home,
     "SessionLibrary": SessionLibrary,
+    "VaultViewer": VaultViewer,
 }
 
 export const pagesConfig = {
