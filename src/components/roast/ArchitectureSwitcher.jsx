@@ -340,6 +340,40 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── Sticky Love — Roughneck Sheeran-Hybrid ──────────────────────
+  {
+    id: 'arch_sticky_love_gold_v13',
+    label: 'Sticky Love [GOLD]',
+    engineType: 'Roughneck Sheeran-Hybrid / Minimalist Folk-EDM [SEED: Rev 13]',
+    swaggerRating: 9.5,
+    contextTag: '[STYLE_ID: STICKY_LOVE_GOLD_V13] [ARCH: BASE-44-HYBRID-GOLD] [STATUS: FINAL_GOLD_SEED] [REVISION: 13] [DATE: 2026-03-11] [COMPLETION: 100%] [BPM_LOCK: 105] [VOCAL: DRY_GRITTY_BARITONE — bone-dry, no pitch correction, no warping, un-warped harmonies, high-definition clarity] [RHYTHMIC_SPINE: SOFT_PHASED_PIANO_PULSE — minimalist folk-EDM, wooden snare crack] [LOW_END: HEAVY_SIDECHAINED_SUB_BASS] [ENGINE: ROUGHNECK_SHEERAN_HYBRID / MINIMALIST_FOLK_EDM] [PHONETIC_DNA: Stih-KEE / Kaa-CHEE / Re-KOL / Laff-tur / For-EV-ur / Law-st / Sparks / Eh-shurr / Sun Glah-siz] [BRIDGE: 3-second surgical silence / zero-phonetic zone] [OUTRO: Rhythmic loop on Intro fragments / Clipped "ings" tail to simulate phase pulse] | Style: 105 BPM soft phased piano pulse over heavy sidechained sub-bass, wooden snare crack, minimalist folk-EDM texture. Dry gritty baritone — no mumble, no digital warping. Roughneck Sheeran swing phrasing. Phonetic staccato locks on all hook words. Cold stop endings. | PARENT_ARCH: Minimalist Folk-EDM | QC: Phonetic-Test + Sub-Lock + Cold-Stop-Tail',
+    dna: {
+      bpm: 105,
+      flexibility_index: 0.5,
+      styleSignature: 'Folk_EDM_Roughneck',
+      dnaMapping: {
+        primaryDriver: 'Phased_Piano_Pulse',
+        secondaryDriver: 'Gritty_Baritone_Dry',
+        flexibilityIndex: 0.5,
+        radioHitThreshold: 0.85,
+      },
+      syllableTrimConfig: {
+        targetCap: 9,
+        strictness: 'moderate',
+        preferredMeter: 'Roughneck_Sheeran_Swing',
+        velocityCurve: 'folk_edm_stomp',
+      },
+      applyAllTags: '[SFX: Wooden Snare Crack] [VOCAL: GRIT_BARITONE_DRY_UNWARPED] [LOW_END: SIDECHAINED_SUB_BASS] [TEXTURE: PHASED_PIANO_FOLK_EDM] [PHONETIC: STACCATO_LOCKS_ACTIVE]',
+      syllableTrims: [
+        { original: 'sticky', trimmed: 'Stih-KEE', emphasis: '105 BPM folk pocket — phonetic lock' },
+        { original: 'catchy', trimmed: 'Kaa-CHEE', emphasis: 'Roughneck accent — hook grid snap' },
+        { original: 'recall', trimmed: 'Re-KOL', emphasis: 'Staccato dry — baritone delivery' },
+        { original: 'laughter', trimmed: 'Laff-tur', emphasis: 'Folk compress — wooden snare lock' },
+        { original: 'forever', trimmed: 'For-EV-ur', emphasis: 'Swing elision — phased piano pulse' },
+        { original: 'lost', trimmed: 'Law-st', emphasis: 'Outro anchor — cold stop landing' },
+      ],
+    }
+  },
   {
     id: 'none',
     label: 'No Preset',
