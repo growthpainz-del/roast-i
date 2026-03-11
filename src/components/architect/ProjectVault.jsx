@@ -66,7 +66,13 @@ export default function ProjectVault({ currentState, onLoad }) {
   };
 
   const loadProject = (data) => {
-    onLoad(data);
+    // Ensure phonetic field always exists to prevent undefined errors
+    const safeData = {
+      ...data,
+      phonetic: data.phonetic || { brand_tag: '', staccato_locks: [], vowel_spells: {}, hook_extension: '' },
+      sections: data.sections || [],
+    };
+    onLoad(safeData);
     setOpen(false);
   };
 
