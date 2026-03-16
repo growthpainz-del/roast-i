@@ -105,13 +105,14 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
             commentary: { type: "array", items: { type: "object", properties: { timestamp: { type: "number" }, message: { type: "string" }, type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] } }, required: ["timestamp","message","type"] } },
             metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } } },
             overall_verdict: { type: "string" },
-            remix_prompt: { type: "string" }
+            remix_prompt: { type: "string" },
+            applied_fixes: { type: "object" }
           },
           required: ["commentary","metrics","overall_verdict","remix_prompt"]
         }
       });
 
-      const analysisData = { track_name: trackName, commentary: result.commentary, metrics: result.metrics, verdict: result.overall_verdict, remix_prompt: result.remix_prompt, lyrics: null };
+      const analysisData = { track_name: trackName, commentary: result.commentary, metrics: result.metrics, verdict: result.overall_verdict, remix_prompt: result.remix_prompt, lyrics: null, applied_fixes: result.applied_fixes || null };
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
