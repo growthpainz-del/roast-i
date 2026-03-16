@@ -11,6 +11,18 @@ import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 
 const DEFAULT_STATE = {
+  lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
+slap a *bitch[BRRZT,ECHO] and smack a (hoe[PITCH])
+
+The fastest way,
+To get your BFF
+On a d-d-d-[SKRRT]-d-i-ck?! [STATIC]
+Just say you're into him,
+She's on her way to his crib,
+Two faced, rat race
+To be the queen on center stage
+Smile at ya,
+Walk away`,
   project_name: "Sarcastic Rap Anth",
   bpm: 142,
   mood: "Confident and Tenacious Industrial Trap — Sour Cherry Boom Trap",
