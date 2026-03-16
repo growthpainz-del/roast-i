@@ -106,6 +106,7 @@ export default function Architect() {
             <LyricsInput value={state.lyrics} onChange={val => update('lyrics', val)} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} />
+            <CreativeBibleExport state={state} />
             <SendBlueprintButton state={state} />
           </div>
 
