@@ -373,10 +373,10 @@ const ARCHITECTURES = [
   },
   {
     id: 'arch_in_you_end_v7',
-    label: 'In-you-end-OHS',
-    engineType: 'Tribal Rave / High-Speed Repetition',
-    swaggerRating: 9.8,
-    contextTag: '[STYLE_ID: IN_YOU_END_OHS] [PRIMARY_DRIVER: TRIBAL_RAVE] [SYLLABLE_MODE: HIGH_SPEED_RHYTHMIC_REPETITION] [BPM_LOCK: 150] [VOCAL: CHANT_STACK_HYPNOTIC] [LOW_END: RAVE_KICK_TRIBAL_PERCUSSION] | Style: Hypnotic repetitive chant vocals, tribal percussion layers, high-speed rave energy, syncopated vowel-driven delivery, punishing kick every beat, no silence allowed, escalating tension builds.',
+    label: 'Innuend-OHS',
+    engineType: 'Tribal Rave-MC [REVISION: 75 | SWAGGER: 10.0]',
+    swaggerRating: 10.0,
+    contextTag: '[STYLE_ID: INNUEND_OHS_V75] [REVISION: 75] [STATUS: ACTIVE_MASTER] [PRIMARY_DRIVER: TRIBAL_RAVE_MC] [SYLLABLE_MODE: HIGH_SPEED_RHYTHMIC_REPETITION] [BPM_LOCK: 150] [VOCAL: CHANT_STACK_HYPNOTIC — layered build, 150 BPM MC delivery] [LOW_END: RAVE_KICK_TRIBAL_PERCUSSION] | Style: Hypnotic repetitive chant vocals, tribal percussion layers, high-speed rave energy, syncopated vowel-driven delivery, punishing kick every beat, no silence allowed, escalating layered tension builds. Active Revision 75.',
     dna: {
       bpm: 150,
       flexibility_index: 0.2,
