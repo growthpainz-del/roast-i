@@ -422,6 +422,17 @@ Return ONLY the prompt text. No preamble, no explanation.`,
         );
       })()}
 
+      {/* Auto Tag Engine */}
+      <TagSuggestionEngine
+        analysisData={analysisData}
+        onTagsApplied={(newTags) => {
+          const tagString = newTags.join(', ');
+          const updated = prompt ? `${prompt}, ${tagString}` : tagString;
+          setPrompt(updated);
+          if (onPromptUpdate) onPromptUpdate(updated);
+        }}
+      />
+
       {/* Negative Prompt Section */}
       <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(255,100,100,0.05)', border: '1px solid rgba(255,100,100,0.2)' }}>
         <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(255,100,100,0.8)' }}>
