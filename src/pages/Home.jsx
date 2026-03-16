@@ -29,6 +29,7 @@ import LyricArchitect from '../components/roast/LyricArchitect';
 import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
 import BetaFeedbackModal from '../components/beta/BetaFeedbackModal';
 import EEEMMPanel from '../components/roast/EEEMMPanel';
+import MudToMasterPanel from '../components/roast/MudToMasterPanel';
 import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
 
