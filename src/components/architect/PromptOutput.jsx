@@ -67,7 +67,7 @@ export default function PromptOutput({ state, onGenerate, generated }) {
     setLoading(true);
     try {
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a Suno AI prompt engineer. Based on this arrangement architecture, generate a single optimized Suno prompt string. Keep it under 300 words. Be specific about instrumentation, BPM, mood, vocal styles, and phonetic brand tag. Architecture:\n\n${promptText}`,
+        prompt: `You are a Suno AI prompt engineer. Based on this arrangement architecture${state.lyrics?.trim() ? ' and the provided lyrics' : ''}, generate a single optimized Suno prompt string. Keep it under 300 words. Be specific about instrumentation, BPM, mood, vocal styles, phonetic brand tag, and if lyrics are provided — reference their tone, themes and key phonetic hooks directly. Architecture:\n\n${promptText}`,
       });
       const output = typeof result === 'string' ? result : (result?.output || result?.text || result?.content || JSON.stringify(result));
       onGenerate(output);
