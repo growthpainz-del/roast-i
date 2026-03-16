@@ -33,10 +33,14 @@ function buildJSON(state) {
 }
 
 function buildPrompt(state) {
-  const { phonetic, sections, bpm, sub_genre, vocal_persona, mood } = state;
+  const { phonetic, sections, bpm, sub_genre, vocal_persona, mood, lyrics } = state;
   const sectionLines = sections.map(s =>
     `[${s.label.toUpperCase()}] ${s.energy} | ${s.vocal_style} | Production: ${s.production.join(', ') || 'default'}`
   ).join('\n');
+
+  const lyricsBlock = lyrics?.trim()
+    ? `\nLYRICS:\n${lyrics.trim()}\n`
+    : '';
 
   return `${sub_genre} track at ${bpm} bpm. Vocal persona: ${vocal_persona}. Overall mood: ${mood}.
 
@@ -48,7 +52,7 @@ Hook extension: "${phonetic.hook_extension}"
 
 ARRANGEMENT:
 ${sectionLines}
-
+${lyricsBlock}
 RULES: Strict phonetic adherence. No standard spelling reversions. Machete Rule active — no filler words. 140 BPM grid must not be overcrowded.`;
 }
 
