@@ -221,7 +221,8 @@ Response must feel like a professional producer doing a live track breakdown wit
             remix_prompt: {
               type: "string",
               description: "Suno-optimized remix prompt: [Genre] track at [BPM] bpm with [specific instruments/sounds], [mood/vibe], [production style]. Be concise and actionable for AI music generation."
-            }
+            },
+            applied_fixes: { type: "object" }
           },
           required: ["commentary", "metrics", "overall_verdict", "remix_prompt"]
         }
@@ -233,7 +234,8 @@ Response must feel like a professional producer doing a live track breakdown wit
         metrics: result.metrics,
         verdict: result.overall_verdict,
         remix_prompt: result.remix_prompt,
-        lyrics: lyrics
+        lyrics: lyrics,
+        applied_fixes: result.applied_fixes || null,
       };
 
       // Save to database (including lyrics if provided)
