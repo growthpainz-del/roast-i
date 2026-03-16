@@ -2,45 +2,51 @@ import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 /**
- * Builds a lookup: lowercase standard word → phonetic spelling
- * from vowel_spells map.
+ * Normalize a string: strip punctuation, lowercase, collapse spaces.
  */
-function buildLookup(phonetic) {
-  const map = {}; // lowercase word → { standard, phonetic }
-  Object.entries(phonetic?.vowel_spells || {}).forEach(([standard, spell]) => {
-    // key on every word in the standard phrase
-    standard.toLowerCase().split(/\s+/).forEach(w => {
-      const clean = w.replace(/[^a-z']/gi, '').toLowerCase();
-      if (clean) map[clean] = { standard, phonetic: spell };
-    });
-  });
-  return map;
+function normalize(str) {
+  return str.replace(/[^a-z0-9\s']/gi, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /**
- * Tokenize lyrics into words, preserving positions.
- * Returns array of { word, clean, start, end }
+ * Find all phrase-level matches in lyrics.
+ * Only flags exact multi-word phrases, not partial word overlap.
+ * Returns array of { phrase, phonetic, index }
  */
-function tokenize(text) {
-  const tokens = [];
-  const regex = /\S+/g;
-  let m;
-  while ((m = regex.exec(text)) !== null) {
-    const word = m[0];
-    const clean = word.replace(/[^a-z']/gi, '').toLowerCase();
-    tokens.push({ word, clean, start: m.index, end: m.index + word.length });
-  }
-  return tokens;
+function findPhraseMatches(lyrics, phonetic) {
+  const entries = Object.entries(phonetic?.vowel_spells || {});
+  const lyricsNorm = normalize(lyrics);
+  const found = [];
+
+  entries.forEach(([standard, spell]) => {
+    const key = normalize(standard);
+    if (!key) return;
+    // Search for the phrase in the normalized lyrics
+    let idx = 0;
+    while (true) {
+      const pos = lyricsNorm.indexOf(key, idx);
+      if (pos === -1) break;
+      // Ensure it's a word boundary (not mid-word)
+      const before = pos === 0 || /\W/.test(lyricsNorm[pos - 1]);
+      const after = pos + key.length >= lyricsNorm.length || /\W/.test(lyricsNorm[pos + key.length]);
+      if (before && after) {
+        found.push({ phrase: standard, phonetic: spell, index: pos });
+      }
+      idx = pos + 1;
+    }
+  });
+
+  // Deduplicate by phrase
+  const seen = new Set();
+  return found.filter(f => {
+    if (seen.has(f.phrase)) return false;
+    seen.add(f.phrase);
+    return true;
+  });
 }
 
 export default function PhoneticValidator({ lyrics, phonetic }) {
-  const lookup = useMemo(() => buildLookup(phonetic), [phonetic]);
-  const tokens = useMemo(() => tokenize(lyrics || ''), [lyrics]);
-
-  // Find flagged tokens — words that match a standard spelling that has a phonetic override
-  const flagged = useMemo(() => {
-    return tokens.filter(t => lookup[t.clean]);
-  }, [tokens, lookup]);
+  const flagged = useMemo(() => findPhraseMatches(lyrics || '', phonetic), [lyrics, phonetic]);
 
   if (!lyrics?.trim() || flagged.length === 0) {
     return (
