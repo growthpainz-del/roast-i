@@ -452,6 +452,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
 
+                    <MudToMasterPanel />
                     <EEEMMPanel analysisData={roastData} />
 
                     <CorrectionOverlay 
