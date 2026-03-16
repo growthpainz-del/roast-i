@@ -71,6 +71,21 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
     }
   }, [analysisData?.lyrics, displayLyrics]);
 
+  // Save the initial prompt (from analysis) to history on first load
+  React.useEffect(() => {
+    if (initialPrompt) {
+      saveToHistory({
+        prompt: initialPrompt,
+        platform: 'suno',
+        architecture: 'none',
+        toneFix: 'none',
+        userNotes: '',
+        trackName: analysisData?.track_name || '',
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleCopy = () => {
     navigator.clipboard.writeText(prompt);
     setCopied(true);
