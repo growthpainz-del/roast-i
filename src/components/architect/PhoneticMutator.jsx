@@ -188,11 +188,11 @@ Rules (informed by the architecture examples above):
                   <button
                     onClick={() => {
                       const lineArray = (lyrics || '').split('\n');
-                      const idx = lineArray.findIndex(l => l === selectedLine);
+                      // Find the first line that matches (trimmed comparison to handle whitespace)
+                      const idx = lineArray.findIndex(l => l.trim() === selectedLine.trim());
                       if (idx !== -1) {
                         lineArray[idx] = results.bone_dry_version;
                       } else {
-                        // fallback: append if not found
                         lineArray.push(results.bone_dry_version);
                       }
                       onApply(lineArray.join('\n'));
