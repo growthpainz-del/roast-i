@@ -456,6 +456,7 @@ Response must feel like a professional producer doing a live track breakdown wit
 
                     <MudToMasterPanel />
                     <EvolutionAuditPanel />
+                    <MarketextureHarvestPanel />
                     <EEEMMPanel analysisData={roastData} />
 
                     <CorrectionOverlay 
