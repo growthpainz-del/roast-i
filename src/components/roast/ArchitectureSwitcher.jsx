@@ -12,6 +12,7 @@ const ARCHITECTURES = [
       bpm: 120,
       flexibility_index: 0.2,
       applyAllTags: '[SFX: Metallic Curtain Slide] [TEXTURE: CHROME_REBELLION] [EQ: 200HZ_BOOST_60HZ]',
+      sunoIntro: "Rough the edge, dance with fire. Glide by, tease the line. Riddled ya—mad libs—fill ya in. Crush the beat, truth I speak. Answer key provided just to wake ya",
       syllableTrims: [
         { original: 'beautiful', trimmed: 'beau-tiful', emphasis: 'Clip to 3 syllables max — staccato chrome pocket' },
         { original: 'everything', trimmed: "ev'rything", emphasis: 'Elide mid-vowel — 120 BPM grid lock' },
