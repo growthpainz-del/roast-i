@@ -76,36 +76,30 @@ export default function PhoneticValidator({ lyrics, phonetic }) {
         </span>
       </div>
 
-      {/* Flagged words */}
+      {/* Flagged phrases */}
       <div className="px-3 py-3 space-y-2">
         <AnimatePresence>
-          {flagged.map((t, i) => {
-            const match = lookup[t.clean];
-            return (
-              <motion.div
-                key={`${t.word}-${t.start}`}
-                initial={{ opacity: 0, x: -8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -8 }}
-                transition={{ delay: i * 0.04 }}
-                className="flex items-center gap-3 px-2 py-1.5 rounded border border-yellow-500/15 bg-yellow-500/5"
-              >
-                {/* Standard word (flagged) */}
-                <span className="font-mono text-xs text-red-400 line-through shrink-0">
-                  {t.word}
-                </span>
-                <span className="text-white/20 text-xs">→</span>
-                {/* Phonetic correction */}
-                <span className="font-mono text-xs text-[#ccff00] font-black shrink-0">
-                  {match.phonetic}
-                </span>
-                {/* Full context hint */}
-                <span className="font-mono text-[8px] text-white/20 ml-auto shrink-0 hidden sm:block">
-                  ({match.standard})
-                </span>
-              </motion.div>
-            );
-          })}
+          {flagged.map((f, i) => (
+            <motion.div
+              key={`${f.phrase}-${i}`}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -8 }}
+              transition={{ delay: i * 0.04 }}
+              className="flex items-center gap-3 px-2 py-1.5 rounded border border-yellow-500/15 bg-yellow-500/5"
+            >
+              <span className="font-mono text-xs text-red-400 line-through shrink-0">
+                {f.phrase}
+              </span>
+              <span className="text-white/20 text-xs">→</span>
+              <span className="font-mono text-xs text-[#ccff00] font-black shrink-0">
+                {f.phonetic}
+              </span>
+              <span className="font-mono text-[8px] text-white/20 ml-auto shrink-0 italic hidden sm:block">
+                example only
+              </span>
+            </motion.div>
+          ))}
         </AnimatePresence>
       </div>
 
