@@ -172,8 +172,15 @@ Rules:
                   <p className="font-mono text-[#00ff00] text-sm">{results.bone_dry_version}</p>
                   <button
                     onClick={() => {
-                      const updated = (lyrics || '').replace(selectedLine, results.bone_dry_version);
-                      onApply(updated);
+                      const lineArray = (lyrics || '').split('\n');
+                      const idx = lineArray.findIndex(l => l === selectedLine);
+                      if (idx !== -1) {
+                        lineArray[idx] = results.bone_dry_version;
+                      } else {
+                        // fallback: append if not found
+                        lineArray.push(results.bone_dry_version);
+                      }
+                      onApply(lineArray.join('\n'));
                     }}
                     className="mt-2 font-mono text-xs text-black bg-[#00ff00] px-3 py-1 rounded hover:bg-[#00ff00]/80 transition-all"
                   >
