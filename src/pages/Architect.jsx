@@ -7,6 +7,7 @@ import ProjectVault from '@/components/architect/ProjectVault';
 import GeminiConsole from '@/components/admin/GeminiConsole';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
+import CreativeBibleExport from '@/components/architect/CreativeBibleExport';
 import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
