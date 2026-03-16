@@ -451,6 +451,8 @@ Response must feel like a professional producer doing a live track breakdown wit
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
 
+                    <EEEMMPanel analysisData={roastData} />
+
                     <CorrectionOverlay 
                       data={roastData} 
                       onCorrectionApplied={(prompt) => setRoastData(prev => ({ ...prev, remix_prompt: prompt }))}
