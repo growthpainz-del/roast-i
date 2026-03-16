@@ -24,7 +24,7 @@ function macheteCheck(line, bpm) {
   return syllables / beatsPerLine > 3.2 ? syllables : null;
 }
 
-export default function PhoneticMutator({ lyrics, bpm, onApply }) {
+export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [cipherMode, setCipherMode] = useState(false);
