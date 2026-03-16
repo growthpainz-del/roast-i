@@ -79,16 +79,27 @@ export default function DataVault({ analysisData }) {
         if (currentTag !== null) {
           sections.push({ tag: `[${currentTag}]`, content: currentLines.join('\n').trim() });
         }
-        lyricsStructured = { raw: rawLyrics, sections };
+        // If no tags found, treat the whole thing as one block
+        if (sections.length === 0 && rawLyrics.trim()) {
+          lyricsStructured = { raw: rawLyrics, sections: [{ tag: '[RAW]', content: rawLyrics.trim() }] };
+        } else {
+          lyricsStructured = { raw: rawLyrics, sections };
+        }
       }
       return {
         exported_at: new Date().toISOString(),
         track_name: analysisData?.track_name,
         verdict: analysisData?.verdict,
         metrics: analysisData?.metrics,
-        commentary: analysisData?.commentary,
-        remix_prompt: analysisData?.remix_prompt,
+        commentary: analysisData?.commentary || [],
+        remix_prompt: analysisData?.remix_prompt || null,
         lyrics: lyricsStructured,
+        // include everything else on analysisData (e.g. applied_fixes, is_remix, etc.)
+        ...Object.fromEntries(
+          Object.entries(analysisData || {}).filter(([k]) =>
+            !['track_name','verdict','metrics','commentary','remix_prompt','lyrics'].includes(k)
+          )
+        ),
       };
     },
     filename: () => `${analysisData?.track_name?.replace(/\s+/g, '_') || 'analysis'}_${Date.now()}.json`,
