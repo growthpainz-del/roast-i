@@ -104,6 +104,7 @@ export default function ProjectVault({ currentState, onLoad }) {
           sub_genre: parsed.style_profile?.sub_genre || '',
           phonetic: parsed.phonetic_logic || {},
           sections: parsed.sections || [],
+          lyrics: parsed.lyrics || '',
         } : parsed;
         loadProject(stateData);
       } catch { alert('Invalid JSON file'); }
