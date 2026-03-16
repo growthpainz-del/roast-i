@@ -147,6 +147,100 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── Feed 'Em to the Sharks ───────────────────────────────────────
+  {
+    id: 'arch_feed_em_sharks_v4',
+    label: "Feed 'Em to the Sharks",
+    engineType: 'Industrial Dark Trap / Dark Folk [SEED: Stage 4 — Master Tech Set]',
+    swaggerRating: 9.8,
+    contextTag: '[STYLE_ID: FEED_EM_SHARKS_V4] [SEED_STAGE: 4] [STATUS: MASTER_TECH_SET] [BPM_LOCK: 95] [VOCAL: MUMBLE_WHISPER — bone-dry, cinematic dread delivery] [RHYTHMIC_SPINE: TRIBAL_RITUAL_PERCUSSION + STACCATO_CELLO_ENGINE] [LOW_END: SIDECHAINED_SUB_BASS + DETUNED_METALLIC_NU_METAL_BASS_CLACK] [ENGINE: INDUSTRIAL_DARK_TRAP / DARK_FOLK] [SILENCE: SURGICAL_3SEC_VACUUM] [STYLE: Dark folk intro, tribal ritual percussion, detuned metallic nu-metal bass clack, staccato cello orchestration, Jaws-style chromatic pulsing, industrial dark trap, 808 kick, mumble-whisper vocals, 95 BPM, cinematic dread, vacuum silences]',
+    dna: {
+      bpm: 95,
+      flexibility_index: 0.3,
+      styleSignature: 'Industrial_DarkTrap_Folk',
+      dnaMapping: {
+        primaryDriver: 'Dark_Trap_Triplet_Flow',
+        secondaryDriver: 'Staccato_Cello_Engine',
+        flexibilityIndex: 0.3,
+        radioHitThreshold: 0.89,
+      },
+      syllableTrimConfig: {
+        targetCap: 8,
+        strictness: 'strict',
+        preferredMeter: 'Dark_Trap_Triplet',
+        velocityCurve: 'cinematic_dread',
+      },
+      applyAllTags: '[SFX: Surgical Silence 3sec Vacuum] [VOCAL: MUMBLE_WHISPER_DRY] [LOW_END: SIDECHAINED_SUB_808] [TEXTURE: METALLIC_BASS_CLACK] [CELLO: STACCATO_ENGINE]',
+      syllableTrims: [
+        { original: 'museums', trimmed: 'muze-EEumms', emphasis: '95 BPM dark trap — phonetic distortion lock' },
+        { original: 'heirs', trimmed: 'Heirzz', emphasis: 'Metallic clack landing — cinematic dread' },
+        { original: 'wide open', trimmed: 'Wyde OhPinnnn', emphasis: 'Vowel stretch — vacuum silence entry' },
+        { original: 'duct tape', trimmed: 'Ducck tape', emphasis: 'Hard consonant — tribal percussion snap' },
+        { original: 'survives', trimmed: "SurV'eyes", emphasis: 'Staccato cello lock — dark folk grid' },
+      ],
+    }
+  },
+  // ─── Takers & Snakes ──────────────────────────────────────────────
+  {
+    id: 'arch_takers_snakes_v1',
+    label: 'Takers & Snakes',
+    engineType: 'Sour Cherry Trap / Heavy Boom Bap Weight [MPC-60 SWING]',
+    swaggerRating: 9.9,
+    contextTag: '[STYLE_ID: TAKERS_SNAKES_V1] [PHONETIC_ARCHITECTURE: COMPLETE] [BPM_LOCK: 140] [SWING: MPC_60] [VOCAL_VERSES: STRICT_CONFIDENT_RAP] [VOCAL_CHORUS: CATCHY_MELODIC_HOOK] [ENGINE: SOUR_CHERRY_TRAP / HEAVY_BOOM_BAP] [SFX: TRIPLE_SNARE_ROLL — trigger: "Do you know where the snare is?! Right here! Then hit it!!"] [PHONETIC_ANCHORS: Be-Leaf-The-Glimpse | One-Thing-Shoe-Er | Fay-Kerz-Faw-Reals]',
+    dna: {
+      bpm: 140,
+      flexibility_index: 0.25,
+      styleSignature: 'SourCherry_BoomBap',
+      dnaMapping: {
+        primaryDriver: 'Sour_Cherry_Trap',
+        secondaryDriver: 'Heavy_Boom_Bap',
+        flexibilityIndex: 0.25,
+        radioHitThreshold: 0.93,
+      },
+      syllableTrimConfig: {
+        targetCap: 9,
+        strictness: 'strict',
+        preferredMeter: 'Boom_Bap_Swing_Pocket',
+        velocityCurve: 'mpc60_swing',
+      },
+      applyAllTags: '[SFX: Triple Snare Roll Trigger] [VOCAL: CONFIDENT_RAP_DRY] [LOW_END: HEAVY_BOOM_BAP_808] [SWING: MPC_60_GRID] [PHONETIC: SOUR_CHERRY_ANCHORS]',
+      syllableTrims: [
+        { original: 'believe the glimpse', trimmed: 'Be Leaf the glimpse', emphasis: '140 BPM boom bap — phonetic anchor lock' },
+        { original: 'one thing sure', trimmed: "one thing shoe'er", emphasis: 'MPC-60 swing pocket — compressed vowel' },
+        { original: 'fakers for real', trimmed: 'Fay-Kers Faw Reals', emphasis: 'Sour Cherry snap — hook delivery' },
+      ],
+    }
+  },
+  // ─── Alias Only ───────────────────────────────────────────────────
+  {
+    id: 'arch_alias_only_v1',
+    label: 'Alias Only',
+    engineType: 'Smooth Calculated / Effortless Chill Swagger',
+    swaggerRating: 9.4,
+    contextTag: '[STYLE_ID: ALIAS_ONLY_V1] [ENGINE: SMOOTH_CALCULATED] [VOCAL: EFFORTLESS_CHILL_SWAGGER — smooth, no pitch correction, no warping] [LOW_END: THICK_ANALOG_SUB_HARMONIC_RUMBLE] [TEXTURE: ANALOG_SATURATION + FUNK_WHISTLE_HOOK] [STYLE: HARD START DEEP SUSTAINED_SUB_HARMONIC RUMBLE THICK ANALOG_C FUNK_WHISTLE HOOK VOCAL SMOOTH EFFORTLESS_CHILL] [PHONETIC_SIG: Ay-Deus ay ay ay ay pwn Leigh]',
+    dna: {
+      bpm: 95,
+      flexibility_index: 0.7,
+      styleSignature: 'Smooth_Chill_Funk',
+      dnaMapping: {
+        primaryDriver: 'Sub_Harmonic_Rumble',
+        secondaryDriver: 'Funk_Whistle_Hook',
+        flexibilityIndex: 0.7,
+        radioHitThreshold: 0.87,
+      },
+      syllableTrimConfig: {
+        targetCap: 10,
+        strictness: 'loose',
+        preferredMeter: 'Smooth_Chill_Pocket',
+        velocityCurve: 'effortless_swing',
+      },
+      applyAllTags: '[SFX: Sub Harmonic Rumble Hard Start] [VOCAL: SMOOTH_DRY_CHILL] [LOW_END: THICK_ANALOG_BASS] [TEXTURE: FUNK_WHISTLE_SATURATION]',
+      syllableTrims: [
+        { original: 'adios', trimmed: 'Ay-Deus', emphasis: 'Phonetic signature — effortless chill pocket' },
+        { original: 'only', trimmed: 'pwn Leigh', emphasis: 'Smooth calculated — analog warmth lock' },
+      ],
+    }
+  },
   // ─── Blue Dance Shackles Branch ───────────────────────────────────
   {
     id: 'arch_night_hound_v1',
