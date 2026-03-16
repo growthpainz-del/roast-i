@@ -105,7 +105,7 @@ export default function PhoneticValidator({ lyrics, phonetic }) {
 
       <div className="px-3 pb-2">
         <p className="font-mono text-[8px] text-white/20 leading-relaxed">
-          Words above deviate from active Vowel Spell Map. Apply phonetic substitutions to maintain DNA lock.
+          These are reference examples from your Vowel Spell Map. The AI uses them as comparative guides — not forced replacements. Edit your lyrics manually to apply.
         </p>
       </div>
     </div>
