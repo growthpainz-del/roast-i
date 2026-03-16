@@ -38,8 +38,22 @@ export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
     setLoading(true);
     setResults(null);
     try {
+      const vowelExamples = Object.entries(phonetic?.vowel_spells || {})
+        .map(([k, v]) => `  "${k}" → "${v}"`)
+        .join('\n');
+      const staccatoExamples = (phonetic?.staccato_locks || []).join(', ');
+
       const res = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a Phonetic Mutation Engine for a ${bpm} BPM staccato rap architecture.
+
+ACTIVE ARCHITECTURE PHONETIC DNA (use these as comparative style examples — match this exact logic):
+Vowel Spell Map:
+${vowelExamples || '  (none set)'}
+Staccato Locks: ${staccatoExamples || '(none set)'}
+Brand Tag: "${phonetic?.brand_tag || ''}"
+
+Study the examples above — they define the STYLE and LOGIC of mutation for this architecture. Apply the same comparative reasoning to the target line. Do NOT generate random mutations; extrapolate the pattern.
+
 Analyze this lyric line and return ONLY a valid JSON object:
 "${line}"
 
@@ -53,13 +67,14 @@ Return:
   "bone_dry_version": "full line rewritten with all mutations applied"
 }
 
-Rules:
-- Vowel_Drag: drag vowels on 1st/3rd beat words (e.g. Neon → Knee-On)
-- Glottal_Stop: kill final vowel on bar-ending words (e.g. Bottle → Bohhh't)
-- Letter_Spell: spell out high-impact keywords (e.g. Truth → Tee-Are-YOU-Thhh)
-- Elision: contract syllables for machete rule (e.g. Endlessly → endLisslee)
+Rules (informed by the architecture examples above):
+- Vowel_Drag: drag vowels on 1st/3rd beat words — match the style of the vowel map examples
+- Glottal_Stop: kill final vowel on bar-ending words
+- Letter_Spell: spell out high-impact keywords using the same phonetic notation style shown in the map
+- Elision: contract syllables for machete rule — match the compression style of staccato locks
 - Only mutate words that genuinely need it for rhythmic impact
-- Keep mutations to max 4 per line`,
+- Keep mutations to max 4 per line
+- Stay consistent with the brand phonetic identity shown in the examples`,
         response_json_schema: {
           type: 'object',
           properties: {
