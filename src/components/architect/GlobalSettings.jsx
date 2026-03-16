@@ -31,14 +31,11 @@ export default function GlobalSettings({ state, onUpdate }) {
         </div>
         <div>
           <label className="font-mono text-[#00ff00]/60 text-xs block mb-1">SUB-GENRE</label>
-          <select
+          <input
             value={state.sub_genre}
             onChange={e => onUpdate('sub_genre', e.target.value)}
             className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-white font-mono text-sm focus:outline-none focus:border-[#00ff00]/70"
-          >
-            {GENRES.map(g => <option key={g}>{g}</option>)}
-            <option value={state.sub_genre}>{state.sub_genre}</option>
-          </select>
+          />
         </div>
         <div>
           <label className="font-mono text-[#00ff00]/60 text-xs block mb-1">VOCAL PERSONA</label>
