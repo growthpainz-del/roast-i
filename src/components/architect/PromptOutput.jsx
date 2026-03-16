@@ -26,6 +26,7 @@ function buildJSON(state) {
     },
     phonetic_logic: state.phonetic,
     arrangement_architecture: arrangement,
+    lyrics: state.lyrics || null,
     performance_metrics: {
       system_command_integrity: 'STRICT_PHONETIC_ADHERENCE'
     }
