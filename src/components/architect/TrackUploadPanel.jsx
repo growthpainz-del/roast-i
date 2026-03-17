@@ -47,6 +47,7 @@ Be creative but grounded in what the track name/style suggests.`,
         }
       });
 
+      setAnalysisResult(result);
       if (onAnalyzed) onAnalyzed({ ...result, track_url: file_url, track_name: file.name });
     } catch (e) {
       console.error('Track analysis failed:', e);
