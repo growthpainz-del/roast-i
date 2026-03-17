@@ -121,6 +121,7 @@ Be creative but grounded in what the track name/style suggests.`,
             { label: 'MOOD', value: analysisResult.mood },
             { label: 'SUB-GENRE', value: analysisResult.sub_genre },
             { label: 'PHONETIC TAG', value: analysisResult.phonetic_brand_tag },
+            { label: 'LYRICS', value: analysisResult.lyrics ? `✓ Detected (${analysisResult.lyrics.split('\n').length} lines)` : '✗ Not detected — paste manually below' },
           ].map(({ label, value }) => value ? (
             <div key={label} className="flex items-start gap-2">
               <span className="font-mono text-[9px] text-[#00ff00]/40 w-24 shrink-0 pt-0.5">{label}</span>
