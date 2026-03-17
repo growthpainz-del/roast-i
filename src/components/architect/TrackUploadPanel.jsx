@@ -17,7 +17,8 @@ export default function TrackUploadPanel({ onAnalyzed }) {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
 
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a music production analyst. Analyze this track called "${file.name}" and extract structured data to populate an Arrangement Architect project.
+        file_urls: [file_url],
+        prompt: `You are a music production analyst. Analyze this audio file (track name: "${file.name}") and extract structured data to populate an Arrangement Architect project.
 
 Return a JSON object with the following fields:
 - project_name: short catchy project name based on the track name
