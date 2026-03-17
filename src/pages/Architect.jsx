@@ -80,6 +80,7 @@ export default function Architect() {
       mood: result.mood || '',
       sub_genre: result.sub_genre || '',
       vocal_persona: result.vocal_persona || '',
+      lyrics: result.lyrics || '',
       phonetic: {
         brand_tag: result.phonetic_brand_tag || '',
         staccato_locks: [],
