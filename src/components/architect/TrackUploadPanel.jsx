@@ -127,6 +127,13 @@ Be creative but grounded in what the track name/style suggests.`,
           {analysisResult.notes && (
             <p className="font-mono text-[9px] text-white/30 pt-1 border-t border-white/5 leading-relaxed">{analysisResult.notes}</p>
           )}
+          <div className="mt-2 pt-2 border-t border-yellow-500/20">
+            <p className="font-mono text-[9px] text-yellow-400/80 font-bold tracking-widest uppercase mb-1">⚠ PHONETIC DNA — MANUAL INPUT REQUIRED</p>
+            <p className="font-mono text-[9px] text-white/40 leading-relaxed">
+              The AI has suggested a brand tag above, but your full Phonetic DNA must be set manually in the <span className="text-[#00ff00]/60">II. PHONETIC DNA</span> panel below.
+              Add your <span className="text-yellow-400/70">Staccato Locks</span> (e.g. "Fur Real", "SlippN"), build your <span className="text-yellow-400/70">Vowel Spell Map</span> (e.g. "For real" → "Fur Real"), and set your <span className="text-yellow-400/70">Hook Extension</span>. These are your architecture's fingerprint — the AI cannot generate them for you.
+            </p>
+          </div>
         </div>
       )}
     </div>
