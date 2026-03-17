@@ -72,6 +72,21 @@ export default function Architect() {
     sections: patch.sections || prev.sections,
   }));
 
+  const handleTrackAnalyzed = (result) => {
+    setState(prev => ({
+      ...prev,
+      project_name: result.project_name || prev.project_name,
+      bpm: result.bpm || prev.bpm,
+      mood: result.mood || prev.mood,
+      sub_genre: result.sub_genre || prev.sub_genre,
+      vocal_persona: result.vocal_persona || prev.vocal_persona,
+      phonetic: {
+        ...prev.phonetic,
+        brand_tag: result.phonetic_brand_tag || prev.phonetic.brand_tag,
+      },
+    }));
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       <div
