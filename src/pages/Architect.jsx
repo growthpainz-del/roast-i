@@ -81,8 +81,10 @@ export default function Architect() {
       sub_genre: result.sub_genre || '',
       vocal_persona: result.vocal_persona || '',
       phonetic: {
-        ...prev.phonetic,
         brand_tag: result.phonetic_brand_tag || '',
+        staccato_locks: [],
+        vowel_spells: {},
+        hook_extension: '',
       },
     }));
   };
