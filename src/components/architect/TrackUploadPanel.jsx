@@ -1,0 +1,111 @@
+import React, { useState, useRef } from 'react';
+import { Upload, FileAudio, Zap } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+
+export default function TrackUploadPanel({ onAnalyzed }) {
+  const [dragOver, setDragOver] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [fileName, setFileName] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleFile = async (file) => {
+    if (!file) return;
+    setFileName(file.name);
+    setLoading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a music production analyst. Analyze this track called "${file.name}" and extract structured data to populate an Arrangement Architect project.
+
+Return a JSON object with the following fields:
+- project_name: short catchy project name based on the track name
+- bpm: estimated BPM (number)
+- mood: descriptive mood string (e.g. "Aggressive Dark Trap")
+- sub_genre: specific sub-genre label (e.g. "Sour Cherry Boom Trap")
+- vocal_persona: describe the ideal vocal persona/delivery style
+- arch_id: a slug like "dark-trap" or "sour-cherry" based on the vibe
+- suggested_sections: array of section labels to include (e.g. ["intro", "verse", "chorus", "outro"])
+- phonetic_brand_tag: a phonetic brand signature phrase (3-4 syllables with attitude)
+- notes: one sentence of production notes
+
+Be creative but grounded in what the track name/style suggests.`,
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            project_name: { type: 'string' },
+            bpm: { type: 'number' },
+            mood: { type: 'string' },
+            sub_genre: { type: 'string' },
+            vocal_persona: { type: 'string' },
+            arch_id: { type: 'string' },
+            suggested_sections: { type: 'array', items: { type: 'string' } },
+            phonetic_brand_tag: { type: 'string' },
+            notes: { type: 'string' },
+          }
+        }
+      });
+
+      if (onAnalyzed) onAnalyzed({ ...result, track_url: file_url, track_name: file.name });
+    } catch (e) {
+      console.error('Track analysis failed:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
+  };
+
+  return (
+    <div className="bg-black/60 border border-[#00ff00]/20 rounded-lg p-5">
+      <h2 className="font-mono text-[#00ff00] text-sm font-bold tracking-wider flex items-center gap-2 mb-4">
+        <Upload className="w-4 h-4" /> UPLOAD TRACK → AUTO-POPULATE
+      </h2>
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={handleDrop}
+        onClick={() => !loading && fileInputRef.current?.click()}
+        className={`relative cursor-pointer rounded border-2 border-dashed transition-all py-6 px-4 text-center ${
+          dragOver
+            ? 'border-[#00ff00] bg-[#00ff00]/10'
+            : 'border-[#00ff00]/30 hover:border-[#00ff00]/60 hover:bg-[#00ff00]/5'
+        } ${loading ? 'pointer-events-none opacity-60' : ''}`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a"
+          className="hidden"
+          onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+        />
+        <div className="flex flex-col items-center gap-2">
+          {loading ? (
+            <>
+              <Zap className="w-8 h-8 text-[#00ff00] animate-pulse" />
+              <p className="font-mono text-[#00ff00] text-xs">ANALYZING "{fileName}"...</p>
+              <p className="font-mono text-[#00ff00]/40 text-[10px]">Extracting BPM, mood, genre & architecture data</p>
+            </>
+          ) : fileName ? (
+            <>
+              <FileAudio className="w-8 h-8 text-[#00ff00]" />
+              <p className="font-mono text-[#00ff00] text-xs">✓ {fileName}</p>
+              <p className="font-mono text-[#00ff00]/40 text-[10px]">Click to upload a different track</p>
+            </>
+          ) : (
+            <>
+              <FileAudio className="w-8 h-8 text-[#00ff00]/50" />
+              <p className="font-mono text-[#00ff00]/80 text-xs">Drop a track or click to upload</p>
+              <p className="font-mono text-[#00ff00]/30 text-[10px]">MP3, WAV, FLAC · AI will auto-populate your project</p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
