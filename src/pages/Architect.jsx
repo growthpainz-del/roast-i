@@ -12,6 +12,7 @@ import HarmonicMapPanel from '@/components/architect/HarmonicMapPanel';
 import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
+import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
 
 const DEFAULT_STATE = {
   lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
