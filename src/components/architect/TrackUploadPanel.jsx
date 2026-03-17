@@ -43,6 +43,7 @@ Be creative but grounded in what the track name/style suggests.`,
             arch_id: { type: 'string' },
             suggested_sections: { type: 'array', items: { type: 'string' } },
             phonetic_brand_tag: { type: 'string' },
+            lyrics: { type: 'string' },
             notes: { type: 'string' },
           }
         }
