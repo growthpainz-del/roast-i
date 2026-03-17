@@ -109,5 +109,27 @@ Be creative but grounded in what the track name/style suggests.`,
         </div>
       </div>
     </div>
+
+      {analysisResult && (
+        <div className="mt-3 rounded border border-[#00ff00]/20 bg-[#00ff00]/5 px-3 py-3 space-y-1.5">
+          <p className="font-mono text-[9px] text-[#00ff00]/50 tracking-widest uppercase mb-2">POPULATED FIELDS</p>
+          {[
+            { label: 'PROJECT', value: analysisResult.project_name },
+            { label: 'BPM', value: analysisResult.bpm },
+            { label: 'MOOD', value: analysisResult.mood },
+            { label: 'SUB-GENRE', value: analysisResult.sub_genre },
+            { label: 'PHONETIC TAG', value: analysisResult.phonetic_brand_tag },
+          ].map(({ label, value }) => value ? (
+            <div key={label} className="flex items-start gap-2">
+              <span className="font-mono text-[9px] text-[#00ff00]/40 w-24 shrink-0 pt-0.5">{label}</span>
+              <span className="font-mono text-[10px] text-[#00ff00]/90">{value}</span>
+            </div>
+          ) : null)}
+          {analysisResult.notes && (
+            <p className="font-mono text-[9px] text-white/30 pt-1 border-t border-white/5 leading-relaxed">{analysisResult.notes}</p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
