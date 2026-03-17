@@ -28,6 +28,7 @@ Return a JSON object with the following fields:
 - arch_id: a slug like "dark-trap" or "sour-cherry" based on the vibe
 - suggested_sections: array of section labels to include (e.g. ["intro", "verse", "chorus", "outro"])
 - phonetic_brand_tag: a phonetic brand signature phrase (3-4 syllables with attitude)
+- lyrics: attempt to transcribe the vocals from the audio. If vocals are present, transcribe them as accurately as possible. If the track is instrumental or vocals are unclear, return null.
 - notes: one sentence of production notes
 
 Be creative but grounded in what the track name/style suggests.`,
