@@ -93,11 +93,11 @@ Be creative but grounded in what the track name/style suggests.`,
               <p className="font-mono text-[#00ff00] text-xs">ANALYZING "{fileName}"...</p>
               <p className="font-mono text-[#00ff00]/40 text-[10px]">Extracting BPM, mood, genre & architecture data</p>
             </>
-          ) : fileName ? (
+          ) : analysisResult ? (
             <>
               <FileAudio className="w-8 h-8 text-[#00ff00]" />
-              <p className="font-mono text-[#00ff00] text-xs">✓ {fileName}</p>
-              <p className="font-mono text-[#00ff00]/40 text-[10px]">Click to upload a different track</p>
+              <p className="font-mono text-[#00ff00] text-xs font-bold">✓ ANALYSIS COMPLETE — fields updated below</p>
+              <p className="font-mono text-[#00ff00]/40 text-[10px]">{fileName} · click to re-upload</p>
             </>
           ) : (
             <>
