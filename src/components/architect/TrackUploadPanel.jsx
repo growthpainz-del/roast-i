@@ -108,7 +108,6 @@ Be creative but grounded in what the track name/style suggests.`,
           )}
         </div>
       </div>
-    </div>
 
       {analysisResult && (
         <div className="mt-3 rounded border border-[#00ff00]/20 bg-[#00ff00]/5 px-3 py-3 space-y-1.5">
