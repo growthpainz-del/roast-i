@@ -6,6 +6,7 @@ export default function TrackUploadPanel({ onAnalyzed }) {
   const [dragOver, setDragOver] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fileName, setFileName] = useState(null);
+  const [analysisResult, setAnalysisResult] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleFile = async (file) => {
