@@ -36,6 +36,11 @@ const DNA_REGISTRY = [
     name: 'Takers & Snakes',
     style: 'Sour Cherry Trap',
     key_tech: 'MPC-60 Swing, Fay-Kers Faw Reals anchor',
+    banned_words_patch: [
+      { word: 'forgive', replacement: 'cold ledger' },
+      { word: 'trust', replacement: 'wire-tap' },
+      { word: 'together', replacement: 'parallel tracks' },
+    ],
     patch: {
       sub_genre: "Sour Cherry Boom Trap (SCBT) — Rev #51",
       mood: "Bitter Trap Vengeance — Cold Precision",
