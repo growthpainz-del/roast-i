@@ -63,6 +63,12 @@ const DNA_REGISTRY = [
     name: 'Poetic Rage',
     style: 'Shattered Folk',
     key_tech: 'OUT OF SLAKK! pressure release',
+    banned_words_patch: [
+      { word: 'peace', replacement: 'pressure drop' },
+      { word: 'calm', replacement: 'slakk tension' },
+      { word: 'healing', replacement: 'scar tissue' },
+      { word: 'serene', replacement: 'dead weight' },
+    ],
     patch: {
       sub_genre: "Shattered Folk — Pressure Release",
       mood: "Explosive Folk Rage — Tension and Release",
