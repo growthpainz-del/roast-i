@@ -13,7 +13,7 @@ import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
 import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
-import CatalystInterceptor from '@/components/architect/CatalystInterceptor';
+import CatalystInterceptor, { useCatalyst } from '@/components/architect/CatalystInterceptor';
 import FrictionAudit from '@/components/architect/FrictionAudit';
 import DNARegistry from '@/components/architect/DNARegistry';
 
