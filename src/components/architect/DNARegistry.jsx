@@ -3,31 +3,34 @@ import { Database, ChevronRight } from 'lucide-react';
 
 const DNA_REGISTRY = [
   {
-    id: 'ARCH-187',
-    name: "A L'ittle ADHD",
-    style: 'Sassy Island / SCBT',
-    key_tech: "Glottal stop l'ittle, body-calm SSI, rih-tah-lynne spelling",
+    id: 'ARCH-ADHD-01',
+    name: "A L'ittle ADHD — The ADHD Architect",
+    style: 'Cruising Night Trap / Sassy Island Ragamuffin',
+    key_tech: "Percussive H-strike, love-tah-stamp pocket, Intah-rrrupt glitch-stutter, 3-sec surgical stops. Suno ref: DUiUfJa0O1KEi6Ur. Audit: 115% Gold.",
     banned_words_patch: [
       { word: 'focus', replacement: 'static buzz' },
       { word: 'quiet', replacement: 'dead signal' },
       { word: 'calm', replacement: 'flat-line cut' },
       { word: 'gentle', replacement: 'low-volt' },
+      { word: 'interrupt', replacement: 'Intah-rrrupt' },
     ],
     patch: {
-      sub_genre: "Sassy Island / Sour Cherry Boom Trap",
-      mood: "Playful Sassy Island Energy — Controlled Chaos",
-      bpm: 142,
-      vocal_persona: "Sassy Island commander — glottal stops, body-calm delivery, surgical staccato",
+      sub_genre: "Cruising Night Trap / Island Ragamuffin — ARCH-ADHD-01",
+      mood: "Hyper-Aware / Divergent Syncopation — Dry / Sassy / Staccato",
+      bpm: 102,
+      vocal_persona: "The ADHD Architect — Aggressive Syncopation, love-tah-stamp unified phrase, percussive H-strike anchor, dry/sassy/staccato delivery, surgical 3-second system resets",
       phonetic: {
-        brand_tag: "L'ittle Eighty H Deeee",
-        staccato_locks: ["L'ittle", "Rih-tah-lynne", "Eighty H Deeee", "SlippN"],
+        brand_tag: "Eighty-H.D — love-tah-stamp",
+        staccato_locks: ["Eighty-H.D", "Rid-Lynne", "Intah-rrrupt", "Wow-nd", "how-willing", "love-tah-stamp", "THEY Luv-tah-stamp", "Lay-Bullz at the Farmah-See"],
         vowel_spells: {
-          "ADHD": "Eighty H Deeee",
-          "little": "l'ittle",
-          "Slipping": "SlippN",
-          "Ritalin": "Rih-tah-lynne",
+          "ADHD": "Eighty-H.D (percussive H)",
+          "Ritalin": "Rid-Lynne (staccato)",
+          "Interrupt": "Intah-rrrupt (glitch-stutter)",
+          "Wound": "Wow-nd (rhymes with round)",
+          "Howling": "how-willing (triple-meaning/base-44-reset)",
+          "Labels at the Pharmacy": "Lay-Bullz at the Farmah-See",
         },
-        hook_extension: "L'ittle Eighty H Deeee — fur real.",
+        hook_extension: "THEY Luv-tah-stamp, Lay-Bullz at the Farmah-See.",
       }
     }
   },
