@@ -98,13 +98,24 @@ export default function PromptOutput({ state, onGenerate, generated, catalystBlo
   return (
     <div className="space-y-4">
       {/* Generate button */}
+      {catalystBlocked && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded border border-red-500/50 bg-red-900/10">
+          <span className="font-mono text-xs text-red-400 font-bold">🔒 CATALYST LOCK ACTIVE</span>
+          <span className="font-mono text-[9px] text-red-300/60">Replace banned words above to unlock generation.</span>
+        </div>
+      )}
       <button
         onClick={handleGenerate}
-        disabled={loading}
-        className="w-full flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all disabled:opacity-50"
+        disabled={loading || catalystBlocked}
+        title={catalystBlocked ? 'Catalyst Interceptor: banned words detected. Replace them to unlock.' : ''}
+        className={`w-full flex items-center justify-center gap-2 py-3 border font-mono text-sm rounded transition-all ${
+          catalystBlocked
+            ? 'bg-red-900/10 border-red-500/30 text-red-400/50 cursor-not-allowed opacity-60'
+            : 'bg-[#00ff00]/20 border-[#00ff00]/50 text-[#00ff00] hover:bg-[#00ff00]/30'
+        } disabled:opacity-50`}
       >
         <Zap className="w-4 h-4" />
-        {loading ? 'GENERATING...' : 'GENERATE PROMPT'}
+        {loading ? 'GENERATING...' : catalystBlocked ? '🔒 GENERATE LOCKED' : 'GENERATE PROMPT'}
       </button>
 
       {/* AI-generated prompt */}
