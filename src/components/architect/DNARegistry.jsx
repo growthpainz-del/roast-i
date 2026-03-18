@@ -62,6 +62,55 @@ const DNA_REGISTRY = [
     }
   },
   {
+    id: 'ARCH-FOLK-02',
+    name: 'The Lost & Found',
+    style: 'Folktronica Soul Pop',
+    key_tech: "Atmospheric / Organic / Soulful. Archive master: Lost & Found. 100% Complete.",
+    banned_words_patch: [
+      { word: 'vibrant', replacement: 'warm-lit' },
+      { word: 'ethereal', replacement: 'breath-thin' },
+      { word: 'journey', replacement: 'long walk back' },
+    ],
+    patch: {
+      sub_genre: "Folktronica Soul Pop — ARCH-FOLK-02",
+      mood: "Atmospheric, Organic, Soulful — searching energy",
+      bpm: 88,
+      vocal_persona: "The Lost & Found — breathy organic delivery, soul-folk grain, understated emotional precision",
+      phonetic: {
+        brand_tag: "Lost & Found — Archive",
+        staccato_locks: [],
+        vowel_spells: {},
+        hook_extension: "Lost & Found — still searching.",
+      }
+    }
+  },
+  {
+    id: 'ARCH-IND-03',
+    name: 'The Industrial Dancer',
+    style: 'Industrial / Afro-Beat / K-Pop Grit',
+    key_tech: "Life Izza / Acid Stomp triggers. Grit + Tribal + Aggressive + Glitch. Cross-pollinate with ARCH-ADHD-01 for Industrial Ragamuffin hybrid. 100% Complete.",
+    banned_words_patch: [
+      { word: 'dance', replacement: 'stomp circuit' },
+      { word: 'rhythm', replacement: 'acid grid' },
+      { word: 'move', replacement: 'tribal lock' },
+    ],
+    patch: {
+      sub_genre: "Industrial / Afro-Beat / K-Pop Grit — ARCH-IND-03",
+      mood: "Grit / Tribal / Aggressive / Glitch — high-tension industrial stomp",
+      bpm: 128,
+      vocal_persona: "The Industrial Dancer — tribal precision, acid stomp delivery, K-Pop grit compression, aggressive glitch breaks",
+      phonetic: {
+        brand_tag: "Life Izza — Acid Stomp",
+        staccato_locks: ["Life Izza", "Acid Stomp", "Trib-al Lock"],
+        vowel_spells: {
+          "Life is a": "Life Izza",
+          "Tribal": "Trib-al",
+        },
+        hook_extension: "Life Izza dance — stomp circuit locked.",
+      }
+    }
+  },
+  {
     id: 'PR-21',
     name: 'Poetic Rage',
     style: 'Shattered Folk',
