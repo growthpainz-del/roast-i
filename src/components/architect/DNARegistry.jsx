@@ -7,6 +7,12 @@ const DNA_REGISTRY = [
     name: "A L'ittle ADHD",
     style: 'Sassy Island / SCBT',
     key_tech: "Glottal stop l'ittle, body-calm SSI, rih-tah-lynne spelling",
+    banned_words_patch: [
+      { word: 'focus', replacement: 'static buzz' },
+      { word: 'quiet', replacement: 'dead signal' },
+      { word: 'calm', replacement: 'flat-line cut' },
+      { word: 'gentle', replacement: 'low-volt' },
+    ],
     patch: {
       sub_genre: "Sassy Island / Sour Cherry Boom Trap",
       mood: "Playful Sassy Island Energy — Controlled Chaos",
