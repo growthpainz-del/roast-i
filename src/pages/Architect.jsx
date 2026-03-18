@@ -63,10 +63,10 @@ Walk away`,
 };
 
 export default function Architect() {
-  const catalyst = useCatalyst();
   const [state, setState] = useState(DEFAULT_STATE);
   const [generated, setGenerated] = useState(null);
   const [bannedList, setBannedList] = useState(null);
+  const [catalystBlocked, setCatalystBlocked] = useState(false);
 
   const update = (key, val) => setState(prev => ({ ...prev, [key]: val }));
   const loadProject = (data) => { setState(data); setGenerated(null); };
