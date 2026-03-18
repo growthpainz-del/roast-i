@@ -88,7 +88,7 @@ const DNA_REGISTRY = [
   },
 ];
 
-export default function DNARegistry({ onApplyPatch }) {
+export default function DNARegistry({ onApplyPatch, onLoadBannedPatch }) {
   const [open, setOpen] = useState(false);
 
   return (
