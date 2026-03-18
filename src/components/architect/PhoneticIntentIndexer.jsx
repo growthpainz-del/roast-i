@@ -37,6 +37,42 @@ const SEED_ENTRIES = [
     user_override_intent: 'Mockery',
     human_emotional_impact: 'Sarcastic/Dismissive',
   },
+  // AL-go-h-RIH-thum — Gold Sealed 2026-03-17
+  {
+    id: 'alg-1',
+    glitch: 'Ahh-naummmm-AhLee',
+    ai_predicted_intent: 'Technical Error',
+    user_override_intent: 'Somatic System Lag',
+    human_emotional_impact: 'Machine struggling with truth.',
+  },
+  {
+    id: 'alg-2',
+    glitch: "Anna-litix law'kd",
+    ai_predicted_intent: 'Data Logic',
+    user_override_intent: 'Impactful Precision',
+    human_emotional_impact: 'Cold, clinical, sharp strike.',
+  },
+  {
+    id: 'alg-3',
+    glitch: "FISSSSS-T at'THE",
+    ai_predicted_intent: 'Aggression',
+    user_override_intent: 'Determined Attention-Grab',
+    human_emotional_impact: 'Calculated move; the pause.',
+  },
+  {
+    id: 'alg-4',
+    glitch: 'SIHSSSSS-tumb',
+    ai_predicted_intent: 'Descent',
+    user_override_intent: 'Hydraulic Release',
+    human_emotional_impact: 'Pressure venting; finality.',
+  },
+  {
+    id: 'alg-5',
+    glitch: 'SYS-tem [Chorus]',
+    ai_predicted_intent: 'Technical Term',
+    user_override_intent: 'Mockery',
+    human_emotional_impact: 'Sarcastic robotic parody.',
+  },
 ];
 
 function loadEntries() {
