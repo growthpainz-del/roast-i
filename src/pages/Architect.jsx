@@ -131,7 +131,7 @@ export default function Architect() {
               onChange={val => update('sections', val)}
             />
             <LyricsInput value={state.lyrics} onChange={val => update('lyrics', val)} />
-            <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} />
+            <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} onBlockChange={setCatalystBlocked} />
             <FrictionAudit state={state} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} />
