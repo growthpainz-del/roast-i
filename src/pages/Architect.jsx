@@ -13,6 +13,9 @@ import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
 import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
+import CatalystInterceptor from '@/components/architect/CatalystInterceptor';
+import FrictionAudit from '@/components/architect/FrictionAudit';
+import DNARegistry from '@/components/architect/DNARegistry';
 
 const DEFAULT_STATE = {
   lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
