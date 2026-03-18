@@ -143,7 +143,7 @@ export default function Architect() {
           {/* Right column */}
           <div className="space-y-4">
             <StyleTransferPanel onApplyPatch={applyPatch} />
-            <PromptOutput state={state} onGenerate={setGenerated} generated={generated} />
+            <PromptOutput state={state} onGenerate={setGenerated} generated={generated} catalystBlocked={catalyst.isBlocked} />
           </div>
         </div>
       </div>
