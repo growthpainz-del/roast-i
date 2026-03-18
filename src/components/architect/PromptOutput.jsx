@@ -123,7 +123,7 @@ export default function PromptOutput({ state, onGenerate, generated, catalystBlo
         <div className="bg-black/80 border border-[#00ff00]/30 rounded-lg p-4">
           <div className="flex items-center justify-between mb-2">
             <span className="font-mono text-[#00ff00] text-xs font-bold">AI PROMPT OUTPUT</span>
-            <button onClick={() => copy(generated)} className="text-[#00ff00]/50 hover:text-[#00ff00] font-mono text-xs flex items-center gap-1">
+            <button onClick={() => copy(generated)} disabled={catalystBlocked} className={`font-mono text-xs flex items-center gap-1 transition-all ${catalystBlocked ? 'text-red-400/40 cursor-not-allowed' : 'text-[#00ff00]/50 hover:text-[#00ff00]'}`}>
               <Copy className="w-3 h-3" />
               {copied ? 'COPIED!' : 'COPY'}
             </button>
