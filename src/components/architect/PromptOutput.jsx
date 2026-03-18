@@ -57,7 +57,7 @@ ${lyricsBlock}
 RULES: Strict phonetic adherence. No standard spelling reversions. Machete Rule active — no filler words. 140 BPM grid must not be overcrowded.`;
 }
 
-export default function PromptOutput({ state, onGenerate, generated }) {
+export default function PromptOutput({ state, onGenerate, generated, catalystBlocked }) {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
