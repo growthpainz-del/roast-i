@@ -104,6 +104,10 @@ export default function CatalystInterceptor({ text, bannedListOverride, onBanned
 
   const isBlocked = flagged.length > 0 && !bypassed;
 
+  useEffect(() => {
+    if (onBlockChange) onBlockChange(isBlocked);
+  }, [isBlocked]);
+
   const addWord = () => {
     if (!newWord.trim()) return;
     setList(prev => [...prev, { word: newWord.trim().toLowerCase(), replacement: newReplacement.trim() }]);
