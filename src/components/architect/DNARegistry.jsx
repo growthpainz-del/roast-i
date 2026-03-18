@@ -120,7 +120,11 @@ export default function DNARegistry({ onApplyPatch, onLoadBannedPatch }) {
                   <p className="font-mono text-[9px] text-white/30 mt-1 leading-relaxed">{dna.key_tech}</p>
                 </div>
                 <button
-                  onClick={() => { onApplyPatch(dna.patch); setOpen(false); }}
+                  onClick={() => {
+                    onApplyPatch(dna.patch);
+                    if (dna.banned_words_patch && onLoadBannedPatch) onLoadBannedPatch(dna.banned_words_patch);
+                    setOpen(false);
+                  }}
                   className="shrink-0 font-mono text-xs px-3 py-1.5 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] rounded hover:bg-[#00ff00]/20 transition-all"
                 >
                   LOAD
