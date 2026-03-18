@@ -79,7 +79,7 @@ function FlaggedWordChip({ word, replacement }) {
   );
 }
 
-export default function CatalystInterceptor({ text, bannedListOverride, onBannedListChange }) {
+export default function CatalystInterceptor({ text, bannedListOverride, onBannedListChange, onBlockChange }) {
   const [list, setList] = useState(() => bannedListOverride || loadList());
   const [editMode, setEditMode] = useState(false);
   const [bypassed, setBypassed] = useState(false);
