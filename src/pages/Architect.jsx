@@ -120,6 +120,7 @@ export default function Architect() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left column */}
           <div className="lg:col-span-2 space-y-6">
+            <DNARegistry onApplyPatch={applyPatch} />
             <TrackUploadPanel onAnalyzed={handleTrackAnalyzed} />
             <GlobalSettings state={state} onUpdate={update} />
             <PhoneticDNA phonetic={state.phonetic} onChange={val => update('phonetic', val)} />
