@@ -111,6 +111,169 @@ const DNA_REGISTRY = [
     }
   },
   {
+    id: 'ARCH-BLITZ-04',
+    name: 'In Thah Blitz — Skin on Skin',
+    style: 'Sour Cherry Sensual Trap / Syncopated Night Groove',
+    key_tech: "In-thah-Blitz anchor, Glitch-Stutter + vocal-bleed-trail, Surgical_Silence breaks, 143 BPM rusty 16th-note kick chug. Male Baritone bone-dry proximity.",
+    banned_words_patch: [
+      { word: 'together', replacement: 'skin on skin' },
+      { word: 'beautiful', replacement: 'silk\'d shine' },
+      { word: 'shiver', replacement: 'Sh-sh-sh-Shiver' },
+      { word: 'ignite', replacement: 'IgNightz' },
+      { word: 'wild', replacement: 'wylden' },
+    ],
+    patch: {
+      project_name: "In Thah Blitz",
+      sub_genre: "Sour Cherry Sensual Trap / Syncopated Night Groove — ARCH-BLITZ-04",
+      mood: "Sensual / High-Tension / Groove-Locked — Bone-Dry Baritone Proximity",
+      bpm: 143,
+      vocal_persona: "Male Baritone — bone-dry proximity, vocal-bleed-trail on sustained notes, Glitch-Stutter on momentum words, Surgical_Silence for dramatic breath pauses",
+      phonetic: {
+        brand_tag: "In-thah-Blitz — skin on skinnnn",
+        staccato_locks: [
+          "In-thah-Blitz", "skin-on-skin", "Yerz-on-mine", "we-shine",
+          "Hee-Tid", "Wow'nd", "IgNightz", "wylden", "Un'why'ndz",
+          "sen'to-Abyss", "Hipz-Speak", "th'muse-ick"
+        ],
+        vowel_spells: {
+          "In the Blitz": "In-thah-Blitz",
+          "Yours on mine": "Yerz on mine",
+          "Heated": "Hee-Tid",
+          "Wounded / Tonight": "Wow'nd Two-night",
+          "Ignites": "IgNightz",
+          "Wilding": "wylden",
+          "Unwinds": "Un'why'ndz",
+          "Sent to Abyss": "sen'to-Abyss",
+          "Hips speak": "Hipz-Speak",
+          "The music wins": "th'muse-ick Winz",
+          "Shiver": "Sh-sh-sh-Shiver",
+          "Catch a glance": "Catch'a Glance",
+        },
+        hook_extension: "skin on skinnnn [vocal-bleed-trail] — In-thah-Blitz.",
+      },
+      lyrics: `[Intro]
+[143 BPM] [Rusty 16th-note kick chug]
+[Catchy Compressed Acoustic Guitar Picking]
+[Syncopated Plucky Synth Pulse]
+[Bone-dry Vocal Proximity]
+[Male Baritone]
+In-thah-Blitz-skin-on-skin
+Yerz on mine
+we-shine-skin-on-skin
+In-thah-Blitz zzzz [Glitch-Stutter] skin on skinnnn [vocal-bleed-trail]
+[Surgical_Silence]
+
+[Verse 1]
+[Male Baritone]
+Catch'a Glance... felt thah glare
+No trackin'time
+Dance, steppin Glide
+Walls down... Just you-and-I
+Kept in thah Blitz... skin on mine
+Silk'd shine... Hee-Tid
+Wow'nd Two-night
+Sounds bounce... low ceiling
+Rise T'spite'em
+Lift-Off... (Giving-it)
+Levitate
+
+[Bridge / Chant]
+[Male Baritone]
+In-thah-Blitz-skin-on-skin
+Yerz on mine
+we-shine-skin-on-skin
+In-thah-Blitz zzzz [Glitch-Stutter] skin on skinnnn [vocal-bleed-trail]
+
+[Verse 2]
+[Male Baritone]
+Magic no trix...
+Fast spin'n... heads turned
+Paws quick
+Eyez LawKd'an-Legz Steady
+Stunned... every turn
+Pressed heavy, Step light.
+.. Firm grip'it...
+skin on skinnnn [vocal-bleed-trail]
+
+[Pre-Chorus]
+[Male Baritone]
+Sh-sh-sh-Shiver... shiver
+Night cools ya
+, lean in
+Dance like that
+Th'floor IgNightz
+Rooms wylden'we-aint bothered
+jus Us, the rest sen'to-Abyss
+Let-it... keep us in thah Blitz
+Skin on…
+
+[Chorus]
+[Male Baritone]
+Skin on skin
+Hipz-Speak... wit th'beatz
+th'muse-ick Winz
+Tension Un'why'ndz [stop]
+Flair wrapped
+In thah' groove... kept in Blitz
+skin on skinnnn [vocal-bleed-trail]
+
+[Breakdown]
+[Surgical 3-second silence]
+[60Hz_Sub_Anchor]
+[Clean Acoustic Guitar Harmonic Strums]
+[Isolated Mid-range Synth Pulse]
+[Wooden snare crack on 2 and 4]
+[Male Baritone]
+In thah' groove...
+Held in Blitz...
+skin on skinnnn [vocal-bleed-trail]
+
+[Pre-Chorus]
+[Male Baritone]
+Sh-sh-sh-Shiver... shiver
+Night cools ya
+Rest, lean in
+Dance like that
+Th'floor IgNightz
+Rooms wylden'we-aint bothered
+jus Us, the rest sen'to-Abyss
+Let-it... keep us in thah Blitz
+Skin on…
+
+[Chorus]
+[Male Baritone]
+Skin on skin
+Hipz-Speak... wit th'beatz
+th'muse-ick Winz
+Tension Un'why'ndz [stop]
+Flair wrapped
+In thah' groove... kept in Blitz
+skin on skinnnn [vocal-bleed-trail]
+
+[Outro]
+[Male Baritone]
+Last call...
+Wait a minutes
+We got time
+One more grind
+In thah' blitz... lights on
+Hit thah' road
+Yerz or mine...
+skin on skinnnn [vocal-bleed-trail]
+[END]`,
+      sections: [
+        { id: 'b1', type: 'intro',   label: 'Intro',       energy: 'Bone-Dry Proximity Entry', vocal_style: 'In-thah-Blitz anchor x3, Glitch-Stutter on zzzz, vocal-bleed-trail, Surgical_Silence close', production: ['143 BPM Rusty 16th-note kick chug', 'Compressed Acoustic Guitar Picking', 'Syncopated Plucky Synth Pulse'] },
+        { id: 'b2', type: 'verse',   label: 'Verse 1',     energy: 'Low-ceiling groove build', vocal_style: 'Staccato ellipsis pauses, Hee-Tid / Wow\'nd Two-night / Rise T\'spite\'em', production: ['Minimalist pocket', 'Sidechain breathing sub', 'Wooden snare crack 2 & 4'] },
+        { id: 'b3', type: 'bridge',  label: 'Bridge/Chant',energy: 'Hook re-anchor',           vocal_style: 'In-thah-Blitz chant repeat, Glitch-Stutter + bleed-trail', production: ['Stripped percussion', 'Synth pulse isolated'] },
+        { id: 'b4', type: 'verse',   label: 'Verse 2',     energy: 'Tension escalation',       vocal_style: 'Eyez LawKd / Paws quick / Firm grip\'it — hard consonant locks', production: ['Rising filter sweep', 'Heavy kick reinforced'] },
+        { id: 'b5', type: 'verse',   label: 'Pre-Chorus',  energy: 'Sh-sh-sh-Shiver build',    vocal_style: 'Stutter entry, IgNightz / wylden / sen\'to-Abyss payoff', production: ['Percussion doubles', 'Sub swell', 'Room reverb tail'] },
+        { id: 'b6', type: 'chorus',  label: 'Chorus',      energy: 'Peak Groove Lock',         vocal_style: 'Hipz-Speak / th\'muse-ick Winz / Un\'why\'ndz [stop] — full phonetic payload', production: ['Full drum kit', '808 pocket', 'Guitar chop layer'] },
+        { id: 'b7', type: 'verse',   label: 'Breakdown',   energy: 'Surgical Silence Reset',   vocal_style: 'In thah\' groove / Held in Blitz / bleed-trail — three lines, max space', production: ['Surgical 3-second silence', '60Hz Sub Anchor', 'Clean Acoustic Harmonic Strums', 'Isolated Mid Synth Pulse', 'Wooden snare 2 & 4 only'] },
+        { id: 'b8', type: 'outro',   label: 'Outro',       energy: 'Last call cool-down',      vocal_style: 'Yerz or mine — final bleed-trail cold stop', production: ['Kit strips back', 'Guitar fingerpick fade', 'TAPE_STOP on final bleed-trail'] },
+      ],
+    }
+  },
+  {
     id: 'PR-21',
     name: 'Poetic Rage',
     style: 'Shattered Folk',
