@@ -144,6 +144,14 @@ const DNA_REGISTRY = [
         },
         hook_extension: "YIP! — Sticky Rust holds.",
       },
+      roaster_audit: {
+        seed_status: "Stage 1 — Final Draft",
+        low_end: "Kick flagged non-existent. Fix: sidechained sub-bass + wooden snare crack on 2 & 4.",
+        mix_clarity: "Muddled / thin soundscape — frequencies fighting. Fix: surgical 3-second silences to break clutter.",
+        arrangement: "No tension or risers into chorus. Fix: resonator swell + cello drone build to earn the drop.",
+        vocals: "Flat verse delivery. Fix: vocal stacking on chorus to thicken presence.",
+        next_target: "Guard against muffled/thin production traps. Sidechain sub, surgical stops, vocal stack.",
+      },
       sections: [
         { id: 'd1', type: 'intro',  label: 'Intro',  energy: 'Heavy resonator entry',     vocal_style: 'Dry, no reverb — let the guitar breathe',         production: ['Heavy percussive resonator guitar', 'Slow woody kick on 1 and 3', 'No sub — cello enters late'] },
         { id: 'd2', type: 'verse',  label: 'Verse',  energy: 'Sparse rhythmic decay',     vocal_style: 'Gritty delivery, phonetic locks on every key word',  production: ['Resonator decay as rhythmic element', 'Foot stomp ghost hits', 'Low cello drone under'] },
