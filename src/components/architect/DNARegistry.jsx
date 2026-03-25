@@ -113,8 +113,8 @@ const DNA_REGISTRY = [
   {
     id: 'ARCH-16BLITZ-05',
     name: '16-BLITZ — Sixteen Minutes',
-    style: 'High-Tension Industrial Trap / Sidechained Sub Groove',
-    key_tech: "Six-teen / Blit-zzzz anchor, glottal-stop phonetic pairs, extended sibilance tail (Blit-sssssssss), Surgical 3-second stop + B-B-B-Blitz glitch-stutter. Stage 1 Final Draft 2026-03-23.",
+    style: 'Cruising Night Trap / High-Tension Resonance',
+    key_tech: "FINAL DRAFT ✓ 100% Complete. BPM: 143. Suno anchor: suno.com/s/9tupkHy2XI3vCArf. Six-teen / Blit-zzzz anchor, glottal-stop phonetic pairs, extended sibilance tail (Blit-sssssssss), Surgical 3-second stop + B-B-B-Blitz glitch-stutter. Male Baritone Clean-Deep-Resonance.",
     banned_words_patch: [
       { word: 'stress', replacement: 'static inside' },
       { word: 'rush', replacement: 'sixteen minutes' },
@@ -126,8 +126,9 @@ const DNA_REGISTRY = [
       project_name: "16-BLITZ",
       sub_genre: "High-Tension Industrial Trap / Sidechained Sub Groove — ARCH-16BLITZ-05",
       mood: "High-Tension / Pressure / Wire-tight — Glitch-Stutter Release",
-      bpm: 140,
-      vocal_persona: "Bone-dry staccato delivery — glottal-stop phonetic pairs on every rhyme unit, Blit-zzzz sibilance extended tail, B-B-B-Blitz glitch-stutter on breakdown",
+      bpm: 143,
+      suno_link: "https://suno.com/s/9tupkHy2XI3vCArf",
+      vocal_persona: "Male Baritone Solo — Clean-Deep-Resonance, Glitch-stutter + Extended-Sibilance-Tails, glottal-stop phonetic pairs on every rhyme unit, B-B-B-Blitz glitch-stutter on breakdown",
       phonetic: {
         brand_tag: "Siks-teen — Blit-zzzz",
         staccato_locks: [
