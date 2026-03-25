@@ -3,8 +3,94 @@ import { Database, ChevronRight } from 'lucide-react';
 
 const DNA_REGISTRY = [
   {
+    id: 'ARCH-ADHD-02',
+    name: "A L'ittle ADHD — Afro-Lofi Final (v2)",
+    style: 'Afro-Lofi / Folk-tronica / Soulful Ragga',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. BPM: 108. Soft vinyl warmth, muted acoustic guitar plucks, sidechained sub-bass pulse, surgical 3-sec stop in Bridge, triplet-rhythm vocal hook. Patois-infused Afro-soul dialect.",
+    banned_words_patch: [
+      { word: 'focus', replacement: 'small flickahs' },
+      { word: 'quiet', replacement: 'surgical stop' },
+      { word: 'calm', replacement: 'vinyl warmth' },
+      { word: 'gentle', replacement: 'muted pluck' },
+      { word: 'hope', replacement: 'hope na game for the fool' },
+    ],
+    patch: {
+      project_name: "A L'ittle ADHD",
+      sub_genre: "Afro-Lofi / Folk-tronica / Soulful Ragga — ARCH-ADHD-02",
+      mood: "Soulful / Atmospheric / Patois-Infused — Soft vinyl warmth, glimmering restraint",
+      bpm: 108,
+      vocal_persona: "Afro-soul ragga — breathier delivery, triplet-syncopation on 'drop drop drop', Patois dialect anchor, whisper callbacks, glottal stop on 'lih-tuhl'",
+      phonetic: {
+        brand_tag: "flik-uhs — drop drop drop am",
+        staccato_locks: ["flik-uhs", "dey", "ahm", "lih-tuhl", "drop drop drop", "Hope na game for the fool"],
+        vowel_spells: {
+          "flickahs": "flik-uhs (breathier, softer landing)",
+          "dey": "day (rhythmic anchor)",
+          "am": "ahm (short, percussive)",
+          "little": "lih-tuhl (glottal stop)",
+          "drop, drop drop": "triplet-syncopation",
+          "Hope is a game for fools": "Hope na game for the fool",
+        },
+        hook_extension: "you dey drop, drop drop am? Hope na game for the fool.",
+      },
+      sections: [
+        { id: 'adhd2-1', type: 'intro',      label: 'Intro',       energy: 'Atmospheric — vinyl warmth entry',        vocal_style: 'No vocal — let pads breathe',                                   production: ['Atmospheric pads', 'Soft vinyl warmth', 'Subtle sub-bass pulse'] },
+        { id: 'adhd2-2', type: 'verse',      label: 'Verse 1',     energy: 'Sparse soul — frayed thread imagery',     vocal_style: 'Patois dialect, breathier flik-uhs, vocal delay on "you… you…"', production: ['Muted acoustic guitar plucks', 'Sidechained sub-bass pulse', 'Vocal delay tail'] },
+        { id: 'adhd2-3', type: 'verse',      label: 'Pre-Chorus',  energy: 'Atmospheric suspension — sand hold',      vocal_style: 'Soft held notes, "sand…" suspension for atmospheric weight',      production: ['Stripped back — guitar only', 'Sub-bass holds under'] },
+        { id: 'adhd2-4', type: 'chorus',     label: 'Chorus',      energy: 'Triplet-hook peak — drop drop drop',      vocal_style: 'Triplet-syncopation anchor, "Hope na game for the fool" resolve',  production: ['Full sub-bass swell', 'Vinyl warmth saturated', 'Glimmering synth arpeggio'] },
+        { id: 'adhd2-5', type: 'verse',      label: 'Verse 2',     energy: 'Morning call — unanswered silence',       vocal_style: '"goodbye" whisper callback, silence dey answer delivery',         production: ['Minimal kit', 'Echo on "goodbye"'] },
+        { id: 'adhd2-6', type: 'verse',      label: 'Bridge',      energy: 'Breakdown — spacey minimal',              vocal_style: 'Post-surgical stop: bare delivery, "hope turn me to fool"',       production: ['Surgical 3-second stop', 'Spacey minimal pads only', 'No sub during stop'] },
+        { id: 'adhd2-7', type: 'outro',      label: 'Outro',       energy: 'Chorus reprise — fade to glimmer',        vocal_style: 'Full chorus loop, fade with glimmering synth arpeggio',           production: ['Synth arpeggio fade', 'Sub-bass slow fade', 'TAPE_STOP on final fool'] },
+      ],
+      lyrics: `[Intro]
+[Atmospheric Pads + soft vinyl warmth] [Subtle Sub-Bass Pulse]
+
+[Verse 1]
+Hope dey inside me / frayed thread, thin /
+Tie round my wrist, /
+Night dey press me slow. /
+chase small flickahs /
+Dey turn in circles, /
+Land back to you, you. [Vocal Delay: you… you… you]
+
+[Pre-Chorus]
+hold your hand, /
+Your chair out /
+Lantern dey glow, /
+Footprints for the sand…
+
+[Chorus]
+you dey drop, drop drop am? You dey drop am, /
+Hope, hope you scatter /
+Small spark… glimmers of… [soft cut] /
+You dey drop am, drop am, /
+Small spark, glimmer of you /
+Hope na game for the fool,
+
+[Verse 2]
+I call the morning, /
+No reply from you. /
+Hello hope, (goodbye) [whisper: goodbye] /
+Silence dey answer my cry.
+
+[Bridge]
+[Breakdown — spacey, minimal] [3-SECOND SURGICAL STOP]
+Hope no be just word… /
+E carry me through tough times, /
+But this time, hope turn me to fool.
+
+[Outro]
+you dey drop, drop drop am? You dey drop am, /
+Hope, hope you scatter /
+Small spark… glimmers of… /
+You dey drop am, drop am, /
+Small spark, glimmer of you /
+Hope na game for the fool, [Fade with glimmering synth arpeggio] [END]`,
+    }
+  },
+  {
     id: 'ARCH-ADHD-01',
-    name: "A L'ittle ADHD — The ADHD Architect",
+    name: "A L'ittle ADHD — The ADHD Architect (v1)",
     style: 'Cruising Night Trap / Sassy Island Ragamuffin',
     key_tech: "Percussive H-strike, love-tah-stamp pocket, Intah-rrrupt glitch-stutter, 3-sec surgical stops. Suno ref: DUiUfJa0O1KEi6Ur. Audit: 115% Gold.",
     banned_words_patch: [
