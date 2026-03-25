@@ -111,6 +111,48 @@ const DNA_REGISTRY = [
     }
   },
   {
+    id: 'SF-2026-03-25-RUST',
+    name: 'Sticky Rust — v9.5',
+    style: 'Dark Americana / Gothic Folk',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ VRI: 98%. BPM: 95. Heavy percussive resonator guitar, woody kick 1&3, low cello drone, foot stomps. YIP! vocal spike anchor. STRICT_PHONETIC_ADHERENCE.",
+    banned_words_patch: [
+      { word: 'open', replacement: 'Ohpinn' },
+      { word: 'confined', replacement: 'cunn-Fined' },
+      { word: 'time', replacement: 'Thyme' },
+      { word: 'life', replacement: 'Lyfe' },
+      { word: 'rise', replacement: 'Rize' },
+    ],
+    patch: {
+      project_name: "Sticky Rust",
+      sub_genre: "Dark Americana / Gothic Folk — SF-2026-03-25-RUST v9.5",
+      mood: "Gritty / Weathered / Authentic — Dark resonator decay",
+      bpm: 95,
+      vocal_persona: "Gritty, weathered, authentic delivery — YIP! vocal spike, sparse resonator pocket, foot stomp layers on chorus",
+      phonetic: {
+        brand_tag: "Sticky Rust — Slippy Rust",
+        staccato_locks: [
+          "Ohpinn", "cunn-Fined", "Thyme", "Lyfe", "Rize", "YIP!"
+        ],
+        vowel_spells: {
+          "Open": "Ohpinn",
+          "Confined": "cunn-Fined",
+          "Time": "Thyme",
+          "Life": "Lyfe",
+          "Rise": "Rize",
+          "YIP": "YIP! (Vocal Spike)",
+          "Pride": "Pride (held, no mutation)",
+        },
+        hook_extension: "YIP! — Sticky Rust holds.",
+      },
+      sections: [
+        { id: 'd1', type: 'intro',  label: 'Intro',  energy: 'Heavy resonator entry',     vocal_style: 'Dry, no reverb — let the guitar breathe',         production: ['Heavy percussive resonator guitar', 'Slow woody kick on 1 and 3', 'No sub — cello enters late'] },
+        { id: 'd2', type: 'verse',  label: 'Verse',  energy: 'Sparse rhythmic decay',     vocal_style: 'Gritty delivery, phonetic locks on every key word',  production: ['Resonator decay as rhythmic element', 'Foot stomp ghost hits', 'Low cello drone under'] },
+        { id: 'd3', type: 'chorus', label: 'Chorus', energy: 'Full swell — cello + stomp', vocal_style: 'YIP! spike on peak syllable, Rize / Lyfe payoff',    production: ['Full cello drone swell', 'Foot stomp layers', 'Woody kick doubles on 1 and 3'] },
+        { id: 'd4', type: 'outro',  label: 'Outro',  energy: 'Resonator decay cold stop', vocal_style: 'Final line bare — let the YIP! ring and cut',        production: ['Slow resonator decay', 'Final woody kick cold stop', 'No tail — hard cut'] },
+      ],
+    }
+  },
+  {
     id: 'ARCH-16BLITZ-05',
     name: '16-BLITZ — Sixteen Minutes',
     style: 'Cruising Night Trap / High-Tension Resonance',
