@@ -111,6 +111,176 @@ const DNA_REGISTRY = [
     }
   },
   {
+    id: 'ARCH-16BLITZ-05',
+    name: '16-BLITZ — Sixteen Minutes',
+    style: 'High-Tension Industrial Trap / Sidechained Sub Groove',
+    key_tech: "Six-teen / Blit-zzzz anchor, glottal-stop phonetic pairs, extended sibilance tail (Blit-sssssssss), Surgical 3-second stop + B-B-B-Blitz glitch-stutter. Stage 1 Final Draft 2026-03-23.",
+    banned_words_patch: [
+      { word: 'stress', replacement: 'static inside' },
+      { word: 'rush', replacement: 'sixteen minutes' },
+      { word: 'hide', replacement: 'Too-hyde' },
+      { word: 'blitz', replacement: 'Blit-zzzz' },
+      { word: 'sixteen', replacement: 'Siks-teen' },
+    ],
+    patch: {
+      project_name: "16-BLITZ",
+      sub_genre: "High-Tension Industrial Trap / Sidechained Sub Groove — ARCH-16BLITZ-05",
+      mood: "High-Tension / Pressure / Wire-tight — Glitch-Stutter Release",
+      bpm: 140,
+      vocal_persona: "Bone-dry staccato delivery — glottal-stop phonetic pairs on every rhyme unit, Blit-zzzz sibilance extended tail, B-B-B-Blitz glitch-stutter on breakdown",
+      phonetic: {
+        brand_tag: "Siks-teen — Blit-zzzz",
+        staccato_locks: [
+          "Siks-teen", "Blit-zzzz", "Blit-sss", "Hit-zzzz", "Hit-sss",
+          "Klok-in", "Shif-tin", "Eye-do-nt", "Slee-pin", "Wahy-ur",
+          "Tite-rope", "Vahy-be", "Hye-hope", "Stah-tik", "In-syde",
+          "No-way-r", "Too-hyde", "Iym-in", "Fee-ul", "B-B-B-Blitz",
+          "Blit-sssssssss"
+        ],
+        vowel_spells: {
+          "Sixteen": "Siks-teen",
+          "Blitz": "Blit-zzzz / Blit-sss",
+          "Hit": "Hit-zzzz / Hit-sss",
+          "Clock in": "Klok-in",
+          "Shifting": "Shif-tin",
+          "I don't": "Eye-do-nt",
+          "Sleeping": "Slee-pin",
+          "Wire": "Wahy-ur",
+          "Tightrope": "Tite-rope",
+          "Vibe": "Vahy-be",
+          "High hope": "Hye-hope",
+          "Static": "Stah-tik",
+          "Inside": "In-syde",
+          "Nowhere": "No-way-r",
+          "To hide": "Too-hyde",
+          "I'm in": "Iym-in",
+          "Feel": "Fee-ul",
+          "The": "Thah",
+          "Steel": "Stee-ul",
+          "Real": "Ree-ul",
+          "Deal": "Dee-ul",
+          "Fast": "Fah-st",
+          "Lane": "Lay-ne",
+          "Pain": "Pay-ne",
+          "Shadows": "Shah-dohs",
+          "Burn": "Bur-ne",
+          "Tables": "Tay-bulz",
+          "Turn": "Tur-ne",
+          "Extended sibilance": "Blit-sssssssss...",
+        },
+        hook_extension: "Siks-teen — Blit-zzzz. Feel (Fee-ul) Thah Hit-zzzz.",
+      },
+      lyrics: `[Intro]
+(Atmospheric hum)
+(Heavy sidechained sub-bass swells)
+(High-tension resonance)
+(Wooden snare crack)
+Six-teen
+Six-teen
+Blit-zzzz (Blit-sss)
+
+[Verse 1]
+Clock-in (Klok-in)
+Shift-ing (Shif-tin)
+I don't (Eye-do-nt)
+Sleep-ing (Slee-pin)
+Wire (Wahy-ur)
+Tight-rope (Tite-rope)
+Vibe (Vahy-be)
+High-hope (Hye-hope)
+Static (Stah-tik)
+In-side (In-syde)
+No-where (No-way-r)
+To-hide (Too-hyde)
+Six-teen (Siks-teen)
+Min-utes (Min-uts)
+I'm-in (Iym-in)
+It (It)
+
+[Chorus]
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Feel (Fee-ul)
+The (Thah)
+Hit-zzzz (Hit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Feel (Fee-ul)
+The (Thah)
+Hit-zzzz (Hit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+
+[Breakdown]
+(Surgical 3-second stop)
+...
+(Heavy kick returns)
+(Glitch-stutter vocals)
+B-B-B-Blitz
+B-B-B-Blitz
+
+[Verse 2]
+Cold (Koh-ld)
+Steel (Stee-ul)
+Real (Ree-ul)
+Deal (Dee-ul)
+Fast (Fah-st)
+Lane (Lay-ne)
+No (Noh)
+Pain (Pay-ne)
+Shadows (Shah-dohs)
+Burn (Bur-ne)
+Tables (Tay-bulz)
+Turn (Tur-ne)
+Six-teen (Siks-teen)
+Min-utes (Min-uts)
+I'm-in (Iym-in)
+It (It)
+
+[Chorus]
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Feel (Fee-ul)
+The (Thah)
+Hit-zzzz (Hit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+Feel (Fee-ul)
+The (Thah)
+Hit-zzzz (Hit-sss)
+Six-teen (Siks-teen)
+Blit-zzzz (Blit-sss)
+
+[Outro]
+(Fade sub-bass)
+Six-teen
+Six-teen
+(Extended-Sibilance-Tail)
+Blit-sssssssss...`,
+      sections: [
+        { id: 'c1', type: 'intro',     label: 'Intro',      energy: 'Atmospheric tension build',      vocal_style: 'Six-teen x2 dry, Blit-zzzz sibilance entry',                        production: ['Atmospheric hum', 'Heavy sidechained sub-bass swells', 'High-tension resonance', 'Wooden snare crack'] },
+        { id: 'c2', type: 'verse',     label: 'Verse 1',    energy: 'Wire-tight staccato grid',       vocal_style: 'Glottal-stop phonetic pairs every line, Iym-in It close',           production: ['Minimalist kick/snare pocket', 'Sub-bass sidechain pulse', 'No reverb on vocals'] },
+        { id: 'c3', type: 'chorus',    label: 'Chorus',     energy: 'Peak pressure loop',             vocal_style: 'Siks-teen / Blit-zzzz alternating, Fee-ul Thah Hit-zzzz payoff',   production: ['Full drum kit', 'Sub swell on each Blit-zzzz', 'Sibilance tail extended'] },
+        { id: 'c4', type: 'verse',     label: 'Breakdown',  energy: 'Surgical 3-second stop → re-entry', vocal_style: 'B-B-B-Blitz glitch-stutter x2 post-silence',                  production: ['Surgical 3-second stop at 1:08', 'Heavy kick returns at 1:11', 'Glitch-stutter vocal chop'] },
+        { id: 'c5', type: 'verse',     label: 'Verse 2',    energy: 'Cold steel momentum',            vocal_style: 'Monosyllabic glottal pairs: Koh-ld / Stee-ul / Ree-ul / Dee-ul',   production: ['Rising filter sweep', 'Tables/Turn rhyme lock', 'Siks-teen Min-uts close'] },
+        { id: 'c6', type: 'chorus',    label: 'Chorus x2',  energy: 'Full peak repeat',               vocal_style: 'Identical to Chorus 1 — loop-locked delivery',                    production: ['Full kit', '808 pocket', 'Sibilance tail on each Blit-zzzz'] },
+        { id: 'c7', type: 'outro',     label: 'Outro',      energy: 'Extended sibilance fade',        vocal_style: 'Six-teen x2 dry, Blit-sssssssss... extended tail cold stop',       production: ['Sub-bass fade', 'Extended-Sibilance-Tail', 'TAPE_STOP on final Blit-sssssssss'] },
+      ],
+    }
+  },
+  {
     id: 'ARCH-BLITZ-04',
     name: 'In Thah Blitz — Skin on Skin',
     style: 'Sour Cherry Sensual Trap / Syncopated Night Groove',
