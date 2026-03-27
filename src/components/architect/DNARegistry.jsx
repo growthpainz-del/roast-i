@@ -152,17 +152,17 @@ Choices yores. Carve thah dream. Stand Firm. Wolf or sheep?
 [Verse 1]
 [Vocal: Guillotine syllabic audit, corrosive sibilance]
 [Production: OVERDRIVEN_808_SLIDE, HIGH_VELOCITY_VENGEANCE_CRACK snare]
-Can't keep a straight thought
+Cant keep a straight thought
 dealing with this brain fog
 gotta believe me, not playing
 There might be a
 Short circuit up here in my brain
-I start a lot, But can't finish or stay straight
-I've got creative sparks
+I start a lot, but cant finish or stay straight
+Ive got creative sparks
 Roller coasting Mind,
 an amusement park
 impossible to organize my clothes
-Husband's going crazy, sees my laundry on thah floor
+Husbands going crazy, sees my laundry on thah floor
 
 [Pre-Chorus]
 [Vocal: Hyper-aware, reading expressions]
@@ -174,36 +174,36 @@ But im hyper aware, and can read it on your face
 [Chorus]
 [Vocal: Sour Cherry Rhythmic Syncopation, staccato locks]
 [Production: Deep punchy 808s, metallic percussion]
-Oh they say …
-it's called, a lih-tel Eighty H Deeee
+Oh they say
+its called, a lih-tel Eighty H Deeee
 they just wanna stamp that lay-bull
 sen-mee-too thah pharmacy
-I've had a hard time, with impulse doc,
-[Intrusive male doctor voice: "here's some drugs!!"]
-how's that gonna help!!??
-I'm sure a lih-tel rih-tah-lynne would be swell,
-they said meth is bad and that's thah leagal version on thah shelf.
+Ive had a hard time, with impulse doc,
+[Intrusive male doctor voice: heres some drugs]
+hows that gonna help
+Im sure a lih-tel rih-tah-lynne would be swell,
+they said meth is bad and thats thah legal version on thah shelf.
 
 [Verse 2]
 [Vocal: Confident flow, bitter survival mode]
 [Production: Boom Trap Drum Shuffle Switch, minimalist 808 pocket]
 I get too tired to be awake and too awake to be asleep, on thah opposite schedule of society,
-Unemployable and unreliable but please just give me some space and I'll thrive at what I do
+Unemployable and unreliable but please just give me some space and Ill thrive at what I do
 I can live thah rest of my days
 Without seeing another twisted up judging me kinda face.
 
 [Chorus]
 [Vocal: Sour Cherry Rhythmic Syncopation, staccato locks]
 [Production: Deep punchy 808s, metallic percussion]
-Oh they say …
-it's called, a lih-tel Eighty H Deeee
+Oh they say
+its called, a lih-tel Eighty H Deeee
 they just wanna stamp that lay-bull
 sen-mee-too thah pharmacy
-I've had a hard time, with impulse doc,
-[Intrusive male doctor voice: "here's some drugs!!"]
-how's that gonna help!!??
-I'm sure a lih-tel rih-tah-lynne would be swell,
-they said meth is bad and that's thah leagal version on thah shelf.
+Ive had a hard time, with impulse doc,
+[Intrusive male doctor voice: heres some drugs]
+hows that gonna help
+Im sure a lih-tel rih-tah-lynne would be swell,
+they said meth is bad and thats thah legal version on thah shelf.
 
 [Breakdown]
 [Vocal: Cold delivery, surgical timing]
@@ -211,24 +211,24 @@ they said meth is bad and that's thah leagal version on thah shelf.
 Sky scraped away thah sunlight,
 Cant breathe right, high A.Q.I,
 Off to thah mountains, my feet touch thah dirt, and stars are bright
-At night, all of a sudden I'm sleeping right my body calms and i feel aligned .
-, in touch with Mother Earth, It works
+At night, all of a sudden Im sleeping right my body calms and i feel aligned
+in touch with Mother Earth, It works
 Seems to me my quirks clash with thah build, of this senseless grind,
 Some man in a suit said is my world.
 Yeah my ADHD cured with another dam hippie dream, peace love and detachment from this disconnected society.
-It might make sense, to wanna connect, except y'all are zoned in on your screens, and forgot how to hand shake.
-I'm writing my own script, l,m,n,o,p take me to thah creek wash away my anxiety,
-Pass me thah paper, where thah fucks my pen again??!! I'm scripting some space between me and pavement.
+It might make sense, to wanna connect, except yall are zoned in on your screens, and forgot how to hand shake.
+Im writing my own script, lmnop take me to thah creek wash away my anxiety,
+Pass me thah paper, where thah fucks my pen again. Im scripting some space between me and pavement.
 
 [Outro]
 [Vocal: Final surgical delivery, cold stop]
 [Production: CARDIAC_FLATLINE_STEADY_TONE, TAPE_STOP_REVERSE, COLD_STOP]
-Oh they say …
-it's called, a lih-tel Eighty H Deeee
-Oh they say …
-it's called, a lih-tel Eighty H Deeee
+Oh they say
+its called, a lih-tel Eighty H Deeee
+Oh they say
+its called, a lih-tel Eighty H Deeee
 Thah G oh A Tea.
-Squirrel!!! Hahahaha`,
+Squirrel Hahahaha`,
     }
   },
   {
