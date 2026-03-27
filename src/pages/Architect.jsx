@@ -65,7 +65,24 @@ Walk away`,
 };
 
 export default function Architect() {
-  const [state, setState] = useState(DEFAULT_STATE);
+  const [importedGenre, setImportedGenre] = useState(null);
+  const [state, setState] = useState(() => {
+    try {
+      const imported = sessionStorage.getItem('importedArchitecture');
+      if (imported) {
+        sessionStorage.removeItem('importedArchitecture');
+        const parsed = JSON.parse(imported);
+        if (parsed._genre_classification) {
+          // Will be shown in banner — extract and remove from state
+          setTimeout(() => setImportedGenre(parsed._genre_classification), 100);
+          const { _genre_classification, ...cleanState } = parsed;
+          return cleanState;
+        }
+        return parsed;
+      }
+    } catch (_) {}
+    return DEFAULT_STATE;
+  });
   const [generated, setGenerated] = useState(null);
   const [bannedList, setBannedList] = useState(null);
   const [catalystBlocked, setCatalystBlocked] = useState(false);
@@ -107,6 +124,22 @@ export default function Architect() {
         }}
       />
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-5xl">
+        {importedGenre && (
+          <div className="mb-4 flex items-center justify-between gap-3 px-4 py-3 rounded border border-[#00ff00]/40 bg-[#00ff00]/10">
+            <div>
+              <span className="font-mono text-[9px] text-[#00ff00]/50 tracking-widest uppercase">AI GENRE CLASSIFICATION</span>
+              <p className="font-mono text-[#00ff00] text-sm font-bold">
+                {importedGenre.primary_genre}
+                {importedGenre.secondary_genres?.length > 0 && (
+                  <span className="text-[#00ff00]/50 font-normal text-xs ml-2">+ {importedGenre.secondary_genres.join(', ')}</span>
+                )}
+              </p>
+              {importedGenre.genre_note && <p className="font-mono text-[9px] text-white/40 mt-0.5">{importedGenre.genre_note}</p>}
+            </div>
+            <button onClick={() => setImportedGenre(null)} className="text-[#00ff00]/40 hover:text-[#00ff00] font-mono text-xs">✕</button>
+          </div>
+        )}
+
         <div className="mb-8">
           <div className="flex items-start justify-between gap-4">
             <div>

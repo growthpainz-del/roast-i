@@ -34,6 +34,7 @@ import EvolutionAuditPanel from '../components/roast/EvolutionAuditPanel';
 import MarketextureHarvestPanel from '../components/roast/MarketextureHarvestPanel';
 import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
+import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 
 
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
@@ -407,6 +408,7 @@ Response must feel like a professional producer doing a live track breakdown wit
                 >
                   ⚡ OPEN ARCHI — COMMAND CENTER
                 </Link>
+                <ImportArchitectureButton />
                 <LyricsInput 
                   onSubmit={setPendingLyrics}
                   isLoading={isLoading}
