@@ -179,8 +179,8 @@ its called, a lih-tel Eighty H Deeee
 they just wanna stamp that lay-bull
 sen-mee-too thah pharmacy
 Ive had a hard time, with impulse doc,
-[Intrusive male doctor voice: heres some drugs]
-hows that gonna help
+[Intrusive male doctor voice: heres some drugs!!]
+hows that gonna help!!
 Im sure a lih-tel rih-tah-lynne would be swell,
 they said meth is bad and thats thah legal version on thah shelf.
 
@@ -200,8 +200,8 @@ its called, a lih-tel Eighty H Deeee
 they just wanna stamp that lay-bull
 sen-mee-too thah pharmacy
 Ive had a hard time, with impulse doc,
-[Intrusive male doctor voice: heres some drugs]
-hows that gonna help
+[Intrusive male doctor voice: heres some drugs!!]
+hows that gonna help!!
 Im sure a lih-tel rih-tah-lynne would be swell,
 they said meth is bad and thats thah legal version on thah shelf.
 
