@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 
 function buildJSON(state) {
   const arrangement = {};
-  state.sections.forEach(s => {
+  (state.sections || []).forEach(s => {
     arrangement[s.label.toLowerCase().replace(/\s+/g, '_')] = {
       energy: s.energy,
       vocal_style: s.vocal_style,
@@ -34,7 +34,7 @@ function buildJSON(state) {
 }
 
 function buildPrompt(state) {
-  const { phonetic, sections, bpm, sub_genre, vocal_persona, mood, lyrics } = state;
+  const { phonetic = {}, sections = [], bpm, sub_genre, vocal_persona, mood, lyrics } = state;
   const sectionLines = sections.map(s =>
     `[${s.label.toUpperCase()}] ${s.energy} | ${s.vocal_style} | Production: ${s.production.join(', ') || 'default'}`
   ).join('\n');
