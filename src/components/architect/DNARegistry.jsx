@@ -3,6 +3,99 @@ import { Database, ChevronRight } from 'lucide-react';
 
 const DNA_REGISTRY = [
   {
+    id: 'NH-2026-03-26',
+    name: 'Night Hound',
+    style: 'Sassy Island Female Ragamuffin / Deep House',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. 95% VRI. Punchy cutting kick, wooden snare crack 2 & 4, surgical 3-sec stop in Breakdown, sidechained sub-bass, expansive reverb on layered synths, enhanced stereo separation. Chase artifacts stripped.",
+    banned_words_patch: [
+      { word: 'sunrise', replacement: 'sun-ups precipice' },
+      { word: 'darkness', replacement: 'the unlit trail' },
+      { word: 'confined', replacement: 'free-from-it' },
+      { word: 'night', replacement: 'sunless sky' },
+    ],
+    patch: {
+      project_name: "Night Hound",
+      sub_genre: "Sassy Island Female Ragamuffin / Deep House — NH-2026-03-26",
+      mood: "Cool / Nocturnal / Defiant — Sidechained groove with expansive reverb",
+      bpm: 110,
+      vocal_persona: "Sassy Island Femaleragamuffin — cool defiant delivery, itinerary-har-monized rhythmic anchor, free-from-it hook, sun-ups precipice imagery",
+      phonetic: {
+        brand_tag: "free-from-it — the night hound hustle is mine",
+        staccato_locks: ["sun-ups", "free-from-it", "itinerary-har-monized", "Night Hound", "unlit trail"],
+        vowel_spells: {
+          "sun-up's": "sun-ups (no apostrophe, rhythmic anchor)",
+          "itinerary-har-monized": "itinerary harmonized (hyphenated lock)",
+          "free-from-it": "free from it (staccato triplet)",
+        },
+        hook_extension: "free-from-it, not confined in the shine — the night hound hustle is mine.",
+      },
+      sections: [
+        { id: 'nh-1', type: 'verse',   label: 'Verse 1',    energy: 'City cool — low buzz entry',        vocal_style: 'Cool island ragga, sun-ups precipice anchor',          production: ['Punchy cutting kick', 'Wooden snare crack 2 & 4', 'Sidechained sub-bass'] },
+        { id: 'nh-2', type: 'verse',   label: 'Pre-Chorus', energy: 'Darkness declaration',              vocal_style: 'Single line lift — "I chose the darkness"',            production: ['Stripped back', 'Sub-bass holds', 'Reverb tail builds'] },
+        { id: 'nh-3', type: 'chorus',  label: 'Chorus',     energy: 'Nocturnal peak — hustle anthem',    vocal_style: 'free-from-it triplet, "night hound hustle is mine" resolve', production: ['Full deep house groove', 'Expansive reverb on layered synths', 'Enhanced stereo separation'] },
+        { id: 'nh-4', type: 'verse',   label: 'Verse 2',    energy: 'Winding down — unlit trail',        vocal_style: '"vision sharpened in the night" delivery',             production: ['Minimal kit', 'Sub-bass sidechain pulse'] },
+        { id: 'nh-5', type: 'verse',   label: 'Verse 3',    energy: 'Country road — wolf-pack lock',     vocal_style: 'itinerary-har-monized phonetic anchor, crickets talk back', production: ['Reverb expands', 'Synth layers widen stereo'] },
+        { id: 'nh-6', type: 'verse',   label: 'Verse 4',    energy: 'Dawn edges — skip the traffic',     vocal_style: 'Sparse cool delivery, edges glowing bright',           production: ['Stripped kit', 'Sub-bass slow fade'] },
+        { id: 'nh-7', type: 'outro',   label: 'Breakdown',  energy: 'Surgical stop → re-entry',          vocal_style: 'Silent 3 seconds then final chorus hit',               production: ['Surgical 3-second stop', 'Kick re-entry hard', 'Full stereo width return'] },
+      ],
+      lyrics: `[Verse 1]
+The city bus cools, the buzz drops low,
+Clock punches begin,
+Standing guard settles,
+Street lights flicker, sun-ups precipice
+
+[Pre-Chorus]
+I chose the darkness and I never miss a sunrise
+
+[Chorus]
+Oh I was born to a sunless sky,
+The cool of the dark, lures me from my hide,
+Free-from-it, not confined in the shine
+The night hound hustle is mine
+
+[Verse 2]
+Winding down, from the unlit trail,
+Im wrapping it up before the bustle and busts begin
+The crowd is gone, i see whats coming
+My vision's sharpened in the night.
+
+[Pre-Chorus]
+I chase the darkness and I never miss a sunrise
+
+[Chorus]
+Oh I was born to a sunless sky,
+The cool of the dark, lures me from my hide,
+Free-from-it, not confined in the shine
+The night hound hustle is mine
+
+[Verse 3]
+Before the night hawk wails,
+It's forward in roam,
+Only closing my eyes, as the dew makes its home.
+On the country roads, crickets talk back,
+My itinerary-har-monized, to a wolf-pack.
+
+[Pre-Chorus]
+I chase the darkness and I never miss a sunrise
+
+[Chorus]
+Oh I was born to a sunless sky,
+The cool of the dark, lures me from my hide,
+Free-from-it, and im unconfined,
+The night hound hustle is mine!
+
+[Verse 4]
+The edges are glowing bright,
+Skipping the traffic, while they stand fading and waiting for more time.
+
+[Chorus]
+Oh I was born to a sunless sky,
+The cool of the dark, lures me from my hide,
+Free-from-it, not confined in the shine
+The night hound hustle is mine`,
+    }
+  },
+  {
     id: 'ARCH-ADHD-02',
     name: "A L'ittle ADHD — Afro-Lofi Final (v2)",
     style: 'Afro-Lofi / Folk-tronica / Soulful Ragga',
