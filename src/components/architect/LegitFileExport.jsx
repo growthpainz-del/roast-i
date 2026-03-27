@@ -6,11 +6,13 @@ export default function LegitFileExport({ state }) {
   const [loading, setLoading] = useState(false);
   const [output, setOutput] = useState(null);
   const [copiedBlock, setCopiedBlock] = useState(null);
+  const [phoneticLog, setPhoneticLog] = useState(null);
 
   const handleGenerate = async () => {
     if (!state.lyrics?.trim()) return;
     setLoading(true);
     setOutput(null);
+    setPhoneticLog(null);
     const response = await base44.functions.invoke('cleanLegitFile', {
       track_name: state.project_name || 'Untitled',
       raw_lyrics: state.lyrics,
@@ -23,6 +25,7 @@ export default function LegitFileExport({ state }) {
       }
     });
     setOutput(response.data?.output || null);
+    setPhoneticLog(response.data?.phonetic_log || null);
     setLoading(false);
   };
 
@@ -92,6 +95,25 @@ export default function LegitFileExport({ state }) {
               </div>
               <pre className="px-3 py-3 font-mono text-xs text-white/80 whitespace-pre-wrap leading-relaxed">{output.block_2_lyrics}</pre>
             </div>
+
+            {/* Phonetic Effect Log */}
+            {phoneticLog && (
+              <div className="rounded border border-purple-500/20 bg-black/60">
+                <div className="px-3 py-2 border-b border-white/5">
+                  <span className="font-mono text-[9px] text-purple-400/70 tracking-widest uppercase font-bold">Phonetic Effect Log — Growth pAInz DNA (SCBT Rev #187)</span>
+                </div>
+                <div className="px-3 py-3 space-y-1.5">
+                  {phoneticLog.map((entry, i) => (
+                    <div key={i} className="flex items-start gap-3 text-[10px] font-mono border-b border-white/5 pb-1.5 last:border-0 last:pb-0">
+                      <span className="text-red-400/80 w-24 shrink-0 truncate">{entry.original}</span>
+                      <span className="text-yellow-300/80 w-28 shrink-0 font-bold">{entry.phonetic}</span>
+                      <span className="text-white/40 flex-1 leading-relaxed">{entry.effect}</span>
+                      <span className="text-purple-400/40 shrink-0">{entry.added}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

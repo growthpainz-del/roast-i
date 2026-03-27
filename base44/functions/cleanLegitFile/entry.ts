@@ -15,9 +15,30 @@ Deno.serve(async (req) => {
       ? raw_lyrics.replace(ILLEGAL_CHARS_REGEX, '')
       : raw_lyrics;
 
-    const phoneticExamples = phonetic_library
-      ? Object.entries(phonetic_library).map(([k, v]) => `  "${k}" → "${v}"`).join('\n')
-      : '  (none provided)';
+    // Master Phonetic Library — Growth pAInz Proprietary DNA (SCBT Rev #187)
+    // Each entry: { phonetic, effect, added } — effect documents WHY the mutation exists
+    const MASTER_PHONETIC_LIBRARY = [
+      { original: 'little',    phonetic: 'lih-tel',        effect: 'Triggers a Sassy Island glottal stop; prevents flat American d sound.',                   added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      { original: 'ADHD',      phonetic: 'Eighty H Deeee', effect: 'Forces high-velocity technical cadence; ensures the AI does not slur the acronym.',        added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      { original: 'label',     phonetic: 'lay-bull',       effect: 'Creates sibilant decay; emphasizes the sarcastic commander persona.',                       added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      { original: 'the',       phonetic: 'thah',           effect: 'Softens the vowel to maintain Cruising Night Trap flow.',                                   added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      { original: 'Ritalin',   phonetic: 'rih-tah-lynne',  effect: 'Surgical syllabic audit; creates a guillotine rhythmic break.',                             added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      { original: 'send me to',phonetic: 'sen-mee-too',    effect: 'Connects syllables for a raggamuffin melodic pocket.',                                      added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+    ];
+
+    // Merge any caller-supplied entries (from PhoneticDNA panel) on top of master
+    const mergedPhonetics = [...MASTER_PHONETIC_LIBRARY];
+    if (phonetic_library) {
+      Object.entries(phonetic_library).forEach(([orig, phon]) => {
+        if (!mergedPhonetics.find(e => e.original.toLowerCase() === orig.toLowerCase())) {
+          mergedPhonetics.push({ original: orig, phonetic: phon, effect: 'Caller-supplied entry', added: new Date().toISOString().split('T')[0], style_ref: 'SCBT Rev #187' });
+        }
+      });
+    }
+
+    const phoneticExamples = mergedPhonetics
+      .map(e => `  "${e.original}" → "${e.phonetic}" [EFFECT: ${e.effect}] [REV: ${e.style_ref} · ${e.added}]`)
+      .join('\n');
 
     const prompt = `You are the Growth pAInz "Legit File" Protocol Engine.
 
@@ -31,7 +52,7 @@ CLEAN LYRIC GENERATION RULES:
    - Ellipses ... — Sour Cherry sibilant decay and breath markers
    - Exclamation and Question marks ! ? — emotional delivery intensity, NEVER collapse double !! or !!??
    - Hyphens - — phonetic locks (e.g. lih-tel, rih-tah-lynne, Eighty-H.D)
-4. PHONETIC EXCEPTION RULE: Never alter apostrophes or casing within Master Phonetic Library entries. Preserve exact phonetic spellings (e.g. "Eighty H Deeee", "lih-tel", "thah", "sen-mee-too").
+4. MASTER PHONETIC LIBRARY RULE: Each entry below includes an EFFECT tag. Use it to understand WHY the mutation exists and protect its rhythmic intent in context. Never alter the phonetic spelling of any registered entry — preserve exact casing, hyphens, and apostrophes.
 5. REMOVE only true chase artifacts: stray metadata commentary, placeholder questions, non-structural analysis text inserted mid-lyric.
 6. NEVER rewrite, paraphrase, or alter any lyric line — only strip illegal characters and artifacts.
 7. OUTPUT FORMAT: Two separate blocks only — no commentary, no questions at the end.
@@ -76,7 +97,18 @@ OUTPUT exactly two blocks in this JSON schema:
       }
     });
 
-    return Response.json({ success: true, output: result });
+    // Return result with phonetic log attached for frontend reference
+    return Response.json({
+      success: true,
+      output: result,
+      phonetic_log: mergedPhonetics.map(e => ({
+        original: e.original,
+        phonetic: e.phonetic,
+        effect: e.effect,
+        style_ref: e.style_ref,
+        added: e.added,
+      })),
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
