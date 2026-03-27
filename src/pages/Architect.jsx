@@ -93,6 +93,7 @@ export default function Architect() {
   const applyPatch = (patch) => setState(prev => ({
     ...prev,
     ...patch,
+    lyrics: prev.lyrics?.trim() ? prev.lyrics : (patch.lyrics || prev.lyrics),
     phonetic: patch.phonetic ? { ...prev.phonetic, ...patch.phonetic } : prev.phonetic,
     sections: patch.sections || prev.sections,
   }));
