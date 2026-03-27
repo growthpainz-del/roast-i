@@ -658,6 +658,42 @@ The night hound hustle is mine`,
     }
   },
   {
+    id: 'ADHD-ISLAND-2026-03-27',
+    name: "A L'ittle ADHD — Island Folk Final (2026-03-27)",
+    style: 'Sassy Island Femaleragamuffin / Cruising Night Trap',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. VRI: 100%. Minimalist production, wooden snare crack on 2 and 4, surgical 3-sec stop in Breakdown, sidechained sub-bass. Phonetic DNA: LiffT'ehd / Wrew-ted / Natchew-raw-lee / Tra-bullz / Kan-oh-pee / War-men. Parentheses for BG vocal triggers. Final Machete audit applied to Intro/Chorus.",
+    banned_words_patch: [
+      { word: 'lifted', replacement: "LiffT'ehd" },
+      { word: 'rooted', replacement: 'Wrew-ted' },
+      { word: 'naturally', replacement: 'Natchew-raw-lee' },
+      { word: 'troubles', replacement: 'Tra-bullz' },
+      { word: 'canopy', replacement: 'Kan-oh-pee' },
+      { word: 'warming', replacement: 'War-men' },
+    ],
+    patch: {
+      project_name: "A L'ittle ADHD",
+      sub_genre: "Sassy Island Femaleragamuffin / Cruising Night Trap — ADHD-ISLAND-2026-03-27",
+      mood: "Minimalist / Sassy / Grounded — Wooden Snare, Sidechained Sub, Bone-Dry Island Delivery",
+      bpm: 102,
+      vocal_persona: "Sassy Island Femaleragamuffin — cruising night trap cadence, staccato island phrasing, parentheses BG vocal triggers, bone-dry delivery",
+      phonetic: {
+        brand_tag: "LiffT'ehd — Wrew-ted — Natchew-raw-lee",
+        staccato_locks: ["LiffT'ehd", 'Wrew-ted', 'Natchew-raw-lee', 'Tra-bullz', 'Kan-oh-pee', 'War-men'],
+        vowel_spells: {
+          'Lifted': "LiffT'ehd",
+          'Rooted': 'Wrew-ted',
+          'Naturally': 'Natchew-raw-lee',
+          'Troubles': 'Tra-bullz',
+          'Canopy': 'Kan-oh-pee',
+          'Warming': 'War-men',
+        },
+        hook_extension: "Natchew-raw-lee — LiffT'ehd — Wrew-ted island lock.",
+      },
+      sections: [],
+      lyrics: '',
+    }
+  },
+  {
     id: 'ARCH-ADHD-02',
     name: "A L'ittle ADHD — Sour Cherry Final (v3)",
     style: 'Sour Cherry Boom Trap / Industrial Trap / Sarcastic Female Rap',
