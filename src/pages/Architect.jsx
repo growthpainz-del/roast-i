@@ -8,6 +8,7 @@ import GeminiConsole from '@/components/admin/GeminiConsole';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 import CreativeBibleExport from '@/components/architect/CreativeBibleExport';
+import LegitFileExport from '@/components/architect/LegitFileExport';
 import HarmonicMapPanel from '@/components/architect/HarmonicMapPanel';
 import LyricsInput from '@/components/architect/LyricsInput';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
@@ -139,6 +140,7 @@ export default function Architect() {
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} />
             <HarmonicMapPanel state={state} />
             <CreativeBibleExport state={state} />
+            <LegitFileExport state={state} />
             <SendBlueprintButton state={state} />
           </div>
 
