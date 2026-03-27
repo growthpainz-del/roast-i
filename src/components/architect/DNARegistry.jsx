@@ -3,6 +3,98 @@ import { Database, ChevronRight } from 'lucide-react';
 
 const DNA_REGISTRY = [
   {
+    id: 'NH-2026-03-27',
+    name: 'Night Hound Hustle',
+    style: 'Minimalist Folktronica-House / Sassy Island Ragamuffin',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. 100% VRI. BPM: 120. Minimalist Deep House foundation, ultra-dry zero reverb, organic acoustic guitar stabs, dry harmonic flute soundscapes, surgical 3-sec stop in Breakdown, digital glitch wolf howl. Suno ref: suno.com/s/u2od7su2vKap1RD3.",
+    banned_words_patch: [],
+    patch: {
+      project_name: "Night Hound Hustle",
+      sub_genre: "Minimalist Folktronica-House / Sassy Island Ragamuffin — NH-2026-03-27",
+      mood: "Minimalist / Nocturnal / Defiant — Ultra-Dry Texture, Zero Reverb, Sidechained Groove",
+      bpm: 120,
+      suno_link: "https://suno.com/s/u2od7su2vKap1RD3",
+      vocal_persona: "Sassy Island Ragamuffin — rolling cadence, stutter-triplet phonetic locks, percussive consonant anchors, dry delivery",
+      phonetic: {
+        brand_tag: "Riden-Undah — Sunlez'Sky — unn kunn Fined",
+        staccato_locks: ["Riden-Undah", "Sunlez'Sky", "Clock pun Ching bee Guinz", "Stand'nGuardz-Settle", "Sunz precipiss'hitz", "unn kunn Fined", "thah", "rize", "from th'hide", "itinerary-har-monized"],
+        vowel_spells: {
+          "ride-in under": "Riden-Undah (rolling cadence)",
+          "sun-less sky": "Sunlez'Sky",
+          "clock-punching begins": "Clock pun Ching bee Guinz (percussive)",
+          "stand-in-guards settle": "Stand'nGuardz-Settle",
+          "sun's precipices": "Sunz precipiss'hitz (sharp hit)",
+          "un-con-fined": "unn kunn Fined (stutter-triplet)",
+          "the": "thah",
+          "rise": "rize",
+          "wails": "whales (elongated vowel)",
+          "from the hide": "from th'hide (linked)",
+        },
+        hook_extension: "Free!! unn kunn Fined — Night hound hustle is mine. (a wooooo!!!)",
+      },
+      sections: [
+        { id: 'nhh-1', type: 'intro',   label: 'Intro',      energy: 'Dry flute entry — sidechained sub pulse',    vocal_style: 'No vocals — dry flute melody establishes tone',                            production: ['Dry flute melody', 'Sidechained sub-bass pulse', 'Absolute zero reverb / zero delay'] },
+        { id: 'nhh-2', type: 'verse',   label: 'Verse 1',    energy: 'Minimalist city cool — low buzz entry',       vocal_style: 'Clock pun Ching bee Guinz / Stand\'nGuardz-Settle / Sunz precipiss\'hitz anchors', production: ['Minimalist Deep House foundation', 'Ultra-dry texture', 'Organic acoustic guitar stabs'] },
+        { id: 'nhh-3', type: 'verse',   label: 'Pre-Chorus', energy: 'Gated percussion build',                      vocal_style: '"i chose the dark\' and nevah misst a sun rize" — single line lift',           production: ['Gated percussion build', 'Sub-bass holds', 'Dry flute harmonic layer'] },
+        { id: 'nhh-4', type: 'chorus',  label: 'Chorus',     energy: 'Heavy kick — buoyant minimalist house groove', vocal_style: 'Riden-Undah / Sunlez\'Sky / unn kunn Fined stutter-triplet payoff',          production: ['Heavy kick drop', 'Buoyant minimalist house groove', 'Sidechained sub-bass'] },
+        { id: 'nhh-5', type: 'chorus',  label: 'Refrain',    energy: 'Glitch-House — heavy sidechain peak',         vocal_style: '"Free!! unn kunn Fined" — glitch wolf howl tag (a wooooo!!!)',                production: ['Glitch-House Groove', 'Heavy sidechain', 'Digital glitch wolf howl SFX'] },
+        { id: 'nhh-6', type: 'verse',   label: 'Verse 2',    energy: 'Wind-down — unlit trail',                     vocal_style: '"vision\'s sharpened in the night" — cool island delivery',                   production: ['Minimal kit', 'Sub-bass sidechain pulse', 'Stripped acoustic layer'] },
+        { id: 'nhh-7', type: 'verse',   label: 'Verse 3',    energy: 'Glitch-break — organic guitar stabs',         vocal_style: 'itinerary-har-monized wolf-pack lock — crickets talk back',                   production: ['Glitch-break', 'Organic acoustic guitar stabs', 'Dry harmonic flute soundscapes'] },
+        { id: 'nhh-8', type: 'verse',   label: 'Verse 4',    energy: 'Edges glowing — skip the traffic',            vocal_style: 'Sparse cool delivery — "theyre fading, waiting for more time"',              production: ['Stripped kit', 'Sub-bass slow fade'] },
+        { id: 'nhh-9', type: 'verse',   label: 'Breakdown',  energy: 'Surgical 3-second stop',                      vocal_style: 'Complete silence — hard stop',                                               production: ['Surgical 3-second stop', 'Zero production — complete silence'] },
+        { id: 'nhh-10', type: 'outro',  label: 'Outro',      energy: 'Dry flute melody — sudden cold end',          vocal_style: 'No vocals — flute reprise then cold cut',                                    production: ['Dry flute melody reprise', 'Sudden cold end', 'No tail — hard cut'] },
+      ],
+      lyrics: `[Intro]
+[Dry flute melody] [Sidechained sub-bass pulse]
+
+[Verse 1]
+city bus coolz, buzz drops low,
+Clock pun Ching bee Guinz,
+Stand'nGuardz-Settle,
+light flicks, Sunz precipiss'hitz
+
+[Pre-Chorus]
+[Build-up with gated percussion]
+…i chose the dark' and nevah misst a sun rize
+
+[Chorus]
+[Drop: Heavy kick with buoyant minimalist house groove]
+Riden-Undah , Sunlez'Sky,
+The cool of dark, lures me from th'hide,
+Free, unn kunn Fined'in-thah shine,
+night hound hustle is mine
+
+[Refrain]
+[Glitch-House Groove: Heavy sidechain]
+Free!! Un kunn Fined,
+Night hound! Night hound hustle is mine,
+(a wooooo!!!) [glitch wolf howl]
+
+[Verse 2]
+wind down, Eye rome unLit Trailz,
+wrapping it up Before the bustle busts begin,
+the crowdz gone, see whats coming,
+vision's sharpened in the night.
+
+[Verse 3]
+[Glitch-break: Organic acoustic guitar stabs]
+Before the night hawk whales, it's forward in roam,
+Only closing my eyes, as the dew makes its home.
+On the country roads, crickets talk back,
+My itinerary-har-monized, to a wolf-pack.
+
+[Verse 4]
+The edges are bright,
+Skipp the traffic, theyre fading, waiting for more time..
+
+[Breakdown]
+[Surgical 3-second stop]
+
+[Outro]
+[Dry flute melody] [Sudden cold end] [End]`,
+    }
+  },
+  {
     id: 'NH-2026-03-26',
     name: 'Night Hound',
     style: 'Sassy Island Female Ragamuffin / Deep House',
