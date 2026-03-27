@@ -8,6 +8,13 @@ Deno.serve(async (req) => {
 
     const { track_name, raw_lyrics, phonetic_library, project_metadata } = await req.json();
 
+    // Machete Whitelist: strip only illegal chars, protect rhythmic markers
+    // Allowed: a-z, A-Z, 0-9, whitespace, [], (), !, ?, comma, period, hyphen, apostrophe
+    const ILLEGAL_CHARS_REGEX = /[^a-zA-Z0-9\s\[\]\(\)\!\?\,\.\-\']/g;
+    const cleanedLyrics = raw_lyrics
+      ? raw_lyrics.replace(ILLEGAL_CHARS_REGEX, '')
+      : raw_lyrics;
+
     const phoneticExamples = phonetic_library
       ? Object.entries(phonetic_library).map(([k, v]) => `  "${k}" → "${v}"`).join('\n')
       : '  (none provided)';
@@ -32,8 +39,8 @@ CLEAN LYRIC GENERATION RULES:
 MASTER PHONETIC LIBRARY:
 ${phoneticExamples}
 
-RAW LYRICS INPUT:
-${raw_lyrics}
+RAW LYRICS INPUT (pre-sanitized with Machete Whitelist regex — illegal chars stripped, rhythmic markers preserved):
+${cleanedLyrics}
 
 PROJECT METADATA:
 Track: ${track_name}
