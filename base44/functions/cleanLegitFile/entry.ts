@@ -16,10 +16,18 @@ Deno.serve(async (req) => {
 
 CLEAN LYRIC GENERATION RULES:
 1. ARTIST NAME: Always "Growth pAInz" — small n, capital A, capital I, capital z.
-2. REMOVE all "chase file" artifacts: leading ellipses (…), trailing double periods (..), mid-sentence analysis commas, metadata markers, placeholder text, commentary, or questions.
-3. NEVER alter any word in the lyrics without explicit approval — only remove artifacts, never rewrite.
-4. MAINTAIN 100% consistency with the Master Phonetic Library (see below).
-5. OUTPUT FORMAT: Two separate blocks only — no commentary, no questions at the end.
+2. REMOVE only ILLEGAL characters: # @ $ % ^ & * _ + = { } | \\ < > /
+3. PROTECT the MACHETE WHITELIST — these characters define rhythmic flow and MUST be preserved:
+   - Square brackets [] — essential for [Vocal:] [Production:] [Chorus] structural tags
+   - Parentheses () — used for background vocals, ad-libs, production cues
+   - Commas , and Periods . — surgical staccato timing and micro-pauses
+   - Ellipses ... — Sour Cherry sibilant decay and breath markers
+   - Exclamation and Question marks ! ? — emotional delivery intensity, NEVER collapse double !! or !!??
+   - Hyphens - — phonetic locks (e.g. lih-tel, rih-tah-lynne, Eighty-H.D)
+4. PHONETIC EXCEPTION RULE: Never alter apostrophes or casing within Master Phonetic Library entries. Preserve exact phonetic spellings (e.g. "Eighty H Deeee", "lih-tel", "thah", "sen-mee-too").
+5. REMOVE only true chase artifacts: stray metadata commentary, placeholder questions, non-structural analysis text inserted mid-lyric.
+6. NEVER rewrite, paraphrase, or alter any lyric line — only strip illegal characters and artifacts.
+7. OUTPUT FORMAT: Two separate blocks only — no commentary, no questions at the end.
 
 MASTER PHONETIC LIBRARY:
 ${phoneticExamples}
