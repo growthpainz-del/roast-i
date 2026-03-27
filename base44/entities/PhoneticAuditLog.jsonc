@@ -1,0 +1,42 @@
+{
+  "name": "PhoneticAuditLog",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Track name this audit was generated for"
+    },
+    "project_owner": {
+      "type": "string",
+      "default": "Growth pAInz",
+      "description": "Proprietary asset owner"
+    },
+    "proprietary_asset_id": {
+      "type": "string",
+      "default": "PHONO-SCBT-187",
+      "description": "Asset registry ID"
+    },
+    "applied_replacements": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "List of replacements made: { input_word, phonetic_override, sonic_effect, persona_alignment, rev_history, matched_count }"
+    },
+    "total_replacements": {
+      "type": "number",
+      "description": "Total number of words replaced in this run"
+    },
+    "sub_genre": {
+      "type": "string",
+      "description": "Sub-genre of the track"
+    },
+    "bpm": {
+      "type": "number",
+      "description": "BPM of the track"
+    }
+  },
+  "required": [
+    "track_name"
+  ]
+}

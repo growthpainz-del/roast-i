@@ -7,12 +7,14 @@ export default function LegitFileExport({ state }) {
   const [output, setOutput] = useState(null);
   const [copiedBlock, setCopiedBlock] = useState(null);
   const [phoneticLog, setPhoneticLog] = useState(null);
+  const [auditSummary, setAuditSummary] = useState(null);
 
   const handleGenerate = async () => {
     if (!state.lyrics?.trim()) return;
     setLoading(true);
     setOutput(null);
     setPhoneticLog(null);
+    setAuditSummary(null);
     const response = await base44.functions.invoke('cleanLegitFile', {
       track_name: state.project_name || 'Untitled',
       raw_lyrics: state.lyrics,
@@ -26,6 +28,7 @@ export default function LegitFileExport({ state }) {
     });
     setOutput(response.data?.output || null);
     setPhoneticLog(response.data?.phonetic_log || null);
+    setAuditSummary(response.data?.audit_summary || null);
     setLoading(false);
   };
 
@@ -96,21 +99,44 @@ export default function LegitFileExport({ state }) {
               <pre className="px-3 py-3 font-mono text-xs text-white/80 whitespace-pre-wrap leading-relaxed">{output.block_2_lyrics}</pre>
             </div>
 
-            {/* Phonetic Effect Log */}
+            {/* Technical Audit Log */}
             {phoneticLog && (
-              <div className="rounded border border-purple-500/20 bg-black/60">
-                <div className="px-3 py-2 border-b border-white/5">
-                  <span className="font-mono text-[9px] text-purple-400/70 tracking-widest uppercase font-bold">Phonetic Effect Log — Growth pAInz DNA (SCBT Rev #187)</span>
+              <div className="rounded border border-purple-500/30 bg-black/60">
+                {/* Audit Header */}
+                <div className="px-3 py-2 border-b border-purple-500/20 bg-purple-900/10">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[9px] text-purple-300/80 tracking-widest uppercase font-bold">⚡ Technical Audit Log — PHONO-SCBT-187</span>
+                    <span className="font-mono text-[9px] text-purple-400/40">Growth pAInz · ENCRYPTED_PRIVATE</span>
+                  </div>
+                  {auditSummary && (
+                    <div className="flex gap-4 mt-1.5">
+                      <span className="font-mono text-[9px] text-white/40">Entries: <span className="text-purple-300/70">{auditSummary.active_entries}</span></span>
+                      <span className="font-mono text-[9px] text-white/40">Applied: <span className="text-yellow-300/70">{auditSummary.applied_entries}</span></span>
+                      <span className="font-mono text-[9px] text-white/40">Total Replacements: <span className="text-[#00ff00]/70 font-bold">{auditSummary.total_replacements}</span></span>
+                    </div>
+                  )}
                 </div>
-                <div className="px-3 py-3 space-y-1.5">
+                {/* Column Headers */}
+                <div className="grid grid-cols-[80px_100px_1fr_80px_28px] gap-2 px-3 py-1.5 border-b border-white/5 bg-black/40">
+                  {['INPUT', 'OVERRIDE', 'SONIC EFFECT', 'PERSONA', '#'].map(h => (
+                    <span key={h} className="font-mono text-[8px] text-white/20 tracking-widest uppercase">{h}</span>
+                  ))}
+                </div>
+                {/* Rows */}
+                <div className="divide-y divide-white/5">
                   {phoneticLog.map((entry, i) => (
-                    <div key={i} className="flex items-start gap-3 text-[10px] font-mono border-b border-white/5 pb-1.5 last:border-0 last:pb-0">
-                      <span className="text-red-400/80 w-24 shrink-0 truncate">{entry.original}</span>
-                      <span className="text-yellow-300/80 w-28 shrink-0 font-bold">{entry.phonetic}</span>
-                      <span className="text-white/40 flex-1 leading-relaxed">{entry.effect}</span>
-                      <span className="text-purple-400/40 shrink-0">{entry.added}</span>
+                    <div key={i} className={`grid grid-cols-[80px_100px_1fr_80px_28px] gap-2 px-3 py-2 items-start ${entry.matched_count > 0 ? 'bg-purple-900/10' : 'opacity-40'}`}>
+                      <span className="font-mono text-[10px] text-red-400/80 truncate">{entry.input_word}</span>
+                      <span className="font-mono text-[10px] text-yellow-300/90 font-bold truncate">{entry.phonetic_override}</span>
+                      <span className="font-mono text-[9px] text-white/50 leading-relaxed">{entry.sonic_effect}</span>
+                      <span className="font-mono text-[9px] text-purple-300/50 leading-relaxed">{entry.persona_alignment}</span>
+                      <span className={`font-mono text-[10px] font-bold text-center ${entry.matched_count > 0 ? 'text-[#00ff00]/80' : 'text-white/20'}`}>{entry.matched_count}</span>
                     </div>
                   ))}
+                </div>
+                {/* Rev History Footer */}
+                <div className="px-3 py-2 border-t border-white/5 bg-black/40">
+                  <p className="font-mono text-[8px] text-white/20 tracking-widest">REV HISTORY · {phoneticLog.map(e => e.rev_history).filter((v, i, a) => a.indexOf(v) === i).join(' · ')}</p>
                 </div>
               </div>
             )}

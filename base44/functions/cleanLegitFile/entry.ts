@@ -15,29 +15,82 @@ Deno.serve(async (req) => {
       ? raw_lyrics.replace(ILLEGAL_CHARS_REGEX, '')
       : raw_lyrics;
 
-    // Master Phonetic Library — Growth pAInz Proprietary DNA (SCBT Rev #187)
-    // Each entry: { phonetic, effect, added } — effect documents WHY the mutation exists
+    // Master Phonetic Library — Growth pAInz Proprietary DNA
+    // Schema: PHONO-SCBT-187 | Security: ENCRYPTED_PRIVATE | Owner: Growth pAInz
+    // Fields: input_word, phonetic_override, sonic_effect, persona_alignment, rev_history
     const MASTER_PHONETIC_LIBRARY = [
-      { original: 'little',    phonetic: 'lih-tel',        effect: 'Triggers a Sassy Island glottal stop; prevents flat American d sound.',                   added: '2026-03-26', style_ref: 'SCBT Rev #187' },
-      { original: 'ADHD',      phonetic: 'Eighty H Deeee', effect: 'Forces high-velocity technical cadence; ensures the AI does not slur the acronym.',        added: '2026-03-26', style_ref: 'SCBT Rev #187' },
-      { original: 'label',     phonetic: 'lay-bull',       effect: 'Creates sibilant decay; emphasizes the sarcastic commander persona.',                       added: '2026-03-26', style_ref: 'SCBT Rev #187' },
-      { original: 'the',       phonetic: 'thah',           effect: 'Softens the vowel to maintain Cruising Night Trap flow.',                                   added: '2026-03-26', style_ref: 'SCBT Rev #187' },
-      { original: 'Ritalin',   phonetic: 'rih-tah-lynne',  effect: 'Surgical syllabic audit; creates a guillotine rhythmic break.',                             added: '2026-03-26', style_ref: 'SCBT Rev #187' },
-      { original: 'send me to',phonetic: 'sen-mee-too',    effect: 'Connects syllables for a raggamuffin melodic pocket.',                                      added: '2026-03-26', style_ref: 'SCBT Rev #187' },
+      {
+        input_word: 'little',
+        phonetic_override: 'lih-tel',
+        sonic_effect: "Triggers 'Sassy Island' glottal stop; bypasses standard AI 'd' softening.",
+        persona_alignment: 'The Frenzied Architect',
+        rev_history: '2026-03-26 - Initial SCBT Lock',
+      },
+      {
+        input_word: 'ADHD',
+        phonetic_override: 'Eighty H Deeee',
+        sonic_effect: 'Forces high-velocity technical cadence; prevents acronym slurring.',
+        persona_alignment: 'The Frenzied Architect',
+        rev_history: '2026-03-26 - Seed Status Stage 1',
+      },
+      {
+        input_word: 'label',
+        phonetic_override: 'lay-bull',
+        sonic_effect: 'Creates sibilant decay; emphasizes the sarcastic commander persona.',
+        persona_alignment: 'The Frenzied Architect',
+        rev_history: '2026-03-26 - Rev #187',
+      },
+      {
+        input_word: 'the',
+        phonetic_override: 'thah',
+        sonic_effect: "Softens the vowel for 'Cruising Night Trap' flow; avoids hard 'ee' sharp edge.",
+        persona_alignment: 'Growth pAInz Core',
+        rev_history: '2026-03-26 - Rev #187',
+      },
+      {
+        input_word: 'Ritalin',
+        phonetic_override: 'rih-tah-lynne',
+        sonic_effect: "Surgical syllabic audit; creates 'guillotine' rhythmic breaks.",
+        persona_alignment: 'The Frenzied Architect',
+        rev_history: '2026-03-26 - Final Draft',
+      },
+      {
+        input_word: 'send me to',
+        phonetic_override: 'sen-mee-too',
+        sonic_effect: 'Connects syllables for a raggamuffin melodic pocket.',
+        persona_alignment: 'Growth pAInz Core',
+        rev_history: '2026-03-26 - Rev #187',
+      },
     ];
 
     // Merge any caller-supplied entries (from PhoneticDNA panel) on top of master
     const mergedPhonetics = [...MASTER_PHONETIC_LIBRARY];
     if (phonetic_library) {
       Object.entries(phonetic_library).forEach(([orig, phon]) => {
-        if (!mergedPhonetics.find(e => e.original.toLowerCase() === orig.toLowerCase())) {
-          mergedPhonetics.push({ original: orig, phonetic: phon, effect: 'Caller-supplied entry', added: new Date().toISOString().split('T')[0], style_ref: 'SCBT Rev #187' });
+        if (!mergedPhonetics.find(e => e.input_word.toLowerCase() === orig.toLowerCase())) {
+          mergedPhonetics.push({
+            input_word: orig,
+            phonetic_override: phon,
+            sonic_effect: 'Caller-supplied entry from PhoneticDNA panel.',
+            persona_alignment: 'Growth pAInz Core',
+            rev_history: `${new Date().toISOString().split('T')[0]} - Dynamic Entry`,
+          });
         }
       });
     }
 
+    // Count how many times each word appears in the lyrics (for audit trail)
+    const lowerLyrics = (cleanedLyrics || '').toLowerCase();
+    const appliedReplacements = mergedPhonetics
+      .map(e => {
+        const regex = new RegExp(e.input_word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        const matches = (lowerLyrics.match(regex) || []).length;
+        return { ...e, matched_count: matches };
+      })
+      .filter(e => e.matched_count > 0);
+
     const phoneticExamples = mergedPhonetics
-      .map(e => `  "${e.original}" → "${e.phonetic}" [EFFECT: ${e.effect}] [REV: ${e.style_ref} · ${e.added}]`)
+      .map(e => `  "${e.input_word}" → "${e.phonetic_override}" [SONIC EFFECT: ${e.sonic_effect}] [PERSONA: ${e.persona_alignment}] [REV: ${e.rev_history}]`)
       .join('\n');
 
     const prompt = `You are the Growth pAInz "Legit File" Protocol Engine.
@@ -57,7 +110,8 @@ CLEAN LYRIC GENERATION RULES:
 6. NEVER rewrite, paraphrase, or alter any lyric line — only strip illegal characters and artifacts.
 7. OUTPUT FORMAT: Two separate blocks only — no commentary, no questions at the end.
 
-MASTER PHONETIC LIBRARY:
+MASTER PHONETIC LIBRARY (PHONO-SCBT-187 · Growth pAInz Proprietary · ENCRYPTED_PRIVATE):
+Search Method: Exact_Match_Global | Replacement Priority: 1 | Case Integrity: STRICT — preserve exact casing of phonetic_override
 ${phoneticExamples}
 
 RAW LYRICS INPUT (pre-sanitized with Machete Whitelist regex — illegal chars stripped, rhythmic markers preserved):
@@ -97,17 +151,38 @@ OUTPUT exactly two blocks in this JSON schema:
       }
     });
 
-    // Return result with phonetic log attached for frontend reference
+    // Persist Technical Audit Trail to DB (service role — fire and forget)
+    try {
+      await base44.asServiceRole.entities.PhoneticAuditLog.create({
+        track_name,
+        project_owner: 'Growth pAInz',
+        proprietary_asset_id: 'PHONO-SCBT-187',
+        applied_replacements: appliedReplacements,
+        total_replacements: appliedReplacements.reduce((sum, e) => sum + e.matched_count, 0),
+        sub_genre: project_metadata?.sub_genre || '',
+        bpm: project_metadata?.bpm || null,
+      });
+    } catch (_) { /* non-blocking */ }
+
+    // Return result with full phonetic audit log attached for frontend display
     return Response.json({
       success: true,
       output: result,
       phonetic_log: mergedPhonetics.map(e => ({
-        original: e.original,
-        phonetic: e.phonetic,
-        effect: e.effect,
-        style_ref: e.style_ref,
-        added: e.added,
+        input_word: e.input_word,
+        phonetic_override: e.phonetic_override,
+        sonic_effect: e.sonic_effect,
+        persona_alignment: e.persona_alignment,
+        rev_history: e.rev_history,
+        matched_count: appliedReplacements.find(a => a.input_word === e.input_word)?.matched_count || 0,
       })),
+      audit_summary: {
+        proprietary_asset_id: 'PHONO-SCBT-187',
+        project_owner: 'Growth pAInz',
+        total_replacements: appliedReplacements.reduce((sum, e) => sum + e.matched_count, 0),
+        active_entries: mergedPhonetics.length,
+        applied_entries: appliedReplacements.length,
+      },
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
