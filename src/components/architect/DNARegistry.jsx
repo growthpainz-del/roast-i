@@ -3,6 +3,121 @@ import { Database, ChevronRight } from 'lucide-react';
 
 const DNA_REGISTRY = [
   {
+    id: 'NH-2026-03-27-MASTER',
+    name: 'Night Hound Hustle — Final Master',
+    style: 'Minimalist Folktronica-House / Sassy Island Ragamuffin',
+    key_tech: "STAGE 1 FINAL MASTER ✓ 100% Complete. 100% VRI. BPM: 120. [Solo][Dry][Mono] vocal lock. Zero reverb/delay. Doubled refrain for hypnotic house pocket. Surgical 3-sec stop before final chorus drop. Suno master: suno.com/s/Z5OyC9dv8adhogkK.",
+    banned_words_patch: [],
+    patch: {
+      project_name: "Night Hound Hustle",
+      sub_genre: "Minimalist Folktronica-House / Sassy Island Ragamuffin — NH-2026-03-27-MASTER",
+      mood: "Minimalist / Nocturnal / Defiant — Bone-Dry Clinical Vocal, Zero Reverb, Sidechained Groove",
+      bpm: 120,
+      suno_link: "https://suno.com/s/Z5OyC9dv8adhogkK",
+      vocal_persona: "Sassy Island Female Ragamuffin — [Solo][Dry][Mono] lock, bone-dry clinical delivery, zero layering, staccato phrasing, centered mono vocal",
+      phonetic: {
+        brand_tag: "Riden-Undah — (Un'ConFine) — night hound hustle is mine",
+        staccato_locks: ["Riden-Undah", "sunlez'Sky", "Clock pun Ching bee Guinz", "Stand n'gard-Settle", "Sunz precipiss'hitz", "Un'ConFine", "n'Shine", "unn kunn Fined", "wolf pax", "waiding fer", "itinerary-har-monized"],
+        vowel_spells: {
+          "(Un'ConFine)": "un-con-fine (staccato triplet pop — Chorus only)",
+          "n'Shine": "and shine (glottal snap)",
+          "Stand n'gard": "Stand and guard (mechanical intro)",
+          "wolf pax": "hard X for percussive vocal cutoff",
+          "waiding fer": "vowel elongation for Island drawl",
+          "Riden-Undah": "ride-in under (rolling cadence)",
+          "sunlez'Sky": "sun-less sky",
+          "Sunz precipiss'hitz": "sun's precipices (sharp hit)",
+        },
+        hook_extension: "(Free!) (Un'ConFine) n'Shine — night hound hustle is mine.",
+      },
+      sections: [
+        { id: 'nhm-1', type: 'intro',   label: 'Intro',      energy: 'Dry flute entry — sidechained sub pulse',         vocal_style: 'No vocals — dry flute melody establishes tone',                                          production: ['[Dry flute melody]', 'Sidechained sub-bass pulse', 'Zero reverb / zero delay'] },
+        { id: 'nhm-2', type: 'verse',   label: 'Verse 1',    energy: 'Minimalist city cool — mechanical clock entry',    vocal_style: 'Clock pun Ching bee Guinz / Stand n\'gard-Settle / Sunz precipiss\'hitz',                production: ['Minimalist Deep House foundation', 'Ultra-dry texture', 'Organic acoustic guitar stabs'] },
+        { id: 'nhm-3', type: 'verse',   label: 'Pre-Chorus', energy: 'Gated percussion build',                           vocal_style: '"i chose the dark\' and nevah misst a sun rize" — single lift',                          production: ['Gated percussion build', 'Sub-bass holds', 'Dry flute harmonic layer'] },
+        { id: 'nhm-4', type: 'chorus',  label: 'Chorus',     energy: 'Heavy kick — bone-dry mono drop',                  vocal_style: '[Solo][Dry][Mono] Riden-Undah / sunlez\'Sky / (Free!) (Un\'ConFine) n\'Shine payoff',      production: ['Heavy kick drop', 'Buoyant minimalist house groove', 'Sidechained sub-bass', '[Solo][Dry][Mono] tags'] },
+        { id: 'nhm-5', type: 'chorus',  label: 'Refrain x2', energy: 'Glitch-House — doubled for hypnotic lock',         vocal_style: '[Solo][Dry] (Free!!) Night hound hustle is mine — (a wooooo!!!) x2',                       production: ['Glitch-House Groove', 'Heavy sidechain', 'Digital glitch wolf howl SFX', 'Doubled for 120BPM pocket'] },
+        { id: 'nhm-6', type: 'verse',   label: 'Verse 2',    energy: 'Wind-down — unlit trail',                          vocal_style: '"vision\'s sharpened in the night" — cool island delivery',                             production: ['Minimal kit', 'Sub-bass sidechain pulse', 'Stripped acoustic layer'] },
+        { id: 'nhm-7', type: 'verse',   label: 'Verse 3',    energy: 'Glitch-break — wolf pax harmonic',                 vocal_style: 'Cruising trax and\'harmonizing wolf pax — hard X cutoff, glitch howl harmony',           production: ['Glitch-break', 'Organic acoustic guitar stabs', 'Dry harmonic flute'] },
+        { id: 'nhm-8', type: 'verse',   label: 'Verse 4',    energy: 'Sparse island drawl — waiding fer night',          vocal_style: '"waiding fer night to arrive" — vowel elongation Island drawl',                         production: ['Stripped kit', 'Sub-bass slow fade'] },
+        { id: 'nhm-9', type: 'verse',   label: 'Breakdown',  energy: 'Surgical 3-second absolute silence',               vocal_style: 'Complete silence — maximum tension reset',                                             production: ['Surgical 3-second stop', 'Zero production — complete silence'] },
+        { id: 'nhm-10', type: 'chorus', label: 'Final Chorus + Refrain x2', energy: 'Peak energy — post-silence drop',  vocal_style: '[Solo][Dry][Mono] full chorus + doubled refrain with wolf howl close',                  production: ['Maximum kick energy', 'Full sidechain', 'Glitch wolf howl SFX', 'Cold stop on final refrain'] },
+        { id: 'nhm-11', type: 'outro',  label: 'Outro',      energy: 'Dry flute reprise — sudden cold end',              vocal_style: 'No vocals — flute reprise then hard cut',                                              production: ['[Dry flute melody]', '[Sudden cold end]', '[End]'] },
+      ],
+      lyrics: `[Intro]
+[Dry flute melody]
+[Sidechained sub-bass pulse]
+
+(Verse 1)
+city bus coolz, buzz drops low,
+Time clock pun Ching bee Guinz Stand n'gard-Settle light flicks, Sunz precipiss'hitz
+
+(Pre-Chorus)
+[Build-up with gated percussion]
+…i chose the dark' and nevah misst a sun rize
+
+(Chorus)
+[Drop: Heavy kick with buoyant minimalist house groove]
+[Solo] [Dry] [Mono] Riden-Undah, The sunlez'Sky Cool n'dark loor me from my hide (Free!) (Un'ConFine) n'Shine night hound hustle is mine
+
+(Refrain)
+[Glitch-House Groove: Heavy sidechain]
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+
+(Verse 2)
+wind down, Eye rome unLit Trailz,
+wrapping it up Before the bustle busts begin
+the crowdz gone, see whats coming
+vision's sharpened in the night.
+
+(Pre-Chorus)
+…i chose the dark' and nevah misst a sun rize
+
+(Chorus)
+[Solo] [Dry] [Mono] Riden-Undah, The sunlez'Sky Cool n'dark loor me from my hide (Free!) (Un'ConFine) n'Shine night hound hustle is mine
+
+(Refrain)
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+
+(Verse 3)
+[Glitch-break: Organic acoustic guitar stabs]
+Before the night hawk whales,
+it's forward in roam,
+Only closing my eyes, as the Dew makes home.
+On the country roads, crickets talk back,
+Cruising trax and'harmonizing wolf pax (a woooo) [glitch howl harmony]
+
+(Pre-Chorus)
+…i chase the darkness and I never miss a sun rize
+
+(Chorus)
+[Solo] [Dry] [Mono] Riden-Undah, The sunlez'Sky Cool n'dark loor me from my hide (Free!) (Un'ConFine) n'Shine night hound hustle is mine
+
+(Refrain)
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+[Solo] [Dry] (Free!!) Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+
+(Verse 4)
+Skip the idle, they fade im waiding fer night to arrive
+
+[Breakdown]
+[Surgical 3-second stop]
+
+(Chorus)
+[Solo] [Dry] [Mono] Riden-Undah, The sunlez'Sky Cool n'dark loor me from my hide (Free!) (Un'ConFine) n'Shine night hound hustle is mine
+
+(Refrain)
+[Solo] [Dry] (Free!!) Night hound! Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+[Solo] [Dry] (Free!!) Night hound! Night hound hustle is mine (a wooooo!!!) [glitch wolf howl]
+
+[Outro]
+[Dry flute melody]
+[Sudden cold end]
+[End]`,
+    }
+  },
+  {
     id: 'NH-2026-03-27',
     name: 'Night Hound Hustle',
     style: 'Minimalist Folktronica-House / Sassy Island Ragamuffin',
