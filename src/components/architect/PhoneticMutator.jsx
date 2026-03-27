@@ -71,7 +71,7 @@ function BoneDryEditor({ value, lyrics, selectedLine, onApply, onRevise }) {
   );
 }
 
-export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
+export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply, onUpdatePhonetic }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [cipherMode, setCipherMode] = useState(false);
@@ -87,8 +87,11 @@ export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
   };
 
   // Apply ALL bone-dry mutations across every non-bracket line in the lyrics
+  // AND merge new pairs into the master Phonetic DNA vowel_spells map
   const handleApplyAll = () => {
     if (!results?.mutations?.length) return;
+
+    // 1. Apply mutations to lyrics
     const lineArray = (lyrics || '').split('\n');
     const mutated = lineArray.map(line => {
       if (!line.trim() || line.trim().startsWith('[')) return line;
@@ -102,6 +105,17 @@ export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
       return out;
     });
     onApply(mutated.join('\n'));
+
+    // 2. Merge new mutations into master phonetic vowel_spells
+    if (onUpdatePhonetic) {
+      const newSpells = { ...(phonetic?.vowel_spells || {}) };
+      results.mutations.forEach(m => {
+        if (m.original && m.phonetic && !newSpells[m.original]) {
+          newSpells[m.original] = m.phonetic;
+        }
+      });
+      onUpdatePhonetic({ ...phonetic, vowel_spells: newSpells });
+    }
   };
 
   const analyzeLine = async (line, isRevise = false) => {

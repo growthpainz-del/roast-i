@@ -172,7 +172,7 @@ export default function Architect() {
             <FrictionAudit state={state} />
             <PhoneticGridMap phonetic={state.phonetic} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
-            <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} />
+            <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} onUpdatePhonetic={val => update('phonetic', val)} />
             <HarmonicMapPanel state={state} />
             <CreativeBibleExport state={state} />
             <LegitFileExport state={state} />
