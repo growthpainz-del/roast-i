@@ -97,88 +97,138 @@ The night hound hustle is mine`,
   },
   {
     id: 'ARCH-ADHD-02',
-    name: "A L'ittle ADHD — Afro-Lofi Final (v2)",
-    style: 'Afro-Lofi / Folk-tronica / Soulful Ragga',
-    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. BPM: 108. Soft vinyl warmth, muted acoustic guitar plucks, sidechained sub-bass pulse, surgical 3-sec stop in Bridge, triplet-rhythm vocal hook. Patois-infused Afro-soul dialect.",
+    name: "A L'ittle ADHD — Sour Cherry Final (v3)",
+    style: 'Sour Cherry Boom Trap / Industrial Trap / Sarcastic Female Rap',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. BPM: 142. Guillotine syllabic audit, corrosive sibilance, surgical staccato. Deep punchy sidechained 808s, metallic percussion, wooden snare crack 2 & 4. Intrusive male doctor voice SFX. 3-second surgical stop in Breakdown. CARDIAC_FLATLINE cold stop outro.",
     banned_words_patch: [
-      { word: 'focus', replacement: 'small flickahs' },
-      { word: 'quiet', replacement: 'surgical stop' },
-      { word: 'calm', replacement: 'vinyl warmth' },
-      { word: 'gentle', replacement: 'muted pluck' },
-      { word: 'hope', replacement: 'hope na game for the fool' },
+      { word: 'focus', replacement: 'short circuit' },
+      { word: 'calm', replacement: 'aligned' },
+      { word: 'crazy', replacement: 'going crazy' },
+      { word: 'drugs', replacement: 'here\'s some drugs!!' },
+      { word: 'ritalin', replacement: 'rih-tah-lynne' },
+      { word: 'adhd', replacement: 'Eighty H Deeee' },
+      { word: 'label', replacement: 'lay-bull' },
+      { word: 'send me', replacement: 'sen-mee-too' },
+      { word: 'pharmacy', replacement: 'thah pharmacy' },
+      { word: 'little', replacement: 'lih-tel' },
     ],
     patch: {
       project_name: "A L'ittle ADHD",
-      sub_genre: "Afro-Lofi / Folk-tronica / Soulful Ragga — ARCH-ADHD-02",
-      mood: "Soulful / Atmospheric / Patois-Infused — Soft vinyl warmth, glimmering restraint",
-      bpm: 108,
-      vocal_persona: "Afro-soul ragga — breathier delivery, triplet-syncopation on 'drop drop drop', Patois dialect anchor, whisper callbacks, glottal stop on 'lih-tuhl'",
+      sub_genre: "Sour Cherry Boom Trap / Industrial Trap — ARCH-ADHD-02 v3",
+      mood: "Sarcastic / High-Velocity / Cold Precision — Corrosive Sibilance, Piercing Front-and-Center Delivery",
+      bpm: 142,
+      vocal_persona: "Sarcastic High-Velocity Female Rap — Guillotine syllabic audit, corrosive sibilance, surgical staccato. Intrusive male doctor voice SFX on chorus. Cold spoken delivery in breakdown.",
       phonetic: {
-        brand_tag: "flik-uhs — drop drop drop am",
-        staccato_locks: ["flik-uhs", "dey", "ahm", "lih-tuhl", "drop drop drop", "Hope na game for the fool"],
+        brand_tag: "lih-tel Eighty H Deeee — lay-bull sen-mee-too thah pharmacy",
+        staccato_locks: ["lih-tel", "Eighty H Deeee", "lay-bull", "sen-mee-too", "rih-tah-lynne", "thah", "lih-tel rih-tah-lynne", "Thah G oh A Tea"],
         vowel_spells: {
-          "flickahs": "flik-uhs (breathier, softer landing)",
-          "dey": "day (rhythmic anchor)",
-          "am": "ahm (short, percussive)",
-          "little": "lih-tuhl (glottal stop)",
-          "drop, drop drop": "triplet-syncopation",
-          "Hope is a game for fools": "Hope na game for the fool",
+          "little": "lih-tel",
+          "ADHD": "Eighty H Deeee",
+          "label": "lay-bull",
+          "send me to": "sen-mee-too",
+          "ritalin": "rih-tah-lynne",
+          "the": "thah",
+          "The G.O.A.T.": "Thah G oh A Tea",
+          "your": "yores",
+          "that": "thah",
         },
-        hook_extension: "you dey drop, drop drop am? Hope na game for the fool.",
+        hook_extension: "lih-tel Eighty H Deeee — lay-bull sen-mee-too thah pharmacy.",
       },
       sections: [
-        { id: 'adhd2-1', type: 'intro',      label: 'Intro',       energy: 'Atmospheric — vinyl warmth entry',        vocal_style: 'No vocal — let pads breathe',                                   production: ['Atmospheric pads', 'Soft vinyl warmth', 'Subtle sub-bass pulse'] },
-        { id: 'adhd2-2', type: 'verse',      label: 'Verse 1',     energy: 'Sparse soul — frayed thread imagery',     vocal_style: 'Patois dialect, breathier flik-uhs, vocal delay on "you… you…"', production: ['Muted acoustic guitar plucks', 'Sidechained sub-bass pulse', 'Vocal delay tail'] },
-        { id: 'adhd2-3', type: 'verse',      label: 'Pre-Chorus',  energy: 'Atmospheric suspension — sand hold',      vocal_style: 'Soft held notes, "sand…" suspension for atmospheric weight',      production: ['Stripped back — guitar only', 'Sub-bass holds under'] },
-        { id: 'adhd2-4', type: 'chorus',     label: 'Chorus',      energy: 'Triplet-hook peak — drop drop drop',      vocal_style: 'Triplet-syncopation anchor, "Hope na game for the fool" resolve',  production: ['Full sub-bass swell', 'Vinyl warmth saturated', 'Glimmering synth arpeggio'] },
-        { id: 'adhd2-5', type: 'verse',      label: 'Verse 2',     energy: 'Morning call — unanswered silence',       vocal_style: '"goodbye" whisper callback, silence dey answer delivery',         production: ['Minimal kit', 'Echo on "goodbye"'] },
-        { id: 'adhd2-6', type: 'verse',      label: 'Bridge',      energy: 'Breakdown — spacey minimal',              vocal_style: 'Post-surgical stop: bare delivery, "hope turn me to fool"',       production: ['Surgical 3-second stop', 'Spacey minimal pads only', 'No sub during stop'] },
-        { id: 'adhd2-7', type: 'outro',      label: 'Outro',       energy: 'Chorus reprise — fade to glimmer',        vocal_style: 'Full chorus loop, fade with glimmering synth arpeggio',           production: ['Synth arpeggio fade', 'Sub-bass slow fade', 'TAPE_STOP on final fool'] },
+        { id: 'adhd3-1', type: 'intro',    label: 'Intro',       energy: 'Sarcastic spoken — no instrumental',         vocal_style: 'Sarcastic spoken delivery: "Choices yores. Carve thah dream. Stand Firm. Wolf or sheep?"', production: ['No instrumental intro', 'Direct to vocal', 'Sudden Hard Beat Drop'] },
+        { id: 'adhd3-2', type: 'verse',    label: 'Verse 1',     energy: 'Guillotine syllabic audit — brain fog entry', vocal_style: 'Corrosive sibilance, staccato locks, OVERDRIVEN_808_SLIDE anchor',                         production: ['OVERDRIVEN_808_SLIDE', 'HIGH_VELOCITY_VENGEANCE_CRACK snare', 'Deep punchy sidechained 808s'] },
+        { id: 'adhd3-3', type: 'verse',    label: 'Pre-Chorus',  energy: 'Hyper-aware — reading expressions',           vocal_style: 'Hyper-aware delivery, "I can read it on your face" payoff',                              production: ['Metallic percussion build', 'Sibilance trail'] },
+        { id: 'adhd3-4', type: 'chorus',   label: 'Chorus',      energy: 'Sour Cherry Rhythmic Syncopation peak',       vocal_style: 'Staccato locks: lih-tel / Eighty H Deeee / lay-bull / sen-mee-too / rih-tah-lynne',       production: ['Deep punchy 808s', 'Metallic percussion', 'Intrusive male doctor voice SFX: "here\'s some drugs!!"'] },
+        { id: 'adhd3-5', type: 'verse',    label: 'Verse 2',     energy: 'Confident flow — bitter survival mode',       vocal_style: 'Boom Trap Drum Shuffle Switch, minimalist 808 pocket, "opposite schedule of society"',    production: ['Boom Trap Drum Shuffle Switch', 'Minimalist 808 pocket', 'High-fidelity digital texture'] },
+        { id: 'adhd3-6', type: 'verse',    label: 'Breakdown',   energy: 'Cold surgical — high-pass filter sweep',      vocal_style: 'Cold delivery, 3-second surgical stop mid-way, "hippie dream" sarcasm',                   production: ['High-pass filter sweep', '3-second surgical stop', 'Glitchy digital textures'] },
+        { id: 'adhd3-7', type: 'outro',    label: 'Outro',       energy: 'Chorus reprise — CARDIAC_FLATLINE cold stop', vocal_style: 'Final chorus x2, "Thah G oh A Tea" cold stop, "Squirrel!!!" comedic tag',                 production: ['CARDIAC_FLATLINE_STEADY_TONE', 'TAPE_STOP_REVERSE', 'COLD_STOP'] },
       ],
       lyrics: `[Intro]
-[Atmospheric Pads + soft vinyl warmth] [Subtle Sub-Bass Pulse]
+[Vocal: Sarcastic spoken delivery]
+[No instrumental]
+Choices yores. Carve thah dream. Stand Firm. Wolf or sheep?
+[Sudden Hard Beat Drop]
 
 [Verse 1]
-Hope dey inside me / frayed thread, thin /
-Tie round my wrist, /
-Night dey press me slow. /
-chase small flickahs /
-Dey turn in circles, /
-Land back to you, you. [Vocal Delay: you… you… you]
+[Vocal: Guillotine syllabic audit, corrosive sibilance]
+[Production: OVERDRIVEN_808_SLIDE, HIGH_VELOCITY_VENGEANCE_CRACK snare]
+Can't keep a straight thought
+dealing with this brain fog
+gotta believe me, not playing
+There might be a
+Short circuit up here in my brain
+I start a lot, But can't finish or stay straight
+I've got creative sparks
+Roller coasting Mind,
+an amusement park
+impossible to organize my clothes
+Husband's going crazy, sees my laundry on thah floor
 
 [Pre-Chorus]
-hold your hand, /
-Your chair out /
-Lantern dey glow, /
-Footprints for the sand…
+[Vocal: Hyper-aware, reading expressions]
+wish I could be oblivious,
+walk around unfazed
+Not knowing that im built this way
+But im hyper aware, and can read it on your face
 
 [Chorus]
-you dey drop, drop drop am? You dey drop am, /
-Hope, hope you scatter /
-Small spark… glimmers of… [soft cut] /
-You dey drop am, drop am, /
-Small spark, glimmer of you /
-Hope na game for the fool,
+[Vocal: Sour Cherry Rhythmic Syncopation, staccato locks]
+[Production: Deep punchy 808s, metallic percussion]
+Oh they say …
+it's called, a lih-tel Eighty H Deeee
+they just wanna stamp that lay-bull
+sen-mee-too thah pharmacy
+I've had a hard time, with impulse doc,
+[Intrusive male doctor voice: "here's some drugs!!"]
+how's that gonna help!!??
+I'm sure a lih-tel rih-tah-lynne would be swell,
+they said meth is bad and that's thah leagal version on thah shelf.
 
 [Verse 2]
-I call the morning, /
-No reply from you. /
-Hello hope, (goodbye) [whisper: goodbye] /
-Silence dey answer my cry.
+[Vocal: Confident flow, bitter survival mode]
+[Production: Boom Trap Drum Shuffle Switch, minimalist 808 pocket]
+I get too tired to be awake and too awake to be asleep, on thah opposite schedule of society,
+Unemployable and unreliable but please just give me some space and I'll thrive at what I do
+I can live thah rest of my days
+Without seeing another twisted up judging me kinda face.
 
-[Bridge]
-[Breakdown — spacey, minimal] [3-SECOND SURGICAL STOP]
-Hope no be just word… /
-E carry me through tough times, /
-But this time, hope turn me to fool.
+[Chorus]
+[Vocal: Sour Cherry Rhythmic Syncopation, staccato locks]
+[Production: Deep punchy 808s, metallic percussion]
+Oh they say …
+it's called, a lih-tel Eighty H Deeee
+they just wanna stamp that lay-bull
+sen-mee-too thah pharmacy
+I've had a hard time, with impulse doc,
+[Intrusive male doctor voice: "here's some drugs!!"]
+how's that gonna help!!??
+I'm sure a lih-tel rih-tah-lynne would be swell,
+they said meth is bad and that's thah leagal version on thah shelf.
+
+[Breakdown]
+[Vocal: Cold delivery, surgical timing]
+[Production: High-pass filter sweep, 3-second surgical stop]
+Sky scraped away thah sunlight,
+Cant breathe right, high A.Q.I,
+Off to thah mountains, my feet touch thah dirt, and stars are bright
+At night, all of a sudden I'm sleeping right my body calms and i feel aligned .
+, in touch with Mother Earth, It works
+Seems to me my quirks clash with thah build, of this senseless grind,
+Some man in a suit said is my world.
+Yeah my ADHD cured with another dam hippie dream, peace love and detachment from this disconnected society.
+It might make sense, to wanna connect, except y'all are zoned in on your screens, and forgot how to hand shake.
+I'm writing my own script, l,m,n,o,p take me to thah creek wash away my anxiety,
+Pass me thah paper, where thah fucks my pen again??!! I'm scripting some space between me and pavement.
 
 [Outro]
-you dey drop, drop drop am? You dey drop am, /
-Hope, hope you scatter /
-Small spark… glimmers of… /
-You dey drop am, drop am, /
-Small spark, glimmer of you /
-Hope na game for the fool, [Fade with glimmering synth arpeggio] [END]`,
+[Vocal: Final surgical delivery, cold stop]
+[Production: CARDIAC_FLATLINE_STEADY_TONE, TAPE_STOP_REVERSE, COLD_STOP]
+Oh they say …
+it's called, a lih-tel Eighty H Deeee
+Oh they say …
+it's called, a lih-tel Eighty H Deeee
+Thah G oh A Tea.
+Squirrel!!! Hahahaha`,
     }
   },
   {
