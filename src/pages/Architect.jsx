@@ -17,6 +17,7 @@ import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
 import CatalystInterceptor from '@/components/architect/CatalystInterceptor';
 import PhoneticIntentIndexer from '@/components/architect/PhoneticIntentIndexer';
 import FrictionAudit from '@/components/architect/FrictionAudit';
+import PhoneticGridMap from '@/components/architect/PhoneticGridMap';
 import DNARegistry from '@/components/architect/DNARegistry';
 
 const DEFAULT_STATE = {
@@ -169,6 +170,7 @@ export default function Architect() {
             <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} onBlockChange={setCatalystBlocked} />
             <PhoneticIntentIndexer />
             <FrictionAudit state={state} />
+            <PhoneticGridMap phonetic={state.phonetic} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} />
             <HarmonicMapPanel state={state} />
