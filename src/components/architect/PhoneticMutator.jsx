@@ -24,6 +24,39 @@ function macheteCheck(line, bpm) {
   return syllables / beatsPerLine > 3.2 ? syllables : null;
 }
 
+function BoneDryEditor({ value, lyrics, selectedLine, onApply }) {
+  const [text, setText] = React.useState(value);
+
+  const handleApply = () => {
+    const lineArray = (lyrics || '').split('\n');
+    const idx = lineArray.findIndex(l => l.trim() === selectedLine.trim());
+    if (idx !== -1) {
+      lineArray[idx] = text;
+    } else {
+      lineArray.push(text);
+    }
+    onApply(lineArray.join('\n'));
+  };
+
+  return (
+    <div className="bg-[#00ff00]/5 border border-[#00ff00]/30 rounded px-3 py-2">
+      <p className="font-mono text-[#00ff00]/50 text-xs mb-1">BONE-DRY VERSION</p>
+      <textarea
+        value={text}
+        onChange={e => setText(e.target.value)}
+        rows={2}
+        className="w-full bg-transparent font-mono text-[#00ff00] text-sm resize-none focus:outline-none border-b border-[#00ff00]/20 pb-1 leading-relaxed"
+      />
+      <button
+        onClick={handleApply}
+        className="mt-2 font-mono text-xs text-black bg-[#00ff00] px-3 py-1 rounded hover:bg-[#00ff00]/80 transition-all"
+      >
+        APPLY TO VAULT
+      </button>
+    </div>
+  );
+}
+
 export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState(null);
@@ -182,26 +215,12 @@ Rules (informed by the architecture examples above):
               )}
 
               {results.bone_dry_version && (
-                <div className="bg-[#00ff00]/5 border border-[#00ff00]/30 rounded px-3 py-2">
-                  <p className="font-mono text-[#00ff00]/50 text-xs mb-1">BONE-DRY VERSION</p>
-                  <p className="font-mono text-[#00ff00] text-sm">{results.bone_dry_version}</p>
-                  <button
-                    onClick={() => {
-                      const lineArray = (lyrics || '').split('\n');
-                      // Find the first line that matches (trimmed comparison to handle whitespace)
-                      const idx = lineArray.findIndex(l => l.trim() === selectedLine.trim());
-                      if (idx !== -1) {
-                        lineArray[idx] = results.bone_dry_version;
-                      } else {
-                        lineArray.push(results.bone_dry_version);
-                      }
-                      onApply(lineArray.join('\n'));
-                    }}
-                    className="mt-2 font-mono text-xs text-black bg-[#00ff00] px-3 py-1 rounded hover:bg-[#00ff00]/80 transition-all"
-                  >
-                    APPLY TO VAULT
-                  </button>
-                </div>
+                <BoneDryEditor
+                  value={results.bone_dry_version}
+                  lyrics={lyrics}
+                  selectedLine={selectedLine}
+                  onApply={onApply}
+                />
               )}
             </div>
           )}
