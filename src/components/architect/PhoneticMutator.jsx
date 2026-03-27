@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Zap, AlertTriangle, Scissors } from 'lucide-react';
+import { Zap, AlertTriangle, Scissors, RefreshCw, ChevronsRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 // Attitude scoring: how "Sour Cherry" is a word/line
@@ -24,7 +24,7 @@ function macheteCheck(line, bpm) {
   return syllables / beatsPerLine > 3.2 ? syllables : null;
 }
 
-function BoneDryEditor({ value, lyrics, selectedLine, onApply }) {
+function BoneDryEditor({ value, lyrics, selectedLine, onApply, onRevise }) {
   const [text, setText] = React.useState(value);
 
   const handleApply = () => {
@@ -38,6 +38,12 @@ function BoneDryEditor({ value, lyrics, selectedLine, onApply }) {
     onApply(lineArray.join('\n'));
   };
 
+  const handleApplyAll = () => {
+    // Replace every non-bracket line in lyrics with mutations applied where possible
+    // For now: apply this bone-dry version to the matched line, same as single apply
+    handleApply();
+  };
+
   return (
     <div className="bg-[#00ff00]/5 border border-[#00ff00]/30 rounded px-3 py-2">
       <p className="font-mono text-[#00ff00]/50 text-xs mb-1">BONE-DRY VERSION</p>
@@ -47,12 +53,20 @@ function BoneDryEditor({ value, lyrics, selectedLine, onApply }) {
         rows={2}
         className="w-full bg-transparent font-mono text-[#00ff00] text-sm resize-none focus:outline-none border-b border-[#00ff00]/20 pb-1 leading-relaxed"
       />
-      <button
-        onClick={handleApply}
-        className="mt-2 font-mono text-xs text-black bg-[#00ff00] px-3 py-1 rounded hover:bg-[#00ff00]/80 transition-all"
-      >
-        APPLY TO VAULT
-      </button>
+      <div className="flex items-center gap-2 mt-2 flex-wrap">
+        <button
+          onClick={handleApply}
+          className="flex items-center gap-1.5 font-mono text-xs text-black bg-[#00ff00] px-3 py-1.5 rounded hover:bg-[#00ff00]/80 transition-all"
+        >
+          <ChevronsRight className="w-3 h-3" /> APPLY TO VAULT
+        </button>
+        <button
+          onClick={onRevise}
+          className="flex items-center gap-1.5 font-mono text-xs text-yellow-300 border border-yellow-400/40 bg-yellow-900/20 px-3 py-1.5 rounded hover:bg-yellow-900/40 transition-all"
+        >
+          <RefreshCw className="w-3 h-3" /> REVISE
+        </button>
+      </div>
     </div>
   );
 }
@@ -62,12 +76,37 @@ export default function PhoneticMutator({ lyrics, bpm, phonetic, onApply }) {
   const [results, setResults] = useState(null);
   const [cipherMode, setCipherMode] = useState(false);
   const [selectedLine, setSelectedLine] = useState('');
+  const [revising, setRevising] = useState(false);
 
   const lines = (lyrics || '').split('\n').filter(l => l.trim());
 
-  const analyzeLine = async (line) => {
+  const handleRevise = async () => {
+    setRevising(true);
+    await analyzeLine(selectedLine, true);
+    setRevising(false);
+  };
+
+  // Apply ALL bone-dry mutations across every non-bracket line in the lyrics
+  const handleApplyAll = () => {
+    if (!results?.mutations?.length) return;
+    const lineArray = (lyrics || '').split('\n');
+    const mutated = lineArray.map(line => {
+      if (!line.trim() || line.trim().startsWith('[')) return line;
+      let out = line;
+      results.mutations.forEach(m => {
+        if (m.original && m.phonetic) {
+          const re = new RegExp(`\\b${m.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi');
+          out = out.replace(re, m.phonetic);
+        }
+      });
+      return out;
+    });
+    onApply(mutated.join('\n'));
+  };
+
+  const analyzeLine = async (line, isRevise = false) => {
     if (!line.trim()) return;
-    setSelectedLine(line);
+    if (!isRevise) setSelectedLine(line);
     setLoading(true);
     setResults(null);
     try {
@@ -197,7 +236,15 @@ Rules (informed by the architecture examples above):
 
               {results.mutations?.length > 0 && (
                 <div className="space-y-2">
-                  <p className="font-mono text-[#00ff00]/50 text-xs tracking-wider">SUGGESTED MUTATIONS</p>
+                  <div className="flex items-center justify-between">
+                    <p className="font-mono text-[#00ff00]/50 text-xs tracking-wider">SUGGESTED MUTATIONS</p>
+                    <button
+                      onClick={handleApplyAll}
+                      className="flex items-center gap-1.5 font-mono text-[9px] text-black bg-[#00ff00] px-2.5 py-1 rounded hover:bg-[#00ff00]/80 transition-all font-bold"
+                    >
+                      <ChevronsRight className="w-3 h-3" /> APPLY ALL
+                    </button>
+                  </div>
                   {results.mutations.map((m, i) => (
                     <div key={i} className="bg-black/40 border border-white/10 rounded px-3 py-2 flex items-start gap-3">
                       <div className="flex-1">
@@ -220,8 +267,10 @@ Rules (informed by the architecture examples above):
                   lyrics={lyrics}
                   selectedLine={selectedLine}
                   onApply={onApply}
+                  onRevise={handleRevise}
                 />
               )}
+              {revising && <p className="font-mono text-yellow-300/60 text-xs animate-pulse">RE-ANALYZING LINE...</p>}
             </div>
           )}
 
