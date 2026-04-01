@@ -658,6 +658,42 @@ The night hound hustle is mine`,
     }
   },
   {
+    id: 'THE-ROASTER-2026-04-01',
+    name: 'The Roaster — Phonetic Lock Final',
+    style: 'Sassy Island Femaleragamuffin / Cruising Night Trap',
+    key_tech: "STAGE 1 FINAL ✓ Phonetic Lock / Final Export. 100% Complete. 100% VRI. BPM: 95. Minimalist production, wooden snare crack on 2 & 4, sidechained sub-bass, surgical 3-sec stop. Phonetic chain: l'ittle → lih-tel / Eighty H Deeee / lay-bull / thah / rih-tah-lynne / sen-mee-too. Suno-ready copy-paste. Zero commentary.",
+    banned_words_patch: [
+      { word: 'little', replacement: 'lih-tel' },
+      { word: 'adhd', replacement: 'Eighty H Deeee' },
+      { word: 'label', replacement: 'lay-bull' },
+      { word: 'the', replacement: 'thah' },
+      { word: 'ritalin', replacement: 'rih-tah-lynne' },
+      { word: 'send me to', replacement: 'sen-mee-too' },
+    ],
+    patch: {
+      project_name: 'The Roaster',
+      sub_genre: 'Sassy Island Femaleragamuffin / Cruising Night Trap — THE-ROASTER-2026-04-01',
+      mood: 'Sassy / Minimalist / Groove-Locked — Wooden Snare, Sidechained Sub, Surgical Silences',
+      bpm: 95,
+      vocal_persona: "Sassy Island Femaleragamuffin — 95 BPM cruising night trap, clean rhythmic vocal delivery, lih-tel glottal stop chain, surgical silences, bone-dry no pitch correction",
+      phonetic: {
+        brand_tag: "lih-tel Eighty H Deeee — lay-bull sen-mee-too",
+        staccato_locks: ["lih-tel", "Eighty H Deeee", "lay-bull", "thah", "rih-tah-lynne", "sen-mee-too"],
+        vowel_spells: {
+          "little": "lih-tel (glottal stop)",
+          "ADHD": "Eighty H Deeee",
+          "label": "lay-bull",
+          "the": "thah",
+          "ritalin": "rih-tah-lynne",
+          "send me to": "sen-mee-too",
+        },
+        hook_extension: "lih-tel Eighty H Deeee — lay-bull sen-mee-too — cold stop.",
+      },
+      sections: [],
+      lyrics: '',
+    }
+  },
+  {
     id: 'ADHD-ISLAND-2026-03-27',
     name: "A L'ittle ADHD — Island Folk Final (2026-03-27)",
     style: 'Sassy Island Femaleragamuffin / Cruising Night Trap',
