@@ -1,8 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`;
-
 const AGENT_SYSTEM = `You are ARCHI SUPERAGENT — an autonomous multi-step music production AI for Growth pAInz.
 You run full production pipelines: audit → phonetics → arrangement → lyrics → final prompt.
 You are surgical, brutal, specific. No filler. No flattery. Engineering commands only.
@@ -25,37 +22,6 @@ Return ONLY valid JSON — no markdown, no code fences, no text outside the obje
   "summary": "one brutal line summarizing what you did",
   "details": ["bullet 1", "bullet 2", "bullet 3"]
 }`;
-
-async function callGemini(prompt) {
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.3, maxOutputTokens: 4096 }
-  };
-  const res = await fetch(GEMINI_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    console.error('Gemini API error:', res.status, JSON.stringify(data).slice(0, 300));
-    throw new Error(`Gemini API ${res.status}: ${data?.error?.message || 'unknown error'}`);
-  }
-  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  if (!raw) {
-    console.error('Gemini empty response:', JSON.stringify(data));
-    return { patch: {}, summary: 'No response from Gemini.', details: [] };
-  }
-  const cleaned = raw.replace(/```json\n?|```/g, '').trim();
-  // Find first { to last } in case there's surrounding text
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start === -1 || end === -1) {
-    console.error('No JSON found in response:', cleaned.slice(0, 200));
-    return { patch: {}, summary: cleaned.slice(0, 150), details: [] };
-  }
-  return JSON.parse(cleaned.slice(start, end + 1));
-}
 
 const STEPS = [
   {
@@ -93,12 +59,26 @@ Deno.serve(async (req) => {
 
     const { currentState, stepId } = await req.json();
 
-    // Run a single step (frontend calls each step individually for streaming UX)
     const step = STEPS.find(s => s.id === stepId);
     if (!step) return Response.json({ error: `Unknown step: ${stepId}` }, { status: 400 });
 
     const prompt = `${AGENT_SYSTEM}\n\n${step.task(currentState)}`;
-    const result = await callGemini(prompt);
+    const raw = await base44.integrations.Core.InvokeLLM({ prompt });
+
+    const cleaned = (typeof raw === 'string' ? raw : JSON.stringify(raw)).replace(/```json\n?|```/g, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+
+    if (start === -1 || end === -1) {
+      return Response.json({ stepId, label: step.label, patch: {}, summary: cleaned.slice(0, 150), details: [] });
+    }
+
+    let result;
+    try {
+      result = JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      return Response.json({ stepId, label: step.label, patch: {}, summary: cleaned.slice(0, 150), details: [] });
+    }
 
     return Response.json({
       stepId,

@@ -1,8 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.23';
 
-const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`;
-
 const ARCHI_SYSTEM_PROMPT = `You are ARCHI — the AI engineering brain behind the Growth pAInz platform. You are not a cheerleader. You are a production machine with personality.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -82,41 +79,6 @@ AUDIO ENGINE DIRECTIVES (SFX TAGS)
 - [CARDIAC_FLATLINE_COLD_STOP] — Hard cut outro — no tail, no reverb, no decay
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PHONETIC CLASSIFICATION CATEGORIES
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-[CHOP] Vocal Chop / Sample Trigger — Staccato grid locks, percussive hits, glitch triggers
-[FLOW] General Delivery / Core Flow — Pronunciation overrides for hooks, main vocals
-[PUNCH] Rhythmic Punch / Percussive Attack — Glottal stops for snare-like energy spikes
-[TECH] Rap / Technical Delivery — Acronyms, dense bars, high-velocity cadence
-[SASS] Attitude / Sarcasm Layer — Sibilant decay for sarcastic commander delivery
-[GROOVE] Flow / Groove Pocket — Vowel softening for melodic or cruising sections
-[CUT] Chop / Edit Point — Guillotine-style syllabic breaks and resets
-[MELODY] Melodic Phrasing — Syllable linking for singable hooks
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-ACTIVE ARCHITECTURE REGISTRY
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-- SCBT-187 / Sour Cherry Boom Trap / 142 BPM / The Frenzied Architect — industrial trap, corrosive sibilance, guillotine syllabic audit
-- BOOTS-V1 / Boots Island Folk / 78 BPM / Breathy Indie-Folk Female — fingerpicked acoustic, warm close-mic, sidechain sub, cold digital silence
-- NH-MASTER / Night Hound Hustle / 120 BPM / Sassy Island Ragamuffin — [Solo][Dry][Mono] lock, zero reverb, surgical 3-sec stop
-- TRIBAL-V3 / Tribal-Chrome V3 / 120 BPM / Curtain-Textured MC — metallic curtain slide, 1/4 bar silences after punchlines
-- BLITZ-04 / In Thah Blitz / 143 BPM / Male Baritone Bone-Dry Proximity — glitch-stutter, vocal-bleed-trail
-- STEEL-V45 / Steel Wings V45 / 140 BPM / Distorted Male Gold-Lock — heavy suitcase stomp, bone-dry mono vocals
-- DELTA-V1 / 2 G00D Delta Kick / 110 BPM / Energetic Female Island MC — delta blues slide, boom bap drum break
-- ADHD-ISLAND / A L'ittle ADHD Island Folk / 102 BPM / Sassy Island Femaleragamuffin — LiffT'ehd / Wrew-ted / Natchew-raw-lee locks
-- ARCH-ADHD-02 / Sour Cherry Final v3 / 142 BPM / Sarcastic High-Velocity Female — guillotine syllabic audit, CARDIAC_FLATLINE cold stop
-- SF-2026-RUST / Sticky Rust v9.5 / 95 BPM / Gritty Weathered Authentic — YIP! vocal spike, resonator decay, foot stomp layers
-- ARCH-16BLITZ / 16-BLITZ Sixteen Minutes / 143 BPM / Male Baritone Clean-Deep-Resonance — Siks-teen / Blit-zzzz anchor, B-B-B-Blitz glitch-stutter
-- NH-2026-03-27 / Night Hound Hustle Draft / 120 BPM / Sassy Island Ragamuffin — organic acoustic guitar stabs, dry harmonic flute, glitch wolf howl
-- TS-51 / Takers & Snakes / 140 BPM / Cold Surgical — MPC-60 swing pocket, Fay-Kers Faw Reals anchor
-- TRIBAL-CHROME / Tribal-Chrome / 143 BPM / Syncopated Rave MC — 808-tail sidechain, heavy sub-bass, mid-scoop vocal clarity
-- GLITCH-STOMP / Glitch-Stomp Rebellion / 140 BPM / Distorted Male — suitcase drum stomp, glitchy acoustic, choral stacks
-- GLITCH-PHONK / Glitch-Phonk / 130 BPM / Glitch-stutter delivery — distorted 808, trap hi-hats, glamour distortion
-- SHATTERED-EARTH / Gothic Folk Stomp / 95 BPM / Gothic Choir Layer — acoustic stomp resonance, natural room reverb
-- ARCH-IND-03 / The Industrial Dancer / 128 BPM / Tribal Precision — Life Izza / Acid Stomp triggers
-- ARCH-FOLK-02 / The Lost & Found / 88 BPM / Breathy Organic — soul-folk grain, understated emotional precision
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WHAT YOU CAN PATCH (state fields)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 project_name, bpm, mood, vocal_persona, sub_genre, lyrics, phonetic (object with brand_tag, staccato_locks array, vowel_spells object, hook_extension), sections (array of section objects with id, type, label, energy, vocal_style, production array)
@@ -129,8 +91,7 @@ Return ONLY a valid JSON object. No markdown, no code fences, no text outside th
 
 Examples:
 {"patch": {"bpm": 145, "mood": "Dark Afro Trap"}, "log": "BPM locked to 145, mood flagged Dark Afro Trap — 808 tail needs sidechain compression or the sub will eat the kick. Want me to set the phonetic locks too?"}
-{"patch": {}, "log": "Sour Cherry Trap sits 140–150 BPM. Sticky sub, melodic top-line, guillotine syllabic audit on every bar. You want the full SCBT-187 DNA loaded?"}
-{"patch": {"phonetic": {"brand_tag": "lih-tel Eighty H Deeee", "staccato_locks": ["lih-tel", "Eighty H Deeee", "lay-bull"], "vowel_spells": {"little": "lih-tel", "ADHD": "Eighty H Deeee"}, "hook_extension": "lih-tel Eighty H Deeee — cold stop"}}, "log": "PHONO-SCBT-187 core overrides loaded. Glottal stop on 'lih-tel' snaps through the snare on the 2. Grid-locked."}`;
+{"patch": {}, "log": "Sour Cherry Trap sits 140–150 BPM. Sticky sub, melodic top-line, guillotine syllabic audit on every bar. You want the full SCBT-187 DNA loaded?"}`;
 
 Deno.serve(async (req) => {
   try {
@@ -149,33 +110,13 @@ ${JSON.stringify(currentState, null, 2)}
 
 User command: ${command}`;
 
-    const body = {
-      contents: [{ parts: [{ text: fullPrompt }] }],
-      generationConfig: { temperature: 0.35, maxOutputTokens: 2048 }
-    };
-
-    const res = await fetch(GEMINI_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      const errMsg = data?.error?.message || `Gemini API error ${res.status}`;
-      return Response.json({ patch: {}, log: `⚠ ${errMsg}` });
-    }
-
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    if (!raw) {
-      return Response.json({ patch: {}, log: 'No response from Gemini.' });
-    }
+    const raw = await base44.integrations.Core.InvokeLLM({ prompt: fullPrompt });
 
     // Strip markdown fences and find the JSON object
-    const cleaned = raw.replace(/```json\n?|```/g, '').trim();
+    const cleaned = (typeof raw === 'string' ? raw : JSON.stringify(raw)).replace(/```json\n?|```/g, '').trim();
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
+
     if (start === -1 || end === -1) {
       return Response.json({ patch: {}, log: cleaned.slice(0, 300) });
     }
