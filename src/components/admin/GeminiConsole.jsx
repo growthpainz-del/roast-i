@@ -12,6 +12,12 @@ export default function GeminiConsole({ currentState, onPatch }) {
   ]);
   const logRef = useRef(null);
   const inputRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -23,7 +29,9 @@ export default function GeminiConsole({ currentState, onPatch }) {
 
   const [repairing, setRepairing] = useState(false);
 
-  const addLog = (type, text) => setLog(prev => [...prev, { type, text }]);
+  const addLog = (type, text) => {
+    if (mountedRef.current) setLog(prev => [...prev, { type, text }]);
+  };
 
   const handleAutoRepair = async () => {
     if (repairing || loading) return;
@@ -52,7 +60,7 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
     } catch (err) {
       addLog('error', `✗ ${err.message}`);
     }
-    setRepairing(false);
+    if (mountedRef.current) setRepairing(false);
   };
 
   const handleSubmit = async (e) => {
@@ -61,7 +69,7 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
     const cmd = command.trim();
     setCommand('');
     addLog('input', cmd);
-    setLoading(true);
+    if (mountedRef.current) setLoading(true);
     try {
       const res = await base44.functions.invoke('geminiConsole', { command: cmd, currentState });
       const { patch, log: logMsg, error } = res.data;
@@ -78,7 +86,7 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
     } catch (err) {
       addLog('error', `✗ ${err.message}`);
     }
-    setLoading(false);
+    if (mountedRef.current) setLoading(false);
   };
 
   const logColor = {
