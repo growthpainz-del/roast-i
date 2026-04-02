@@ -12,6 +12,7 @@ import CreativeBibleExport from '@/components/architect/CreativeBibleExport';
 import LegitFileExport from '@/components/architect/LegitFileExport';
 import HarmonicMapPanel from '@/components/architect/HarmonicMapPanel';
 import LyricsInput from '@/components/architect/LyricsInput';
+import BPMVisualizer from '@/components/architect/BPMVisualizer';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
 import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
@@ -180,6 +181,7 @@ export default function Architect() {
               onChange={val => update('sections', val)}
             />
             <LyricsInput value={state.lyrics} onChange={val => update('lyrics', val)} />
+            <BPMVisualizer bpm={state.bpm} lyrics={state.lyrics} phonetic={state.phonetic} />
             <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} onBlockChange={setCatalystBlocked} />
             <PhoneticIntentIndexer />
             <FrictionAudit state={state} />
