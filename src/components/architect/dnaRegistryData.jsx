@@ -1,7 +1,7 @@
 export const DNA_REGISTRY = [
   {
     id: 'arch_boots_mp3_v1',
-    name: "Boots.mp3 — A L'ittle ADHD (Island Folk Final)",
+    name: "Boots",
     style: 'Sassy Island Femaleragamuffin / Cruising Night Folk',
     key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. VRI: 95%. BPM: 78. Fingerpicked acoustic guitar, warm close-mic breathy indie-folk female vocals. Sidechain sub-bass pulse, wooden snare crack. Surgical 3-sec stop before bridge. Phonetic DNA: hART ree-Mainz / An-tiss-ih-pay-tin / Vull-nur-ah-bull / Cunn-systint-Lee / ree-vigh-vull / thah. Cold digital silence outro.",
     banned_words_patch: [
