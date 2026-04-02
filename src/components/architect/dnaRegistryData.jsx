@@ -1,5 +1,121 @@
 export const DNA_REGISTRY = [
   {
+    id: 'arch_boots_mp3_v1',
+    name: "Boots.mp3 — A L'ittle ADHD (Island Folk Final)",
+    style: 'Sassy Island Femaleragamuffin / Cruising Night Folk',
+    key_tech: "STAGE 1 FINAL DRAFT ✓ 100% Complete. VRI: 95%. BPM: 78. Fingerpicked acoustic guitar, warm close-mic breathy indie-folk female vocals. Sidechain sub-bass pulse, wooden snare crack. Surgical 3-sec stop before bridge. Phonetic DNA: hART ree-Mainz / An-tiss-ih-pay-tin / Vull-nur-ah-bull / Cunn-systint-Lee / ree-vigh-vull / thah. Cold digital silence outro.",
+    banned_words_patch: [
+      { word: 'heart', replacement: 'hART' },
+      { word: 'remains', replacement: 'ree-Mainz' },
+      { word: 'anticipating', replacement: 'An-tiss-ih-pay-tin' },
+      { word: 'the', replacement: 'thah' },
+      { word: 'vulnerable', replacement: 'Vull-nur-ah-bull' },
+      { word: 'consistently', replacement: 'Cunn-systint-Lee' },
+      { word: 'revival', replacement: 'ree-vigh-vull' },
+      { word: 'little', replacement: "l'ittle" },
+      { word: 'things', replacement: 'thingz' },
+      { word: 'surprised', replacement: 'Sir-prized' },
+    ],
+    patch: {
+      project_name: "A L'ittle ADHD — Boots.mp3",
+      sub_genre: "Sassy Island Femaleragamuffin / Cruising Night Folk — BOOTS-MP3-V1",
+      mood: "Intimate / Yearning / Warm — Fingerpicked Acoustic, Close-Mic Breathy Folk, Sidechain Sub",
+      bpm: 78,
+      vocal_persona: "Breathy Indie-Folk Female — close-mic, warm intimate delivery, cruising night folk cadence, staccato island phrasing, no pitch correction",
+      phonetic: {
+        brand_tag: "hART ree-Mainz — An-tiss-ih-pay-tin — Vull-nur-ah-bull",
+        staccato_locks: ["hART ree-Mainz", "An-tiss-ih-pay-tin", "Vull-nur-ah-bull", "Cunn-systint-Lee", "ree-vigh-vull", "thah", "l'ittle thingz", "Sir-prized"],
+        vowel_spells: {
+          "heart remains": "hART ree-Mainz",
+          "anticipating": "An-tiss-ih-pay-tin",
+          "the": "thah",
+          "vulnerable": "Vull-nur-ah-bull",
+          "consistently": "Cunn-systint-Lee",
+          "surprised": "Sir-prized",
+          "revival": "ree-vigh-vull",
+          "little things": "l'ittle thingz",
+          "voice": "voh-eece",
+          "wander": "wand-er",
+          "hall": "hah-all",
+          "door": "doh-er",
+          "fire": "fire",
+          "entwined": "En-twined",
+        },
+        hook_extension: "hART ree-Mainz still — An-tiss-ih-pay-tin — cold digital silence.",
+      },
+      sections: [
+        { id: 'boots-1', type: 'intro',   label: 'Intro',      energy: 'Warm fingerpick entry — no percussion',       vocal_style: '(Mmm) — breathy close-mic hum, no lyrics',                                                   production: ['78 BPM', 'Fingerpicked acoustic guitar', 'Warm and intimate', 'Zero percussion'] },
+        { id: 'boots-2', type: 'verse',   label: 'Verse 1',    energy: 'Intimate yearning — close-mic folk delivery',  vocal_style: 'hART ree-Mainz / An-tiss-ih-pay-tin / thah hah-all / bootz anchors',                         production: ['Breathy indie-folk female vocals', 'Clean electric guitar fills', 'No drums'] },
+        { id: 'boots-3', type: 'chorus',  label: 'Chorus',     energy: 'Full band enters — driving sub groove',        vocal_style: 'hART remainz still — An-tiss-ih-pay-tin — thah doh-er payoff',                               production: ['Full band', 'Driving drums', 'Deep sidechained sub-bass', 'Wooden snare crack'] },
+        { id: 'boots-4', type: 'verse',   label: 'Verse 2',    energy: 'Minimalist night folk — cruising vibe',        vocal_style: 'ree-vigh-vull / Vull-nur-ah-bull — slow island drawl',                                       production: ['Heavy sub-bass pulse', 'Minimalist acoustic strum', 'Cruising Night Folk'] },
+        { id: 'boots-5', type: 'verse',   label: 'Bridge',     energy: 'Surgical 3-sec stop → vocal belt',             vocal_style: 'Whispers under thah moon show — [vocal belt] HIM!',                                          production: ['Surgical 3-second stop', 'Syncopated kick drum', 'Wooden handclaps'] },
+        { id: 'boots-6', type: 'chorus',  label: 'Final Chorus', energy: 'Distorted guitar peak — full power',         vocal_style: 'hART remains still — full delivery, no phonetic mutation on this pass',                      production: ['Distorted electric guitar', 'Heavy drums', 'Wooden snare crack'] },
+        { id: 'boots-7', type: 'outro',   label: 'Outro',      energy: 'Acoustic only — cold digital silence',         vocal_style: '(Ah-ah-ah) vocalizing — final finger snap',                                                  production: ['Drums and bass drop out', 'Acoustic guitar only', 'Final finger snap', 'Sudden digital silence'] },
+      ],
+      lyrics: `[Intro]
+[78 BPM]
+[Fingerpicked acoustic guitar, warm and intimate]
+(Mmm)
+
+[Verse 1]
+[Breathy indie-folk female vocals, close-mic]
+My hART ree-Mainz still
+An-tiss-ih-pay-tin yer voh-eece I wand-er Down thah hah-all
+Gazin ahead for your bootz at thah doh-er
+You know I'll come back, yeah
+My coffee's hot, space and air feed thah fire
+Filling us both with that yearning
+It won't dull, it grows, you're alive in it
+Craving me with every sip, with every breath
+[Clean electric guitar fills]
+Ah, breaking my shell
+humming at thah thought, my hands finding you again
+Soaked in it, only me... you're noticing
+From your cheek, side grins
+stumbled my feet
+The' l'ittle thingz we ree-vive, yeah
+Cunn-systint-Lee Sir-prized
+En-twined our thoughts
+You whisper, "Remain still"
+
+[Chorus]
+[Full band enters, driving drums, deep sidechained bass]
+My heart remainz still
+An-tiss-ih-pay-tin your voice
+I wander down thah hall
+Gazing ahead , for your boots , at thah door
+
+[Verse 2]
+[Bass: Heavy sub-bass pulse, minimalist acoustic strum]
+[Vibe: Cruising Night Folk]
+Gentle ree-vigh-vull, yo,
+we return , with burns
+Every scar, every tear
+Vull-nur-ah-bull,
+desire lives here
+
+[Bridge]
+[Surgical 3-second stop]
+[Syncopated kick drum, wooden handclaps]
+Whispers under thah moon show
+[vocal belt]
+HIM!
+
+[Chorus]
+[Distorted electric guitar, heavy drums, wooden snare crack]
+My heart remains still
+An-tiss-ih-pay-tin your voice
+I wander down thah hall
+Gazing ahead for your boots at thah door
+
+[Outro]
+[Drums and bass drop out, acoustic guitar only]
+[Vocalizing] (Ah-ah-ah)
+[Final finger snap]
+[Sound: Sudden digital silence]`,
+    }
+  },
+  {
     id: 'arch_sticky_love_gold_v13',
     name: 'Sticky Love [GOLD]',
     style: 'Roughneck Sheeran-Hybrid / Minimalist Folk-EDM',
