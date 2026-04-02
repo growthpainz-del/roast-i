@@ -7,6 +7,7 @@ export default function GeminiConsole({ currentState, onPatch }) {
   const [isOpen, setIsOpen] = useState(false);
   const [command, setCommand] = useState('');
   const [loading, setLoading] = useState(false);
+  const [lyricDiff, setLyricDiff] = useState(null); // { before, after }
   const [log, setLog] = useState([
     { type: 'system', text: 'ARCHI v3 online. ROASTER-INTEL-001 loaded. 19 architectures in registry. Ready for DNA injection, lyric audit, or state patch.' }
   ]);
@@ -52,6 +53,10 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
       if (error) {
         addLog('error', `✗ Repair failed: ${error}`);
       } else if (patch && Object.keys(patch).length > 0) {
+        if (patch.lyrics && currentState?.lyrics && patch.lyrics !== currentState.lyrics) {
+          setLyricDiff({ before: currentState.lyrics, after: patch.lyrics });
+          if (!isOpen) setIsOpen(true);
+        }
         onPatch(patch);
         addLog('success', `✓ AUTO REPAIR complete — ${logMsg}`);
       } else {
@@ -77,6 +82,9 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
         addLog('error', `✗ ${error}`);
       } else if (logMsg) {
         if (patch && Object.keys(patch).length > 0) {
+          if (patch.lyrics && currentState?.lyrics && patch.lyrics !== currentState.lyrics) {
+            setLyricDiff({ before: currentState.lyrics, after: patch.lyrics });
+          }
           onPatch(patch);
           addLog('success', `✓ ${logMsg}`);
         } else {
@@ -167,6 +175,26 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
                 </div>
               )}
             </div>
+
+            {/* Lyric Diff Panel */}
+            {lyricDiff && (
+              <div className="border-t border-cyan-500/20 bg-black/60">
+                <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/5">
+                  <span className="font-mono text-[9px] text-cyan-300/70 tracking-widest uppercase font-bold">LYRIC CORRECTIONS</span>
+                  <button onClick={() => setLyricDiff(null)} className="text-white/20 hover:text-white/50 font-mono text-[9px]">DISMISS</button>
+                </div>
+                <div className="grid grid-cols-2 divide-x divide-white/10 max-h-40 overflow-y-auto">
+                  <div className="px-2 py-2">
+                    <p className="font-mono text-[8px] text-red-400/60 tracking-widest uppercase mb-1">BEFORE</p>
+                    <pre className="font-mono text-[9px] text-red-300/60 whitespace-pre-wrap leading-relaxed">{lyricDiff.before}</pre>
+                  </div>
+                  <div className="px-2 py-2">
+                    <p className="font-mono text-[8px] text-[#00ff00]/60 tracking-widest uppercase mb-1">AFTER</p>
+                    <pre className="font-mono text-[9px] text-[#00ff00]/80 whitespace-pre-wrap leading-relaxed">{lyricDiff.after}</pre>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Input */}
             <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 py-2.5 border-t border-cyan-500/20 bg-black/40">

@@ -24,48 +24,19 @@ import CustomPhoneticInput from '@/components/architect/CustomPhoneticInput';
 import SoulHarvester from '@/components/roast/SoulHarvester';
 
 const DEFAULT_STATE = {
-  lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
-slap a *bitch[BRRZT,ECHO] and smack a (hoe[PITCH])
-
-The fastest way,
-To get your BFF
-On a d-d-d-[SKRRT]-d-i-ck?! [STATIC]
-Just say you're into him,
-She's on her way to his crib,
-Two faced, rat race
-To be the queen on center stage
-Smile at ya,
-Walk away`,
-  project_name: "Sarcastic Rap Anth",
-  bpm: 142,
-  mood: "Confident and Tenacious Industrial Trap — Sour Cherry Boom Trap",
-  vocal_persona: "The Frenzied Architect — sarcastic, high-velocity technical commander. Corrosive sibilance, surgical staccato, front-and-center delivery.",
-  sub_genre: "Sour Cherry Boom Trap (SCBT) — Rev #187",
+  lyrics: '',
+  project_name: '',
+  bpm: '',
+  mood: '',
+  vocal_persona: '',
+  sub_genre: '',
   phonetic: {
-    brand_tag: "Sour Cherry Boom Trap — Fur Real / Won / Cher-Ree",
-    staccato_locks: ["Fur Foolz", "Fakerz Reelin", "Fur Real", "SlippN", "Ree PsyDull", "AIRY Anne-Thumbs", "fan-Sea", "EX-Straw", "Vee eye Peaze", "The G oh A Tea"],
-    vowel_spells: {
-      Business: "Biz nass",
-      "Fakers for realz": "Fakerz Reelin",
-      "For real": "Fur Real",
-      Slipping: "SlippN",
-      Recycle: "Ree PsyDull",
-      "Ary Anthems": "AIRY Anne-Thumbs",
-      Fancy: "fan-Sea",
-      Extra: "EX-Straw / EX-Strawww",
-      VIPs: "Vee eye Peaze",
-      "The G.O.A.T.": "The G oh A Tea"
-    },
-    hook_extension: "Fake fake fakerz Fur Real."
+    brand_tag: '',
+    staccato_locks: [],
+    vowel_spells: {},
+    hook_extension: '',
   },
-  sections: [
-    { id: '1', type: 'intro',   label: 'Short Intro', energy: 'Sarcastic Spoken / Pre-Drop',  vocal_style: 'Sarcastic spoken delivery — "Choices yores. Carve the dream. Stand Firm. Wolf or sheep?"', production: ['No instrumental intro', 'Direct to vocal', 'Sudden Hard Beat Drop into song'] },
-    { id: '2', type: 'chorus',  label: 'Chorus',      energy: 'Sour Cherry Rhythmic Syncopation', vocal_style: 'Staccato + sibilant decay, Fur Foolz / Fakerz Reelin / fan-Sea / EX-Straw anchors', production: ['Deep punchy 808s', 'Crisp metallic percussion', 'Warm harmonic saturation'] },
-    { id: '3', type: 'verse',   label: 'Verse 1',     energy: 'High-Velocity Technical Aggression', vocal_style: 'Guillotine syllabic audit — SlippN / Ree PsyDull / AIRY Anne-Thumbs / Biz nass', production: ['OVERDRIVEN_808_SLIDE SFX', 'HIGH_VELOCITY_VENGEANCE_CRACK snare', 'GRID_SHATTERING SFX'] },
-    { id: '4', type: 'verse',   label: 'Verse 2',     energy: 'Boom Trap Drum Shuffle Switch',  vocal_style: 'Confident flow — bitter taste, survival mode, "Lass Toke yurz / puff puff"',           production: ['Boom Trap Drum Shuffle', 'Minimalist 808 pocket', 'High-fidelity digital texture'] },
-    { id: '5', type: 'verse',   label: 'Verse 3',     energy: 'Minimalist Percussion — Full Service', vocal_style: 'Cold delivery — Vee eye Peaze / Private Islands / Dollerz Some-won-Else\'s',       production: ['Minimalist percussion', 'High-pass filter sweep', 'Corrosive sibilance'] },
-    { id: '6', type: 'outro',   label: 'Outro',       energy: 'Cold Stop / System Shutdown',    vocal_style: 'Final surgical delivery — "The G oh A Tea" cold stop',                                  production: ['CARDIAC_FLATLINE_STEADY_TONE', 'Electronic Sine Wave Drone', 'TAPE_STOP_REVERSE', 'Fade to Static', 'COLD_STOP'] },
-  ]
+  sections: [],
 };
 
 export default function Architect() {
@@ -97,7 +68,7 @@ export default function Architect() {
   const applyPatch = (patch) => setState(prev => ({
     ...prev,
     ...patch,
-    lyrics: prev.lyrics?.trim() ? prev.lyrics : (patch.lyrics || prev.lyrics),
+    lyrics: patch.lyrics !== undefined ? patch.lyrics : prev.lyrics,
     phonetic: patch.phonetic ? { ...prev.phonetic, ...patch.phonetic } : prev.phonetic,
     sections: patch.sections || prev.sections,
   }));

@@ -89,9 +89,14 @@ RESPONSE FORMAT (STRICT)
 Return ONLY a valid JSON object. No markdown, no code fences, no text outside the object.
 { "patch": { ...fields to update or {} if no state change }, "log": "your response — direct, engineering-grade, 1-4 sentences max" }
 
+CRITICAL — When patching lyrics:
+- The "log" MUST explain every change made: which lines were cut, what phonetic override was applied, which syllable density violations were fixed, and WHY each change improves the track.
+- Format: "LINE X: [original] → [corrected] — reason. LINE Y: ..."
+- Also include a corrective Suno prompt directive at the end of the log.
+
 Examples:
 {"patch": {"bpm": 145, "mood": "Dark Afro Trap"}, "log": "BPM locked to 145, mood flagged Dark Afro Trap — 808 tail needs sidechain compression or the sub will eat the kick. Want me to set the phonetic locks too?"}
-{"patch": {}, "log": "Sour Cherry Trap sits 140–150 BPM. Sticky sub, melodic top-line, guillotine syllabic audit on every bar. You want the full SCBT-187 DNA loaded?"}`;
+{"patch": {"lyrics": "..."}, "log": "LINE 1: 'making fun of anyone' → 'makin fun ov any-won' — elision applied, density cut from 4.1 to 2.8 spb. LINE 3: 'slap a bitch' → 'slap-ah-bih[BRRZT]' — glottal stop on bih locks the snare hit. SUNO_DIRECTIVE: [STACCATO_POCKET][MACHETE_RULE_ACTIVE][PHONO-SCBT-187]"}`;
 
 Deno.serve(async (req) => {
   try {
