@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Terminal, Zap, X, Send } from 'lucide-react';
+import { Terminal, Zap, X, Send, Wrench } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -21,7 +21,39 @@ export default function GeminiConsole({ currentState, onPatch }) {
     if (isOpen) setTimeout(() => inputRef.current?.focus(), 150);
   }, [isOpen]);
 
+  const [repairing, setRepairing] = useState(false);
+
   const addLog = (type, text) => setLog(prev => [...prev, { type, text }]);
+
+  const handleAutoRepair = async () => {
+    if (repairing || loading) return;
+    setRepairing(true);
+    if (!isOpen) setIsOpen(true);
+    addLog('system', '⚙ AUTO REPAIR initiated — scanning state for issues…');
+    try {
+      const repairCommand = `PERFORM AUTO REPAIR on the current project state. Audit and fix ALL of the following:
+1. PHONETIC CONSISTENCY: If phonetic vowel_spells or staccato_locks are missing or sparse, populate them based on the active sub_genre and vocal_persona DNA.
+2. BPM VALIDATION: If BPM seems wrong for the sub_genre, correct it.
+3. SECTIONS AUDIT: If sections array is empty or has fewer than 3 sections, generate appropriate sections (intro, verse, chorus, outro minimum) matching the sub_genre energy and vocal style.
+4. PRODUCTION TAGS: If any section has empty or generic production arrays, add specific SFX tags, drum directives, and engineering commands appropriate for the genre.
+5. HOOK EXTENSION: If hook_extension is missing or generic, generate a sharp phonetic hook extension from the phonetic DNA.
+6. MOOD/PERSONA ALIGNMENT: If mood and vocal_persona are mismatched with sub_genre, correct them.
+Return a comprehensive patch that fixes everything. Be surgical. Be specific. No filler.`;
+      const res = await base44.functions.invoke('geminiConsole', { command: repairCommand, currentState });
+      const { patch, log: logMsg, error } = res.data;
+      if (error) {
+        addLog('error', `✗ Repair failed: ${error}`);
+      } else if (patch && Object.keys(patch).length > 0) {
+        onPatch(patch);
+        addLog('success', `✓ AUTO REPAIR complete — ${logMsg}`);
+      } else {
+        addLog('warn', `~ No repairs needed — ${logMsg}`);
+      }
+    } catch (err) {
+      addLog('error', `✗ ${err.message}`);
+    }
+    setRepairing(false);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -81,9 +113,24 @@ export default function GeminiConsole({ currentState, onPatch }) {
                 <span className="text-cyan-300 font-mono text-sm font-bold tracking-widest">ARCHI</span>
                 {loading && <span className="text-yellow-400 animate-pulse font-mono text-xs ml-1">● THINKING</span>}
               </div>
-              <button onClick={() => setIsOpen(false)} className="text-white/30 hover:text-white/70 transition-colors">
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleAutoRepair}
+                  disabled={repairing || loading}
+                  title="Auto Repair"
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[10px] font-bold tracking-wider transition-all disabled:opacity-40 ${
+                    repairing
+                      ? 'border-orange-400/60 text-orange-300 bg-orange-900/20 animate-pulse'
+                      : 'border-orange-400/40 text-orange-300/70 hover:text-orange-300 hover:border-orange-400/70 hover:bg-orange-900/20'
+                  }`}
+                >
+                  <Wrench className={`w-3 h-3 ${repairing ? 'animate-spin' : ''}`} />
+                  {repairing ? 'REPAIRING…' : 'AUTO REPAIR'}
+                </button>
+                <button onClick={() => setIsOpen(false)} className="text-white/30 hover:text-white/70 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Log */}
@@ -132,6 +179,22 @@ export default function GeminiConsole({ currentState, onPatch }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Floating AUTO REPAIR quick-button */}
+      <motion.button
+        onClick={handleAutoRepair}
+        disabled={repairing || loading}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        className={`flex items-center gap-1.5 px-3 py-2 rounded-full border font-mono text-[10px] font-bold tracking-wider shadow-lg transition-all disabled:opacity-40 ${
+          repairing
+            ? 'border-orange-400/80 text-orange-300 bg-orange-900/40 animate-pulse shadow-orange-500/20'
+            : 'border-orange-400/40 text-orange-300/70 bg-black/80 hover:border-orange-400/70 hover:text-orange-300 shadow-orange-500/10'
+        }`}
+      >
+        <Wrench className={`w-3.5 h-3.5 ${repairing ? 'animate-spin' : ''}`} />
+        {repairing ? 'REPAIRING…' : 'AUTO REPAIR'}
+      </motion.button>
 
       {/* Floating logo bubble button */}
       <motion.button
