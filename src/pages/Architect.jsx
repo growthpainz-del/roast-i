@@ -230,7 +230,6 @@ export default function Architect() {
             <PromptOutput state={state} onGenerate={setGenerated} generated={generated} catalystBlocked={catalystBlocked} />
           </div>
         </div>
-        </div>
         )}
       </div>
       <GeminiConsole currentState={state} onPatch={applyPatch} />
