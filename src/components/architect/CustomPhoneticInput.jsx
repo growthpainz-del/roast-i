@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, Mic2 } from 'lucide-react';
+import { syncPhonetics } from '@/hooks/usePhoneticSync';
 
 export default function CustomPhoneticInput({ onAdd }) {
   const [text, setText] = useState('');
@@ -7,9 +8,13 @@ export default function CustomPhoneticInput({ onAdd }) {
   const handleAdd = () => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    // Each line becomes a separate entry
     const lines = trimmed.split('\n').map(l => l.trim()).filter(Boolean);
     lines.forEach(line => onAdd(line));
+    syncPhonetics(lines.map(line => ({
+      input_word: '(custom)',
+      phonetic_override: line,
+      source_type: 'custom',
+    })));
     setText('');
   };
 

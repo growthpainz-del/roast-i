@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Zap, Grid, Brain, Scissors, Save, ChevronDown, Lock, Unlock } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useToast } from '@/components/ui/use-toast';
+import { syncPhonetics } from '@/hooks/usePhoneticSync';
 
 const PSYCHO_TAGS = ['Hypnotic', 'Aggressive', 'Disorienting', 'Seductive', 'Glitchy', 'Electric'];
 const HARVEST_QUALITY = ['Fresh', 'Cooked', 'Powerful', 'Transcendent'];
@@ -226,6 +227,16 @@ Return JSON only.`,
       };
     });
     if (onSaveHarvest) onSaveHarvest(library);
+
+    // Sync all harvested entries to master DB
+    syncPhonetics(entries.map(e => ({
+      input_word: e.phonetic,
+      phonetic_override: e.override || e.phonetic,
+      source_type: 'soul_harvest',
+      sonic_effect: e.vibeTags?.join(', ') || '',
+      score: e.score,
+    })));
+
     toast({ title: "Soul harvested.", description: "Tab synced. Vibe match at 100%." });
   };
 

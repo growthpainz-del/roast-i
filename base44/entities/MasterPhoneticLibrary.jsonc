@@ -1,0 +1,52 @@
+{
+  "name": "MasterPhoneticLibrary",
+  "type": "object",
+  "properties": {
+    "input_word": {
+      "type": "string",
+      "description": "The original/standard word or phrase"
+    },
+    "phonetic_override": {
+      "type": "string",
+      "description": "The registered phonetic spelling"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "vowel_spell",
+        "staccato_lock",
+        "custom",
+        "soul_harvest"
+      ],
+      "description": "How this entry was created"
+    },
+    "source_name": {
+      "type": "string",
+      "description": "Which DNA / project this came from"
+    },
+    "use_case": {
+      "type": "string",
+      "description": "Psychoacoustic use-case category (CHOP, FLOW, PUNCH, etc.)"
+    },
+    "sonic_effect": {
+      "type": "string",
+      "description": "Engineering note / sonic effect description"
+    },
+    "score": {
+      "type": "number",
+      "description": "Psychoacoustic score 1-10"
+    },
+    "bpm_context": {
+      "type": "number",
+      "description": "BPM at time of entry"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "Project name this was added from"
+    }
+  },
+  "required": [
+    "phonetic_override",
+    "source_type"
+  ]
+}

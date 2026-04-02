@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
 import { DNA_REGISTRY } from '@/components/architect/dnaRegistryData';
-import { Copy, Check, Download, Search } from 'lucide-react';
+import { Copy, Check, Download, Search, RefreshCw } from 'lucide-react';
 
 // Backend master library (PHONO-SCBT-187)
 const BACKEND_MASTER = [
@@ -169,7 +171,35 @@ export default function MasterPhoneticViewer() {
   const [copied, setCopied] = useState(false);
   const [showPsycho, setShowPsycho] = useState(false);
 
-  const allEntries = useMemo(() => buildMasterEntries(), []);
+  // Live DB entries
+  const { data: dbEntries = [], refetch, isFetching } = useQuery({
+    queryKey: ['master-phonetic-library'],
+    queryFn: () => base44.entities.MasterPhoneticLibrary.list('-created_date', 500),
+  });
+
+  const allEntries = useMemo(() => {
+    const base = buildMasterEntries();
+    const seen = new Set(base.map(e => e.phonetic_override?.toLowerCase().trim()));
+    // Merge in any DB entries not already in the static set
+    dbEntries.forEach(e => {
+      const key = e.phonetic_override?.toLowerCase().trim();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        base.push({
+          input_word: e.input_word || '(custom)',
+          phonetic_override: e.phonetic_override,
+          sonic_effect: e.sonic_effect || '—',
+          persona_alignment: e.source_name || 'User Input',
+          rev_history: e.created_date?.split('T')[0] || '—',
+          source: e.project_name || e.source_name || 'Live Input',
+          source_type: e.source_type === 'staccato_lock' ? 'lock' : e.source_type === 'vowel_spell' ? 'dna' : 'master',
+          use_case: e.use_case || classifyEntry({ source_type: e.source_type === 'staccato_lock' ? 'lock' : 'dna', sonic_effect: e.sonic_effect || '' }),
+          isLive: true,
+        });
+      }
+    });
+    return base;
+  }, [dbEntries]);
 
   const filtered = useMemo(() => {
     return allEntries.filter(e => {
@@ -233,6 +263,11 @@ export default function MasterPhoneticViewer() {
             </p>
           </div>
           <div className="flex gap-2">
+            <button onClick={() => refetch()}
+              className={`flex items-center gap-1.5 px-3 py-1.5 border border-white/10 text-white/30 hover:text-white/60 font-mono text-xs rounded transition-all ${isFetching ? 'opacity-50' : ''}`}>
+              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+              SYNC
+            </button>
             <button onClick={handleCopyAll}
               className="flex items-center gap-1.5 px-3 py-1.5 border border-[#00ff00]/30 text-[#00ff00]/60 hover:text-[#00ff00] font-mono text-xs rounded transition-all hover:border-[#00ff00]/60">
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -331,7 +366,10 @@ export default function MasterPhoneticViewer() {
                 </span>
               ) : <span />}
               <span className="font-mono text-[9px] text-white/40 leading-relaxed">{e.sonic_effect}</span>
-              <span className="font-mono text-[9px] text-purple-300/50 break-words leading-relaxed">{e.source}</span>
+              <span className="font-mono text-[9px] text-purple-300/50 break-words leading-relaxed">
+              {e.source}
+              {e.isLive && <span className="ml-1 text-[#00ff00]/50 text-[8px]">● LIVE</span>}
+            </span>
             </div>
           );
         })}

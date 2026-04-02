@@ -1,12 +1,16 @@
 import React from 'react';
 import { Plus, X } from 'lucide-react';
+import { syncPhonetics } from '@/hooks/usePhoneticSync';
 
 export default function PhoneticDNA({ phonetic, onChange }) {
   const update = (key, val) => onChange({ ...phonetic, [key]: val });
 
   const addLock = () => {
     const val = prompt('Enter staccato lock (phonetic)');
-    if (val) update('staccato_locks', [...(phonetic.staccato_locks || []), val]);
+    if (val) {
+      update('staccato_locks', [...(phonetic.staccato_locks || []), val]);
+      syncPhonetics([{ input_word: '(staccato lock)', phonetic_override: val, source_type: 'staccato_lock' }]);
+    }
   };
 
   const removeLock = (i) => {
@@ -23,7 +27,10 @@ export default function PhoneticDNA({ phonetic, onChange }) {
     const key = prompt('Standard word (e.g. "focus")');
     if (!key) return;
     const val = prompt('Phonetic spelling (e.g. "Foh-kuss")');
-    if (val) updateVowelSpell(key, val);
+    if (val) {
+      updateVowelSpell(key, val);
+      syncPhonetics([{ input_word: key, phonetic_override: val, source_type: 'vowel_spell' }]);
+    }
   };
 
   const removeVowelSpell = (key) => {
