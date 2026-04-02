@@ -20,6 +20,7 @@ import FrictionAudit from '@/components/architect/FrictionAudit';
 import PhoneticGridMap from '@/components/architect/PhoneticGridMap';
 import DNARegistry from '@/components/architect/DNARegistry';
 import CustomPhoneticInput from '@/components/architect/CustomPhoneticInput';
+import SoulHarvester from '@/components/roast/SoulHarvester';
 
 const DEFAULT_STATE = {
   lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
@@ -88,6 +89,7 @@ export default function Architect() {
   const [generated, setGenerated] = useState(null);
   const [bannedList, setBannedList] = useState(null);
   const [catalystBlocked, setCatalystBlocked] = useState(false);
+  const [activeTab, setActiveTab] = useState('interview');
 
   const update = (key, val) => setState(prev => ({ ...prev, [key]: val }));
   const loadProject = (data) => { setState(data); setGenerated(null); };
@@ -144,7 +146,7 @@ export default function Architect() {
         )}
 
         <div className="mb-8">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 mb-6">
             <div>
               <h1 className="text-3xl md:text-4xl font-mono font-bold text-[#00ff00] mb-1">
                 [ ARRANGEMENT ARCHITECT ]
@@ -155,8 +157,45 @@ export default function Architect() {
             </div>
             <ProjectVault currentState={state} onLoad={loadProject} />
           </div>
+
+          {/* Tab Navigation */}
+          <div className="flex border-b border-[#00ff00]/20">
+            {[
+              { id: 'interview', label: 'ADMIN INTERVIEW' },
+              { id: 'soul', label: '✦ SOUL HARVESTER' },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-5 py-2.5 font-mono text-sm font-bold tracking-wider transition-all border-b-2 -mb-px ${
+                  activeTab === tab.id
+                    ? 'text-[#00ff00] border-[#00ff00]'
+                    : 'text-[#00ff00]/40 border-transparent hover:text-[#00ff00]/70'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
+        {/* Soul Harvester Tab */}
+        {activeTab === 'soul' && (
+          <div className="max-w-3xl mx-auto">
+            <SoulHarvester
+              phonetic={state.phonetic}
+              lyrics={state.lyrics}
+              bpm={state.bpm || 128}
+              onSaveHarvest={(library) => {
+                const merged = { ...(state.phonetic?.vowel_spells || {}), ...Object.fromEntries(Object.entries(library).map(([k, v]) => [k, v.override])) };
+                update('phonetic', { ...state.phonetic, vowel_spells: merged, harvest_library: library });
+              }}
+            />
+          </div>
+        )}
+
+        {/* Admin Interview Tab */}
+        {activeTab === 'interview' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left column */}
           <div className="lg:col-span-2 space-y-6">
@@ -191,6 +230,8 @@ export default function Architect() {
             <PromptOutput state={state} onGenerate={setGenerated} generated={generated} catalystBlocked={catalystBlocked} />
           </div>
         </div>
+        </div>
+        )}
       </div>
       <GeminiConsole currentState={state} onPatch={applyPatch} />
     </div>
