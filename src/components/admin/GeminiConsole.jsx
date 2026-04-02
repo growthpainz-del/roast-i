@@ -8,7 +8,7 @@ export default function GeminiConsole({ currentState, onPatch }) {
   const [command, setCommand] = useState('');
   const [loading, setLoading] = useState(false);
   const [log, setLog] = useState([
-    { type: 'system', text: 'Gemini integrated. Awaiting DNA or System instructions...' }
+    { type: 'system', text: 'ARCHI v3 online. ROASTER-INTEL-001 loaded. 19 architectures in registry. Ready for DNA injection, lyric audit, or state patch.' }
   ]);
   const logRef = useRef(null);
   const inputRef = useRef(null);
