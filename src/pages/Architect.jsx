@@ -19,6 +19,7 @@ import PhoneticIntentIndexer from '@/components/architect/PhoneticIntentIndexer'
 import FrictionAudit from '@/components/architect/FrictionAudit';
 import PhoneticGridMap from '@/components/architect/PhoneticGridMap';
 import DNARegistry from '@/components/architect/DNARegistry';
+import CustomPhoneticInput from '@/components/architect/CustomPhoneticInput';
 
 const DEFAULT_STATE = {
   lyrics: `Oh girls just wanna have fun, making fun of anyone, meany meany my nee mo,
@@ -171,6 +172,10 @@ export default function Architect() {
             <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} onBlockChange={setCatalystBlocked} />
             <PhoneticIntentIndexer />
             <FrictionAudit state={state} />
+            <CustomPhoneticInput onAdd={val => {
+              const newCustom = [...(state.phonetic?.custom_phonetics || []), val];
+              update('phonetic', { ...state.phonetic, custom_phonetics: newCustom });
+            }} />
             <PhoneticGridMap phonetic={state.phonetic} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} onUpdatePhonetic={val => update('phonetic', val)} />

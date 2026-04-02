@@ -220,6 +220,30 @@ export default function PhoneticGridMap({ phonetic }) {
         }
       });
     }
+    // Hand-crafted custom phonetics from CustomPhoneticInput
+    if (phonetic?.custom_phonetics?.length) {
+      phonetic.custom_phonetics.forEach((entry, i) => {
+        const id = `HAND-${i}-${entry.slice(0,4).toUpperCase()}`;
+        if (!base.find(e => e.phonetic_id === id)) {
+          base.push({
+            phonetic_id: id,
+            input_word: '(custom)',
+            phonetic_override: entry,
+            grip: 'Surgical/Aggressive',
+            pocket_effect: 'Hand-crafted stretch — Machete override active',
+            grid_slot: (7 + i * 5) % SLOTS,
+            intensity: 0.8,
+            attack_ms: 10,
+            decay_ms: 50,
+            pocket_bias: 'On-Beat (0.0)',
+            tempo_elasticity: 'Linear_Compression',
+            waveform_shape: 'Square_Pulse',
+            bpm_notes: { slow: 'Custom stretch', base: 'Custom stretch', fast: 'Custom stretch' },
+            isCustom: true,
+          });
+        }
+      });
+    }
     return base;
   }, [phonetic]);
 
@@ -375,7 +399,7 @@ export default function PhoneticGridMap({ phonetic }) {
                     onMouseEnter={() => setHovered(e)}
                     onMouseLeave={() => setHovered(null)}
                   >
-                    <span className="font-mono text-[8px] text-white/20">{e.phonetic_id}</span>
+                    <span className={`font-mono text-[8px] truncate ${e.isCustom ? 'text-yellow-400/60' : 'text-white/20'}`}>{e.isCustom ? '✦ HAND' : e.phonetic_id}</span>
                     <span className="font-mono text-[10px] text-red-400/80 truncate">{e.input_word}</span>
                     <span className={`font-mono text-[10px] font-bold truncate ${c.text}`}>{e.phonetic_override}</span>
                     <span className="font-mono text-[10px] text-white/30 text-center">{slot}</span>
