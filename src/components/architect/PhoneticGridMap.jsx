@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Grid, ChevronDown, ChevronUp, Zap } from 'lucide-react';
 
 const BASE_BPM = 142;
@@ -196,9 +196,13 @@ function WaveformSVG({ wave, onHover }) {
   );
 }
 
-export default function PhoneticGridMap({ phonetic }) {
+export default function PhoneticGridMap({ phonetic, bpm: propBpm }) {
   const [open, setOpen] = useState(false);
-  const [bpm, setBpm] = useState(BASE_BPM);
+  const [bpm, setBpm] = useState(propBpm || BASE_BPM);
+
+  useEffect(() => {
+    if (propBpm) setBpm(propBpm);
+  }, [propBpm]);
   const [hovered, setHovered] = useState(null);
   const [stressMode, setStressMode] = useState(false);
 

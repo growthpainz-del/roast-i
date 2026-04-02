@@ -215,7 +215,7 @@ export default function Architect() {
               const newCustom = [...(state.phonetic?.custom_phonetics || []), val];
               update('phonetic', { ...state.phonetic, custom_phonetics: newCustom });
             }} />
-            <PhoneticGridMap phonetic={state.phonetic} />
+            <PhoneticGridMap phonetic={state.phonetic} bpm={state.bpm} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} onUpdatePhonetic={val => update('phonetic', val)} />
             <HarmonicMapPanel state={state} />
