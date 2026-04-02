@@ -109,6 +109,16 @@ export default function LegitFileExport({ state }) {
           Strips ellipses, double-periods, analysis metadata, and chase artifacts. Outputs two clean blocks: JSON pseudo-prompt + pure lyrics. 100% phonetic library consistency enforced.
         </p>
 
+        {state.lyrics?.trim() ? (
+          <div className="rounded border border-[#00ff00]/20 bg-black/40 px-3 py-2 flex items-center justify-between gap-2">
+            <span className="font-mono text-[9px] text-[#00ff00]/60">✓ LYRICS LOADED — {state.lyrics.trim().split('\n').length} lines ready for processing</span>
+          </div>
+        ) : (
+          <div className="rounded border border-yellow-400/20 bg-yellow-900/10 px-3 py-2">
+            <span className="font-mono text-[9px] text-yellow-400/70">⚠ No lyrics found — paste lyrics in the LYRICS VAULT above first</span>
+          </div>
+        )}
+
         <button
           onClick={handleGenerate}
           disabled={loading || !state.lyrics?.trim()}

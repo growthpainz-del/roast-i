@@ -149,7 +149,7 @@ export default function PromptOutput({ state, onGenerate, generated, catalystBlo
         className="w-full flex items-center justify-center gap-2 py-2.5 bg-transparent border border-[#00ff00]/20 text-[#00ff00]/60 font-mono text-xs rounded hover:bg-[#00ff00]/10 hover:text-[#00ff00] transition-all"
       >
         <Download className="w-3 h-3" />
-        EXPORT VAULT JSON
+        EXPORT VAULT JSON {state.lyrics?.trim() ? '(+ LYRICS)' : ''}
       </button>
 
       {/* JSON preview */}
