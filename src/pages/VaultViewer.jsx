@@ -5,6 +5,7 @@ import { Search, ChevronDown, ChevronUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import EnergyCurvaturePlayer from '@/components/vault/EnergyCurvaturePlayer';
 import MasterPhoneticViewer from '@/components/vault/MasterPhoneticViewer';
+import RoasterIntelDoc from '@/components/roast/RoasterIntelDoc';
 
 const HARVEST_COLORS = {
   vaulted: { bg: 'bg-[#00ff00]/10', text: 'text-[#00ff00]', border: 'border-[#00ff00]/40' },
@@ -129,6 +130,11 @@ export default function VaultViewer() {
           <p className="text-[#00ff00]/40 font-mono text-sm mt-1">
             Master Phonetics · Energy curvature maps · SFX timelines
           </p>
+        </div>
+
+        {/* Super Agent Intelligence Brief */}
+        <div className="mb-6">
+          <RoasterIntelDoc />
         </div>
 
         {/* Master Phonetic Document */}
