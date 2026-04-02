@@ -161,11 +161,31 @@ User command: ${command}`;
     });
 
     const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
 
-    // Strip any accidental markdown fences
-    const cleaned = raw.replace(/```json|```/g, '').trim();
-    const parsed = JSON.parse(cleaned);
+    if (!res.ok) {
+      const errMsg = data?.error?.message || `Gemini API error ${res.status}`;
+      return Response.json({ patch: {}, log: `⚠ ${errMsg}` });
+    }
+
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (!raw) {
+      return Response.json({ patch: {}, log: 'No response from Gemini.' });
+    }
+
+    // Strip markdown fences and find the JSON object
+    const cleaned = raw.replace(/```json\n?|```/g, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1) {
+      return Response.json({ patch: {}, log: cleaned.slice(0, 300) });
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned.slice(start, end + 1));
+    } catch {
+      return Response.json({ patch: {}, log: cleaned.slice(0, 300) });
+    }
 
     return Response.json({ patch: parsed.patch || {}, log: parsed.log || 'Done.' });
   } catch (error) {

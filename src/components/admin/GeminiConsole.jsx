@@ -48,7 +48,7 @@ export default function GeminiConsole({ currentState, onPatch }) {
 6. MOOD/PERSONA ALIGNMENT: If mood and vocal_persona are mismatched with sub_genre, correct them.
 Return a comprehensive patch that fixes everything. Be surgical. Be specific. No filler.`;
       const res = await base44.functions.invoke('geminiConsole', { command: repairCommand, currentState });
-      const { patch, log: logMsg, error } = res.data;
+      const { patch, log: logMsg, error } = res.data || {};
       if (error) {
         addLog('error', `✗ Repair failed: ${error}`);
       } else if (patch && Object.keys(patch).length > 0) {
@@ -72,16 +72,18 @@ Return a comprehensive patch that fixes everything. Be surgical. Be specific. No
     if (mountedRef.current) setLoading(true);
     try {
       const res = await base44.functions.invoke('geminiConsole', { command: cmd, currentState });
-      const { patch, log: logMsg, error } = res.data;
+      const { patch, log: logMsg, error } = res.data || {};
       if (error) {
         addLog('error', `✗ ${error}`);
-      } else {
+      } else if (logMsg) {
         if (patch && Object.keys(patch).length > 0) {
           onPatch(patch);
           addLog('success', `✓ ${logMsg}`);
         } else {
           addLog('warn', `~ ${logMsg}`);
         }
+      } else {
+        addLog('error', '✗ Empty response from ARCHI — check function logs');
       }
     } catch (err) {
       addLog('error', `✗ ${err.message}`);
