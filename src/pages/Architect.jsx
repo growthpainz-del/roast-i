@@ -5,6 +5,7 @@ import PhoneticDNA from '@/components/architect/PhoneticDNA';
 import PromptOutput from '@/components/architect/PromptOutput';
 import ProjectVault from '@/components/architect/ProjectVault';
 import GeminiConsole from '@/components/admin/GeminiConsole';
+import SuperAgent from '@/components/admin/SuperAgent';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 import CreativeBibleExport from '@/components/architect/CreativeBibleExport';
@@ -233,6 +234,7 @@ export default function Architect() {
         )}
       </div>
       <GeminiConsole currentState={state} onPatch={applyPatch} />
+      <SuperAgent currentState={state} onPatch={applyPatch} />
     </div>
   );
 }
