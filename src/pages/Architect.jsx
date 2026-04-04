@@ -7,6 +7,7 @@ import ProjectVault from '@/components/architect/ProjectVault';
 import GeminiConsole from '@/components/admin/GeminiConsole';
 import SuperAgent from '@/components/admin/SuperAgent';
 import StyleTransferPanel from '@/components/architect/StyleTransferPanel';
+import SunoGenerator from '@/components/architect/SunoGenerator';
 import SendBlueprintButton from '@/components/architect/SendBlueprintButton';
 import CreativeBibleExport from '@/components/architect/CreativeBibleExport';
 import LegitFileExport from '@/components/architect/LegitFileExport';
@@ -204,6 +205,7 @@ export default function Architect() {
 
           {/* Right column */}
           <div className="space-y-4">
+            <SunoGenerator state={state} />
             <StyleTransferPanel onApplyPatch={applyPatch} />
             <PromptOutput state={state} onGenerate={setGenerated} generated={generated} catalystBlocked={catalystBlocked} />
           </div>
