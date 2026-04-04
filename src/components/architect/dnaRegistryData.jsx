@@ -1401,4 +1401,91 @@ skin on skinnnn [vocal-bleed-trail]
       }
     }
   },
+  {
+    id: 'lady-night',
+    name: 'Lady Night',
+    style: 'Deep House / Rhythmic Didgeridoo Drone',
+    key_tech: 'Organic minimalist grid — 4/4 kick lock, didgeridoo wom-wom drone',
+    patch: {
+      project_name: 'Lady Night',
+      sub_genre: 'Deep House / Rhythmic Didgeridoo Drone',
+      mood: 'Organic Spiritual Deep House',
+      bpm: 120,
+      vocal_persona: 'Sassy Island Femaleragamuffin — flowing melodic delivery, symbiotic breath',
+      lyrics: `[Intro: Deep House kick drum, rhythmic didgeridoo drone, organic woodblocks]
+
+[Chorus]
+Wee flow-through webz'of-life
+A lined by vibrations
+Synchronized
+Heartz-bee-ting
+Simbioticz' link 
+With Unity
+
+[Refrain]
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+
+[Verse 1]
+Holdz eternal
+Evolution
+Perceptions the
+Magic that Freed mindz 
+
+[Refrain]
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+
+[Chorus]
+Wee flow-through webz'of-life
+A lined by vibrations
+Synchronized
+Heartz-bee-ting
+Simbioticz' link 
+With Unity
+
+[Refrain]
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+
+[Verse 2]
+We thrive, we give
+We struggle, we receive
+As we dance to the sounds of reciprocity
+Weaving threadz of time
+Connecting by Natural
+Design
+
+[Refrain]
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+A la soleil a la soleil a la soleille'eh, eh eh leh yah!
+
+[Outro]
+Simbioticz' link 
+With Unity
+One heart beatz
+[Fade out with driving 4/4 kick and didgeridoo wom-wom]`,
+      phonetic: {
+        brand_tag: 'Simbioticz',
+        staccato_locks: ['Heartz-bee-ting', 'Simbioticz', 'Yew-nih-tee', 'Nah-chew-rahl', 'Dee-z\'eye-n'],
+        vowel_spells: {
+          'A la soleil': 'ah lah soh-lay',
+          'Heartz-bee-ting': 'hearts beating',
+          'Simbioticz': 'symbiotic',
+          'Yew-nih-tee': 'unity',
+          'Nah-chew-rahl': 'natural',
+          'Dee-z\'eye-n': 'design',
+        },
+        hook_extension: 'A la soleil — soh-lay, eh eh leh yah!',
+      },
+      sections: [
+        { id: 's1', type: 'intro', label: 'Intro', energy: 'low-build', vocal_style: 'instrumental only', production: ['Deep House kick drum', 'rhythmic didgeridoo drone', 'organic woodblocks'] },
+        { id: 's2', type: 'chorus', label: 'Chorus', energy: 'mid-flow', vocal_style: 'melodic symbiotic flow', production: ['4/4 kick', 'didgeridoo drone', 'woodblock pulse'] },
+        { id: 's3', type: 'verse', label: 'Verse 1', energy: 'meditative', vocal_style: 'minimal staccato delivery', production: ['sparse kick', 'didgeridoo breath'] },
+        { id: 's4', type: 'verse', label: 'Verse 2', energy: 'building', vocal_style: 'rhythmic melodic flow', production: ['full groove', 'woodblock layer'] },
+        { id: 's5', type: 'outro', label: 'Outro', energy: 'peak-fade', vocal_style: 'chant fade', production: ['driving 4/4 kick', 'didgeridoo wom-wom', 'fade out'] },
+      ],
+    }
+  },
 ];
