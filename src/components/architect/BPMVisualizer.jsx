@@ -160,6 +160,7 @@ export default function BPMVisualizer({ bpm, lyrics, phonetic }) {
           <div className="space-y-1">
             <div className="grid grid-cols-16 gap-1" style={{ display: 'grid', gridTemplateColumns: 'repeat(16, 1fr)', gap: '3px' }}>
               {beatMap.map((beat, i) => {
+                if (!beat) return <div key={i} />;
                 const isActive = playing && currentBeat === i;
                 const colors = BEAT_COLORS[beat.type] || BEAT_COLORS.empty;
                 const isBeat = i % 4 === 0;
