@@ -16,6 +16,7 @@ import BPMVisualizer from '@/components/architect/BPMVisualizer';
 import PhoneticHeatMap from '@/components/architect/PhoneticHeatMap';
 import PhoneticMutator from '@/components/architect/PhoneticMutator';
 import PhoneticValidator from '@/components/architect/PhoneticValidator';
+import SyllabicEaseEngine from '@/components/architect/SyllabicEaseEngine';
 import TrackUploadPanel from '@/components/architect/TrackUploadPanel';
 import CatalystInterceptor from '@/components/architect/CatalystInterceptor';
 import PhoneticIntentIndexer from '@/components/architect/PhoneticIntentIndexer';
@@ -192,6 +193,7 @@ export default function Architect() {
               update('phonetic', { ...state.phonetic, custom_phonetics: newCustom });
             }} />
             <PhoneticGridMap phonetic={state.phonetic} bpm={state.bpm} />
+            <SyllabicEaseEngine lyrics={state.lyrics} />
             <PhoneticValidator lyrics={state.lyrics} phonetic={state.phonetic} />
             <PhoneticMutator lyrics={state.lyrics} bpm={state.bpm} phonetic={state.phonetic} onApply={val => update('lyrics', val)} onUpdatePhonetic={val => update('phonetic', val)} />
             <HarmonicMapPanel state={state} />
