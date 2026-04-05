@@ -1488,4 +1488,140 @@ One heart beatz
       ],
     }
   },
+  {
+    id: 'back-up',
+    name: 'Back Up',
+    style: 'Melodic High-tension Pole Dance Trap',
+    keyTech: 'Wooden snare crack · Surgical 3-sec silence · Sidechained sub-bass · Backwards-vocal chops',
+    patch: {
+      project_name: 'Back Up',
+      bpm: 140,
+      mood: 'Dark Club Energy, High-tension, Sultry Cinematic',
+      sub_genre: 'Melodic High-tension Pole Dance Trap',
+      vocal_persona: 'Aggressive melodic female — sultry high-tension delivery, triplet rhythmic landings, surgical staccato pockets',
+      phonetic: {
+        brand_tag: 'Few-cha-Rizztik',
+        staccato_locks: ['Don\'Treat mee', 'Few-cha-Rizztik', 'Yer\'crawLynn', 'Vih-Sin-ah-Tea', 'L\'ittle', 'Mis-TAK-en', 'Baaack up', 'Kahnt have\'it'],
+        vowel_spells: {
+          'Don\'t treat me': 'Don\'Treat mee',
+          'Futuristic': 'Few-cha-Rizztik',
+          'Crawling': 'Yer\'crawLynn',
+          'Vicinity': 'Vih-Sin-ah-Tea',
+          'Little': 'L\'ittle',
+          'Mistaken': 'Mis-TAK-en',
+          'possibility': 'poss-BIL-ity',
+          'Advances': 'Theez\'Sad\'Vances',
+          'texting': 'teks-tin',
+          'sexting': 'Sex-Tin',
+          'blessings': 'Bless-Sunz',
+          'season': 'Sea-Zuhn',
+          'patience': 'PAY-shunss',
+          'experience': 'X-pee-ree-ance',
+          'craving': 'ur\'Krayven',
+          'girlfriend': 'Gurrrl-Friend',
+        },
+        hook_extension: 'Baaack up Backup — [backwards-chops] — Don\'Treat mee!',
+      },
+      lyrics: `[intro]
+baaack up
+(Uh-huh)
+
+[chorus]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Chant]
+[Backwards-chops]
+Baaack up Backup,
+Baaack up Backup,
+
+[chorus]
+Back up! [Back up!]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Verse 1]
+not the Gurrrl-Friend / X-pee-ree-ance ur'Krayven
+back up / back up / KN-HOE aint playing (Wha?) 
+Think they could? --no-- NO poss-BIL-ity
+Trapped the'vih-Sinnitty / stop ya loitering
+Tipz'Lihddle-n'Half'Assed
+Theez'Sad'Vances ain't passin (Pshhh)
+Don be teks-tin/ Sex-Tin / save'yaBless-Sunz
+Itz ' third Sea-Zuhn, the same shirt and you're clashing, with my PAY-shunss...back up a little further 
+
+[chorus]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Chant]
+[Backwards-chops]
+Baaack up Backup,
+Baaack up Backup,
+
+[chorus]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Verse 2]
+I see ya follow, looking 
+kinda like a stalker 
+eYE cross / you followin / step aside (step aside)
+Back back back it up, while ya still can, (Yeah)
+Mistaken / big talker / back it up, a little further 
+
+[chorus]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Chant]
+[Backwards-chops]
+Baaack up Backup,
+Baaack up Backup,
+
+[chorus]
+Don[vocal chop] Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+I'm Few-cha-Rizztik/ Leapz a head, high'Fly'in
+Yer'crawLynn (kneeze n'Handz (kneeze n'Handz))
+Want it bad. Kahnt have'it
+
+[Outro]
+[Chant]
+[Backwards-chops]
+Baaack up Backup,
+Baaack up Backup,
+Don't be trippin / back up!
+Don'Treat mee-Lie-Kya-Cumm'audit-Eez
+[Backwards-chops]
+Baaack up Backup,
+Baaack up Backup,`,
+      sections: [
+        { id: 's1', type: 'intro', label: 'Intro', energy: 'tension-build', vocal_style: 'vocal chop stab', production: ['sidechained sub-bass', 'double-time hi-hats', 'sparse kick'] },
+        { id: 's2', type: 'chorus', label: 'Chorus', energy: 'high-tension peak', vocal_style: 'melodic female aggressive — Few-cha-Rizztik triplet run', production: ['wooden snare crack 2&4', 'sidechained sub-bass', '808 isolation', 'double-time hi-hats'] },
+        { id: 's3', type: 'chorus', label: 'Chant / Backwards-chops', energy: 'dark club pulse', vocal_style: 'backwards vocal chops — Baaack up loop', production: ['backwards-vocal chops', 'sub pulse', 'stripped percussion'] },
+        { id: 's4', type: 'verse', label: 'Verse 1', energy: 'mid aggressive — machete swing', vocal_style: 'staccato trap flow — Gurrrl-Friend / X-pee-ree-ance delivery', production: ['wooden snare crack 2&4', 'double-time hi-hats', 'sidechained sub-bass'] },
+        { id: 's5', type: 'verse', label: 'Verse 2', energy: 'dark conversational build', vocal_style: 'melodic stalker narrative — Mis-TAK-en triplet land', production: ['cinematic rhythmic snap', '808 isolation', 'double-time hi-hats'] },
+        { id: 's6', type: 'breakdown', label: 'Breakdown', energy: 'surgical silence', vocal_style: 'stripped — 3-second full stop', production: ['[SURGICAL 3-SECOND SILENCE]', 'sub-bass re-entry', 'snare crack re-entry'] },
+        { id: 's7', type: 'outro', label: 'Outro', energy: 'dark club exit — no dialogue', vocal_style: 'chant loop fade — backwards chops', production: ['backwards-vocal chops layer', 'driving kick', 'sub fade', 'no dialogue'] },
+      ],
+    },
+    banned: [
+      { word: "futuristic", replacement: "Few-cha-Rizztik", reason: "Standard spelling kills the melodic run — must stay phonetic" },
+      { word: "crawling", replacement: "Yer'crawLynn", reason: "Gritty direct flow — standard spelling breaks the staccato" },
+      { word: "vicinity", replacement: "Vih-Sin-ah-Tea", reason: "Rhythmic hit word — must preserve the chop landing" },
+      { word: "little", replacement: "L'ittle", reason: "Glottal stop required — standard spelling collapses the pocket" },
+      { word: "mistaken", replacement: "Mis-TAK-en", reason: "Emphasized second syllable — AI reverts otherwise" },
+      { word: "possibility", replacement: "poss-BIL-ity", reason: "Triplet rhythmic landing — must stay phonetic" },
+    ],
+  },
 ];
