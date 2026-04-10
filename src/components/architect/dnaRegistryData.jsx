@@ -1624,4 +1624,95 @@ Baaack up Backup,`,
       { word: "possibility", replacement: "poss-BIL-ity", reason: "Triplet rhythmic landing — must stay phonetic" },
     ],
   },
+  {
+    id: 'ADHD-ROOTS-2026-04-10',
+    name: "A L'ittle ADHD — Soulful Roots Folk",
+    style: 'Soulful Roots Folk / Earthy Grit',
+    key_tech: "STAGE 1 FINAL MASTER ✓ 100% Complete. VRI: 98%. BPM: 85. Bone-dry vocal production, lap-style acoustic slide guitar, rhythmic foot-stomps, raw wood percussion, warm analog room resonance. Surgical 3-second stop in Bridge. One sharp body-slap on guitar wood for Outro. Suno master: suno.com/s/tGznr6Ve7N4GjQqr. NO: 808 bass, trap hats, electric guitar, organ, synth, autotune, reverb mud.",
+    banned_words_patch: [
+      { word: 'little', replacement: "l'ittle" },
+      { word: 'fire', replacement: 'Fiur\'ee' },
+      { word: 'the', replacement: 'thah' },
+      { word: 'drugs', replacement: 'DruhGzhhh' },
+      { word: 'wringer', replacement: 'Wring-ER' },
+      { word: 'rage', replacement: "raij'" },
+      { word: 'hot stuff', replacement: "hot'stuff" },
+      { word: 'testing', replacement: 'Test-Tinn' },
+    ],
+    patch: {
+      project_name: "A L'ittle ADHD",
+      sub_genre: 'Soulful Roots Folk / Earthy Grit — ADHD-ROOTS-2026-04-10',
+      mood: 'Soulful / Earthy / Raw — Bone-Dry Acoustic, Foot-Stomp Percussion, Analog Warmth',
+      bpm: 85,
+      suno_link: 'https://suno.com/s/tGznr6Ve7N4GjQqr',
+      vocal_persona: 'Soulful Baritone — bone-dry, no pitch correction, natural unpolished delivery, clinical precision on rhythmic stops, deep-bellied acoustic tones, 85 BPM foot-stomp pocket',
+      phonetic: {
+        brand_tag: "l'ittle — Fiur'ee — DruhGzhhh",
+        staccato_locks: ["l'ittle", "Fiur'ee", 'thah', 'DruhGzhhh', 'Wring-ER', "raij'", "hot'stuff", 'Test-Tinn'],
+        vowel_spells: {
+          "little": "l'ittle (glottal stop)",
+          "fire": "Fiur'ee (high tension)",
+          "the": "thah",
+          "drugs": "DruhGzhhh (hard stop)",
+          "wringer": "Wring-ER (percussive)",
+          "rage": "raij'",
+          "hot stuff": "hot'stuff (clipped)",
+          "testing": "Test-Tinn",
+        },
+        hook_extension: "l'ittle — DruhGzhhh hard stop — That's us.",
+      },
+      sections: [
+        { id: 'rf-1', type: 'intro',     label: 'Intro',     energy: 'Sparse slide guitar entry — no percussion',       vocal_style: 'No vocals — lap-style acoustic slide establishes tone',                          production: ['Lap-style acoustic slide guitar', '85 BPM', 'Zero percussion', 'Warm analog room resonance'] },
+        { id: 'rf-2', type: 'verse',     label: 'Verse 1',   energy: 'Earthy grit — foot-stomp entry',                  vocal_style: "Soulful baritone — l'ittle / Fiur'ee phonetic anchors",                             production: ['Rhythmic foot-stomps', 'Lap-style acoustic slide guitar', 'Natural room resonance', 'No reverb mud'] },
+        { id: 'rf-3', type: 'chorus',    label: 'Chorus',    energy: 'Raw wood percussion peak',                        vocal_style: "DruhGzhhh hard stop — raij' / Wring-ER payoff",                                  production: ['Body-slap on guitar wood', 'Full foot-stomp layer', 'Deep-bellied acoustic tones'] },
+        { id: 'rf-4', type: 'verse',     label: 'Verse 2',   energy: 'Conversational earthy delivery',                  vocal_style: "hot'stuff / Test-Tinn staccato flow",                                           production: ['Sparse foot-stomp', 'Slide guitar phrase fills', 'Analog warmth'] },
+        { id: 'rf-5', type: 'bridge',    label: 'Bridge',    energy: 'Surgical 3-second stop → vocal re-entry',        vocal_style: 'Complete silence — hard stop then soulful re-entry',                           production: ['Surgical 3-second stop', 'Zero production', 'Warm slide guitar re-entry'] },
+        { id: 'rf-6', type: 'chorus',    label: 'Final Chorus', energy: 'Full raw percussion — peak delivery',          vocal_style: "Full phonetic payload — l'ittle / DruhGzhhh / raij' cold lock",                  production: ['Full foot-stomp + body-slap layer', 'Deep-bellied acoustic tones', 'No tail'] },
+        { id: 'rf-7', type: 'outro',     label: 'Outro',     energy: 'One sharp body-slap — cold end',                  vocal_style: "That's us — vocal fry exit",                                                   production: ['One sharp body-slap on guitar wood', 'Sudden cold stop', 'No fade'] },
+      ],
+      lyrics: `[Intro]
+[Lap-style acoustic slide guitar]
+[85 BPM] [Warm analog room]
+[No percussion]
+
+[Verse 1]
+[Rhythmic foot-stomps enter]
+A l'ittle scattered but the fire's real
+Fiur'ee inside — hard to conceal
+Thah mind won't slow, it's thah Wring-ER
+Test-Tinn patience, always linger
+
+[Chorus]
+[Body-slap on guitar wood]
+DruhGzhhh ain't thah answer, raij' ain't thah cure
+hot'stuff energy — raw to thah core
+Just a l'ittle different — that's all it is
+That's us
+
+[Verse 2]
+[Sparse foot-stomp]
+Can't sit still but I carry my weight
+hot'stuff runnin' early and late
+Thah world moves slow when the brain moves fast
+Test-Tinn limits that were built to last
+
+[Bridge]
+[Surgical 3-second stop]
+...
+[Warm slide guitar re-entry]
+But we're still here
+
+[Chorus]
+[Full foot-stomp + body-slap]
+DruhGzhhh ain't thah answer, raij' ain't thah cure
+hot'stuff energy — raw to thah core
+Just a l'ittle different — that's all it is
+That's us
+
+[Outro]
+[One sharp body-slap on guitar wood]
+[Sudden cold stop]
+That's us`,
+    }
+  },
 ];
