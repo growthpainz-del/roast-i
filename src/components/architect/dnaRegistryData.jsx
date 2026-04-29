@@ -1537,52 +1537,68 @@ One heart beatz
         { id: 'rbfg-6', type: 'outro',  label: 'Outro',    energy: 'Sudden Tape Termination [STRING-SLAP STOP — buffer termination]', vocal_style: "Final branding snap — RaTher'Bee-FerGaught",                      production: ['Sudden acoustic guitar string-slap stop', 'Zero fade-out', '3-second digital silence'] },
       ],
       lyrics: `[Intro]
-[Four heavy, slow floor-stomps]
-[Tape hiss floor / Muddy Shimmer anchor 💩]
-[Minimalist fingerpicked resonator guitar]
+(slowed heavy floor-stomp)
 
 [Verse 1]
-[Dry center-mono vocal — Zero Reverb / Flat EQ / Muffled Ribbon Mic]
 I move threw thyme
 Sepprihtt from your design
-Thuhm onn My Pulse
-for-dee'sum-thin, still Kihrst by ya
-Ray'ihnz in Side, black cloud hovers
-rather be cold than undah ur cuhverz
-fix me, carved on my shole-Derz
-out gunned, scapegoat on the altar
+Is this my life? Orahm eye, justa'Long for the Ryde
+I'm 40 Something'Yee'rz Old'an stihl Cursed by ya , sunshines
+it Rayinz inSide ,black clouds hover
+Rather be cold than undah ur cuhverz
+on the altar with fix me tattood on my shole'der
 
 [Chorus]
-[Steady floor-stomp / Mournful fiddle drone]
-Thuhm ... onn ... My ... PULSE
-I could be ... anythin but
-the stone you're Kitken
-I'd rather be lost
-Than where I don't belong
-Yore the Boh I'm the Ayrr-oh, I gotta fly, you need tuh let it go
+Thummm onn My Pulse
+I can be anything but that
+stone you're kitken
+Rathah Bee-FerGaught.
+than where I can't belong
+You're the bow💩 I'm the air'oh I gotta fly you have to let go
+You're the bow💩 I'm the air'oh I gotta fly you have to let go
 
 [Verse 2]
-[Analog tape saturation increase]
-Loved width'Cun-Dish-uhnz
-T'air downs, coulda left me
-at the lost unfound
-Innate-Lee flawed in yore version
-Slept with wolves, ate my hope for dinner
-The waits, kept me from flyin'...
-buzz killah
+Loved width'cun-Dish-uhnz
+T'air downs ? coulda done without em,
+Innately Flawed'innyuhr version , alone with my thoughts, you ease-drop,
+only hear what ya want ,
+Picture you paint, doesn't add up
+Pick me apart, to point out
+The piece's missing
+serve me my hurt for dinner
+The taste lingers 
 
-[Verse 3]
-[GUILLOTINE SYLLABIC AUDIT — Reduction of melodic complexity — Hollow acoustic space]
-Storm ya tow
-can't agree no more
+[Chorus]
+Thummm onn My Pulse
+I can be anything but that
+stone you're kitken
+rather be FerGaught.
+than where I can't belong
+You're the bow💩 I'm the air'oh I gotta fly you halve to let go
+You're the bow💩 I'm the air'oh I gotta fly you halve to let go
+
+[Bridge / Spoken Word]
+dress me down with low blows again 
+I'm taking higher ground from 
+That storm ya toe
 Thuhm onn My Pulse
-FerGaught
+I'm the air'oh... I gotta fly you have to let go
+
+[Final Chorus]
+Thummm onn My Pulse
+I can be anything but that
+stone you're kitken
+Rather be FerGaught.
+than where I can't belong
+You're the bow💩 I'm the air'oh I gotta fly you halve to let go
+You're the bow💩 I'm the air'oh I gotta fly you halve to let go
+You're the bow*💩 I'm the air'oh I gotta fly you halve to let go
 
 [Outro]
-[STRING-SLAP STOP — buffer termination / zero hallucination]
-[Zero fade-out]
-RaTher'Bee-FerGaught
-[3-second digital silence]`,
+Thummm onn My Pulse
+Thummm onn My Pulse
+I gotta fly you halve to let go
+(Sudden tape cut, hiss ends) 🤐`,
     }
   },
   {
