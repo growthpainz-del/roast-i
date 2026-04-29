@@ -58,26 +58,48 @@ function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
   return suggestions;
 }
 
+function loadSession(key, fallback = null) {
+  try {
+    const v = sessionStorage.getItem(key);
+    return v ? JSON.parse(v) : fallback;
+  } catch { return fallback; }
+}
+
+function saveSession(key, value) {
+  try {
+    if (value === null || value === undefined) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 export default function Home() {
-  const [roastData, setRoastData] = useState(null);
+  const [roastData, setRoastDataRaw] = useState(() => loadSession('home_roastData'));
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [uploadedFile, setUploadedFile] = useState(null);
+  const [uploadedFile, setUploadedFileRaw] = useState(() => loadSession('home_uploadedFile'));
   const [currentTime, setCurrentTime] = useState(0);
-  const [originalData, setOriginalData] = useState(null);
-  const [isRemix, setIsRemix] = useState(false);
+  const [originalData, setOriginalDataRaw] = useState(() => loadSession('home_originalData'));
+  const [isRemix, setIsRemixRaw] = useState(() => loadSession('home_isRemix', false));
   const [seekFunction, setSeekFunction] = useState(null);
   const [analyses, setAnalyses] = useState([]);
   const [showCertificate, setShowCertificate] = useState(false);
-  const [compareData, setCompareData] = useState(null); // { a, b }
+  const [compareData, setCompareData] = useState(null);
   const [revisionComparison, setRevisionComparison] = useState(null);
   const [autoAuditChecks, setAutoAuditChecks] = useState({});
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
-  const [pendingLyrics, setPendingLyrics] = useState(null);
+  const [pendingLyrics, setPendingLyricsRaw] = useState(() => loadSession('home_pendingLyrics'));
   const [suggestions, setSuggestions] = useState([]);
   const [activeArchDna, setActiveArchDna] = useState(null);
-  const [betaSessionId, setBetaSessionId] = useState(null);
+  const [betaSessionId, setBetaSessionIdRaw] = useState(() => loadSession('home_betaSessionId'));
   const [showBetaModal, setShowBetaModal] = useState(false);
+
+  // Persisted setters
+  const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
+  const setUploadedFile = (v) => { saveSession('home_uploadedFile', v); setUploadedFileRaw(v); };
+  const setOriginalData = (v) => { saveSession('home_originalData', v); setOriginalDataRaw(v); };
+  const setIsRemix = (v) => { saveSession('home_isRemix', v); setIsRemixRaw(v); };
+  const setPendingLyrics = (v) => { saveSession('home_pendingLyrics', v); setPendingLyricsRaw(v); };
+  const setBetaSessionId = (v) => { saveSession('home_betaSessionId', v); setBetaSessionIdRaw(v); };
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
@@ -293,6 +315,8 @@ Response must feel like a professional producer doing a live track breakdown wit
     setUploadedFile(null);
     setOriginalData(null);
     setIsRemix(false);
+    setPendingLyrics(null);
+    setBetaSessionId(null);
   };
 
   const handleRemixUpload = () => {
