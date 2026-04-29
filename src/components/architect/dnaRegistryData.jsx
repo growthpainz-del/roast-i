@@ -1492,7 +1492,7 @@ One heart beatz
     id: 'SOULFILL-774451546292',
     name: "RaTher'Bee-FerGaught",
     style: 'Dark Appalachian Folk-Noir — Muddy Shimmer #200',
-    key_tech: "MASTER_LOCKED ✓ v2.1. BPM: 90. Single isolated female baritone — center-mono, zero digital shimmer, 1940s Alan Lomax aesthetic. Four heavy floor-stomps intro. Muffled ribbon mic. Mournful fiddle drone. String-slap cold stop. Phonetic DNA: RaTher'Bee-FerGaught / Th'thumb / Boh / Ayrr-oh / Sepprihtt / Kihrst / Kitken / Cun-Dish-uhnz.",
+    key_tech: "MASTER_LOCKED ✓ v2.1. BPM: 90. Single isolated female baritone — center-mono, zero digital shimmer, 1940s Alan Lomax Aesthetic. Four heavy floor-stomps intro. Tape hiss floor / Muddy Shimmer anchor 💩. Muffled ribbon mic. Mournful fiddle drone. String-slap cold stop. Guillotine syllabic audit on Verse 3. Phonetic DNA: RaTher'Bee-FerGaught / Th'thumb / Boh / Ayrr-oh / Sepprihtt / Kihrst / Kitken / Cun-Dish-uhnz. Performance: NO_BOLDING / SPECTRAL_ANCHOR_REQUIRED 💩",
     banned_words_patch: [
       { word: 'separate', replacement: 'Sepprihtt' },
       { word: 'cursed', replacement: 'Kihrst' },
@@ -1508,9 +1508,9 @@ One heart beatz
       sub_genre: "Dark Appalachian Folk-Noir — Muddy Shimmer #200 — SOULFILL-774451546292",
       mood: "Haunted Field Recording — 1940s Alan Lomax Aesthetic — Raw / Gritty / Primal",
       bpm: 90,
-      vocal_persona: "The High-Lonesome Baritone — Single isolated female baritone. Raw, gritty, centered mono delivery. Zero digital shimmer. Muffled ribbon mic texture. Zero reverb / flat EQ.",
+      vocal_persona: "The High-Lonesome Baritone — Single isolated female baritone. Raw, gritty, centered mono delivery. Zero digital shimmer. Muffled ribbon mic texture. Zero reverb / flat EQ. NO_BOLDING / SPECTRAL_ANCHOR_REQUIRED 💩",
       phonetic: {
-        brand_tag: "RaTher'Bee-FerGaught — Th'thumb / Boh / Ayrr-oh",
+        brand_tag: "RaTher'Bee-FerGaught — Th'thumb / Boh / Air'oh",
         staccato_locks: ["Th'thumb", "Kitken", "FerGaught", "Sepprihtt", "Kihrst", "Cun-Dish-uhnz", "Innate-Lee", "Ayrr-oh"],
         vowel_spells: {
           "Separate": "Sepprihtt",
@@ -1518,7 +1518,7 @@ One heart beatz
           "Kicking": "Kitken",
           "Forty-something": "for-dee'sum-thin",
           "Shoulders": "shole-Derz",
-          "Conditions": "Cun-Dish-uhnz",
+          "Conditions": "cun-Dish-uhnz",
           "Arrow": "Ayrr-oh",
           "Bow": "Boh",
           "Thumb": "Th'thumb",
@@ -1529,15 +1529,15 @@ One heart beatz
         hook_extension: "Thuhm ... onn ... My ... PULSE",
       },
       sections: [
-        { id: 'rbfg-1', type: 'intro',   label: 'Intro',    energy: 'Primal / Industrial-Folk Stomp',          vocal_style: 'No vocals — four heavy slow floor-stomps, tape hiss entry',                                   production: ['Four heavy slow floor-stomps', 'Tape hiss floor / Muddy Shimmer anchor 💩', 'Minimalist fingerpicked resonator guitar'] },
-        { id: 'rbfg-2', type: 'verse',   label: 'Verse 1',  energy: 'The Design / External Defiance',          vocal_style: 'Low-register baritone drag — Sepprihtt / Thuhm / Kihrst',                                   production: ['Dry center-mono vocal', 'Zero Reverb / Flat EQ', 'Muffled Ribbon Mic texture'] },
-        { id: 'rbfg-3', type: 'chorus',  label: 'Chorus 1', energy: 'The Escape / High-Tension Release',       vocal_style: "High Lonesome lilt — Kitken / Boh / Ayrr-oh",                                               production: ['Steady floor-stomp percussive anchor', 'Mournful fiddle drone (background depth)'] },
-        { id: 'rbfg-4', type: 'verse',   label: 'Verse 2',  energy: 'Surveillance / The Ease-drop',            vocal_style: "Claustrophobic close-mic — Cun-Dish-uhnz / T'air downs",                                    production: ['Analog tape saturation increase', "Subtle harmonic grit on 'Buzz Killah' tag"] },
-        { id: 'rbfg-5', type: 'verse',   label: 'Verse 3',  energy: 'The Machete / Metric Reduction',          vocal_style: "Syllabic audit — Storm ya tow / can't agree no more",                                        production: ['Reduction of melodic complexity', 'Hollow acoustic space'] },
-        { id: 'rbfg-6', type: 'outro',   label: 'Outro',    energy: 'Sudden Tape Termination',                 vocal_style: "Final branding snap — RaTher'Bee-FerGaught",                                                 production: ['Sudden acoustic guitar string-slap stop', 'Zero fade-out', '3-second digital silence'] },
+        { id: 'rbfg-1', type: 'intro',  label: 'Intro',    energy: 'Primal / Industrial-Folk Stomp',          vocal_style: 'No vocals — four heavy slow floor-stomps, tape hiss entry',                                   production: ['Four heavy, slow floor-stomps', 'Tape hiss floor / Muddy Shimmer anchor 💩', 'Minimalist fingerpicked resonator guitar'] },
+        { id: 'rbfg-2', type: 'verse',  label: 'Verse 1',  energy: 'The Design / External Defiance',          vocal_style: 'Low-register baritone drag — Sepprihtt / Thuhm / Kihrst',                                   production: ['Dry center-mono vocal', 'Zero Reverb / Flat EQ', 'Muffled Ribbon Mic texture'] },
+        { id: 'rbfg-3', type: 'chorus', label: 'Chorus 1', energy: 'The Escape / High-Tension Release',       vocal_style: "High Lonesome lilt — Kitken / Boh / Ayrr-oh",                                               production: ['Steady floor-stomp percussive anchor', 'Mournful fiddle drone (background depth)'] },
+        { id: 'rbfg-4', type: 'verse',  label: 'Verse 2',  energy: 'Surveillance / The Ease-drop',            vocal_style: "Claustrophobic close-mic — Cun-Dish-uhnz / T'air downs",                                    production: ['Analog tape saturation increase', "Subtle harmonic grit on 'Buzz Killah' tag"] },
+        { id: 'rbfg-5', type: 'verse',  label: 'Verse 3',  energy: 'The Machete / Metric Reduction [GUILLOTINE SYLLABIC AUDIT]', vocal_style: "Stripped to bone — Storm ya tow / can't agree no more",                production: ['Reduction of melodic complexity', 'Hollow acoustic space'] },
+        { id: 'rbfg-6', type: 'outro',  label: 'Outro',    energy: 'Sudden Tape Termination [STRING-SLAP STOP — buffer termination]', vocal_style: "Final branding snap — RaTher'Bee-FerGaught",                      production: ['Sudden acoustic guitar string-slap stop', 'Zero fade-out', '3-second digital silence'] },
       ],
       lyrics: `[Intro]
-[Four heavy slow floor-stomps]
+[Four heavy, slow floor-stomps]
 [Tape hiss floor / Muddy Shimmer anchor 💩]
 [Minimalist fingerpicked resonator guitar]
 
@@ -1572,14 +1572,14 @@ The waits, kept me from flyin'...
 buzz killah
 
 [Verse 3]
-[Reduction of melodic complexity — Hollow acoustic space]
+[GUILLOTINE SYLLABIC AUDIT — Reduction of melodic complexity — Hollow acoustic space]
 Storm ya tow
 can't agree no more
 Thuhm onn My Pulse
 FerGaught
 
 [Outro]
-[Sudden acoustic guitar string-slap stop]
+[STRING-SLAP STOP — buffer termination / zero hallucination]
 [Zero fade-out]
 RaTher'Bee-FerGaught
 [3-second digital silence]`,

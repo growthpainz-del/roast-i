@@ -244,7 +244,7 @@ After every session, run the Soul Harvester on your best phonetic finds and sync
       { id: "A L'ittle ADHD — Sour Cherry (v3)", style: 'Sour Cherry Boom Trap / Industrial Trap', bpm: 142 },
       { id: "A L'ittle ADHD — Island Folk Final", style: 'Sassy Island Femaleragamuffin / Cruising Night Trap', bpm: 102 },
       { id: "A L'ittle ADHD — Soulful Roots Folk", style: 'Soulful Roots Folk / Earthy Grit', bpm: 85 },
-      { id: "RaTher'Bee-FerGaught", style: 'Dark Appalachian Folk-Noir — Muddy Shimmer #200', bpm: 90 },
+      { id: "RaTher'Bee-FerGaught v2.1", style: 'Dark Appalachian Folk-Noir — Muddy Shimmer #200 — SPECTRAL_ANCHOR 💩', bpm: 90 },
       { id: '16-BLITZ', style: 'High-Tension Industrial Trap / Sidechained Sub Groove', bpm: 143 },
       { id: 'In Thah Blitz — Skin on Skin', style: 'Sour Cherry Sensual Trap / Syncopated Night Groove', bpm: 143 },
       { id: 'Back Up', style: 'Melodic High-tension Pole Dance Trap', bpm: 140 },
