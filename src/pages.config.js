@@ -48,6 +48,7 @@
  * The mainPage value must match a key in the PAGES object exactly.
  */
 import Architect from './pages/Architect';
+import Manual from './pages/Manual';
 import Battle from './pages/Battle';
 import BetaAdmin from './pages/BetaAdmin';
 import CoListen from './pages/CoListen';
@@ -65,6 +66,7 @@ export const PAGES = {
     "Home": Home,
     "SessionLibrary": SessionLibrary,
     "VaultViewer": VaultViewer,
+    "Manual": Manual,
 }
 
 export const pagesConfig = {
