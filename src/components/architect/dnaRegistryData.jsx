@@ -1489,6 +1489,103 @@ One heart beatz
     }
   },
   {
+    id: 'SOULFILL-774451546292',
+    name: "RaTher'Bee-FerGaught",
+    style: 'Dark Appalachian Folk-Noir — Muddy Shimmer #200',
+    key_tech: "MASTER_LOCKED ✓ v2.1. BPM: 90. Single isolated female baritone — center-mono, zero digital shimmer, 1940s Alan Lomax aesthetic. Four heavy floor-stomps intro. Muffled ribbon mic. Mournful fiddle drone. String-slap cold stop. Phonetic DNA: RaTher'Bee-FerGaught / Th'thumb / Boh / Ayrr-oh / Sepprihtt / Kihrst / Kitken / Cun-Dish-uhnz.",
+    banned_words_patch: [
+      { word: 'separate', replacement: 'Sepprihtt' },
+      { word: 'cursed', replacement: 'Kihrst' },
+      { word: 'kicking', replacement: 'Kitken' },
+      { word: 'conditions', replacement: 'Cun-Dish-uhnz' },
+      { word: 'arrow', replacement: 'Ayrr-oh' },
+      { word: 'bow', replacement: 'Boh' },
+      { word: 'shoulders', replacement: 'shole-Derz' },
+      { word: 'innately', replacement: 'Innate-Lee' },
+    ],
+    patch: {
+      project_name: "RaTher'Bee-FerGaught",
+      sub_genre: "Dark Appalachian Folk-Noir — Muddy Shimmer #200 — SOULFILL-774451546292",
+      mood: "Haunted Field Recording — 1940s Alan Lomax Aesthetic — Raw / Gritty / Primal",
+      bpm: 90,
+      vocal_persona: "The High-Lonesome Baritone — Single isolated female baritone. Raw, gritty, centered mono delivery. Zero digital shimmer. Muffled ribbon mic texture. Zero reverb / flat EQ.",
+      phonetic: {
+        brand_tag: "RaTher'Bee-FerGaught — Th'thumb / Boh / Ayrr-oh",
+        staccato_locks: ["Th'thumb", "Kitken", "FerGaught", "Sepprihtt", "Kihrst", "Cun-Dish-uhnz", "Innate-Lee", "Ayrr-oh"],
+        vowel_spells: {
+          "Separate": "Sepprihtt",
+          "Cursed": "Kihrst",
+          "Kicking": "Kitken",
+          "Forty-something": "for-dee'sum-thin",
+          "Shoulders": "shole-Derz",
+          "Conditions": "Cun-Dish-uhnz",
+          "Arrow": "Ayrr-oh",
+          "Bow": "Boh",
+          "Thumb": "Th'thumb",
+          "Innately": "Innate-Lee",
+          "Forgot": "FerGaught",
+          "Rather be": "RaTher'Bee",
+        },
+        hook_extension: "Thuhm ... onn ... My ... PULSE",
+      },
+      sections: [
+        { id: 'rbfg-1', type: 'intro',   label: 'Intro',    energy: 'Primal / Industrial-Folk Stomp',          vocal_style: 'No vocals — four heavy slow floor-stomps, tape hiss entry',                                   production: ['Four heavy slow floor-stomps', 'Tape hiss floor / Muddy Shimmer anchor 💩', 'Minimalist fingerpicked resonator guitar'] },
+        { id: 'rbfg-2', type: 'verse',   label: 'Verse 1',  energy: 'The Design / External Defiance',          vocal_style: 'Low-register baritone drag — Sepprihtt / Thuhm / Kihrst',                                   production: ['Dry center-mono vocal', 'Zero Reverb / Flat EQ', 'Muffled Ribbon Mic texture'] },
+        { id: 'rbfg-3', type: 'chorus',  label: 'Chorus 1', energy: 'The Escape / High-Tension Release',       vocal_style: "High Lonesome lilt — Kitken / Boh / Ayrr-oh",                                               production: ['Steady floor-stomp percussive anchor', 'Mournful fiddle drone (background depth)'] },
+        { id: 'rbfg-4', type: 'verse',   label: 'Verse 2',  energy: 'Surveillance / The Ease-drop',            vocal_style: "Claustrophobic close-mic — Cun-Dish-uhnz / T'air downs",                                    production: ['Analog tape saturation increase', "Subtle harmonic grit on 'Buzz Killah' tag"] },
+        { id: 'rbfg-5', type: 'verse',   label: 'Verse 3',  energy: 'The Machete / Metric Reduction',          vocal_style: "Syllabic audit — Storm ya tow / can't agree no more",                                        production: ['Reduction of melodic complexity', 'Hollow acoustic space'] },
+        { id: 'rbfg-6', type: 'outro',   label: 'Outro',    energy: 'Sudden Tape Termination',                 vocal_style: "Final branding snap — RaTher'Bee-FerGaught",                                                 production: ['Sudden acoustic guitar string-slap stop', 'Zero fade-out', '3-second digital silence'] },
+      ],
+      lyrics: `[Intro]
+[Four heavy slow floor-stomps]
+[Tape hiss floor / Muddy Shimmer anchor 💩]
+[Minimalist fingerpicked resonator guitar]
+
+[Verse 1]
+[Dry center-mono vocal — Zero Reverb / Flat EQ / Muffled Ribbon Mic]
+I move threw thyme
+Sepprihtt from your design
+Thuhm onn My Pulse
+for-dee'sum-thin, still Kihrst by ya
+Ray'ihnz in Side, black cloud hovers
+rather be cold than undah ur cuhverz
+fix me, carved on my shole-Derz
+out gunned, scapegoat on the altar
+
+[Chorus]
+[Steady floor-stomp / Mournful fiddle drone]
+Thuhm ... onn ... My ... PULSE
+I could be ... anythin but
+the stone you're Kitken
+I'd rather be lost
+Than where I don't belong
+Yore the Boh I'm the Ayrr-oh, I gotta fly, you need tuh let it go
+
+[Verse 2]
+[Analog tape saturation increase]
+Loved width'Cun-Dish-uhnz
+T'air downs, coulda left me
+at the lost unfound
+Innate-Lee flawed in yore version
+Slept with wolves, ate my hope for dinner
+The waits, kept me from flyin'...
+buzz killah
+
+[Verse 3]
+[Reduction of melodic complexity — Hollow acoustic space]
+Storm ya tow
+can't agree no more
+Thuhm onn My Pulse
+FerGaught
+
+[Outro]
+[Sudden acoustic guitar string-slap stop]
+[Zero fade-out]
+RaTher'Bee-FerGaught
+[3-second digital silence]`,
+    }
+  },
+  {
     id: 'back-up',
     name: 'Back Up',
     style: 'Melodic High-tension Pole Dance Trap',
