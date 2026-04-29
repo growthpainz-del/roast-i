@@ -104,6 +104,10 @@ function buildSuggestion(line, clash, spb, [minD, maxD]) {
 // ─── Per-line analysis ────────────────────────────────────────────────────────
 function analyzeLine(line, bpmNum, moodRange, idx) {
   if (!line.trim()) return null;
+  // Skip production/action/style tags — lines that are purely [bracketed directives]
+  if (/^\s*\[.*\]\s*$/.test(line.trim())) return null;
+  // Skip lines starting with ( and ending with ) — parenthetical stage directions
+  if (/^\s*\(.*\)\s*$/.test(line.trim())) return null;
   const words = line.trim().split(/\s+/);
   const totalSyllables = words.reduce((s, w) => s + countSyllables(w), 0);
   // beats per line: assume 2 beats per line at quarter-note level
