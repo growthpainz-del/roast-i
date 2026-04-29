@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BookOpen, ChevronDown, ChevronRight, Zap, Music, Radio, Library, Swords, Layers, Database, Upload, Mic, Hash, GitBranch, FileText, Shield, Cpu, BarChart2, Flame, Grid, Search, Send, Download } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Zap, Music, Radio, Library, Swords, Layers, Database, Upload, Mic, Hash, GitBranch, FileText, Shield, Cpu, BarChart2, Flame, Grid, Search, Send, Download, Copy, Check } from 'lucide-react';
+
+function getSectionText(section) {
+  const lines = [`=== ${section.title.toUpperCase()} ===\n`];
+  if (section.content) lines.push(section.content.replace(/\*\*(.*?)\*\*/g, '$1'));
+  if (section.steps) section.steps.forEach(s => lines.push(`${s.num}. ${s.label}\n${s.desc}`));
+  if (section.items) section.items.forEach(i => lines.push(`${i.name}\n${i.desc}`));
+  if (section.tools) section.tools.forEach(t => lines.push(`[ ${t.name} — ${t.tag} ]\n${t.desc}\nTIP: ${t.tip}`));
+  if (section.entries) section.entries.forEach(e => lines.push(`${e.bpm} BPM — ${e.id} — ${e.style}`));
+  if (section.tips) section.tips.forEach(t => lines.push(`${t.type}: ${t.text}`));
+  return lines.join('\n\n');
+}
 
 const SECTIONS = [
   {
@@ -271,6 +282,15 @@ After every session, run the Soul Harvester on your best phonetic finds and sync
 
 function SectionBlock({ section, isOpen, onToggle }) {
   const Icon = section.icon;
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(getSectionText(section));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
     <div className="border border-[#00ff00]/20 rounded-lg overflow-hidden bg-black/40">
       <button
@@ -281,10 +301,19 @@ function SectionBlock({ section, isOpen, onToggle }) {
           <Icon className="w-5 h-5 shrink-0" style={{ color: section.color }} />
           <span className="font-mono font-bold text-white text-sm tracking-wider">{section.title}</span>
         </div>
-        {isOpen
-          ? <ChevronDown className="w-4 h-4 text-white/30" />
-          : <ChevronRight className="w-4 h-4 text-white/30" />
-        }
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleCopy}
+            className="flex items-center gap-1 font-mono text-[9px] text-white/30 hover:text-white/60 transition-all px-2 py-1 rounded border border-white/10 hover:border-white/20"
+          >
+            {copied ? <Check className="w-3 h-3 text-[#00ff00]" /> : <Copy className="w-3 h-3" />}
+            {copied ? 'COPIED' : 'COPY'}
+          </button>
+          {isOpen
+            ? <ChevronDown className="w-4 h-4 text-white/30" />
+            : <ChevronRight className="w-4 h-4 text-white/30" />
+          }
+        </div>
       </button>
 
       <AnimatePresence>
