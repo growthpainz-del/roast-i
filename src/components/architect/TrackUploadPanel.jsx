@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Upload, FileAudio, Zap } from 'lucide-react';
+import { Upload, FileAudio, Zap, Link } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 export default function TrackUploadPanel({ onAnalyzed }) {
@@ -7,6 +7,8 @@ export default function TrackUploadPanel({ onAnalyzed }) {
   const [loading, setLoading] = useState(false);
   const [fileName, setFileName] = useState(null);
   const [analysisResult, setAnalysisResult] = useState(null);
+  const [linkValue, setLinkValue] = useState('');
+  const [linkLoading, setLinkLoading] = useState(false);
   const fileInputRef = useRef(null);
 
   const handleFile = async (file) => {
@@ -65,6 +67,49 @@ Be creative but grounded in what the track name/style suggests.`,
     if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
   };
 
+  const handleLinkSubmit = async (e) => {
+    e.preventDefault();
+    if (!linkValue.trim()) return;
+    setLinkLoading(true);
+    try {
+      const res = await base44.functions.invoke('resolveSunoLink', { url: linkValue.trim() });
+      const { audioUrl, trackName } = res.data || {};
+      if (audioUrl && trackName) {
+        setFileName(trackName);
+        setLoading(true);
+        setLinkLoading(false);
+        const result = await base44.integrations.Core.InvokeLLM({
+          prompt: `You are a music production analyst. Analyze this Suno track called "${trackName}" and extract structured data to populate an Arrangement Architect project.
+
+Return a JSON object with:
+- project_name, bpm, mood, sub_genre, vocal_persona, arch_id, suggested_sections, phonetic_brand_tag, notes`,
+          response_json_schema: {
+            type: 'object',
+            properties: {
+              project_name: { type: 'string' },
+              bpm: { type: 'number' },
+              mood: { type: 'string' },
+              sub_genre: { type: 'string' },
+              vocal_persona: { type: 'string' },
+              arch_id: { type: 'string' },
+              suggested_sections: { type: 'array', items: { type: 'string' } },
+              phonetic_brand_tag: { type: 'string' },
+              notes: { type: 'string' },
+            }
+          }
+        });
+        setAnalysisResult(result);
+        if (onAnalyzed) onAnalyzed({ ...result, track_url: audioUrl, track_name: trackName });
+        setLinkValue('');
+      }
+    } catch (e) {
+      console.error('Link resolve failed:', e);
+    } finally {
+      setLinkLoading(false);
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="bg-black/60 border border-[#00ff00]/20 rounded-lg p-5">
       <h2 className="font-mono text-[#00ff00] text-sm font-bold tracking-wider flex items-center gap-2 mb-4">
@@ -111,6 +156,28 @@ Be creative but grounded in what the track name/style suggests.`,
           )}
         </div>
       </div>
+
+      {/* Suno / pseudo link input */}
+      <form onSubmit={handleLinkSubmit} className="mt-3 flex gap-2">
+        <div className="flex-1 flex items-center gap-2 bg-black/60 border border-[#00ff00]/20 rounded px-3 py-2 focus-within:border-[#00ff00]/50 transition-all">
+          <Link className="w-3.5 h-3.5 text-[#00ff00]/40 shrink-0" />
+          <input
+            type="text"
+            value={linkValue}
+            onChange={e => setLinkValue(e.target.value)}
+            placeholder="Paste Suno URL or track link…"
+            className="flex-1 bg-transparent font-mono text-[11px] text-white/80 placeholder:text-white/20 outline-none"
+            disabled={linkLoading || loading}
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={!linkValue.trim() || linkLoading || loading}
+          className="px-3 py-2 rounded border border-[#00ff00]/40 bg-[#00ff00]/10 text-[#00ff00] font-mono text-[11px] font-bold hover:bg-[#00ff00]/20 transition-all disabled:opacity-30"
+        >
+          {linkLoading ? '…' : 'GO'}
+        </button>
+      </form>
 
       {analysisResult && (
         <div className="mt-3 rounded border border-[#00ff00]/20 bg-[#00ff00]/5 px-3 py-3 space-y-1.5">
