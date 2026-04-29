@@ -469,6 +469,40 @@ const ARCHITECTURES = [
       ],
     }
   },
+  // ─── RaTher'Bee-FerGaught ─────────────────────────────────────────
+  {
+    id: 'SOULFILL-774451546292',
+    label: "RaTher'Bee-FerGaught",
+    engineType: "Dark Appalachian Folk-Noir — Muddy Shimmer #200 [MASTER_LOCKED v2.1]",
+    swaggerRating: 9.8,
+    contextTag: "[STYLE_ID: SOULFILL-774451546292] [STATUS: MASTER_LOCKED] [VERSION: 2.1] [BPM_LOCK: 90] [VOCAL: HIGH_LONESOME_BARITONE — single isolated female baritone, center-mono, zero digital shimmer, 1940s Alan Lomax Aesthetic] [MIC: MUFFLED_RIBBON — zero reverb / flat EQ] [INTRO: FOUR_HEAVY_FLOOR_STOMPS + TAPE_HISS_FLOOR + MUDDY_SHIMMER_ANCHOR 💩] [PERCUSSION: MOURNFUL_FIDDLE_DRONE] [OUTRO: STRING-SLAP STOP — buffer termination, zero hallucination, 3-second digital silence] [GUILLOTINE: SYLLABIC_AUDIT_VERSE_3] [PERFORMANCE: NO_BOLDING / SPECTRAL_ANCHOR_REQUIRED 💩] [PHONETIC_DNA: RaTher'Bee-FerGaught / Th'thumb / Boh / Ayrr-oh / Sepprihtt / Kihrst / Kitken / Cun-Dish-uhnz]",
+    dna: {
+      bpm: 90,
+      flexibility_index: 0.3,
+      styleSignature: 'Dark_Appalachian_FolkNoir',
+      dnaMapping: {
+        primaryDriver: 'Tape_Hiss_Stomp',
+        secondaryDriver: 'High_Lonesome_Baritone',
+        flexibilityIndex: 0.3,
+        radioHitThreshold: 0.85,
+      },
+      syllableTrimConfig: {
+        targetCap: 7,
+        strictness: 'strict',
+        preferredMeter: 'Appalachian_Folk_Drag',
+        velocityCurve: 'muddy_shimmer_slow',
+      },
+      applyAllTags: '[SFX: String-Slap Cold Stop] [VOCAL: HIGH_LONESOME_CENTER_MONO] [LOW_END: FLOOR_STOMP_ANCHOR] [TEXTURE: MUDDY_SHIMMER_💩] [SPECTRAL_ANCHOR: REQUIRED]',
+      syllableTrims: [
+        { original: 'separate', trimmed: 'Sepprihtt', emphasis: '90 BPM folk drag — hard consonant lock' },
+        { original: 'cursed', trimmed: 'Kihrst', emphasis: 'Muffled ribbon mic — baritone grit' },
+        { original: 'kicking', trimmed: 'Kitken', emphasis: 'Stomp landing — Appalachian pocket' },
+        { original: 'conditions', trimmed: 'Cun-Dish-uhnz', emphasis: 'Tape hiss anchor — claustrophobic delivery' },
+        { original: 'arrow', trimmed: 'Ayrr-oh', emphasis: 'High lonesome lilt — chorus release' },
+        { original: 'bow', trimmed: 'Boh', emphasis: 'Single syllable stomp — cold precision' },
+      ],
+    }
+  },
   {
     id: 'none',
     label: 'No Preset',
