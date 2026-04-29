@@ -185,7 +185,7 @@ export default function Architect() {
             />
             <LyricsInput value={state.lyrics} onChange={val => update('lyrics', val)} />
             <BPMVisualizer bpm={state.bpm} lyrics={state.lyrics} phonetic={state.phonetic} />
-            <PhoneticHeatMap lyrics={state.lyrics} bpm={state.bpm} mood={state.mood} />
+            <PhoneticHeatMap lyrics={state.lyrics} bpm={state.bpm} mood={state.mood} onApplyFixes={val => update('lyrics', val)} />
             <CatalystInterceptor text={state.lyrics} bannedListOverride={bannedList} onBannedListChange={setBannedList} onBlockChange={setCatalystBlocked} />
             <PhoneticIntentIndexer />
             <FrictionAudit state={state} />

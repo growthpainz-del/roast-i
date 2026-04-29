@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Flame, Zap, ChevronDown, ChevronUp, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Flame, Zap, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, Wrench } from 'lucide-react';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -226,9 +226,23 @@ function LineRow({ analysis, lineNum }) {
   );
 }
 
+// ─── Apply all fixes to lyrics ────────────────────────────────────────────────
+function applyAllFixes(lyrics, analyses) {
+  const lines = lyrics.split('\n');
+  // Build a map from original line text → patched line
+  const patchMap = new Map();
+  for (const a of analyses) {
+    if (a.clash !== 'ok' && a.suggestion) {
+      patchMap.set(a.line, `${a.line} ${a.suggestion.tag}`);
+    }
+  }
+  return lines.map(line => patchMap.has(line) ? patchMap.get(line) : line).join('\n');
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function PhoneticHeatMap({ lyrics, bpm, mood }) {
+export default function PhoneticHeatMap({ lyrics, bpm, mood, onApplyFixes }) {
   const [open, setOpen] = useState(false);
+  const [applied, setApplied] = useState(false);
 
   const bpmNum = parseInt(bpm) || 120;
 
@@ -324,6 +338,22 @@ export default function PhoneticHeatMap({ lyrics, bpm, mood }) {
                 <span className="font-mono text-[7px] text-white/15">L{analyses.length}</span>
               </div>
             </div>
+          )}
+
+          {/* Apply All Fixes button */}
+          {clashCount > 0 && onApplyFixes && (
+            <button
+              onClick={() => {
+                const patched = applyAllFixes(lyrics, analyses);
+                onApplyFixes(patched);
+                setApplied(true);
+                setTimeout(() => setApplied(false), 2000);
+              }}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded border border-orange-500/40 bg-orange-900/20 text-orange-300 font-mono text-xs font-bold tracking-wider hover:bg-orange-900/30 transition-all"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              {applied ? '✓ FIXES APPLIED' : `APPLY ALL FIXES (${clashCount} lines)`}
+            </button>
           )}
 
           {/* Line-by-line breakdown */}
