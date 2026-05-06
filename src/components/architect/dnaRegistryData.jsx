@@ -1744,60 +1744,75 @@ Baaack up Backup,`,
     key_tech: "Stage 4 (Master Master) ✓ 100% Complete. SNR: 100%. BPM: 85. VOCAL: 100% Dry / Single Track / High-pass >100Hz / Mono-lead center / Phase-cancellation of generic AI reverb. TRANSIENTS: Wooden snare crack 2/4 / High-end clarity preserved. LOW_END: 50Hz Sidechained Sub / Kicks under heavy stomp / Zero low-end masking. BRIDGE: (I gasp) Negative Space → tuh'businitz High-Velocity Phasing. GATE: [Total Silence] / [Mute all] / [Vacuum-sealed] — hard-gate master bus. TAIL: Eradication of decay/reverb tails — surgical 3-sec bridge. PHONEMICS: pro-flesh-un isolation / Ay-lee-uhsss 3-stage stutter. Suno master: suno.com/s/tGznr6Ve7N4GjQqr. NO: 808 bass, trap hats, electric guitar, organ, synth, autotune, reverb mud.",
     banned_words_patch: [
       { word: 'little', replacement: "l'ittle" },
-      { word: 'fire', replacement: 'Fiur\'ee' },
+      { word: 'fire', replacement: "Fiur'ee" },
       { word: 'the', replacement: 'thah' },
       { word: 'drugs', replacement: 'DruhGzhhh' },
       { word: 'wringer', replacement: 'Wring-ER' },
       { word: 'rage', replacement: "raij'" },
       { word: 'hot stuff', replacement: "hot'stuff" },
       { word: 'testing', replacement: 'Test-Tinn' },
+      { word: 'professional', replacement: 'pro-flesh-un' },
+      { word: 'alias', replacement: 'Ay-lee-uhsss' },
+      { word: 'business', replacement: "tuh'businitz" },
+      { word: "ain't", replacement: "ay-int" },
     ],
     patch: {
       project_name: "A L'ittle ADHD",
-      sub_genre: 'Soulful Roots Folk / Earthy Grit — ADHD-ROOTS-2026-04-10',
-      mood: 'Soulful / Earthy / Raw — Bone-Dry Acoustic, Foot-Stomp Percussion, Analog Warmth',
+      sub_genre: 'Soulful Roots Folk / Earthy Grit — ADHD-ROOTS-2026-04-10 [Stage 4 Master Master]',
+      mood: 'Soulful / Earthy / Raw — 100% Dry Single Track, Foot-Stomp Percussion, 50Hz Sidechained Sub, Analog Warmth',
       bpm: 85,
       suno_link: 'https://suno.com/s/tGznr6Ve7N4GjQqr',
-      vocal_persona: 'Soulful Baritone — 100% Dry Single Track, mono-lead focus, phase-coherent phonetic syncopation, l\'ittle / ay-int glottal stops trigger AI-native micro-delays, high-pass >100Hz, no pitch correction, deep-bellied acoustic tones, 85 BPM foot-stomp pocket',
+      vocal_persona: "Soulful Baritone — 100% Dry / Single Track / Mono-lead center / High-pass >100Hz / Phase-cancellation of AI spatial reverb / l'ittle + ay-int glottal stops trigger AI-native syncopated micro-delays / Wooden snare crack 2/4 / 50Hz Sidechained Sub under stomp / [Total Silence] hard-gate on bridge / pro-flesh-un phoneme isolation / Ay-lee-uhsss 3-stage stutter / No pitch correction / Deep-bellied acoustic tones",
       phonetic: {
         brand_tag: "l'ittle — Fiur'ee — DruhGzhhh",
-        staccato_locks: ["l'ittle", "Fiur'ee", 'thah', 'DruhGzhhh', 'Wring-ER', "raij'", "hot'stuff", 'Test-Tinn'],
+        staccato_locks: [
+          "l'ittle", "ay-int", "Fiur'ee", 'thah', 'DruhGzhhh', 'Wring-ER', "raij'",
+          "hot'stuff", 'Test-Tinn', 'pro-flesh-un', 'Ay-lee-uhsss', "tuh'businitz",
+        ],
         vowel_spells: {
-          "little": "l'ittle (glottal stop)",
-          "fire": "Fiur'ee (high tension)",
+          "little": "l'ittle [glottal stop — AI micro-delay trigger]",
+          "ain't": "ay-int [glottal stop — syncopated micro-delay trigger]",
+          "fire": "Fiur'ee [high tension]",
           "the": "thah",
-          "drugs": "DruhGzhhh (hard stop)",
-          "wringer": "Wring-ER (percussive)",
+          "drugs": "DruhGzhhh [hard stop]",
+          "wringer": "Wring-ER [percussive]",
           "rage": "raij'",
-          "hot stuff": "hot'stuff (clipped)",
+          "hot stuff": "hot'stuff [clipped]",
           "testing": "Test-Tinn",
+          "professional": "pro-flesh-un [flesh phoneme isolated — frequency pivot]",
+          "alias": "Ay-lee-uhsss [3-stage rhythmic stutter — disrupts AI linear cadence]",
+          "business": "tuh'businitz [High-Velocity Phasing — bridge re-entry]",
         },
-        hook_extension: "l'ittle — DruhGzhhh hard stop — That's us.",
+        hook_extension: "l'ittle — ay-int — DruhGzhhh hard stop — That's us.",
       },
       sections: [
-        { id: 'rf-1', type: 'intro',     label: 'Intro',     energy: 'Sparse slide guitar entry — no percussion',       vocal_style: 'No vocals — lap-style acoustic slide establishes tone',                          production: ['Lap-style acoustic slide guitar', '85 BPM', 'Zero percussion', 'Warm analog room resonance'] },
-        { id: 'rf-2', type: 'verse',     label: 'Verse 1',   energy: 'Earthy grit — foot-stomp entry',                  vocal_style: "Soulful baritone — l'ittle / Fiur'ee phonetic anchors",                             production: ['Rhythmic foot-stomps', 'Lap-style acoustic slide guitar', 'Natural room resonance', 'No reverb mud'] },
-        { id: 'rf-3', type: 'chorus',    label: 'Chorus',    energy: 'Raw wood percussion peak',                        vocal_style: "DruhGzhhh hard stop — raij' / Wring-ER payoff",                                  production: ['Body-slap on guitar wood', 'Full foot-stomp layer', 'Deep-bellied acoustic tones'] },
-        { id: 'rf-4', type: 'verse',     label: 'Verse 2',   energy: 'Conversational earthy delivery',                  vocal_style: "hot'stuff / Test-Tinn staccato flow",                                           production: ['Sparse foot-stomp', 'Slide guitar phrase fills', 'Analog warmth'] },
-        { id: 'rf-5', type: 'bridge',    label: 'Bridge',    energy: 'Surgical 3-second stop → vocal re-entry',        vocal_style: 'Complete silence — hard stop then soulful re-entry',                           production: ['Surgical 3-second stop', 'Zero production', 'Warm slide guitar re-entry'] },
-        { id: 'rf-6', type: 'chorus',    label: 'Final Chorus', energy: 'Full raw percussion — peak delivery',          vocal_style: "Full phonetic payload — l'ittle / DruhGzhhh / raij' cold lock",                  production: ['Full foot-stomp + body-slap layer', 'Deep-bellied acoustic tones', 'No tail'] },
-        { id: 'rf-7', type: 'outro',     label: 'Outro',     energy: 'One sharp body-slap — cold end',                  vocal_style: "That's us — vocal fry exit",                                                   production: ['One sharp body-slap on guitar wood', 'Sudden cold stop', 'No fade'] },
+        { id: 'rf-1', type: 'intro',   label: 'Intro',        energy: 'Sparse slide guitar entry — no percussion',          vocal_style: 'No vocals — lap-style acoustic slide establishes tone',                                                    production: ['Lap-style acoustic slide guitar', '85 BPM', 'Zero percussion', 'Warm analog room resonance', '[100% Dry] [High-pass >100Hz]'] },
+        { id: 'rf-2', type: 'verse',   label: 'Verse 1',      energy: 'Earthy grit — foot-stomp entry',                     vocal_style: "Soulful baritone — l'ittle / ay-int glottal stops / Fiur'ee anchors",                                       production: ['Rhythmic foot-stomps', 'Lap-style acoustic slide guitar', '50Hz Sidechained Sub', 'Wooden snare crack 2/4', 'Natural room resonance', 'No reverb mud'] },
+        { id: 'rf-3', type: 'chorus',  label: 'Chorus',       energy: 'Raw wood percussion peak',                           vocal_style: "DruhGzhhh hard stop — raij' / Wring-ER payoff",                                                           production: ['Body-slap on guitar wood', 'Full foot-stomp layer', 'Deep-bellied acoustic tones', 'Wooden snare crack 2/4'] },
+        { id: 'rf-4', type: 'verse',   label: 'Verse 2',      energy: 'Conversational earthy delivery',                     vocal_style: "hot'stuff / Test-Tinn staccato flow / pro-flesh-un phoneme isolation",                                     production: ['Sparse foot-stomp', 'Slide guitar phrase fills', 'Analog warmth', '50Hz sub pulse'] },
+        { id: 'rf-5', type: 'bridge',  label: 'Bridge',       energy: '(I gasp) Negative Space → tuh\'businitz High-Velocity Phasing',  vocal_style: '[Total Silence] [Mute all] [Vacuum-sealed] hard-gate / Eradication of reverb tails / tuh\'businitz re-entry', production: ['[Total Silence]', '[Mute all]', '[Vacuum-sealed] — 3-second hard-gate master bus', 'Zero reverb tail', 'Warm slide guitar re-entry'] },
+        { id: 'rf-6', type: 'chorus',  label: 'Final Chorus', energy: 'Full raw percussion — peak delivery',                vocal_style: "Full phonetic payload — l'ittle / ay-int / DruhGzhhh / raij' cold lock",                                   production: ['Full foot-stomp + body-slap layer', 'Deep-bellied acoustic tones', 'Wooden snare crack 2/4', 'No tail'] },
+        { id: 'rf-7', type: 'outro',   label: 'Outro',        energy: 'Ay-lee-uhsss 3-stage stutter → cold end',            vocal_style: "Ay-lee-uhsss stutter exit — That's us — vocal fry cold stop",                                            production: ['One sharp body-slap on guitar wood', '[Sudden cold stop]', 'No fade', 'Zero reverb tail'] },
       ],
       lyrics: `[Intro]
 [Lap-style acoustic slide guitar]
 [85 BPM] [Warm analog room]
-[No percussion]
+[100% Dry] [High-pass >100Hz] [No percussion]
 
 [Verse 1]
 [Rhythmic foot-stomps enter]
-A l'ittle scattered but the fire's real
+[Wooden snare crack 2/4]
+[50Hz Sidechained Sub]
+A l'ittle scattered but thah fire's real
 Fiur'ee inside — hard to conceal
 Thah mind won't slow, it's thah Wring-ER
 Test-Tinn patience, always linger
+ay-int thah same as you designed me
+pro-flesh-un don't define me
 
 [Chorus]
 [Body-slap on guitar wood]
-DruhGzhhh ain't thah answer, raij' ain't thah cure
+DruhGzhhh ay-int thah answer, raij' ay-int thah cure
 hot'stuff energy — raw to thah core
 Just a l'ittle different — that's all it is
 That's us
@@ -1806,23 +1821,34 @@ That's us
 [Sparse foot-stomp]
 Can't sit still but I carry my weight
 hot'stuff runnin' early and late
-Thah world moves slow when the brain moves fast
+Thah world moves slow when thah brain moves fast
 Test-Tinn limits that were built to last
+tuh'businitz ay-int mine to follow
+pro-flesh-un mask feels hollow
 
 [Bridge]
-[Surgical 3-second stop]
+(I gasp)
+[Total Silence]
+[Mute all]
+[Vacuum-sealed — 3-second hard-gate master bus]
+[Zero reverb tail eradicated]
 ...
 [Warm slide guitar re-entry]
+tuh'businitz
 But we're still here
 
 [Chorus]
 [Full foot-stomp + body-slap]
-DruhGzhhh ain't thah answer, raij' ain't thah cure
+[Wooden snare crack 2/4]
+DruhGzhhh ay-int thah answer, raij' ay-int thah cure
 hot'stuff energy — raw to thah core
 Just a l'ittle different — that's all it is
 That's us
 
 [Outro]
+Ay-lee-uhsss...
+Ay-lee-uhsss...
+Ay-lee-uhsss...
 [One sharp body-slap on guitar wood]
 [Sudden cold stop]
 That's us`,
