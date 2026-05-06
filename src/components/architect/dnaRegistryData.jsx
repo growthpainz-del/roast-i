@@ -1,4 +1,6 @@
-export const DNA_REGISTRY = [
+import { DNA_REGISTRY_2 } from './dnaRegistryData2';
+
+const _DNA_REGISTRY_BASE = [
   {
     id: 'arch_boots_mp3_v1',
     name: "Boots",
@@ -1852,6 +1854,8 @@ Ay-lee-uhsss...
 [One sharp body-slap on guitar wood]
 [Sudden cold stop]
 That's us`,
-    }
-  },
+}
+},
 ];
+
+export const DNA_REGISTRY = [..._DNA_REGISTRY_BASE, ...DNA_REGISTRY_2];
