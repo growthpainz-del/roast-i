@@ -150,6 +150,112 @@ Made me thah meal'n
 he's king of my mmm mmm
 Hes too good
 [Hard Cut Finish]`,
-    }
-  },
+}
+},
+{
+id: 'FRONTIER-TOWN-2026-05-07',
+name: 'Frontier Town',
+style: 'Acoustic Hip Hop Soul / Cruising Night Trap',
+key_tech: "Stage 1 (Final Draft) ✓ 100% Complete. SNR: 99%. BPM: 128. VOCAL: 100% Dry / Single Track / Dry Mono Vocal focus / High-pass >100Hz / Mono-lead center / Phase-cancellation of AI spatial reverb. INTRO: Harmonica Intro entry — no percussion. TRANSIENTS: Wooden snare crack 2/4. LOW_END: 50Hz Sidechained Sub-bass. BRIDGE: Surgical 3-sec stop / [Total Silence] / [Mute all] / [Vacuum-sealed] — hard-gate master bus. TAIL: Eradication of decay/reverb tails. PHONEMICS: Frontier'Tao'win rhythmic grounding / Goh-ohst-Leigh ghost vowel stretch / My-SeaLee-umm-X mycelium lock / Stoh'kd smooth-to-sultry bridge pivot / kuh'REEk percussive creak. Inspired by Frontier Town, Durham, Ontario.",
+banned_words_patch: [
+{ word: 'ghostly', replacement: "Goh-ohst-Leigh" },
+{ word: 'frontier town', replacement: "Frontier'Tao'win" },
+{ word: 'acoustics', replacement: 'akoossticks' },
+{ word: 'mycelium', replacement: 'My-SeaLee-umm-X' },
+{ word: 'shamans', replacement: 'shaymuhnz' },
+{ word: 'answered', replacement: "anne-sir'd" },
+{ word: 'creak', replacement: "kuh'REEk" },
+{ word: 'together', replacement: 'Tuhgether' },
+{ word: 'stoked', replacement: "Stoh'kd" },
+],
+patch: {
+project_name: 'Frontier Town',
+sub_genre: 'Acoustic Hip Hop Soul / Cruising Night Trap — FRONTIER-TOWN-2026-05-07 [Stage 1 Final Draft]',
+mood: 'Soulful / Nocturnal / Earthy — Harmonica Intro, Minimalist Acoustic Hip Hop, Wooden Snare 2/4, Sidechained Sub-bass, Dry Mono Vocal, Cruising Night Trap vibe. Inspired by Frontier Town, Durham, Ontario.',
+bpm: 128,
+vocal_persona: "Dry Mono Lead — 100% Dry / Single Track / Mono-lead center / Phase-cancellation of AI spatial reverb / Frontier'Tao'win rhythmic grounding on chorus / Stoh'kd smooth-to-sultry pivot on bridge / Wooden snare crack 2/4 / 50Hz Sidechained Sub / [Total Silence] hard-gate on breakdown / No pitch correction",
+phonetic: {
+brand_tag: "Frontier'Tao'win — Goh-ohst-Leigh — My-SeaLee-umm-X",
+staccato_locks: [
+  "Goh-ohst-Leigh", "Frontier'Tao'win", "akoossticks", "My-SeaLee-umm-X",
+  "shaymuhnz", "anne-sir'd", "kuh'REEk", "Tuhgether", "Stoh'kd",
+],
+vowel_spells: {
+  "ghostly": "Goh-ohst-Leigh [vowel stretch — ghost vowel elongation for haunted nocturnal pocket]",
+  "frontier town": "Frontier'Tao'win [linked glottal — rhythmic grounding anchor on chorus]",
+  "acoustics": "akoossticks [sibilant double-s friction — percussive consonant snap]",
+  "mycelium": "My-SeaLee-umm-X [4-stage rhythmic stutter — disrupts AI linear cadence]",
+  "shamans": "shaymuhnz [vowel shift — earthy soul warmth]",
+  "answered": "anne-sir'd [elision — glottal stop creates snare-lock]",
+  "creak": "kuh'REEk [percussive k-attack — wooden snare resonance]",
+  "together": "Tuhgether [vowel compress — cruising night trap pocket]",
+  "stoked": "Stoh'kd [smooth soft sultry — bridge vocal limiter pivot]",
+},
+hook_extension: "Frontier'Tao'win — Goh-ohst-Leigh akoossticks — hard cut finish.",
+},
+sections: [
+{ id: 'ft-1', type: 'intro',     label: 'Intro',      energy: 'Harmonica entry — no percussion, dry warmth',             vocal_style: 'No vocals — harmonica melody establishes Frontier Town spirit',                                     production: ['Harmonica Intro', '128 BPM', '100% Dry', 'Zero percussion', '[High-pass >100Hz]'] },
+{ id: 'ft-2', type: 'verse',     label: 'Verse 1',    energy: 'Minimalist acoustic hip hop — nocturnal cool entry',       vocal_style: "Goh-ohst-Leigh / akoossticks / kuh'REEk staccato anchors — dry mono delivery",                    production: ['Dry Mono Vocal', 'Acoustic guitar stabs', 'Sidechained sub-bass pulse', 'Wooden snare crack 2/4'] },
+{ id: 'ft-3', type: 'chorus',    label: 'Chorus',     energy: 'Sidechained sub peak — Frontier Town anthem lock',        vocal_style: "Frontier'Tao'win rhythmic grounding — Goh-ohst-Leigh payoff",                                       production: ['Single lead vocal', '100% Dry', 'Sidechained sub-bass', 'Wooden snare crack 2/4'] },
+{ id: 'ft-4', type: 'verse',     label: 'Verse 2',    energy: 'Earthy soul — mycelium / shamans imagery delivery',       vocal_style: "My-SeaLee-umm-X 4-stage stutter / shaymuhnz vowel shift / anne-sir'd glottal lock",               production: ['Dry Mono Vocal', 'Acoustic guitar', '100% Dry', 'Solo lead vocal'] },
+{ id: 'ft-5', type: 'chorus',    label: 'Chorus',     energy: 'Full phonetic payload — peak cruising night trap',        vocal_style: "Frontier'Tao'win / Goh-ohst-Leigh / Tuhgether — full staccato lock",                              production: ['Single lead vocal', '100% Dry', 'Sidechained sub-bass', 'Wooden snare crack 2/4'] },
+{ id: 'ft-6', type: 'bridge',    label: 'Breakdown',  energy: 'Surgical 3-second vacuum — Stoh\'kd smooth pivot',        vocal_style: "[smooth soft sultry] Stoh'kd the fire inside — [Total Silence] warm re-entry",                    production: ['[Surgical 3-second stop]', '[Total silence]', '[Dead air]', '[Vacuum-sealed]', '[0% reverb]'] },
+{ id: 'ft-7', type: 'chorus',    label: 'Final Chorus', energy: 'Post-silence peak — maximum soul trap lock',            vocal_style: "Full phonetic payload — Frontier'Tao'win / Goh-ohst-Leigh cold lock",                             production: ['Single lead vocal', '100% Dry', 'High-end clarity', 'Sidechained sub-bass'] },
+{ id: 'ft-8', type: 'outro',     label: 'Outro',      energy: 'Harmonica reprise — hard cut finish',                     vocal_style: "Frontier'Tao'win final line — [Hard Cut Finish]",                                                  production: ['Harmonica reprise', '100% Dry', 'Sub-bass fade', '[Hard Cut Finish]'] },
+],
+lyrics: `[Style Prompt]
+Acoustic Hip Hop Soul, Cruising Night Trap, Dry Mono Lead Vocal, Single-track, Harmonica Intro, Minimalist Acoustic Hip Hop, Wooden Snare Crack on 2 and 4, Sidechained Sub-bass, 100% Dry, Surgical Silences, 128 BPM. Inspired by Frontier Town, Durham, Ontario.
+
+[Intro]
+[Production: Harmonica Intro, 128 BPM, 100% Dry, Zero percussion]
+[Harmonica melody — establishes Frontier Town spirit, no vocals]
+
+[Verse 1]
+[Production: Dry Mono Vocal, acoustic guitar stabs, sidechained sub-bass, wooden snare crack 2/4]
+Goh-ohst-Leigh akoossticks
+kuh'REEk in the floorboards
+This town anne-sir'd
+before I knew the question
+
+[Chorus]
+[Production: Single lead vocal, 100% Dry, sidechained sub-bass, wooden snare crack 2/4]
+Frontier'Tao'win
+Goh-ohst-Leigh in the trees
+Tuhgether we were rooted
+before the world moved fast
+
+[Verse 2]
+[Production: Dry Mono Vocal, acoustic guitar, 100% Dry, Solo lead vocal]
+My-SeaLee-umm-X beneath the trail
+shaymuhnz anne-sir'd the soil
+Stoh'kd the fire inside
+long before the grind
+
+[Chorus]
+[Production: Single lead vocal, 100% Dry, sidechained sub-bass, wooden snare crack 2/4]
+Frontier'Tao'win
+Goh-ohst-Leigh in the trees
+Tuhgether we were rooted
+before the world moved fast
+
+[Breakdown]
+[Surgical 3-second stop]
+[Production: Total silence, dead air, vacuum-sealed, 0% reverb]
+[smooth soft sultry]
+Stoh'kd the fire inside
+
+[Final Chorus]
+[Production: Single lead vocal, 100% Dry, high-end clarity, sidechained sub-bass]
+Frontier'Tao'win
+Goh-ohst-Leigh in the trees
+Tuhgether we were rooted
+before the world moved fast
+
+[Outro]
+[Production: Harmonica reprise, 100% Dry, sub-bass fade]
+[Harmonica melody reprise]
+Frontier'Tao'win
+[Hard Cut Finish]`,
+}
+},
 ];
