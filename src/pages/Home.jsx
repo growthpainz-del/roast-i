@@ -37,6 +37,12 @@ import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 
 
+// Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
+function norm01(v) {
+  if (v == null) return 0.5;
+  return v > 1 ? Math.min(v / 10, 1) : v;
+}
+
 function parseSuggestionsForLyrics(commentary = [], lyrics = '') {
   const suggestions = [];
   const seen = new Set();
@@ -510,20 +516,20 @@ Response must feel like a professional producer doing a live track breakdown wit
 
                     <MasteryBreakdown
                       scores={compareData ? compareData.a?.metrics && {
-                        vocal: compareData.a.metrics.energy ? Math.round(compareData.a.metrics.energy * 100) : 28,
-                        pocket: compareData.a.metrics.danceability ? Math.round(compareData.a.metrics.danceability * 100) : 45,
-                        health: compareData.a.metrics.valence ? Math.round(compareData.a.metrics.valence * 100) : 52,
-                        grit: compareData.a.metrics.cringe_level ? Math.round((1 - compareData.a.metrics.cringe_level / 100) * 100) : 35,
+                        vocal: Math.min(100, Math.round(norm01(compareData.a.metrics.energy) * 100)),
+                        pocket: Math.min(100, Math.round(norm01(compareData.a.metrics.danceability) * 100)),
+                        health: Math.min(100, Math.round(norm01(compareData.a.metrics.valence) * 100)),
+                        grit: Math.round((1 - (compareData.a.metrics.cringe_level ?? 50) / 100) * 100),
                       } : roastData?.metrics && {
-                        vocal: Math.round((roastData.metrics.energy ?? 0.5) * 100),
-                        pocket: Math.round((roastData.metrics.danceability ?? 0.5) * 100),
-                        health: Math.round((roastData.metrics.valence ?? 0.5) * 100),
+                        vocal: Math.min(100, Math.round(norm01(roastData.metrics.energy) * 100)),
+                        pocket: Math.min(100, Math.round(norm01(roastData.metrics.danceability) * 100)),
+                        health: Math.min(100, Math.round(norm01(roastData.metrics.valence) * 100)),
                         grit: Math.round((1 - (roastData.metrics.cringe_level ?? 50) / 100) * 100),
                       }}
                       compareScores={compareData ? {
-                        vocal: Math.round((compareData.b?.metrics?.energy ?? 0.98) * 100),
-                        pocket: Math.round((compareData.b?.metrics?.danceability ?? 0.92) * 100),
-                        health: Math.round((compareData.b?.metrics?.valence ?? 0.85) * 100),
+                        vocal: Math.min(100, Math.round(norm01(compareData.b?.metrics?.energy ?? 0.98) * 100)),
+                        pocket: Math.min(100, Math.round(norm01(compareData.b?.metrics?.danceability ?? 0.92) * 100)),
+                        health: Math.min(100, Math.round(norm01(compareData.b?.metrics?.valence ?? 0.85) * 100)),
                         grit: Math.round((1 - (compareData.b?.metrics?.cringe_level ?? 0) / 100) * 100),
                       } : null}
                       label={compareData?.a?.track_name}

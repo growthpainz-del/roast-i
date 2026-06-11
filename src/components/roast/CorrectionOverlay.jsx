@@ -9,10 +9,12 @@ export default function CorrectionOverlay({ data, onCorrectionApplied }) {
 
   if (!data?.metrics) return null;
 
+  // Normalize 0-1 or 0-10 LLM values to 0-1
+  const norm = (v) => v == null ? 0.5 : v > 1 ? Math.min(v / 10, 1) : v;
   // Calculate swagger score from metrics (0-10)
   const swaggerScore = (() => {
     const m = data.metrics;
-    const avg = ((m.energy ?? 0.5) + (m.danceability ?? 0.5) + (m.valence ?? 0.5)) / 3;
+    const avg = (norm(m.energy) + norm(m.danceability) + norm(m.valence)) / 3;
     const cringe = (m.cringe_level ?? 50) / 100;
     return Math.round((avg * 0.7 + (1 - cringe) * 0.3) * 10 * 10) / 10;
   })();
