@@ -1,0 +1,97 @@
+{
+  "name": "MarketextureSignature",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Name of the source track"
+    },
+    "arch_id": {
+      "type": "string",
+      "description": "Architecture branch (e.g. sour-cherry, tribal-chrome, adhd)"
+    },
+    "bpm": {
+      "type": "number",
+      "description": "BPM of the track"
+    },
+    "flow_session_duration_hrs": {
+      "type": "number",
+      "description": "Duration of the original flow-state session in hours"
+    },
+    "nc_metadata": {
+      "type": "object",
+      "description": "Non-Conforming metadata: elisions, glottal stops, stutter patterns"
+    },
+    "human_glitch_patterns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Documented Human Glitch signatures extracted from the take"
+    },
+    "phonetic_triggers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Rhythmic trigger objects: { word, mutation, style, grid_position }"
+    },
+    "energy_curvature_map": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Timestamped energy spike/vacuum data: { time_s, energy, directive }"
+    },
+    "soulfill_weights": {
+      "type": "object",
+      "description": "SoulFill empathy weights: rasp, breath, urgency, resonance (0-10 each)"
+    },
+    "lyrical_context_triggers": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Context-to-hardware mappings: { context_tag, sfx_trigger, frequency_hz }"
+    },
+    "machete_score": {
+      "type": "number",
+      "description": "Syllable density audit score (lower = tighter grid lock)"
+    },
+    "swagger_rating": {
+      "type": "number",
+      "description": "R'kZ swagger rating 1.0-10.0"
+    },
+    "cringe_level": {
+      "type": "number",
+      "description": "Cringe audit score 0-10 (lower = better)"
+    },
+    "suno_link": {
+      "type": "string",
+      "description": "Suno render URL if available"
+    },
+    "harvest_status": {
+      "type": "string",
+      "enum": [
+        "raw",
+        "audited",
+        "soulfilled",
+        "vaulted"
+      ],
+      "default": "raw",
+      "description": "Pipeline stage of this signature"
+    },
+    "roaster_notes": {
+      "type": "string",
+      "description": "Free-form Roaster audit commentary"
+    },
+    "marketexture_summary": {
+      "type": "string",
+      "description": "One-line human-readable summary of the track's Marketexture fingerprint"
+    }
+  },
+  "required": [
+    "track_name",
+    "arch_id"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "ArchitectureManifest",
+  "type": "object",
+  "properties": {
+    "public_name": {
+      "type": "string",
+      "description": "The Architecture brand name (e.g. Tribal-Chrome)"
+    },
+    "arch_id": {
+      "type": "string",
+      "description": "The internal ID matching the frontend (e.g. tribal-chrome)"
+    },
+    "engine_type": {
+      "type": "string",
+      "description": "Engine description (e.g. Syncopated Rave MC)"
+    },
+    "swagger_rating": {
+      "type": "number",
+      "description": "Rex Score 1.0-10.0"
+    },
+    "context_tag": {
+      "type": "string",
+      "description": "The hidden engineering tags injected into prompts"
+    },
+    "last_sync": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of last vault/update"
+    }
+  },
+  "required": [
+    "public_name",
+    "arch_id"
+  ]
+}

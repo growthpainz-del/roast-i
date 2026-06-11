@@ -26,6 +26,7 @@ import PhoneticGridMap from '@/components/architect/PhoneticGridMap';
 import DNARegistry from '@/components/architect/DNARegistry';
 import CustomPhoneticInput from '@/components/architect/CustomPhoneticInput';
 import SoulHarvester from '@/components/roast/SoulHarvester';
+import ProjectExportImport from '@/components/architect/ProjectExportImport';
 
 const DEFAULT_STATE = {
   lyrics: '',
@@ -131,7 +132,10 @@ export default function Architect() {
                 Build your track blueprint → generate Suno prompt → export vault JSON
               </p>
             </div>
-            <ProjectVault currentState={state} onLoad={loadProject} />
+            <div className="flex flex-col items-end gap-2">
+              <ProjectVault currentState={state} onLoad={loadProject} />
+              <ProjectExportImport state={state} onLoad={loadProject} />
+            </div>
           </div>
 
           {/* Tab Navigation */}

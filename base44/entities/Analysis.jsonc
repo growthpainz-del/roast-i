@@ -1,0 +1,45 @@
+{
+  "name": "Analysis",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Name of the analyzed track"
+    },
+    "commentary": {
+      "type": "array",
+      "description": "Timestamp-based commentary",
+      "items": {
+        "type": "object"
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Audio metrics"
+    },
+    "verdict": {
+      "type": "string",
+      "description": "Overall verdict"
+    },
+    "remix_prompt": {
+      "type": "string",
+      "description": "AI-generated remix suggestions"
+    },
+    "lyrics": {
+      "type": "string",
+      "description": "Vaulted lyrics for the track"
+    },
+    "is_remix": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is a remix"
+    },
+    "original_analysis_id": {
+      "type": "string",
+      "description": "ID of original analysis if this is a remix"
+    }
+  },
+  "required": [
+    "track_name"
+  ]
+}

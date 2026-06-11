@@ -1,0 +1,45 @@
+{
+  "name": "SessionLibrary",
+  "type": "object",
+  "properties": {
+    "session_type": {
+      "type": "string",
+      "enum": [
+        "analysis",
+        "colisten"
+      ],
+      "description": "Type of session"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Name of the track"
+    },
+    "session_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Date and time of the session"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Name of the user who created the session"
+    },
+    "analysis_id": {
+      "type": "string",
+      "description": "Reference to Analysis entity if applicable"
+    },
+    "colisten_session_id": {
+      "type": "string",
+      "description": "Reference to CoListen Session entity if applicable"
+    },
+    "report_data": {
+      "type": "object",
+      "description": "Full report data for download"
+    }
+  },
+  "required": [
+    "session_type",
+    "track_name",
+    "session_date",
+    "user_name"
+  ]
+}

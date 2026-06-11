@@ -1,0 +1,34 @@
+{
+  "name": "ArchitectProject",
+  "type": "object",
+  "properties": {
+    "project_name": {
+      "type": "string",
+      "description": "Display name of the architect project"
+    },
+    "project_data": {
+      "type": "object",
+      "description": "Full architect state JSON"
+    },
+    "arch_id": {
+      "type": "string",
+      "description": "Unique architect ID slug"
+    },
+    "sub_genre": {
+      "type": "string",
+      "description": "Sub-genre tag for quick display"
+    },
+    "bpm": {
+      "type": "number",
+      "description": "BPM for quick display"
+    },
+    "mood": {
+      "type": "string",
+      "description": "Mood tag for quick display"
+    }
+  },
+  "required": [
+    "project_name",
+    "project_data"
+  ]
+}

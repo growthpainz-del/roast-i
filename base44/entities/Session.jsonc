@@ -1,0 +1,57 @@
+{
+  "name": "Session",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Name of the track"
+    },
+    "track_url": {
+      "type": "string",
+      "description": "URL of the audio file"
+    },
+    "artist_name": {
+      "type": "string",
+      "description": "Name of the AI music maker"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the session is currently active"
+    },
+    "listener_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Current number of listeners"
+    },
+    "current_playback_position": {
+      "type": "number",
+      "default": 0,
+      "description": "Current playback position in seconds for sync"
+    },
+    "is_playing": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the track is currently playing"
+    },
+    "host_user": {
+      "type": "string",
+      "description": "Email of the session host who controls playback"
+    },
+    "ai_personality": {
+      "type": "string",
+      "enum": [
+        "brutal",
+        "sarcastic",
+        "positive_troll",
+        "technical"
+      ],
+      "default": "brutal",
+      "description": "AI personality for this session"
+    }
+  },
+  "required": [
+    "track_name",
+    "track_url"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "name": "BetaSession",
+  "type": "object",
+  "properties": {
+    "tester_email": {
+      "type": "string",
+      "description": "Email of the beta tester"
+    },
+    "tester_name": {
+      "type": "string",
+      "description": "Name of the beta tester"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Track that was analyzed"
+    },
+    "verdict": {
+      "type": "string",
+      "description": "AI verdict on the track"
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Audio metrics from analysis"
+    },
+    "feedback_notes": {
+      "type": "string",
+      "description": "Optional feedback notes from beta tester"
+    },
+    "feedback_rating": {
+      "type": "number",
+      "description": "1-5 star rating from beta tester"
+    },
+    "report_sent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the email report was sent to admin"
+    }
+  },
+  "required": [
+    "track_name"
+  ]
+}

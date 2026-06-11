@@ -1,0 +1,59 @@
+{
+  "name": "Comment",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string",
+      "description": "ID of the listening session"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Name of the commenter"
+    },
+    "message": {
+      "type": "string",
+      "description": "Comment message"
+    },
+    "timestamp": {
+      "type": "number",
+      "description": "Audio timestamp when comment was made (seconds)"
+    },
+    "is_reaction": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is a quick reaction"
+    },
+    "reaction_type": {
+      "type": "string",
+      "enum": [
+        "fire",
+        "heart",
+        "mind_blown",
+        "vibe",
+        "mid",
+        "trash"
+      ],
+      "description": "Type of reaction emoji"
+    },
+    "is_ai_commentary": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is AI-generated live commentary"
+    },
+    "commentary_type": {
+      "type": "string",
+      "enum": [
+        "analysis",
+        "roast",
+        "praise",
+        "technical",
+        "vibe_check"
+      ],
+      "description": "Type of AI commentary"
+    }
+  },
+  "required": [
+    "session_id",
+    "message"
+  ]
+}
