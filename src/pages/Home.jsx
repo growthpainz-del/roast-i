@@ -131,7 +131,7 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
             remix_prompt: { type: "string" },
             applied_fixes: { type: "object" }
           },
-          required: ["commentary","metrics","overall_verdict","remix_prompt"]
+          required: ["commentary","metrics","overall_verdict","remix_prompt","applied_fixes"]
         }
       });
 
@@ -247,7 +247,7 @@ Response must feel like a professional producer doing a live track breakdown wit
             },
             applied_fixes: { type: "object" }
           },
-          required: ["commentary", "metrics", "overall_verdict", "remix_prompt"]
+          required: ["commentary", "metrics", "overall_verdict", "remix_prompt", "applied_fixes"]
         }
       });
 
