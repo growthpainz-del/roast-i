@@ -126,7 +126,7 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
           type: "object",
           properties: {
             commentary: { type: "array", items: { type: "object", properties: { timestamp: { type: "number" }, message: { type: "string" }, type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] } }, required: ["timestamp","message","type"] } },
-            metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } } },
+            metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } }, required: ["tempo","energy","danceability","valence","loudness","cringe_level"] },
             overall_verdict: { type: "string" },
             remix_prompt: { type: "string" },
             applied_fixes: { type: "object" }
@@ -214,13 +214,9 @@ Response must feel like a professional producer doing a live track breakdown wit
               items: {
                 type: "object",
                 properties: {
-                  timestamp: { type: "number", description: "Timestamp in seconds" },
-                  message: { type: "string", description: "Detailed commentary message" },
-                  type: { 
-                    type: "string", 
-                    enum: ["analysis", "roast", "praise", "technical", "vibe_check"],
-                    description: "Type of commentary"
-                  }
+                  timestamp: { type: "number" },
+                  message: { type: "string" },
+                  type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
                 },
                 required: ["timestamp", "message", "type"]
               },
@@ -235,7 +231,8 @@ Response must feel like a professional producer doing a live track breakdown wit
                 valence: { type: "number" },
                 loudness: { type: "number" },
                 cringe_level: { type: "number" }
-              }
+              },
+              required: ["tempo","energy","danceability","valence","loudness","cringe_level"]
             },
             overall_verdict: {
               type: "string",
