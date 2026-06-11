@@ -15,17 +15,21 @@ export default function MetricsPanel({ metrics }) {
   if (!metrics) return null;
 
   const formatValue = (key, value) => {
+    if (value === null || value === undefined) return '—';
     if (key === 'tempo') return `${Math.round(value)} BPM`;
-    if (key === 'loudness') return `${value.toFixed(1)} dB`;
+    if (key === 'loudness') return `${Number(value).toFixed(1)} dB`;
     if (key === 'duration') return `${Math.round(value)}s`;
+    if (key === 'cringe_level') return `${Math.round(value)}%`;
     if (typeof value === 'number' && value <= 1) return `${Math.round(value * 100)}%`;
     return String(value);
   };
 
   const getBarWidth = (key, value) => {
+    if (value === null || value === undefined) return 0;
     if (key === 'tempo') return Math.min((value / 200) * 100, 100);
     if (key === 'loudness') return Math.min(((value + 60) / 60) * 100, 100);
     if (key === 'duration') return Math.min((value / 300) * 100, 100);
+    if (key === 'cringe_level') return Math.min(value, 100);
     if (typeof value === 'number' && value <= 1) return value * 100;
     return 50;
   };
@@ -42,7 +46,7 @@ export default function MetricsPanel({ metrics }) {
       </h3>
       
       <div className="space-y-3">
-        {Object.entries(metrics).map(([key, value], index) => {
+        {Object.entries(metrics).filter(([, value]) => value !== null && value !== undefined).map(([key, value], index) => {
           const Icon = metricIcons[key] || Activity;
           const barWidth = getBarWidth(key, value);
           

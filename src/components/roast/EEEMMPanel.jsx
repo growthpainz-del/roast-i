@@ -91,6 +91,7 @@ SYSTEM FEEDBACK:
             roaster_ee_grade: { type: 'string' },
             upgrade_prompt: { type: 'string' },
           },
+          required: ['lvl_4_reaction','lvl_3_defense','lvl_2_fracture','lvl_1_core','vri','cf','ieh_dominant_level','ee_verdict','sc','ssi','pc','momentum_score','emm_verdict','soulfill_rating','roaster_ee_grade','upgrade_prompt'],
         },
       });
       setScores(result);
