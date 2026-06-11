@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown } from 'lucide-react';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import FilterDrawer from '../components/library/FilterDrawer';
@@ -14,6 +14,7 @@ export default function SessionLibrary() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pullStart, setPullStart] = useState(0);
   const [pullDistance, setPullDistance] = useState(0);
+  const [selectedSession, setSelectedSession] = useState(null);
 
   useEffect(() => {
     loadSessions();
@@ -185,7 +186,9 @@ export default function SessionLibrary() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.05 }}
                 className="bg-black/60 border border-[#00ff00]/30 rounded-lg p-4 
-                         hover:border-[#00ff00]/50 transition-all hover:shadow-[0_0_20px_rgba(0,255,0,0.2)]"
+                         hover:border-[#00ff00]/50 transition-all hover:shadow-[0_0_20px_rgba(0,255,0,0.2)]
+                         cursor-pointer"
+                onClick={() => setSelectedSession(session)}
               >
                 {/* Session type badge */}
                 <div className="flex items-center justify-between mb-3">
@@ -202,7 +205,7 @@ export default function SessionLibrary() {
                     {session.session_type.toUpperCase()}
                   </div>
                   <button
-                    onClick={() => handleDownload(session)}
+                    onClick={(e) => { e.stopPropagation(); handleDownload(session); }}
                     className="p-2 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 border border-[#00ff00]/30 
                              rounded transition-all hover:shadow-[0_0_10px_rgba(0,255,0,0.3)]
                              min-w-[44px] min-h-[44px] flex items-center justify-center select-none"
@@ -237,6 +240,102 @@ export default function SessionLibrary() {
           </div>
         )}
       </div>
+
+      {/* Session Detail Modal */}
+      <AnimatePresence>
+        {selectedSession && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50"
+              onClick={() => setSelectedSession(null)}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 40 }}
+              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+            >
+              <div className="bg-[#0a0a0a] border-2 border-[#00ff00]/40 rounded-t-2xl sm:rounded-lg 
+                              w-full sm:max-w-lg max-h-[85vh] overflow-y-auto">
+                {/* Header */}
+                <div className="sticky top-0 bg-[#0a0a0a] border-b border-[#00ff00]/20 px-5 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className={`flex items-center gap-2 px-3 py-1 rounded text-xs font-mono ${
+                      selectedSession.session_type === 'analysis'
+                        ? 'bg-purple-500/20 text-purple-400'
+                        : 'bg-blue-500/20 text-blue-400'
+                    }`}>
+                      {selectedSession.session_type === 'analysis' ? <FileText className="w-3 h-3" /> : <Radio className="w-3 h-3" />}
+                      {selectedSession.session_type.toUpperCase()}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setSelectedSession(null)}
+                    className="p-2 text-[#00ff00]/50 hover:text-[#00ff00] transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-5">
+                  {/* Track name */}
+                  <div>
+                    <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-1">Track</p>
+                    <h2 className="text-[#00ff00] font-mono font-bold text-lg">{selectedSession.track_name}</h2>
+                  </div>
+
+                  {/* Meta */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-black/40 border border-[#00ff00]/20 rounded p-3">
+                      <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-1">User</p>
+                      <p className="font-mono text-sm text-white truncate">{selectedSession.user_name || '—'}</p>
+                    </div>
+                    <div className="bg-black/40 border border-[#00ff00]/20 rounded p-3">
+                      <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-1">Date</p>
+                      <p className="font-mono text-sm text-white">
+                        {format(new Date(selectedSession.session_date), 'MMM d, yyyy')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Report data preview */}
+                  {selectedSession.report_data && (
+                    <div>
+                      <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-2">Report Data</p>
+                      <div className="bg-black/60 border border-[#00ff00]/20 rounded p-3 space-y-2 max-h-48 overflow-y-auto">
+                        {Object.entries(selectedSession.report_data).map(([key, val]) => (
+                          <div key={key} className="flex gap-2 text-xs font-mono">
+                            <span className="text-[#00ff00]/50 shrink-0 capitalize">{key.replace(/_/g, ' ')}:</span>
+                            <span className="text-white/70 truncate">
+                              {typeof val === 'object' ? JSON.stringify(val).slice(0, 80) + (JSON.stringify(val).length > 80 ? '…' : '') : String(val).slice(0, 100)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Actions */}
+                  <div className="flex gap-3 pt-1">
+                    <button
+                      onClick={() => handleDownload(selectedSession)}
+                      className="flex-1 flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
+                                 border border-[#00ff00]/40 text-[#00ff00] font-mono text-sm rounded 
+                                 hover:bg-[#00ff00]/20 transition-all"
+                    >
+                      <Download className="w-4 h-4" />
+                      DOWNLOAD JSON
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Settings Modal */}
       <AnimatePresence>
