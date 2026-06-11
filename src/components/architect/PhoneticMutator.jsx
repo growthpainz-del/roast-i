@@ -168,7 +168,8 @@ Rules (informed by the architecture examples above):
             machete_alert: { type: 'boolean' },
             attitude_tag: { type: 'string' },
             bone_dry_version: { type: 'string' }
-          }
+          },
+          required: ['mutations', 'machete_alert', 'attitude_tag', 'bone_dry_version']
         }
       });
       setResults(res);
