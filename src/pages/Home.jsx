@@ -134,8 +134,7 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
             commentary: { type: "array", items: { type: "object", properties: { timestamp: { type: "number" }, message: { type: "string" }, type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] } }, required: ["timestamp","message","type"] } },
             metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } }, required: ["tempo","energy","danceability","valence","loudness","cringe_level"] },
             overall_verdict: { type: "string" },
-            remix_prompt: { type: "string" },
-            applied_fixes: { type: "object" }
+            remix_prompt: { type: "string" }
           },
           required: ["commentary","metrics","overall_verdict","remix_prompt"]
         }
@@ -247,8 +246,7 @@ Response must feel like a professional producer doing a live track breakdown wit
             remix_prompt: {
               type: "string",
               description: "Suno-optimized remix prompt: [Genre] track at [BPM] bpm with [specific instruments/sounds], [mood/vibe], [production style]. Be concise and actionable for AI music generation."
-            },
-            applied_fixes: { type: "object" }
+            }
           },
           required: ["commentary", "metrics", "overall_verdict", "remix_prompt"]
         }
