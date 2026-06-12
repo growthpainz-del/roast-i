@@ -1,12 +1,14 @@
 import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Upload, Music } from 'lucide-react';
+import { X, Upload, Music, Link } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }) {
   const [trackName, setTrackName] = useState('');
   const [artistName, setArtistName] = useState('');
   const [file, setFile] = useState(null);
+  const [sunoLink, setSunoLink] = useState('');
+  const [inputMode, setInputMode] = useState('file'); // 'file' | 'suno'
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -61,12 +63,19 @@ Be EXTREMELY SPECIFIC about production details.`,
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!file || !trackName) return;
+    if ((!file && !sunoLink) || !trackName) return;
 
     setIsUploading(true);
     try {
-      // Upload file
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      let file_url;
+      if (inputMode === 'suno' && sunoLink) {
+        const res = await base44.functions.invoke('resolveSunoLink', { suno_url: sunoLink });
+        file_url = res.data?.audio_url;
+        if (!file_url) throw new Error('Could not resolve Suno link');
+      } else {
+        const uploaded = await base44.integrations.Core.UploadFile({ file });
+        file_url = uploaded.file_url;
+      }
 
       // Create session
       const user = await base44.auth.me();
@@ -110,6 +119,8 @@ Be EXTREMELY SPECIFIC about production details.`,
     setTrackName('');
     setArtistName('');
     setFile(null);
+    setSunoLink('');
+    setInputMode('file');
     onClose();
   };
 
@@ -156,35 +167,73 @@ Be EXTREMELY SPECIFIC about production details.`,
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* File upload */}
+                {/* Mode toggle */}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setInputMode('file')}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded font-mono text-xs border transition-all ${
+                      inputMode === 'file'
+                        ? 'bg-[#00ff00]/20 border-[#00ff00]/60 text-[#00ff00]'
+                        : 'bg-transparent border-[#00ff00]/20 text-[#00ff00]/40 hover:border-[#00ff00]/40'
+                    }`}
+                  >
+                    <Upload className="w-3 h-3" /> UPLOAD FILE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInputMode('suno')}
+                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded font-mono text-xs border transition-all ${
+                      inputMode === 'suno'
+                        ? 'bg-[#00ff00]/20 border-[#00ff00]/60 text-[#00ff00]'
+                        : 'bg-transparent border-[#00ff00]/20 text-[#00ff00]/40 hover:border-[#00ff00]/40'
+                    }`}
+                  >
+                    <Link className="w-3 h-3" /> SUNO LINK
+                  </button>
+                </div>
+
+                {/* Audio input */}
                 <div>
                   <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
                     AUDIO TRACK *
                   </label>
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-[#00ff00]/30 hover:border-[#00ff00]/50 
-                             rounded-lg p-4 cursor-pointer transition-colors text-center"
-                  >
+                  {inputMode === 'file' ? (
+                    <div
+                      onClick={() => fileInputRef.current?.click()}
+                      className="border-2 border-dashed border-[#00ff00]/30 hover:border-[#00ff00]/50 
+                               rounded-lg p-4 cursor-pointer transition-colors text-center"
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="audio/mpeg,audio/wav,audio/mp3,audio/ogg,audio/m4a,audio/flac,audio/*"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                      {file ? (
+                        <div className="flex items-center justify-center gap-2 text-[#00ff00]">
+                          <Music className="w-4 h-4" />
+                          <span className="font-mono text-sm truncate">{file.name}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2 text-[#00ff00]/50">
+                          <Upload className="w-4 h-4" />
+                          <span className="font-mono text-sm">Click to upload</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                     <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="audio/mpeg,audio/wav,audio/mp3,audio/ogg,audio/m4a,audio/flac,audio/*"
-                      onChange={handleFileSelect}
-                      className="hidden"
+                      type="url"
+                      value={sunoLink}
+                      onChange={(e) => setSunoLink(e.target.value)}
+                      placeholder="https://suno.com/song/..."
+                      className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
+                               text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
+                               focus:outline-none transition-colors"
                     />
-                    {file ? (
-                      <div className="flex items-center justify-center gap-2 text-[#00ff00]">
-                        <Music className="w-4 h-4" />
-                        <span className="font-mono text-sm truncate">{file.name}</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-center gap-2 text-[#00ff00]/50">
-                        <Upload className="w-4 h-4" />
-                        <span className="font-mono text-sm">Click to upload</span>
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
 
                 {/* Track name */}
@@ -223,7 +272,7 @@ Be EXTREMELY SPECIFIC about production details.`,
                 {/* Submit */}
                 <button
                   type="submit"
-                  disabled={!file || !trackName || isUploading}
+                  disabled={(!file && !sunoLink) || !trackName || isUploading}
                   className="w-full bg-[#00ff00]/20 hover:bg-[#00ff00]/30 border border-[#00ff00]/40 
                            text-[#00ff00] font-mono py-3 rounded transition-all
                            disabled:opacity-50 disabled:cursor-not-allowed
