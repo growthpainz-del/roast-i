@@ -1,0 +1,55 @@
+{
+  "name": "AGTLProtocolVersion",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Protocol version string (e.g. R'kZ v1.0.0)"
+    },
+    "version_number": {
+      "type": "number",
+      "description": "Numeric version for sorting"
+    },
+    "amendment_description": {
+      "type": "string",
+      "description": "What changed in this version"
+    },
+    "evidence": {
+      "type": "string",
+      "description": "Evidence that triggered this amendment"
+    },
+    "contributing_scan_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Analysis IDs that contributed evidence"
+    },
+    "gap_type_resolved": {
+      "type": "string",
+      "description": "The gap type this amendment addresses"
+    },
+    "fix_tag_added": {
+      "type": "string",
+      "description": "The Suno fix tag added to protocol"
+    },
+    "ratified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Human ratification timestamp"
+    },
+    "ratified_by": {
+      "type": "string",
+      "description": "User who ratified this amendment"
+    },
+    "is_current": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is the active protocol version"
+    }
+  },
+  "required": [
+    "version",
+    "amendment_description"
+  ]
+}

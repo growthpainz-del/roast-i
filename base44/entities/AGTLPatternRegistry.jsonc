@@ -1,0 +1,61 @@
+{
+  "name": "AGTLPatternRegistry",
+  "type": "object",
+  "properties": {
+    "gap_type": {
+      "type": "string",
+      "description": "Gap type being tracked"
+    },
+    "occurrence_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this gap has appeared"
+    },
+    "closed_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this gap was closed"
+    },
+    "persists_count": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this gap persisted after 3 attempts"
+    },
+    "top_fix_tag": {
+      "type": "string",
+      "description": "Most reliable fix tag for this gap type"
+    },
+    "is_suno_ceiling": {
+      "type": "boolean",
+      "default": false,
+      "description": "Confirmed as Suno behavioral limitation"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    "emotional_stage_distribution": {
+      "type": "object",
+      "description": "Which emotional target stages generated this gap most"
+    },
+    "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time this gap was detected"
+    },
+    "sessions_contributed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of session IDs that contributed to this pattern"
+    }
+  },
+  "required": [
+    "gap_type"
+  ]
+}

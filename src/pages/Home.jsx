@@ -38,6 +38,9 @@ import ImportArchitectureButton from '../components/home/ImportArchitectureButto
 import DeclaredIntentForm from '../components/roast/DeclaredIntentForm';
 import DeltaScorePanel from '../components/roast/DeltaScorePanel';
 import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
+import AGTLTestQueuePanel from '../components/agtl/AGTLTestQueuePanel';
+import AGTLPatternReport from '../components/agtl/AGTLPatternReport';
+import AGTLProtocolLog from '../components/agtl/AGTLProtocolLog';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -778,6 +781,19 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     />
 
                     <DataVault analysisData={roastData} />
+
+                    <AGTLTestQueuePanel
+                      currentAnalysisId={sessionStorage.getItem('currentAnalysisId')}
+                      declaredIntent={declaredIntent}
+                      metrics={roastData?.metrics}
+                      commentary={roastData?.commentary}
+                      onGapsDetected={(gaps) => {
+                        if (gaps.length > 0) console.log(`[AGTL] ${gaps.length} gap(s) detected`);
+                      }}
+                    />
+
+                    <AGTLPatternReport />
+                    <AGTLProtocolLog />
 
                     <button
                       onClick={() => setShowCertificate(true)}

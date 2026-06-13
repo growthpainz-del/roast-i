@@ -1,0 +1,69 @@
+{
+  "name": "AGTLTestQueue",
+  "type": "object",
+  "properties": {
+    "gap_log_id": {
+      "type": "string",
+      "description": "Reference to the AGTLGapLog entry"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Track name this test was generated for"
+    },
+    "gap_type": {
+      "type": "string",
+      "description": "Gap type being tested"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "P1",
+        "P2",
+        "P3"
+      ]
+    },
+    "test_prompt": {
+      "type": "string",
+      "description": "Generated Suno test prompt"
+    },
+    "archi_message": {
+      "type": "string",
+      "description": "ARCHI voice notification to user"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "submitted",
+        "validated"
+      ],
+      "default": "pending",
+      "description": "Test queue item status"
+    },
+    "attempt_number": {
+      "type": "number",
+      "default": 1
+    },
+    "validation_result": {
+      "type": "string",
+      "enum": [
+        "CLOSED",
+        "PARTIAL",
+        "PERSISTS"
+      ],
+      "description": "Result after validation scan"
+    },
+    "submitted_url": {
+      "type": "string",
+      "description": "Suno link or audio URL submitted for validation"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Session grouping ID"
+    }
+  },
+  "required": [
+    "gap_type",
+    "test_prompt"
+  ]
+}

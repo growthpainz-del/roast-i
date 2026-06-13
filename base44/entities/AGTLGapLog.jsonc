@@ -1,0 +1,88 @@
+{
+  "name": "AGTLGapLog",
+  "type": "object",
+  "properties": {
+    "gap_type": {
+      "type": "string",
+      "description": "Type of gap detected (e.g., cold_stop_failure, phonetic_error, manic_override_missed)"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "description": "P1=blocks scoring, P2=delta mismatch, P3=Suno behavioral"
+    },
+    "field": {
+      "type": "string",
+      "description": "Specific field or doctrine that triggered the gap"
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of the gap"
+    },
+    "analysis_id": {
+      "type": "string",
+      "description": "Reference to the Analysis entity that triggered this gap"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Track name for quick display"
+    },
+    "declared_intent_snapshot": {
+      "type": "object",
+      "description": "Snapshot of declared intent at time of detection"
+    },
+    "test_prompt": {
+      "type": "string",
+      "description": "Generated Suno test prompt to close this gap"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "submitted",
+        "closed",
+        "partial",
+        "persists",
+        "suno_ceiling"
+      ],
+      "default": "queued",
+      "description": "Current resolution status"
+    },
+    "attempt_number": {
+      "type": "number",
+      "default": 1,
+      "description": "Current attempt count (max 3)"
+    },
+    "before_score": {
+      "type": "number",
+      "description": "Gap field score before test"
+    },
+    "after_score": {
+      "type": "number",
+      "description": "Gap field score after validation"
+    },
+    "fix_tag": {
+      "type": "string",
+      "description": "The Suno tag that closed this gap, if confirmed"
+    },
+    "ratified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the fix has been ratified into protocol"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "Session grouping ID"
+    }
+  },
+  "required": [
+    "gap_type",
+    "severity",
+    "field",
+    "description"
+  ]
+}
