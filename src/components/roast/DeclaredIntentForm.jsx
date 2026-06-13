@@ -11,14 +11,14 @@ const defaultIntent = {
   genre: '',
   subgenre: '',
   bpm: '',
-  feel: 'straight',
+  feel: 'half-time',
   emotional_target: '',
   energy_type: 'kinetic',
   vocal_style: '',
-  phonetic_system: false,
+  phonetic_system: true,
   arrangement_intent: '',
   ending_type: 'cold_stop',
-  deviation_is_intentional: false,
+  deviation_is_intentional: true,
   style_spec: '',
 };
 
@@ -117,9 +117,16 @@ export default function DeclaredIntentForm({ onSubmit, isLoading }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Feel</label>
-              <select value={intent.feel} onChange={e => set('feel', e.target.value)} className={selectClass}>
-                {FEEL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-              </select>
+              <div className="relative group">
+                <select value={intent.feel} onChange={e => set('feel', e.target.value)} className={selectClass}>
+                  {FEEL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+                {intent.feel === 'half-time' && (
+                  <div className="absolute z-20 bottom-full left-0 mb-1 hidden group-hover:block w-64 px-3 py-2 bg-black border border-[#00ff00]/30 rounded font-mono text-[10px] text-[#00ff00]/70 leading-relaxed pointer-events-none">
+                    Half-time = snare on 3, groove breathes slow over fast infrastructure.
+                  </div>
+                )}
+              </div>
             </div>
             <div>
               <label className={labelClass}>Energy Type</label>

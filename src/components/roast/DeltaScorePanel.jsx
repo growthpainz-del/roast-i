@@ -22,7 +22,10 @@ function getConfidenceColor(confidence) {
 export default function DeltaScorePanel({ delta, detection }) {
   if (!delta) return null;
 
-  const { label: deltaLabel, color: deltaColor } = getDeltaLabel(delta.delta_score ?? 0);
+  const rawScore = delta.delta_score ?? 0;
+  const deltaScore = Math.max(0, rawScore);
+  const floorApplied = rawScore < 0;
+  const { label: deltaLabel, color: deltaColor } = getDeltaLabel(deltaScore);
 
   return (
     <motion.div
@@ -47,12 +50,12 @@ export default function DeltaScorePanel({ delta, detection }) {
       <div className="space-y-1">
         <div className="flex items-center justify-between font-mono text-xs">
           <span className="text-[#00ff00]/60 uppercase tracking-widest">DEVIATION INDEX</span>
-          <span className={`font-bold text-sm ${deltaColor}`}>{delta.delta_score ?? 0}</span>
+          <span className={`font-bold text-sm ${deltaColor}`}>{deltaScore}</span>
         </div>
         <div className="h-3 bg-[#00ff00]/10 rounded overflow-hidden relative">
           <motion.div
             initial={{ width: 0 }}
-            animate={{ width: `${delta.delta_score ?? 0}%` }}
+            animate={{ width: `${deltaScore}%` }}
             transition={{ duration: 1, ease: 'easeOut' }}
             className="h-full rounded"
             style={{ background: 'linear-gradient(to right, #22c55e, #f59e0b, #a855f7)' }}
@@ -75,9 +78,9 @@ export default function DeltaScorePanel({ delta, detection }) {
       </div>
 
       {/* Delta Note */}
-      {delta.delta_note && (
+      {(delta.delta_note || floorApplied) && (
         <p className="font-mono text-xs text-[#00ff00]/50 border-t border-[#00ff00]/10 pt-2 leading-relaxed">
-          {delta.delta_note}
+          {floorApplied ? 'Architecture sits close to declared intent — low deviation detected.' : delta.delta_note}
         </p>
       )}
 
