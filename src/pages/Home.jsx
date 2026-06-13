@@ -102,6 +102,7 @@ export default function Home() {
   const [showBetaModal, setShowBetaModal] = useState(false);
   const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
+  const [freshScanMsg, setFreshScanMsg] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -360,6 +361,30 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIntentLocked(false);
   };
 
+  const handleFreshScan = () => {
+    // Hard clear — null out everything, no carryover
+    setRoastDataRaw(null); saveSession('home_roastData', null);
+    setUploadedFileRaw(null); saveSession('home_uploadedFile', null);
+    setOriginalDataRaw(null); saveSession('home_originalData', null);
+    setIsRemixRaw(false); saveSession('home_isRemix', false);
+    setPendingLyricsRaw(null); saveSession('home_pendingLyrics', null);
+    setBetaSessionIdRaw(null); saveSession('home_betaSessionId', null);
+    setDeclaredIntentRaw(null); saveSession('home_declaredIntent', null);
+    setIntentLocked(false);
+    setError(null);
+    setCurrentTime(0);
+    setSuggestions([]);
+    setActiveArchDna(null);
+    setRevisionComparison(null);
+    setAutoAuditChecks({});
+    setCompareData(null);
+    setShowCertificate(false);
+    setShowBetaModal(false);
+    sessionStorage.removeItem('currentAnalysisId');
+    setFreshScanMsg('State cleared. Ready for fresh analysis.');
+    setTimeout(() => setFreshScanMsg(null), 3000);
+  };
+
   const handleIntentSubmit = (intent) => {
     setDeclaredIntent(intent);
     setIntentLocked(true);
@@ -402,26 +427,49 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             />
           </div>
 
-          {(roastData || isLoading) && (
-              <div className="absolute left-0 top-0 flex gap-2">
-                <button
-                  onClick={handleReset}
-                  className="px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
-                           font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
-                >
-                  [ MAIN MENU ]
-                </button>
-                {roastData && !originalData && (
+          <div className="absolute left-0 top-0 flex gap-2 flex-wrap">
+              <button
+                onClick={handleFreshScan}
+                className="px-4 py-2 bg-red-500/10 border border-red-500/50 text-red-400 
+                         font-mono text-xs rounded hover:bg-red-500/20 transition-all"
+              >
+                [ NEW SCAN ]
+              </button>
+              {(roastData || isLoading) && (
+                <>
                   <button
-                    onClick={handleRemixUpload}
-                    className="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-400 
-                             font-mono text-xs rounded hover:bg-purple-500/30 transition-all"
+                    onClick={handleReset}
+                    className="px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
+                             font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
                   >
-                    [ UPLOAD REMIX ]
+                    [ MAIN MENU ]
                   </button>
-                )}
-              </div>
-            )}
+                  {roastData && !originalData && (
+                    <button
+                      onClick={handleRemixUpload}
+                      className="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-400 
+                               font-mono text-xs rounded hover:bg-purple-500/30 transition-all"
+                    >
+                      [ UPLOAD REMIX ]
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Fresh scan confirmation message */}
+            <AnimatePresence>
+              {freshScanMsg && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute left-0 top-10 font-mono text-[10px] text-red-400/80 bg-red-500/10 border border-red-500/30 rounded px-3 py-1 whitespace-nowrap"
+                >
+                  ✓ {freshScanMsg}
+                </motion.div>
+              )}
+            </AnimatePresence>
           <div className="flex justify-center mb-4 relative">
             {/* LED animation stays centered */}
             <LEDBarGraph width={192} height={192} />
