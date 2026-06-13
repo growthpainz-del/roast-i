@@ -1,0 +1,251 @@
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { ChevronDown, ChevronUp, Shield } from 'lucide-react';
+
+const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'other'];
+const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
+const ENDING_OPTIONS = ['cold_stop', 'bridge_fade', 'chorus_out', 'loop'];
+
+const defaultIntent = {
+  track_name: '',
+  genre: '',
+  subgenre: '',
+  bpm: '',
+  feel: 'straight',
+  emotional_target: '',
+  energy_type: 'kinetic',
+  vocal_style: '',
+  phonetic_system: false,
+  arrangement_intent: '',
+  ending_type: 'cold_stop',
+  deviation_is_intentional: false,
+  style_spec: '',
+};
+
+export default function DeclaredIntentForm({ onSubmit, isLoading }) {
+  const [intent, setIntent] = useState(defaultIntent);
+  const [expanded, setExpanded] = useState(true);
+
+  const set = (field, value) => setIntent(prev => ({ ...prev, [field]: value }));
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!intent.track_name || !intent.genre) return;
+    onSubmit(intent);
+  };
+
+  const fieldClass = "w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-[#00ff00] focus:outline-none transition-colors placeholder-[#00ff00]/20";
+  const labelClass = "text-[#00ff00]/60 font-mono text-[10px] uppercase tracking-widest mb-1 block";
+  const selectClass = fieldClass + " cursor-pointer";
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="border border-[#00ff00]/40 rounded-lg overflow-hidden bg-black/80"
+    >
+      {/* Header */}
+      <button
+        type="button"
+        onClick={() => setExpanded(p => !p)}
+        className="w-full flex items-center justify-between px-5 py-3 border-b border-[#00ff00]/20 hover:bg-[#00ff00]/5 transition-colors"
+      >
+        <span className="font-mono text-xs text-[#00ff00] tracking-widest font-bold">
+          ▸ DECLARED INTENT — v2.0 INTAKE
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] text-[#00ff00]/40">REQUIRED BEFORE SCAN</span>
+          {expanded ? <ChevronUp className="w-4 h-4 text-[#00ff00]/50" /> : <ChevronDown className="w-4 h-4 text-[#00ff00]/50" />}
+        </div>
+      </button>
+
+      {expanded && (
+        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {/* Row 1: Track + Genre */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Track Name *</label>
+              <input
+                type="text"
+                value={intent.track_name}
+                onChange={e => set('track_name', e.target.value)}
+                placeholder="e.g. SURVIVAL MODE v3"
+                className={fieldClass}
+                required
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Genre *</label>
+              <input
+                type="text"
+                value={intent.genre}
+                onChange={e => set('genre', e.target.value)}
+                placeholder="e.g. Afro-Trap / Rage Phonk"
+                className={fieldClass}
+                required
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Subgenre + BPM */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Subgenre</label>
+              <input
+                type="text"
+                value={intent.subgenre}
+                onChange={e => set('subgenre', e.target.value)}
+                placeholder="optional"
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>BPM</label>
+              <input
+                type="number"
+                value={intent.bpm}
+                onChange={e => set('bpm', e.target.value)}
+                placeholder="143"
+                className={fieldClass}
+                min="40"
+                max="300"
+              />
+            </div>
+          </div>
+
+          {/* Row 3: Feel + Energy Type */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Feel</label>
+              <select value={intent.feel} onChange={e => set('feel', e.target.value)} className={selectClass}>
+                {FEEL_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={labelClass}>Energy Type</label>
+              <select value={intent.energy_type} onChange={e => set('energy_type', e.target.value)} className={selectClass}>
+                {ENERGY_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Row 4: Emotional Target + Vocal Style */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Emotional Target</label>
+              <input
+                type="text"
+                value={intent.emotional_target}
+                onChange={e => set('emotional_target', e.target.value)}
+                placeholder="e.g. survival anthem, midnight chase"
+                className={fieldClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Vocal Style</label>
+              <input
+                type="text"
+                value={intent.vocal_style}
+                onChange={e => set('vocal_style', e.target.value)}
+                placeholder="e.g. breathy melodic trap"
+                className={fieldClass}
+              />
+            </div>
+          </div>
+
+          {/* Row 5: Ending Type + Toggles */}
+          <div className="grid grid-cols-3 gap-3 items-end">
+            <div>
+              <label className={labelClass}>Ending Type</label>
+              <select value={intent.ending_type} onChange={e => set('ending_type', e.target.value)} className={selectClass}>
+                {ENDING_OPTIONS.map(o => <option key={o} value={o}>{o.replace('_', ' ')}</option>)}
+              </select>
+            </div>
+            <div className="flex flex-col gap-3">
+              <ToggleField
+                label="Phonetic System"
+                value={intent.phonetic_system}
+                onChange={v => set('phonetic_system', v)}
+                activeLabel="[PHONETIC_PROTECT]"
+                activeColor="text-cyan-400"
+              />
+            </div>
+            <div className="flex flex-col gap-3">
+              <ToggleField
+                label="Deviation Intentional"
+                value={intent.deviation_is_intentional}
+                onChange={v => set('deviation_is_intentional', v)}
+                activeLabel="[INTENTIONAL_ARCH]"
+                activeColor="text-purple-400"
+              />
+            </div>
+          </div>
+
+          {/* Arrangement Intent */}
+          <div>
+            <label className={labelClass}>Arrangement Intent</label>
+            <input
+              type="text"
+              value={intent.arrangement_intent}
+              onChange={e => set('arrangement_intent', e.target.value)}
+              placeholder="e.g. builds into controlled chaos, drops tension suddenly"
+              className={fieldClass}
+            />
+          </div>
+
+          {/* Style Spec */}
+          <div>
+            <label className={labelClass}>
+              Style Spec — paste full Suno style prompt here
+              {intent.style_spec.includes('💩') && (
+                <span className="ml-2 text-yellow-400">[SPECTRAL_ANCHOR detected]</span>
+              )}
+            </label>
+            <textarea
+              value={intent.style_spec}
+              onChange={e => set('style_spec', e.target.value)}
+              placeholder="Paste your Suno style prompt here..."
+              rows={4}
+              className={fieldClass + " resize-none"}
+            />
+            {intent.style_spec.includes('💩') && (
+              <p className="font-mono text-[10px] text-yellow-400/70 mt-1">
+                💩 SPECTRAL_ANCHOR active — mix grit flagging suppressed
+              </p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading || !intent.track_name || !intent.genre}
+            className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/60 text-[#00ff00] 
+                     font-mono text-xs font-bold tracking-widest uppercase rounded
+                     hover:bg-[#00ff00]/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+          >
+            ▸ LOCK INTENT + BEGIN SCAN
+          </button>
+        </form>
+      )}
+    </motion.div>
+  );
+}
+
+function ToggleField({ label, value, onChange, activeLabel, activeColor }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[#00ff00]/60 font-mono text-[10px] uppercase tracking-widest">{label}</span>
+      <button
+        type="button"
+        onClick={() => onChange(!value)}
+        className={`flex items-center gap-2 px-3 py-2 rounded border font-mono text-xs transition-all ${
+          value
+            ? `bg-[#00ff00]/10 border-[#00ff00]/50 ${activeColor}`
+            : 'bg-transparent border-[#00ff00]/20 text-[#00ff00]/30'
+        }`}
+      >
+        <Shield className="w-3 h-3" />
+        {value ? activeLabel : 'NO'}
+      </button>
+    </div>
+  );
+}

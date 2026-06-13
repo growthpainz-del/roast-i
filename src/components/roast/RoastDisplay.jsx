@@ -49,7 +49,7 @@ export default function RoastDisplay({ data, currentTime }) {
                 <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
                 <div className="w-3 h-3 rounded-full bg-green-500/80" />
                 <span className="ml-2 text-[#00ff00]/50 text-xs font-mono">
-                  ROAST_TERMINAL v1.0 — EXECUTING BRUTALITY.exe
+                  ROAST_TERMINAL v2.0 — DELTA-AWARE ANALYSIS
                 </span>
               </div>
 

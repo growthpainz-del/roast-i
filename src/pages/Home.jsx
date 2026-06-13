@@ -35,6 +35,8 @@ import MarketextureHarvestPanel from '../components/roast/MarketextureHarvestPan
 import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
+import DeclaredIntentForm from '../components/roast/DeclaredIntentForm';
+import DeltaScorePanel from '../components/roast/DeltaScorePanel';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -98,6 +100,8 @@ export default function Home() {
   const [activeArchDna, setActiveArchDna] = useState(null);
   const [betaSessionId, setBetaSessionIdRaw] = useState(() => loadSession('home_betaSessionId'));
   const [showBetaModal, setShowBetaModal] = useState(false);
+  const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
+  const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -106,54 +110,147 @@ export default function Home() {
   const setIsRemix = (v) => { saveSession('home_isRemix', v); setIsRemixRaw(v); };
   const setPendingLyrics = (v) => { saveSession('home_pendingLyrics', v); setPendingLyricsRaw(v); };
   const setBetaSessionId = (v) => { saveSession('home_betaSessionId', v); setBetaSessionIdRaw(v); };
+  const setDeclaredIntent = (v) => { saveSession('home_declaredIntent', v); setDeclaredIntentRaw(v); };
+
+  const buildIntentContext = (intent, trackName) => {
+    if (!intent) return '';
+    const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
+    return `
+DECLARED INTENT (v2.0 — score against this FIRST):
+- Track: ${intent.track_name || trackName}
+- Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
+- BPM: ${intent.bpm || 'not declared'}
+- Feel: ${intent.feel}
+- Emotional Target: ${intent.emotional_target || 'not declared'}
+- Energy Type: ${intent.energy_type}
+- Vocal Style: ${intent.vocal_style || 'not declared'}
+- Phonetic System: ${intent.phonetic_system ? 'YES — [PHONETIC_PROTECT] active. DO NOT flag apostrophe slurring, intentional misspellings, or mid-word capitalization.' : 'NO'}
+- Arrangement Intent: ${intent.arrangement_intent || 'not declared'}
+- Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
+- Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
+${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup or polish. Flag type: intentional.' : ''}
+- Style Spec: ${intent.style_spec || 'not provided'}
+
+SCORING RULES:
+1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
+2. Detection divergence from declared intent = flag_type: delta_mismatch, NOT a production failure
+3. Remix prompt MUST be derived from the declared style_spec above, NOT from detected genre baseline
+${intent.phonetic_system ? '4. Append [PHONETIC_PROTECT] to remix_prompt output' : ''}
+${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_prompt output' : ''}
+${intent.ending_type === 'cold_stop' ? '6. Append [end] to remix_prompt output' : ''}
+${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
+`;
+  };
+
+  const buildV2Schema = () => ({
+    type: "object",
+    properties: {
+      commentary: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            timestamp: { type: "number" },
+            message: { type: "string" },
+            type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] },
+            against_declared_intent: { type: "boolean" },
+            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] }
+          },
+          required: ["timestamp","message","type","against_declared_intent","flag_type"]
+        }
+      },
+      metrics: {
+        type: "object",
+        properties: {
+          declared_bpm: { type: "number" },
+          detected_bpm: { type: "number" },
+          energy_type: { type: "string" },
+          energy_level: { type: "number" },
+          danceability: { type: "number" },
+          valence: { type: "number" },
+          loudness: { type: "number" },
+          delta_score: { type: "number" },
+          phonetic_integrity: { type: "string" },
+          intentional_deviation_score: { type: "number" }
+        },
+        required: ["detected_bpm","energy_level","danceability","valence","loudness","delta_score"]
+      },
+      detection: {
+        type: "object",
+        properties: {
+          detection_confidence: { type: "string", enum: ["high","medium","low","unconventional_architecture"] },
+          detection_note: { type: "string" }
+        },
+        required: ["detection_confidence"]
+      },
+      delta: {
+        type: "object",
+        properties: {
+          bpm_delta: { type: "string" },
+          genre_delta: { type: "string" },
+          energy_delta: { type: "string" },
+          deviation_classification: { type: "string", enum: ["INTENTIONAL","UNINTENTIONAL","UNCLEAR"] },
+          delta_score: { type: "number" },
+          delta_note: { type: "string" },
+          SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
+          phonetic_protect: { type: "boolean" }
+        },
+        required: ["delta_score","deviation_classification","delta_note"]
+      },
+      overall_verdict: { type: "string" },
+      remix_prompt: { type: "string" }
+    },
+    required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt"]
+  });
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
     setError(null);
     setRoastData(null);
-    setUploadedFile({ name: trackName, url: audioUrl });
+    const resolvedName = declaredIntent?.track_name || trackName;
+    setUploadedFile({ name: resolvedName, url: audioUrl });
 
     try {
+      const intentCtx = buildIntentContext(declaredIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a legendary music producer and savage critic analyzing an AI-generated Suno track called "${trackName}".
+        prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
+${intentCtx}
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
 
-ROASTER REMEDIATION PROTOCOL:
-Step 1: Identify the flaw (e.g., "Muddy low-end," "Cluttered lyrics," "Weak kick").
-Step 2: Generate a [PROMPT] to fix the audio production.
-Step 3: Generate a [LYRIC_FIX] block that trims syllables for optimal BPM flow (if applicable).
-Step 4: Export both in the final JSON under "applied_fixes" with the remediated output.
+Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
+"[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
-Generate DETAILED, TIMESTAMP-BASED live commentary as if you're listening through the track in real-time. Be SPECIFIC about production elements, mixing, sound design, composition choices. Create 8-12 commentary moments at different timestamps.
+For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
+If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
-Mix commentary types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: mention frequencies, stereo width, compression, reverb choices, melodic patterns, drum programming, etc. Also generate realistic audio metrics.
-
-CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADDRESSES the flaws you identified. Format it as: "[Genre] track at [BPM] bpm, [specific instruments/sounds that would fix the issues], [mood], [production techniques]."`,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            commentary: { type: "array", items: { type: "object", properties: { timestamp: { type: "number" }, message: { type: "string" }, type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] } }, required: ["timestamp","message","type"] } },
-            metrics: { type: "object", properties: { tempo: { type: "number" }, energy: { type: "number" }, danceability: { type: "number" }, valence: { type: "number" }, loudness: { type: "number" }, cringe_level: { type: "number" } }, required: ["tempo","energy","danceability","valence","loudness","cringe_level"] },
-            overall_verdict: { type: "string" },
-            remix_prompt: { type: "string" }
-          },
-          required: ["commentary","metrics","overall_verdict","remix_prompt"]
-        }
+Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
+        response_json_schema: buildV2Schema()
       });
 
-      const analysisData = { track_name: trackName, commentary: result.commentary, metrics: result.metrics, verdict: result.overall_verdict, remix_prompt: result.remix_prompt, lyrics: null, applied_fixes: result.applied_fixes || null };
+      const analysisData = {
+        track_name: resolvedName,
+        commentary: result.commentary,
+        metrics: { ...result.metrics, declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined, energy_type: declaredIntent?.energy_type, phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD' },
+        verdict: result.overall_verdict,
+        remix_prompt: result.remix_prompt,
+        lyrics: null,
+        delta: result.delta,
+        detection: result.detection,
+        declared_intent: declaredIntent,
+        schema_version: 'v2',
+      };
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
-      await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: trackName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
+      await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], ''));
       sessionStorage.setItem('currentAnalysisId', analysis.id);
-      // Beta session tracking
       const betaSession = await base44.entities.BetaSession.create({
         tester_email: user?.email || '',
         tester_name: user?.full_name || 'Anonymous',
-        track_name: trackName,
+        track_name: resolvedName,
         verdict: result.overall_verdict,
         metrics: result.metrics
       });
@@ -169,108 +266,50 @@ CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADD
     setIsLoading(true);
     setError(null);
     setRoastData(null);
-    setUploadedFile({ name: file.name, url: null });
+    const resolvedName = declaredIntent?.track_name || file.name;
+    setUploadedFile({ name: resolvedName, url: null });
 
     try {
-      // Upload the file
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setUploadedFile({ name: file.name, url: file_url });
+      setUploadedFile({ name: resolvedName, url: file_url });
 
-      // Generate detailed timestamp-based commentary
+      const intentCtx = buildIntentContext(declaredIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a legendary music producer and savage critic analyzing an AI-generated track called "${file.name}".
+        prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
+${intentCtx}
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
 
-ROASTER REMEDIATION PROTOCOL:
-Step 1: Identify the flaw (e.g., "Muddy low-end," "Cluttered lyrics," "Weak kick").
-Step 2: Generate a [PROMPT] to fix the audio production.
-Step 3: Generate a [LYRIC_FIX] block that trims syllables for optimal BPM flow (if applicable).
-Step 4: Export both in the final JSON under "applied_fixes" with the remediated output.
+Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
 
-Generate DETAILED, TIMESTAMP-BASED live commentary as if you're listening through the track in real-time. Be SPECIFIC about production elements, mixing, sound design, composition choices.
+Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
+"[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
-Create 8-12 commentary moments at different timestamps (0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.) that include:
+For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
+If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
-- Opening (0s): Initial reaction to the intro, production quality observations
-- Early moments (15-30s): Specific comments on sound choices, mix balance, energy levels
-- Mid-sections (45-75s): Detailed critique of transitions, arrangement decisions, creative choices
-- Later moments (90s+): Overall production assessment, final verdict
-
-Mix commentary types:
-- Technical analysis (mixing, mastering, sound design specifics)
-- Savage roasts (brutal but funny criticism)
-- Occasional genuine praise (when deserved)
-- Vibe checks (how it makes you feel)
-
-Be EXTREMELY SPECIFIC: mention frequencies, stereo width, compression, reverb choices, melodic patterns, drum programming, etc.
-
-Also generate realistic audio metrics.
-
-CRITICAL: For the remix_prompt, create a Suno-optimized prompt that DIRECTLY ADDRESSES the flaws you identified in your commentary. Format it as:
-"[Genre] track at [BPM] bpm, [specific instruments/sounds that would fix the issues], [mood], [production techniques to address problems]. [Any specific style notes]."
-
-Example: "Electronic pop at 128 bpm, tighter kick drum with sidechain compression, layered synth pads with more reverb, uplifting and energetic, cleaner mix with better stereo separation. Add vocal chops for texture."
-
-Response must feel like a professional producer doing a live track breakdown with savage commentary mixed in.`,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            commentary: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  timestamp: { type: "number" },
-                  message: { type: "string" },
-                  type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
-                },
-                required: ["timestamp", "message", "type"]
-              },
-              description: "Array of timestamp-based commentary"
-            },
-            metrics: {
-              type: "object",
-              properties: {
-                tempo: { type: "number" },
-                energy: { type: "number" },
-                danceability: { type: "number" },
-                valence: { type: "number" },
-                loudness: { type: "number" },
-                cringe_level: { type: "number" }
-              },
-              required: ["tempo","energy","danceability","valence","loudness","cringe_level"]
-            },
-            overall_verdict: {
-              type: "string",
-              description: "Final 2-3 sentence verdict"
-            },
-            remix_prompt: {
-              type: "string",
-              description: "Suno-optimized remix prompt: [Genre] track at [BPM] bpm with [specific instruments/sounds], [mood/vibe], [production style]. Be concise and actionable for AI music generation."
-            }
-          },
-          required: ["commentary", "metrics", "overall_verdict", "remix_prompt"]
-        }
+Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
+        response_json_schema: buildV2Schema()
       });
 
       const analysisData = {
-        track_name: file.name,
+        track_name: resolvedName,
         commentary: result.commentary,
-        metrics: result.metrics,
+        metrics: { ...result.metrics, declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined, energy_type: declaredIntent?.energy_type, phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD' },
         verdict: result.overall_verdict,
         remix_prompt: result.remix_prompt,
         lyrics: lyrics,
-        applied_fixes: result.applied_fixes || null,
+        delta: result.delta,
+        detection: result.detection,
+        declared_intent: declaredIntent,
+        schema_version: 'v2',
       };
 
-      // Save to database (including lyrics if provided)
       const analysis = await base44.entities.Analysis.create(analysisData);
-
-      // Save to session library
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
       await base44.entities.SessionLibrary.create({
         session_type: 'analysis',
-        track_name: file.name,
+        track_name: resolvedName,
         session_date: new Date().toISOString(),
         user_name: user?.full_name || 'Anonymous',
         analysis_id: analysis.id,
@@ -281,11 +320,10 @@ Response must feel like a professional producer doing a live track breakdown wit
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
       sessionStorage.setItem('currentAnalysisId', analysis.id);
-      // Beta session tracking
       const betaSession = await base44.entities.BetaSession.create({
         tester_email: user?.email || '',
         tester_name: user?.full_name || 'Anonymous',
-        track_name: file.name,
+        track_name: resolvedName,
         verdict: result.overall_verdict,
         metrics: result.metrics
       });
@@ -318,6 +356,13 @@ Response must feel like a professional producer doing a live track breakdown wit
     setIsRemix(false);
     setPendingLyrics(null);
     setBetaSessionId(null);
+    setDeclaredIntent(null);
+    setIntentLocked(false);
+  };
+
+  const handleIntentSubmit = (intent) => {
+    setDeclaredIntent(intent);
+    setIntentLocked(true);
   };
 
   const handleRemixUpload = () => {
@@ -425,30 +470,64 @@ Response must feel like a professional producer doing a live track breakdown wit
                 exit={{ opacity: 0 }}
                 className="space-y-4"
               >
-                <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
-                <SunoLinkInput onSunoTrack={handleSunoTrack} />
-                <Link
-                  to={createPageUrl('Architect')}
-                  className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#00ff00]/20 text-[#00ff00]/50 font-mono text-xs rounded hover:bg-[#00ff00]/10 hover:text-[#00ff00] transition-all"
-                >
-                  ⚡ OPEN ARCHI — COMMAND CENTER
-                </Link>
-                <ImportArchitectureButton />
-                <LyricsInput 
-                  onSubmit={setPendingLyrics}
-                  isLoading={isLoading}
-                />
-                {pendingLyrics && (
+                {/* Layer 1: Declared Intent */}
+                {!intentLocked ? (
+                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} />
+                ) : (
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded
-                             font-mono text-xs text-[#00ff00]/70"
+                    className="flex items-center justify-between px-4 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs"
                   >
-                    ✓ Lyrics ready for analysis
+                    <span className="text-[#00ff00]">
+                      ✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM
+                    </span>
+                    <button
+                      onClick={() => setIntentLocked(false)}
+                      className="text-[#00ff00]/40 hover:text-[#00ff00] transition-colors ml-4"
+                    >
+                      [EDIT]
+                    </button>
                   </motion.div>
                 )}
-                <DataVault analysisData={null} />
+
+                {/* Layer 2: Upload / Suno — only after intent locked */}
+                {intentLocked && (
+                  <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+                    <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
+                    <SunoLinkInput onSunoTrack={handleSunoTrack} />
+                    <Link
+                      to={createPageUrl('Architect')}
+                      className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#00ff00]/20 text-[#00ff00]/50 font-mono text-xs rounded hover:bg-[#00ff00]/10 hover:text-[#00ff00] transition-all"
+                    >
+                      ⚡ OPEN ARCHI — COMMAND CENTER
+                    </Link>
+                    <ImportArchitectureButton />
+                    <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
+                    {pendingLyrics && (
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70"
+                      >
+                        ✓ Lyrics ready for analysis
+                      </motion.div>
+                    )}
+                    <DataVault analysisData={null} />
+                  </motion.div>
+                )}
+
+                {/* Show upload zone even without intent if not locked yet (skip-able) */}
+                {!intentLocked && (
+                  <div className="text-center">
+                    <button
+                      onClick={() => setIntentLocked(true)}
+                      className="font-mono text-[10px] text-[#00ff00]/30 hover:text-[#00ff00]/60 transition-colors underline decoration-dotted"
+                    >
+                      skip declared intent → go straight to upload (v1 mode)
+                    </button>
+                  </div>
+                )}
               </motion.div>
             )}
 
@@ -483,6 +562,10 @@ Response must feel like a professional producer doing a live track breakdown wit
                     )}
                     
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+
+                    {(roastData?.delta || roastData?.detection) && (
+                      <DeltaScorePanel delta={roastData.delta} detection={roastData.detection} />
+                    )}
 
                     <MudToMasterPanel />
                     <EvolutionAuditPanel />

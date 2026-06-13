@@ -18,6 +18,25 @@ const commentaryColors = {
   vibe_check: 'text-yellow-500'
 };
 
+// v2 flag type display
+function FlagBadge({ comment }) {
+  if (!comment.flag_type && comment.against_declared_intent === undefined) return null;
+  
+  if (comment.flag_type === 'production_issue' || comment.against_declared_intent === true) {
+    return <span className="text-[10px] font-mono ml-1" title="Production issue — fix required">🔴</span>;
+  }
+  if (comment.flag_type === 'delta_mismatch') {
+    return <span className="text-[10px] font-mono ml-1" title="Delta mismatch — detection divergence, not a failure">🟡</span>;
+  }
+  if (comment.flag_type === 'intentional') {
+    return <span className="text-[10px] font-mono ml-1" title="Intentional — performing as declared">🟢</span>;
+  }
+  if (comment.flag_type === 'praise') {
+    return <span className="text-[10px] font-mono ml-1" title="Working as intended">⭐</span>;
+  }
+  return null;
+}
+
 export default function LiveCommentaryDisplay({ commentary, currentTime, onSeek }) {
   const [displayedComments, setDisplayedComments] = useState([]);
   const [activeComment, setActiveComment] = useState(null);
@@ -143,6 +162,7 @@ export default function LiveCommentaryDisplay({ commentary, currentTime, onSeek 
                         <span className={`text-xs font-mono ${color}`}>
                           {comment.type.replace('_', ' ')}
                         </span>
+                        <FlagBadge comment={comment} />
                       </div>
                       <p className="text-[#00ff00]/80 text-sm font-mono leading-relaxed">
                         {comment.message}
