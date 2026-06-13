@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Shield } from 'lucide-react';
+import EmotionalTargetRegistry from './EmotionalTargetRegistry';
 
 const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'other'];
 const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
@@ -13,6 +14,7 @@ const defaultIntent = {
   bpm: '',
   feel: 'half-time',
   emotional_target: '',
+  emotional_stage: null,
   energy_type: 'kinetic',
   vocal_style: '',
   phonetic_system: true,
@@ -140,12 +142,10 @@ export default function DeclaredIntentForm({ onSubmit, isLoading }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={labelClass}>Emotional Target</label>
-              <input
-                type="text"
+              <EmotionalTargetRegistry
                 value={intent.emotional_target}
-                onChange={e => set('emotional_target', e.target.value)}
-                placeholder="e.g. survival anthem, midnight chase"
-                className={fieldClass}
+                stage={intent.emotional_stage}
+                onChange={(target, stage) => setIntent(prev => ({ ...prev, emotional_target: target, emotional_stage: stage }))}
               />
             </div>
             <div>

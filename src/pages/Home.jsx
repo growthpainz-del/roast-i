@@ -37,6 +37,7 @@ import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 import DeclaredIntentForm from '../components/roast/DeclaredIntentForm';
 import DeltaScorePanel from '../components/roast/DeltaScorePanel';
+import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -103,6 +104,8 @@ export default function Home() {
   const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
+  const [coldStopFailures, setColdStopFailuresRaw] = useState(() => { try { return parseInt(sessionStorage.getItem('rkz_coldstop_failures') || '0'); } catch { return 0; } });
+  const setColdStopFailures = (n) => { sessionStorage.setItem('rkz_coldstop_failures', String(n)); setColdStopFailuresRaw(n); };
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -116,13 +119,37 @@ export default function Home() {
   const buildIntentContext = (intent, trackName) => {
     if (!intent) return '';
     const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
+    const stage = intent.emotional_stage;
+    const hasStage = stage !== null && stage !== undefined;
+    const isLowStage = hasStage && stage <= 1;
+    const isHighStage = hasStage && stage >= 3;
+    const manicOverride = isLowStage && intent.phonetic_system;
+    const coldStopBoost = coldStopFailures >= 3;
+
+    const stageScoring = hasStage ? `
+STAGE-WEIGHTED SCORING (Stage ${stage}):
+${isLowStage ? `- Stage ${stage} track: SUPPRESS euphoric energy curve expectations. Low energy = intentional architecture, NOT a production failure.
+- Score against survival/tension/dread baselines.
+- Do NOT flag absence of euphoria. Flag only if structural breakdown contradicts declared emotional target.` : ''}
+${isHighStage ? `- Stage ${stage} track: Score against DOMINANCE and PRECISION baselines.
+- Flag anything that breaks cold authority or kinetic mastery intention.
+- Energy expectations: HIGH. Execution must be surgical.` : ''}
+${stage === 2 ? `- Stage 2 track: Score against ENDURANCE and RESOLVE baselines. Quiet intensity is intentional.` : ''}
+- Any mismatch between detected energy profile and declared stage = flag_type: delta_mismatch, NOT production_issue.` : '';
+
+    const manicCtx = manicOverride ? `
+MANIC_OVERRIDE ACTIVE (Stage ${stage} + PHONETIC_PROTECT):
+- Suspend automatic Machete Rule triggers on dense lyric lines.
+- DO NOT auto-flag syllable overload. Flag dense lines for HUMAN_REVIEW instead.
+- Tag such commentary items as flag_type: intentional, with note [MANIC_OVERRIDE].` : '';
+
     return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
 - Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
 - BPM: ${intent.bpm || 'not declared'}
 - Feel: ${intent.feel}
-- Emotional Target: ${intent.emotional_target || 'not declared'}
+- Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
 - Energy Type: ${intent.energy_type}
 - Vocal Style: ${intent.vocal_style || 'not declared'}
 - Phonetic System: ${intent.phonetic_system ? 'YES — [PHONETIC_PROTECT] active. DO NOT flag apostrophe slurring, intentional misspellings, or mid-word capitalization.' : 'NO'}
@@ -131,6 +158,15 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 - Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
 ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup or polish. Flag type: intentional.' : ''}
 - Style Spec: ${intent.style_spec || 'not provided'}
+${stageScoring}
+${manicCtx}
+PERSONA VOICE — R'kZ Protocol:
+Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
+INSTEAD use architecture-aware language. Examples:
+- NOT "energy level low" → "Architecture is operating at Stage ${stage ?? '?'} threshold — ${isLowStage ? 'kinetic dread active, euphoric energy suppressed by design' : isHighStage ? 'dominance baseline active, precision is the metric' : 'endurance mode, resolve is the texture'}"
+- NOT "verse is unclear" → "Lyrical grid locks into the pocket — phonetic chain holds under pressure"
+- NOT "the track sounds unfinished" → "The void hasn't resolved — Stage ${stage ?? '?'} architecture holds the tension intentionally"
+Keep commentary voice: technical precision + street-level clarity. No academic language. No soft disclaimers.
 
 SCORING RULES:
 1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
@@ -138,8 +174,14 @@ SCORING RULES:
 3. Remix prompt MUST be derived from the declared style_spec above, NOT from detected genre baseline
 ${intent.phonetic_system ? '4. Append [PHONETIC_PROTECT] to remix_prompt output' : ''}
 ${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_prompt output' : ''}
-${intent.ending_type === 'cold_stop' ? '6. Append [end] to remix_prompt output' : ''}
+${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
 ${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
+${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
+
+CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
+Before outputting remix_prompt, run a mental cleanse pass:
+- If no banned word list available: append [CATALYST_CHECK_REQUIRED] to remix_prompt.
+- If all terms clear: append [CATALYST_CLEARED] to remix_prompt.
 `;
   };
 
@@ -244,6 +286,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
       await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
+      // Cold stop behavioral tracking
+      if (declaredIntent?.ending_type === 'cold_stop') {
+        const coldStopFlagged = result.commentary?.some(c => c.message?.toLowerCase().includes('fade') || c.message?.toLowerCase().includes('graceful'));
+        if (coldStopFlagged) {
+          const newCount = coldStopFailures + 1;
+          setColdStopFailures(newCount);
+          await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: `[COLD_STOP_FAIL #${newCount}] ${resolvedName}`, session_date: new Date().toISOString(), user_name: 'SYSTEM', report_data: { flag: 'cold_stop_failure', count: newCount, track: resolvedName } });
+        } else {
+          setColdStopFailures(0); // reset on success
+        }
+      }
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], ''));
@@ -317,6 +370,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         report_data: analysisData
       });
 
+      // Cold stop behavioral tracking (upload path)
+      if (declaredIntent?.ending_type === 'cold_stop') {
+        const coldStopFlagged = result.commentary?.some(c => c.message?.toLowerCase().includes('fade') || c.message?.toLowerCase().includes('graceful'));
+        if (coldStopFlagged) {
+          const newCount = coldStopFailures + 1;
+          setColdStopFailures(newCount);
+          await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: `[COLD_STOP_FAIL #${newCount}] ${resolvedName}`, session_date: new Date().toISOString(), user_name: 'SYSTEM', report_data: { flag: 'cold_stop_failure', count: newCount, track: resolvedName } });
+        } else {
+          setColdStopFailures(0);
+        }
+      }
       setRoastData(analysisData);
       setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
       setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
@@ -614,6 +678,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     {(roastData?.delta || roastData?.detection) && (
                       <DeltaScorePanel delta={roastData.delta} detection={roastData.detection} />
                     )}
+
+                    <VerdictRatingPanel roastData={roastData} />
 
                     <MudToMasterPanel />
                     <EvolutionAuditPanel />
