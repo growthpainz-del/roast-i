@@ -1,0 +1,87 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+
+/**
+ * Entity Automation: Comment → PhoneticAuditLog
+ *
+ * Triggered when a new Comment is created on a Session.
+ * Looks up the parent Session, pulls the MasterPhoneticLibrary,
+ * scans the comment message for phonetic override matches,
+ * and writes a PhoneticAuditLog entry.
+ */
+
+Deno.serve(async (req) => {
+  const base44 = createClientFromRequest(req);
+  const db = base44.asServiceRole;
+
+  const body = await req.json();
+  const comment = body.data;
+
+  if (!comment || !comment.session_id || !comment.message) {
+    return Response.json({ status: 'SKIPPED', reason: 'No comment data or message' });
+  }
+
+  // Skip AI commentary — only process human comments
+  if (comment.is_ai_commentary) {
+    return Response.json({ status: 'SKIPPED', reason: 'AI commentary — not audited' });
+  }
+
+  // Load session and phonetic library in parallel
+  const [sessions, phoneticLibrary] = await Promise.all([
+    db.entities.Session.filter({ id: comment.session_id }),
+    db.entities.MasterPhoneticLibrary.list(),
+  ]);
+
+  const session = sessions?.[0];
+  if (!session) {
+    return Response.json({ status: 'SKIPPED', reason: 'Session not found' });
+  }
+
+  const message = comment.message.toLowerCase();
+  const appliedReplacements = [];
+
+  for (const entry of phoneticLibrary) {
+    const inputWord = (entry.input_word || '').toLowerCase().trim();
+    const override = (entry.phonetic_override || '').toLowerCase().trim();
+
+    if (!inputWord && !override) continue;
+
+    // Check if comment message contains either the standard word or the phonetic override
+    const matchedWord = inputWord && message.includes(inputWord) ? entry.input_word : null;
+    const matchedOverride = override && message.includes(override) ? entry.phonetic_override : null;
+
+    if (matchedWord || matchedOverride) {
+      appliedReplacements.push({
+        input_word: entry.input_word || null,
+        phonetic_override: entry.phonetic_override,
+        sonic_effect: entry.sonic_effect || null,
+        use_case: entry.use_case || null,
+        source_name: entry.source_name || null,
+        matched_term: matchedWord || matchedOverride,
+        matched_count: 1,
+      });
+    }
+  }
+
+  if (appliedReplacements.length === 0) {
+    return Response.json({
+      status: 'NO_MATCHES',
+      session_id: comment.session_id,
+      track_name: session.track_name,
+    });
+  }
+
+  await db.entities.PhoneticAuditLog.create({
+    track_name: session.track_name,
+    applied_replacements: appliedReplacements,
+    total_replacements: appliedReplacements.length,
+    sub_genre: null,
+    bpm: null,
+  });
+
+  return Response.json({
+    status: 'AUDIT_LOGGED',
+    track_name: session.track_name,
+    matches_found: appliedReplacements.length,
+    replacements: appliedReplacements.map(r => r.matched_term),
+  });
+});
