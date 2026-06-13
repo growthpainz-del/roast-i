@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from './utils';
-import { Home, Radio, Library, ChevronLeft, Swords, Layers, Database, BookOpen } from 'lucide-react';
+import { Home, Radio, Library, ChevronLeft, Swords, Layers, Database, BookOpen, Brain } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { name: 'Forge', icon: Layers, path: 'Architect' },
   { name: 'Vault', icon: Database, path: 'VaultViewer' },
   { name: 'Manual', icon: BookOpen, path: 'Manual' },
+  { name: 'AGTL', icon: Brain, path: 'AGTLDashboard' },
 ];
 
 export default function Layout({ children, currentPageName }) {

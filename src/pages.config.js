@@ -47,6 +47,7 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
+import AGTLDashboard from './pages/AGTLDashboard';
 import Architect from './pages/Architect';
 import Manual from './pages/Manual';
 import Battle from './pages/Battle';
@@ -59,6 +60,7 @@ import __Layout from './Layout.jsx';
 
 
 export const PAGES = {
+    "AGTLDashboard": AGTLDashboard,
     "Architect": Architect,
     "Battle": Battle,
     "BetaAdmin": BetaAdmin,
