@@ -1,0 +1,78 @@
+{
+  "name": "AGTLCauseEffectLibrary",
+  "type": "object",
+  "properties": {
+    "fix_tag": {
+      "type": "string",
+      "description": "The Suno fix tag applied (e.g. [hard cut no fade cardiac flatline])"
+    },
+    "target_gap_type": {
+      "type": "string",
+      "description": "The gap type this fix was targeting"
+    },
+    "positive_side_effects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Fields that improved as a side effect"
+    },
+    "negative_side_effects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Fields that regressed as a side effect"
+    },
+    "confidence_score": {
+      "type": "number",
+      "description": "0-100 confidence score, increases each confirmation"
+    },
+    "first_observed_track_id": {
+      "type": "string",
+      "description": "Analysis ID of first observation"
+    },
+    "first_observed_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Date of first observation"
+    },
+    "confirmed_on": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Array of analysis/track IDs confirming this pattern"
+    },
+    "protocol_proposed": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this has been proposed as a permanent protocol entry"
+    },
+    "protocol_ratified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether a human has ratified this into protocol"
+    },
+    "net_delta_avg": {
+      "type": "number",
+      "description": "Average net delta movement (0-100) across confirmed observations"
+    },
+    "gap_result_distribution": {
+      "type": "object",
+      "description": "Counts of CLOSED/PARTIAL/PERSISTS/OVERCORRECTED outcomes"
+    },
+    "compensating_tag": {
+      "type": "string",
+      "description": "Recommended compensating tag to pair with fix_tag to neutralize regressions"
+    },
+    "archi_summary": {
+      "type": "string",
+      "description": "ARCHI voice summary of this cause-effect pattern"
+    }
+  },
+  "required": [
+    "fix_tag",
+    "target_gap_type"
+  ]
+}

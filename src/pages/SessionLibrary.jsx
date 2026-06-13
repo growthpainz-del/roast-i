@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight } from 'lucide-react';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight, GitBranch } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import FilterDrawer from '../components/library/FilterDrawer';
+import RemixChainTimeline from '../components/remix/RemixChainTimeline';
 
 export default function SessionLibrary() {
   const [sessions, setSessions] = useState([]);
@@ -166,6 +167,16 @@ export default function SessionLibrary() {
             </div>
             <ChevronDown className="w-5 h-5 text-[#00ff00]" />
           </button>
+        </motion.div>
+
+        {/* Remix Chain Timeline */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+          className="mb-8 bg-black/60 border border-[#00ff00]/20 rounded-lg p-4"
+        >
+          <RemixChainTimeline />
         </motion.div>
 
         {/* Sessions grid */}

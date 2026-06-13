@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import EnergyCurvaturePlayer from '@/components/vault/EnergyCurvaturePlayer';
 import MasterPhoneticViewer from '@/components/vault/MasterPhoneticViewer';
 import RoasterIntelDoc from '@/components/roast/RoasterIntelDoc';
+import CauseEffectLibraryViewer from '@/components/vault/CauseEffectLibraryViewer';
 
 const HARVEST_COLORS = {
   vaulted: { bg: 'bg-[#00ff00]/10', text: 'text-[#00ff00]', border: 'border-[#00ff00]/40' },
@@ -140,6 +141,11 @@ export default function VaultViewer() {
         {/* Master Phonetic Document */}
         <div className="mb-8">
           <MasterPhoneticViewer />
+        </div>
+
+        {/* Cause & Effect Library */}
+        <div className="mb-8 border border-[#00ff00]/20 rounded-xl p-4 bg-black/40">
+          <CauseEffectLibraryViewer />
         </div>
 
         {/* Filters */}

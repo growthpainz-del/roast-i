@@ -363,5 +363,141 @@ Deno.serve(async (req) => {
     });
   }
 
+  // ACTION: score_remix
+  if (action === 'score_remix') {
+    const { parent_analysis_id, remix_analysis_data, remix_config, session_id } = params;
+
+    // Fetch parent analysis
+    const parentList = await base44.asServiceRole.entities.Analysis.filter({ id: parent_analysis_id });
+    const parent = parentList && parentList[0];
+    if (!parent) return Response.json({ error: 'Parent analysis not found' }, { status: 404 });
+
+    const pm = parent.metrics || {};
+    const rm = remix_analysis_data?.metrics || {};
+
+    // Compute field deltas (remix - parent, normalized)
+    const norm = v => (v == null ? 0 : v > 1 ? v / 10 : v);
+    const fieldDeltas = {
+      bpm_delta: (rm.detected_bpm || 0) - (pm.detected_bpm || 0),
+      energy_level_delta: parseFloat(((norm(rm.energy_level) - norm(pm.energy_level)) * 10).toFixed(2)),
+      vocal_presence_delta: parseFloat(((norm(rm.valence) - norm(pm.valence)) * 10).toFixed(2)),
+      rhythmic_pocket_delta: parseFloat(((norm(rm.danceability) - norm(pm.danceability)) * 10).toFixed(2)),
+      freq_health_delta: parseFloat(((norm(rm.loudness) - norm(pm.loudness)) * 10).toFixed(2)),
+      commercial_grit_delta: parseFloat(((norm(rm.delta_score) - norm(pm.delta_score)) * 10).toFixed(2)),
+    };
+
+    // Determine improved / regressed fields
+    const improved = Object.entries(fieldDeltas).filter(([, v]) => v > 0.5).map(([k]) => k.replace('_delta', '').replace(/_/g, ' '));
+    const regressed = Object.entries(fieldDeltas).filter(([, v]) => v < -0.5).map(([k]) => k.replace('_delta', '').replace(/_/g, ' '));
+
+    // Net delta movement 0-100
+    const positiveSum = Object.values(fieldDeltas).filter(v => v > 0).reduce((a, b) => a + b, 0);
+    const totalMagnitude = Object.values(fieldDeltas).reduce((a, b) => a + Math.abs(b), 0) || 1;
+    const netDelta = Math.round((positiveSum / totalMagnitude) * 100);
+
+    // Gap validation
+    let gapResult = 'PERSISTS';
+    const targetGapId = remix_config?.targetGapId;
+    let targetGapLog = null;
+    if (targetGapId) {
+      const gapList = await base44.entities.AGTLGapLog.filter({ id: targetGapId });
+      targetGapLog = gapList && gapList[0];
+    }
+
+    if (netDelta >= 60) {
+      gapResult = 'CLOSED';
+    } else if (netDelta >= 30) {
+      gapResult = 'PARTIAL';
+    } else if (regressed.length > improved.length && netDelta >= 20) {
+      gapResult = 'OVERCORRECTED';
+    }
+
+    const isOvercorrected = gapResult === 'OVERCORRECTED';
+
+    // Update gap log status if targeted
+    if (targetGapLog) {
+      const newStatus = gapResult === 'CLOSED' ? 'closed' : gapResult === 'PARTIAL' ? 'partial' : 'persists';
+      await base44.entities.AGTLGapLog.update(targetGapLog.id, {
+        status: newStatus,
+        after_score: netDelta,
+        attempt_number: (targetGapLog.attempt_number || 1) + 1
+      });
+    }
+
+    // Build ARCHI voice
+    const attemptNum = remix_config?.attemptNumber || 1;
+    const parentName = parent.track_name || 'parent';
+    let archiVoice = `Remix attempt ${attemptNum} scanned against parent [${parentName}]. ${improved.length} field(s) improved. ${regressed.length} field(s) regressed. Target gap [${remix_config?.targetGapType || '—'}]: ${gapResult}. Net delta movement: ${netDelta}/100 toward declared intent.`;
+    if (isOvercorrected) {
+      archiVoice += ` Overcorrection detected on [${regressed.join(', ')}] — compensating tag recommended for attempt ${attemptNum + 1}.`;
+    }
+
+    // Build compensating tag recommendation
+    let compensatingTag = null;
+    if (isOvercorrected && regressed.length > 0) {
+      compensatingTag = `[compensate ${regressed[0].replace(/ /g, '_')} regression — balance with neutral anchor]`;
+    }
+
+    // Log side effects to cause-effect library
+    const fixTag = remix_config?.styleSpecDelta || targetGapLog?.test_prompt || 'unspecified';
+    const targetGapType = remix_config?.targetGapType || targetGapLog?.gap_type || 'unknown';
+    const existingCE = await base44.entities.AGTLCauseEffectLibrary.filter({ fix_tag: fixTag });
+
+    if (existingCE && existingCE.length > 0) {
+      const ce = existingCE[0];
+      const newConfirmed = [...(ce.confirmed_on || []), session_id || remix_analysis_data?.track_name];
+      const newConfidence = Math.min(100, (ce.confidence_score || 0) + 10);
+      const dist = ce.gap_result_distribution || {};
+      dist[gapResult] = (dist[gapResult] || 0) + 1;
+      const newNetAvg = Math.round(((ce.net_delta_avg || netDelta) + netDelta) / 2);
+      await base44.entities.AGTLCauseEffectLibrary.update(ce.id, {
+        confirmed_on: newConfirmed,
+        confidence_score: newConfidence,
+        gap_result_distribution: dist,
+        net_delta_avg: newNetAvg,
+        protocol_proposed: newConfidence >= 80,
+        compensating_tag: compensatingTag || ce.compensating_tag,
+        archi_summary: `Fix [${fixTag}] closes [${targetGapType}] but historically regresses [${regressed.join(', ') || 'none'}]. Net delta improvement: ${newNetAvg}/100.`
+      });
+    } else {
+      const dist = {};
+      dist[gapResult] = 1;
+      await base44.entities.AGTLCauseEffectLibrary.create({
+        fix_tag: fixTag,
+        target_gap_type: targetGapType,
+        positive_side_effects: improved,
+        negative_side_effects: regressed,
+        confidence_score: 10,
+        first_observed_track_id: parent_analysis_id,
+        first_observed_date: new Date().toISOString(),
+        confirmed_on: [session_id || remix_analysis_data?.track_name],
+        gap_result_distribution: dist,
+        net_delta_avg: netDelta,
+        protocol_proposed: false,
+        protocol_ratified: false,
+        compensating_tag: compensatingTag,
+        archi_summary: `Fix [${fixTag}] applied to target [${targetGapType}]. First observation. Net delta: ${netDelta}/100.`
+      });
+    }
+
+    // Pattern report trigger (every 3 remix scans on same parent)
+    const remixHistory = await base44.entities.Analysis.filter({ original_analysis_id: parent_analysis_id });
+    const triggerPatternReport = remixHistory && remixHistory.length % 3 === 0;
+
+    return Response.json({
+      gap_result: gapResult,
+      is_overcorrected: isOvercorrected,
+      field_deltas: fieldDeltas,
+      side_effects_positive: improved,
+      side_effects_negative: regressed,
+      net_delta_movement: netDelta,
+      target_gap: remix_config?.targetGapType,
+      fix_applied: fixTag,
+      archi_voice: archiVoice,
+      compensating_tag: compensatingTag,
+      trigger_pattern_report: triggerPatternReport
+    });
+  }
+
   return Response.json({ error: 'Unknown action' }, { status: 400 });
 });

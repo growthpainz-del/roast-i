@@ -41,6 +41,8 @@ import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
 import AGTLTestQueuePanel from '../components/agtl/AGTLTestQueuePanel';
 import AGTLPatternReport from '../components/agtl/AGTLPatternReport';
 import AGTLProtocolLog from '../components/agtl/AGTLProtocolLog';
+import RemixIntakePanel from '../components/remix/RemixIntakePanel';
+import SideEffectReport from '../components/remix/SideEffectReport';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -107,6 +109,9 @@ export default function Home() {
   const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
+  const [remixConfig, setRemixConfigRaw] = useState(() => loadSession('home_remixConfig'));
+  const setRemixConfig = (v) => { saveSession('home_remixConfig', v); setRemixConfigRaw(v); };
+  const [sideEffectReport, setSideEffectReport] = useState(null);
   const [coldStopFailures, setColdStopFailuresRaw] = useState(() => { try { return parseInt(sessionStorage.getItem('rkz_coldstop_failures') || '0'); } catch { return 0; } });
   const setColdStopFailures = (n) => { sessionStorage.setItem('rkz_coldstop_failures', String(n)); setColdStopFailuresRaw(n); };
 
@@ -397,15 +402,26 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       });
       setBetaSessionId(betaSession.id);
 
-      // If this is a remix, trigger revision comparison
+      // If this is a remix, trigger revision comparison + AGTL side effect scoring
       if (isRemix && originalData) {
-        const comparisonResult = await base44.functions.invoke('analyzeRevisionSuccess', {
-          oldData: originalData,
-          newData: analysisData
-        });
+        const [comparisonResult, sideEffectResult] = await Promise.all([
+          base44.functions.invoke('analyzeRevisionSuccess', { oldData: originalData, newData: analysisData }),
+          remixConfig?.parentAnalysisId
+            ? base44.functions.invoke('agtlEngine', {
+                action: 'score_remix',
+                parent_analysis_id: remixConfig.parentAnalysisId,
+                remix_analysis_data: analysisData,
+                remix_config: remixConfig,
+                session_id: analysis.id
+              })
+            : Promise.resolve(null)
+        ]);
         if (comparisonResult.data) {
           setRevisionComparison(comparisonResult.data);
           setAutoAuditChecks(comparisonResult.data.auto_audit_checks || {});
+        }
+        if (sideEffectResult?.data) {
+          setSideEffectReport(sideEffectResult.data);
         }
       }
     } catch (err) {
@@ -445,6 +461,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setRevisionComparison(null);
     setAutoAuditChecks({});
     setCompareData(null);
+    setRemixConfig(null);
+    setSideEffectReport(null);
     setShowCertificate(false);
     setShowBetaModal(false);
     sessionStorage.removeItem('currentAnalysisId');
@@ -608,8 +626,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
                 {/* Layer 2: Upload / Suno — only after intent locked */}
                 {intentLocked && (
-                  <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                    <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
+                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+                   <RemixIntakePanel
+                     declaredIntent={declaredIntent}
+                     onRemixConfigured={(cfg) => { setRemixConfig(cfg); setOriginalData(null); setIsRemix(true); }}
+                     onClear={() => { setRemixConfig(null); setIsRemix(false); }}
+                   />
+                   <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
                     <SunoLinkInput onSunoTrack={handleSunoTrack} />
                     <Link
                       to={createPageUrl('Architect')}
@@ -741,6 +764,10 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                                         onArchChange={(arch) => setActiveArchDna(arch?.dna || null)}
                                       />
                                     )}
+
+                    {sideEffectReport && (
+                      <SideEffectReport report={sideEffectReport} />
+                    )}
 
                     {originalData && isRemix && roastData && (
                       <>
