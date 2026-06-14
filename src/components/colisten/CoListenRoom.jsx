@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Play, Pause, Crown } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -12,8 +12,56 @@ export default function CoListenRoom({ session, onLeave }) {
   const [listenerCount, setListenerCount] = useState(session.listener_count || 0);
   const [isHost, setIsHost] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
+  const aiIntervalRef = useRef(null);
+
+  const triggerLiveAIAnalysis = async (trackName, sessionId) => {
+    setIsAnalyzing(true);
+    try {
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a live AI music analyst in a co-listening session for the track "${trackName}".
+Generate 6-8 sharp, timestamp-based live commentary moments (starting from 0s, spacing them 15-20s apart).
+Mix: savage technical critique, genuine praise moments, vibe checks, production observations.
+Be SPECIFIC about what you'd expect to hear: mixing, freq balance, vocal presence, groove, structure.
+Keep each comment punchy — 1-2 sentences max. This is LIVE CHAT, not an essay.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            commentary: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  timestamp: { type: "number" },
+                  message: { type: "string" },
+                  type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
+                },
+                required: ["timestamp", "message", "type"]
+              }
+            }
+          },
+          required: ["commentary"]
+        }
+      });
+
+      for (const comment of (result.commentary || [])) {
+        await base44.entities.Comment.create({
+          session_id: sessionId,
+          user_name: '🤖 AI Analyst',
+          message: comment.message,
+          timestamp: comment.timestamp,
+          is_ai_commentary: true,
+          commentary_type: comment.type
+        });
+      }
+    } catch (error) {
+      console.error('Live AI analysis failed:', error);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   useEffect(() => {
     initializeSession();
@@ -37,9 +85,8 @@ export default function CoListenRoom({ session, onLeave }) {
     return () => {
       updateListenerCount(-1);
       unsubscribe();
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current);
-      }
+      if (syncIntervalRef.current) clearInterval(syncIntervalRef.current);
+      if (aiIntervalRef.current) clearInterval(aiIntervalRef.current);
     };
   }, []);
 
@@ -63,6 +110,14 @@ export default function CoListenRoom({ session, onLeave }) {
         }
       }, 2000);
     }
+
+    // Trigger initial AI analysis on entry
+    await triggerLiveAIAnalysis(session.track_name, session.id);
+
+    // AI drops a new comment every 45 seconds while listening
+    aiIntervalRef.current = setInterval(() => {
+      triggerLiveAIAnalysis(session.track_name, session.id);
+    }, 45000);
   };
 
   const updateListenerCount = async (delta) => {
@@ -115,13 +170,23 @@ export default function CoListenRoom({ session, onLeave }) {
             [ LEAVE SESSION ]
           </button>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {isHost && (
               <div className="flex items-center gap-2 text-yellow-500 font-mono text-xs">
                 <Crown className="w-4 h-4" />
                 HOST
               </div>
             )}
+            <button
+              onClick={() => triggerLiveAIAnalysis(session.track_name, session.id)}
+              disabled={isAnalyzing}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/20 border border-purple-500/40 
+                         text-purple-400 font-mono text-xs rounded hover:bg-purple-500/30 transition-all
+                         disabled:opacity-50"
+            >
+              <Brain className="w-3 h-3" />
+              {isAnalyzing ? 'ANALYZING...' : 'AI ANALYZE'}
+            </button>
             <div className="flex items-center gap-2 text-[#00ff00] font-mono text-sm">
               <Users className="w-4 h-4" />
               <span>{listenerCount} listening</span>

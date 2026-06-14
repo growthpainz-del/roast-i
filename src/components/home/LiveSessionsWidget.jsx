@@ -8,7 +8,7 @@ import { base44 } from '@/api/base44Client';
 export default function LiveSessionsWidget() {
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
 
   useEffect(() => {
     loadSessions();
