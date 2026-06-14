@@ -152,6 +152,13 @@ MANIC_OVERRIDE ACTIVE (Stage ${stage} + PHONETIC_PROTECT):
 - DO NOT auto-flag syllable overload. Flag dense lines for HUMAN_REVIEW instead.
 - Tag such commentary items as flag_type: intentional, with note [MANIC_OVERRIDE].` : '';
 
+    const dynamicsBiasOverride = intent.anti_dynamics_bias_override ? `
+ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
+- DO NOT generate commentary about "dynamics", "dynamic range", "lack of variation", or "monotone energy."
+- DO NOT flag flat energy curves, sustained loudness, or absence of build/drop structures as production issues.
+- These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
+- [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
+
     return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
@@ -169,6 +176,7 @@ ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup 
 - Style Spec: ${intent.style_spec || 'not provided'}
 ${stageScoring}
 ${manicCtx}
+${dynamicsBiasOverride}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
@@ -186,6 +194,7 @@ ${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_promp
 ${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
 ${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
 ${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
+${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
 
 CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
 Before outputting remix_prompt, run a mental cleanse pass:

@@ -21,6 +21,7 @@ const defaultIntent = {
   arrangement_intent: '',
   ending_type: 'cold_stop',
   deviation_is_intentional: true,
+  anti_dynamics_bias_override: false,
   style_spec: '',
   lock_notes: null,
 };
@@ -216,7 +217,7 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
           </div>
 
           {/* Row 5: Ending Type + Toggles */}
-          <div className="grid grid-cols-3 gap-3 items-end">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
             <div>
               <label className={labelClass}>Ending Type</label>
               <select value={intent.ending_type} onChange={e => set('ending_type', e.target.value)} className={selectClass}>
@@ -239,6 +240,15 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
                 onChange={v => set('deviation_is_intentional', v)}
                 activeLabel="[INTENTIONAL_ARCH]"
                 activeColor="text-purple-400"
+              />
+            </div>
+            <div className="flex flex-col gap-3">
+              <ToggleField
+                label="Anti-Dynamics Bias"
+                value={intent.anti_dynamics_bias_override}
+                onChange={v => set('anti_dynamics_bias_override', v)}
+                activeLabel="[NO_DYN_FLAGS]"
+                activeColor="text-orange-400"
               />
             </div>
           </div>
