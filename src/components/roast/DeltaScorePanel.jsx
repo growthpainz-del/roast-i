@@ -2,7 +2,11 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { GitCompare, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 
-function getDeltaLabel(score) {
+function getDeltaLabel(score, classification) {
+  if (score === 0) {
+    if (classification === 'INTENTIONAL') return { label: 'AS DECLARED', color: 'text-green-400' };
+    return { label: 'NEUTRAL — NO DEVIATION', color: 'text-green-400' };
+  }
   if (score <= 25) return { label: 'CLOSE TO CONVENTION', color: 'text-green-400' };
   if (score <= 50) return { label: 'MODERATE DEVIATION', color: 'text-yellow-400' };
   if (score <= 75) return { label: 'UNCONVENTIONAL ARCH', color: 'text-orange-400' };
@@ -25,7 +29,7 @@ export default function DeltaScorePanel({ delta, detection }) {
   const rawScore = delta.delta_score ?? 0;
   const deltaScore = Math.max(0, rawScore);
   const floorApplied = rawScore < 0;
-  const { label: deltaLabel, color: deltaColor } = getDeltaLabel(deltaScore);
+  const { label: deltaLabel, color: deltaColor } = getDeltaLabel(deltaScore, delta.deviation_classification);
 
   return (
     <motion.div
