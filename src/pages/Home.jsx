@@ -35,6 +35,7 @@ import MarketextureHarvestPanel from '../components/roast/MarketextureHarvestPan
 import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
+import LiveSessionsWidget from '../components/home/LiveSessionsWidget';
 import DeclaredIntentForm from '../components/roast/DeclaredIntentForm';
 import DeltaScorePanel from '../components/roast/DeltaScorePanel';
 import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
@@ -652,7 +653,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       </motion.div>
                     )}
                     <DataVault analysisData={null} />
-                  </motion.div>
+                    <LiveSessionsWidget />
+                    </motion.div>
                 )}
 
                 {/* Show upload zone even without intent if not locked yet (skip-able) */}
