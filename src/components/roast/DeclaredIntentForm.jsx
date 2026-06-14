@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, ChevronUp, Shield } from 'lucide-react';
+import { ChevronDown, ChevronUp, Shield, Upload, X } from 'lucide-react';
 import EmotionalTargetRegistry from './EmotionalTargetRegistry';
 
 const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'other'];
@@ -27,8 +27,24 @@ const defaultIntent = {
 export default function DeclaredIntentForm({ onSubmit, isLoading }) {
   const [intent, setIntent] = useState(defaultIntent);
   const [expanded, setExpanded] = useState(true);
+  const [jsonInput, setJsonInput] = useState('');
+  const [jsonError, setJsonError] = useState('');
+  const [showJsonModal, setShowJsonModal] = useState(false);
 
   const set = (field, value) => setIntent(prev => ({ ...prev, [field]: value }));
+
+  const handleJsonImport = () => {
+    setJsonError('');
+    try {
+      const parsed = JSON.parse(jsonInput);
+      if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Must be a JSON object');
+      setIntent(prev => ({ ...prev, ...parsed }));
+      setShowJsonModal(false);
+      setJsonInput('');
+    } catch (e) {
+      setJsonError('Invalid JSON: ' + e.message);
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -55,11 +71,49 @@ export default function DeclaredIntentForm({ onSubmit, isLoading }) {
         <span className="font-mono text-xs text-[#00ff00] tracking-widest font-bold">
           ▸ DECLARED INTENT — v2.0 INTAKE
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] text-[#00ff00]/40">REQUIRED BEFORE SCAN</span>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); setShowJsonModal(true); }}
+            className="flex items-center gap-1 px-2 py-1 border border-[#00ff00]/30 rounded text-[#00ff00]/50 hover:text-[#00ff00] hover:border-[#00ff00]/60 font-mono text-[10px] transition-colors"
+          >
+            <Upload className="w-3 h-3" />
+            JSON
+          </button>
           {expanded ? <ChevronUp className="w-4 h-4 text-[#00ff00]/50" /> : <ChevronDown className="w-4 h-4 text-[#00ff00]/50" />}
         </div>
       </button>
+
+      {/* JSON Import Modal */}
+      {showJsonModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+          <div className="w-full max-w-lg bg-black border border-[#00ff00]/40 rounded-lg p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ IMPORT INTENT JSON</span>
+              <button type="button" onClick={() => { setShowJsonModal(false); setJsonError(''); setJsonInput(''); }}>
+                <X className="w-4 h-4 text-[#00ff00]/50 hover:text-[#00ff00]" />
+              </button>
+            </div>
+            <p className="font-mono text-[10px] text-[#00ff00]/40">Paste a valid intent JSON object. Matching keys will overwrite current fields.</p>
+            <textarea
+              value={jsonInput}
+              onChange={e => { setJsonInput(e.target.value); setJsonError(''); }}
+              rows={10}
+              placeholder={'{\n  "track_name": "SURVIVAL MODE v3",\n  "genre": "Afro-Trap",\n  "bpm": 143\n}'}
+              className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-[#00ff00] focus:outline-none resize-none placeholder-[#00ff00]/20"
+            />
+            {jsonError && <p className="font-mono text-[10px] text-red-400">{jsonError}</p>}
+            <button
+              type="button"
+              onClick={handleJsonImport}
+              className="w-full py-2 bg-[#00ff00]/20 border border-[#00ff00]/60 text-[#00ff00] font-mono text-xs font-bold tracking-widest uppercase rounded hover:bg-[#00ff00]/30 transition-all"
+            >
+              ▸ LOAD INTO FORM
+            </button>
+          </div>
+        </div>
+      )}
 
       {expanded && (
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
