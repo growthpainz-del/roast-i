@@ -105,9 +105,9 @@ function SectionCard({ section, index, onChange, onRemove }) {
   );
 }
 
-export default function ArrangementBuilder({ sections, onChange }) {
+export default function ArrangementBuilder({ sections = [], onChange }) {
   const addSection = () => {
-    onChange([...sections, {
+    onChange([...(sections || []), {
       id: Date.now().toString(),
       type: 'verse',
       label: `Section ${sections.length + 1}`,

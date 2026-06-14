@@ -2,7 +2,7 @@ import React from 'react';
 import { Plus, X } from 'lucide-react';
 import { syncPhonetics } from '@/hooks/usePhoneticSync';
 
-export default function PhoneticDNA({ phonetic, onChange }) {
+export default function PhoneticDNA({ phonetic = {}, onChange }) {
   const update = (key, val) => onChange({ ...phonetic, [key]: val });
 
   const addLock = () => {
