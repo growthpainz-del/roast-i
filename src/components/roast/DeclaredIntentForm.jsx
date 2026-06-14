@@ -3,9 +3,9 @@ import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Shield, Upload, X } from 'lucide-react';
 import EmotionalTargetRegistry from './EmotionalTargetRegistry';
 
-const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'other'];
+const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'rubato', 'other'];
 const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
-const ENDING_OPTIONS = ['cold_stop', 'bridge_fade', 'chorus_out', 'loop'];
+const ENDING_OPTIONS = ['cold_stop', 'bridge_fade', 'chorus_out', 'loop', 'soft_dissolve'];
 
 const defaultIntent = {
   track_name: '',
@@ -22,6 +22,7 @@ const defaultIntent = {
   ending_type: 'cold_stop',
   deviation_is_intentional: true,
   style_spec: '',
+  lock_notes: null,
 };
 
 export default function DeclaredIntentForm({ onSubmit, isLoading }) {
@@ -275,6 +276,18 @@ export default function DeclaredIntentForm({ onSubmit, isLoading }) {
               </p>
             )}
           </div>
+
+          {/* Lock Notes display */}
+          {intent.lock_notes && (
+            <div className="border border-yellow-400/30 rounded p-3 bg-yellow-400/5 space-y-1">
+              <span className="font-mono text-[10px] text-yellow-400 font-bold tracking-widest">⚠ LOCK NOTES ACTIVE</span>
+              {Object.entries(intent.lock_notes).map(([k, v]) => (
+                <div key={k} className="font-mono text-[10px] text-yellow-400/70">
+                  <span className="text-yellow-400/50 uppercase">[{k.replace(/_/g, ' ')}]</span> {v}
+                </div>
+              ))}
+            </div>
+          )}
 
           <button
             type="submit"
