@@ -25,8 +25,8 @@ const defaultIntent = {
   lock_notes: null,
 };
 
-export default function DeclaredIntentForm({ onSubmit, isLoading }) {
-  const [intent, setIntent] = useState(defaultIntent);
+export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent }) {
+  const [intent, setIntent] = useState(initialIntent || defaultIntent);
   const [expanded, setExpanded] = useState(true);
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState('');
@@ -296,7 +296,7 @@ export default function DeclaredIntentForm({ onSubmit, isLoading }) {
                      font-mono text-xs font-bold tracking-widest uppercase rounded
                      hover:bg-[#00ff00]/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
           >
-            ▸ LOCK INTENT + BEGIN SCAN
+            {initialIntent ? '▸ UPDATE INTENT + RESCAN' : '▸ LOCK INTENT + BEGIN SCAN'}
           </button>
         </form>
       )}

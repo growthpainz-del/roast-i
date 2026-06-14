@@ -539,6 +539,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       [ UPLOAD REMIX ]
                     </button>
                   )}
+                  {roastData && (
+                    <button
+                      onClick={() => {
+                        setIntentLocked(false);
+                        setRoastData(null);
+                        setUploadedFile(null);
+                        setError(null);
+                      }}
+                      className="px-4 py-2 bg-yellow-500/20 border border-yellow-500/50 text-yellow-400 
+                               font-mono text-xs rounded hover:bg-yellow-500/30 transition-all"
+                    >
+                      [ ADJUST + RESCAN ]
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -606,7 +620,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               >
                 {/* Layer 1: Declared Intent */}
                 {!intentLocked ? (
-                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} />
+                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} />
                 ) : (
                   <motion.div
                     initial={{ opacity: 0 }}
