@@ -483,7 +483,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white overflow-hidden">
+    <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       {/* Background grid effect */}
       <div 
         className="fixed inset-0 opacity-5 pointer-events-none"
@@ -502,7 +502,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           initial={{ opacity: 0, y: -30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="text-center mb-12 relative"
+          className="text-center mb-12 relative pt-12 md:pt-0"
         >
           <div className="absolute right-0 top-0 flex items-center gap-2">
             <HelpDrawer />
@@ -688,8 +688,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 exit={{ opacity: 0 }}
                 className="space-y-6"
               >
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                  <div className="lg:col-span-2 space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 w-full">
+                  <div className="col-span-1 lg:col-span-2 space-y-6 min-w-0">
                     {uploadedFile?.url && (
                       <AudioPlayer 
                         fileUrl={uploadedFile.url} 
@@ -782,7 +782,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     )}
                   </div>
 
-                  <div className="lg:col-span-1 space-y-4">
+                  <div className="col-span-1 lg:col-span-1 space-y-4 min-w-0">
                     <LyricArchitect 
                       roasterData={roastData}
                       analysisId={sessionStorage.getItem('currentAnalysisId')}
@@ -800,7 +800,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     
                   </div>
 
-                  <div className="lg:col-span-1 space-y-4">
+                  <div className="col-span-1 lg:col-span-1 space-y-4 min-w-0">
                     <ExportButton 
                       data={roastData} 
                       filename={`${roastData.track_name}_analysis.json`}
