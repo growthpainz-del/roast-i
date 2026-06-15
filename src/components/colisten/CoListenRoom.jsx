@@ -16,16 +16,19 @@ export default function CoListenRoom({ session, onLeave }) {
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
+  const currentTimeRef = useRef(0);
 
-  const triggerLiveAIAnalysis = async (trackName, sessionId) => {
+  const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
+    const playheadTime = atTime ?? currentTimeRef.current;
     try {
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a live AI music analyst in a co-listening session for the track "${trackName}".
-Generate 6-8 sharp, timestamp-based live commentary moments (starting from 0s, spacing them 15-20s apart).
-Mix: savage technical critique, genuine praise moments, vibe checks, production observations.
-Be SPECIFIC about what you'd expect to hear: mixing, freq balance, vocal presence, groove, structure.
-Keep each comment punchy — 1-2 sentences max. This is LIVE CHAT, not an essay.`,
+        prompt: `You are a live AI music critic in a co-listening session for the track "${trackName}".
+The playhead is currently at ${Math.floor(playheadTime)}s.
+Generate 4-6 sharp, punchy commentary moments spaced 10-20s apart starting from ${Math.floor(playheadTime)}s.
+Mix: savage technical critique, genuine praise, vibe checks, production observations.
+Be SPECIFIC: mixing decisions, frequency balance, vocal presence, groove, arrangement choices.
+Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel real and reactive.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -112,12 +115,12 @@ Keep each comment punchy — 1-2 sentences max. This is LIVE CHAT, not an essay.
     }
 
     // Trigger initial AI analysis on entry
-    await triggerLiveAIAnalysis(session.track_name, session.id);
+    await triggerLiveAIAnalysis(session.track_name, session.id, 0);
 
-    // AI drops a new comment every 45 seconds while listening
+    // AI drops a new batch of comments every 40 seconds, anchored to current playhead
     aiIntervalRef.current = setInterval(() => {
-      triggerLiveAIAnalysis(session.track_name, session.id);
-    }, 45000);
+      triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
+    }, 40000);
   };
 
   const updateListenerCount = async (delta) => {
@@ -178,7 +181,7 @@ Keep each comment punchy — 1-2 sentences max. This is LIVE CHAT, not an essay.
               </div>
             )}
             <button
-              onClick={() => triggerLiveAIAnalysis(session.track_name, session.id)}
+              onClick={() => triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current)}
               disabled={isAnalyzing}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500/20 border border-purple-500/40 
                          text-purple-400 font-mono text-xs rounded hover:bg-purple-500/30 transition-all
@@ -243,7 +246,7 @@ Keep each comment punchy — 1-2 sentences max. This is LIVE CHAT, not an essay.
                   ref={audioPlayerRef}
                   fileUrl={session.track_url} 
                   fileName={session.track_name}
-                  onTimeUpdate={setCurrentTime}
+                  onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
                   initialTime={currentSession.current_playback_position || 0}
                   disabled={!isHost}
                 />
