@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { ChevronRight, ChevronLeft, X, Upload } from 'lucide-react';
 import IntentReviewScreen from '../intent/IntentReviewScreen';
 
 const GENRE_OPTIONS = [
@@ -68,7 +68,6 @@ function buildIntent(answers) {
     anti_dynamics_bias_override: false,
     arrangement_intent: answers.arrangement_intent || '',
     style_spec: answers.style_spec || '',
-    // Internal: carry lyrics through to review screen for syllable math
     _lyrics: answers.lyrics || '',
     session_mode: answers.session_mode || 'fidelity_check',
     schema_version: 'v2',
@@ -134,12 +133,14 @@ export default function IntentWizard({ onComplete, onCancel }) {
   const [textValue, setTextValue] = useState(saved?.textValue ?? '');
   const [showOutput, setShowOutput] = useState(saved?.showOutput ?? false);
   const [sessionMode, setSessionMode] = useState(saved?.sessionMode ?? null);
+  const [showJsonImport, setShowJsonImport] = useState(false);
+  const [jsonInput, setJsonInput] = useState('');
+  const [jsonError, setJsonError] = useState('');
 
   React.useEffect(() => {
     saveDraft(step, answers, textValue, showOutput, sessionMode);
   }, [step, answers, textValue, showOutput, sessionMode]);
 
-  // NEW DIRECTION mode relabels the track_name step to ask for a variant label
   const stepsForMode = STEPS.map(s => {
     if (s.id === 'track_name' && sessionMode === 'new_direction') {
       return {
@@ -194,47 +195,133 @@ export default function IntentWizard({ onComplete, onCancel }) {
     onComplete(lockedIntent);
   };
 
+  const handleJsonImport = () => {
+    setJsonError('');
+    try {
+      const parsed = JSON.parse(jsonInput);
+      if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Must be a JSON object');
+
+      const newAnswers = { ...answers };
+      if (parsed.track_name) newAnswers.track_name = parsed.track_name;
+      if (parsed.genre) newAnswers.genre = parsed.genre;
+      if (parsed.subgenre) newAnswers.subgenre = parsed.subgenre;
+      if (parsed.bpm) newAnswers.bpm = String(parsed.bpm);
+      if (parsed.feel) {
+        const feelKey = Object.entries(FEEL_MAP).find(([, v]) => v === parsed.feel)?.[0];
+        newAnswers.feel = feelKey || parsed.feel;
+      }
+      if (parsed.energy_type) {
+        const energyKey = Object.entries(ENERGY_MAP).find(([, v]) => v === parsed.energy_type)?.[0];
+        newAnswers.energy_type = energyKey || parsed.energy_type;
+      }
+      if (parsed.emotional_target) newAnswers.emotional_target = parsed.emotional_target;
+      if (parsed.emotional_stage) {
+        newAnswers.emotional_stage = parsed.emotional_stage === 1
+          ? 'in the moment — still inside it (Stage 1)'
+          : 'looking back — aftermath memory (Stage 2)';
+      }
+      if (parsed.vocal_style) newAnswers.vocal_style = parsed.vocal_style;
+      if (parsed.ending_type) {
+        const endingKey = Object.entries(ENDING_MAP).find(([, v]) => v === parsed.ending_type)?.[0];
+        newAnswers.ending_type = endingKey || parsed.ending_type;
+      }
+      if (parsed.phonetic_system !== undefined) newAnswers.phonetic_system = parsed.phonetic_system;
+      if (parsed.style_spec) newAnswers.style_spec = parsed.style_spec;
+      if (parsed._lyrics || parsed.lyrics) newAnswers.lyrics = parsed._lyrics || parsed.lyrics;
+      if (parsed.arrangement_intent) newAnswers.arrangement_intent = parsed.arrangement_intent;
+
+      setAnswers(newAnswers);
+      setSessionMode('fidelity_check');
+      setShowJsonImport(false);
+      setJsonInput('');
+      setShowOutput(true);
+    } catch (e) {
+      setJsonError('Invalid JSON: ' + e.message);
+    }
+  };
+
   const fieldClass = "w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-sm focus:border-[#00ff00] focus:outline-none transition-colors placeholder-[#00ff00]/20";
 
   // STEP ZERO — session mode gate
   if (!sessionMode) {
     return (
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-[#00ff00]/20 bg-[#00ff00]/5">
-          <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — SESSION TYPE</span>
-          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-        <div className="p-6 space-y-5">
-          <p className="font-mono text-sm text-[#00ff00] leading-relaxed">What are you doing with this render?</p>
-          <div className="grid gap-3">
-            <button
-              type="button"
-              onClick={() => setSessionMode('fidelity_check')}
-              className="text-left px-4 py-4 rounded border border-[#00ff00]/20 text-[#00ff00]/70 font-mono text-xs hover:border-[#00ff00]/50 hover:text-[#00ff00]/90 hover:bg-[#00ff00]/5 transition-all space-y-1"
-            >
-              <div className="font-bold tracking-widest text-[#00ff00]">FIDELITY CHECK</div>
-              <div className="text-[#00ff00]/40 text-[10px] leading-relaxed">
-                Did the AI deliver what I already declared? Compare this render against my existing locked intent and flag anything that drifts.
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSessionMode('new_direction')}
-              className="text-left px-4 py-4 rounded border border-cyan-500/20 text-cyan-400/70 font-mono text-xs hover:border-cyan-500/50 hover:text-cyan-400/90 hover:bg-cyan-500/5 transition-all space-y-1"
-            >
-              <div className="font-bold tracking-widest text-cyan-400">NEW DIRECTION</div>
-              <div className="text-cyan-400/40 text-[10px] leading-relaxed">
-                I'm exploring a different approach for this song. Don't compare against the old declared intent — build a fresh lineage for this variant.
-              </div>
+      <>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-[#00ff00]/20 bg-[#00ff00]/5">
+            <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — SESSION TYPE</span>
+            <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
+              <X className="w-4 h-4" />
             </button>
           </div>
-          <p className="font-mono text-[9px] text-[#00ff00]/20 leading-relaxed">
-            Fidelity check = same declared intent, new render. New direction = variant label, clean declared intent, no collision with prior scans.
-          </p>
-        </div>
-      </motion.div>
+          <div className="p-6 space-y-5">
+            <p className="font-mono text-sm text-[#00ff00] leading-relaxed">What are you doing with this render?</p>
+            <div className="grid gap-3">
+              <button
+                type="button"
+                onClick={() => setSessionMode('fidelity_check')}
+                className="text-left px-4 py-4 rounded border border-[#00ff00]/20 text-[#00ff00]/70 font-mono text-xs hover:border-[#00ff00]/50 hover:text-[#00ff00]/90 hover:bg-[#00ff00]/5 transition-all space-y-1"
+              >
+                <div className="font-bold tracking-widest text-[#00ff00]">FIDELITY CHECK</div>
+                <div className="text-[#00ff00]/40 text-[10px] leading-relaxed">
+                  Did the AI deliver what I already declared? Compare this render against my existing locked intent and flag anything that drifts.
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSessionMode('new_direction')}
+                className="text-left px-4 py-4 rounded border border-cyan-500/20 text-cyan-400/70 font-mono text-xs hover:border-cyan-500/50 hover:text-cyan-400/90 hover:bg-cyan-500/5 transition-all space-y-1"
+              >
+                <div className="font-bold tracking-widest text-cyan-400">NEW DIRECTION</div>
+                <div className="text-cyan-400/40 text-[10px] leading-relaxed">
+                  I'm exploring a different approach for this song. Don't compare against the old declared intent — build a fresh lineage for this variant.
+                </div>
+              </button>
+            </div>
+            <p className="font-mono text-[9px] text-[#00ff00]/20 leading-relaxed">
+              Fidelity check = same declared intent, new render. New direction = variant label, clean declared intent, no collision with prior scans.
+            </p>
+            <div className="border-t border-[#00ff00]/10 pt-4">
+              <button
+                type="button"
+                onClick={() => { setShowJsonImport(true); setJsonError(''); setJsonInput(''); }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-[#00ff00]/20 rounded text-[#00ff00]/40 font-mono text-[10px] hover:border-[#00ff00]/40 hover:text-[#00ff00]/70 hover:bg-[#00ff00]/5 transition-all"
+              >
+                <Upload className="w-3 h-3" />
+                IMPORT EXISTING INTENT JSON (FIDELITY CHECK)
+              </button>
+            </div>
+          </div>
+        </motion.div>
+
+        {showJsonImport && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <div className="w-full max-w-lg bg-black border border-[#00ff00]/40 rounded-lg p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ IMPORT INTENT JSON — FIDELITY CHECK</span>
+                <button type="button" onClick={() => { setShowJsonImport(false); setJsonError(''); setJsonInput(''); }}>
+                  <X className="w-4 h-4 text-[#00ff00]/50 hover:text-[#00ff00]" />
+                </button>
+              </div>
+              <p className="font-mono text-[10px] text-[#00ff00]/40">Paste your previously declared intent JSON. Fields will be loaded and sent straight to review — no step-through required.</p>
+              <textarea
+                value={jsonInput}
+                onChange={e => { setJsonInput(e.target.value); setJsonError(''); }}
+                rows={10}
+                placeholder={'{\n  "track_name": "Vanilla in the Wind",\n  "genre": "folk soul",\n  "bpm": 115\n}'}
+                className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-[#00ff00] focus:outline-none resize-none placeholder-[#00ff00]/20"
+              />
+              {jsonError && <p className="font-mono text-[10px] text-red-400">{jsonError}</p>}
+              <button
+                type="button"
+                onClick={handleJsonImport}
+                className="w-full py-2 bg-[#00ff00]/20 border border-[#00ff00]/60 text-[#00ff00] font-mono text-xs font-bold tracking-widest uppercase rounded hover:bg-[#00ff00]/30 transition-all"
+              >
+                ▸ LOAD + GO TO REVIEW
+              </button>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 
