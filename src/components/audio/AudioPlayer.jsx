@@ -25,6 +25,8 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
       onSeekReady((time) => {
         if (audioRef.current) {
           audioRef.current.currentTime = time;
+          // Resume playback after seeking via timestamp link
+          audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
         }
       });
     }
