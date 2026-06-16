@@ -486,6 +486,10 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   const handleIntentSubmit = (intent) => {
     setDeclaredIntent(intent);
     setIntentLocked(true);
+    // If the intent came from TheWash, it carries _lyrics — pipe them into pendingLyrics
+    if (intent._lyrics) {
+      setPendingLyrics(intent._lyrics);
+    }
   };
 
   const handleRemixUpload = () => {
