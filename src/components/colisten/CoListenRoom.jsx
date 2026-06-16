@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
 import CRTEffect from '../crt/CRTEffect';
+import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
 
 export default function CoListenRoom({ session, onLeave }) {
   const [currentSession, setCurrentSession] = useState(session);
@@ -271,6 +272,9 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
                 </button>
               </div>
             </CRTEffect>
+
+            {/* Metrics dashboard */}
+            <CommentaryMetricsDashboard sessionId={session.id} currentTime={Math.floor(currentTime)} />
 
             {/* Session info */}
             <div className="bg-black/60 border border-[#00ff00]/30 rounded-lg p-4">
