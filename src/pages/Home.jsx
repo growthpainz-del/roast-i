@@ -291,14 +291,29 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         response_json_schema: buildV2Schema()
       });
 
+      // Single source of truth: delta.delta_score always wins; normalize danceability/valence to 0-1
+      const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
+      const normMetrics = {
+        ...result.metrics,
+        delta_score: canonicalDeltaScore,
+        danceability: norm01(result.metrics?.danceability),
+        valence: norm01(result.metrics?.valence),
+        declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
+        energy_type: declaredIntent?.energy_type,
+        phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+      };
+      const canonicalDelta = result.delta ? { ...result.delta, delta_score: canonicalDeltaScore } : result.delta;
+      // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
+      const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
+
       const analysisData = {
         track_name: resolvedName,
         commentary: result.commentary,
-        metrics: { ...result.metrics, declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined, energy_type: declaredIntent?.energy_type, phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD' },
+        metrics: normMetrics,
         verdict: result.overall_verdict,
         remix_prompt: result.remix_prompt,
-        lyrics: pendingLyricsRef.current || declaredIntent?._lyrics || null,
-        delta: result.delta,
+        lyrics: resolvedLyrics,
+        delta: canonicalDelta,
         detection: result.detection,
         declared_intent: declaredIntent,
         schema_version: 'v2',
@@ -368,14 +383,29 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         response_json_schema: buildV2Schema()
       });
 
+      // Single source of truth: delta.delta_score always wins; normalize danceability/valence to 0-1
+      const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
+      const normMetrics = {
+        ...result.metrics,
+        delta_score: canonicalDeltaScore,
+        danceability: norm01(result.metrics?.danceability),
+        valence: norm01(result.metrics?.valence),
+        declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
+        energy_type: declaredIntent?.energy_type,
+        phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+      };
+      const canonicalDelta = result.delta ? { ...result.delta, delta_score: canonicalDeltaScore } : result.delta;
+      // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
+      const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
+
       const analysisData = {
         track_name: resolvedName,
         commentary: result.commentary,
-        metrics: { ...result.metrics, declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined, energy_type: declaredIntent?.energy_type, phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD' },
+        metrics: normMetrics,
         verdict: result.overall_verdict,
         remix_prompt: result.remix_prompt,
-        lyrics: lyrics,
-        delta: result.delta,
+        lyrics: resolvedLyrics,
+        delta: canonicalDelta,
         detection: result.detection,
         declared_intent: declaredIntent,
         schema_version: 'v2',
