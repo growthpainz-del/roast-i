@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -104,6 +104,8 @@ export default function Home() {
   const [autoAuditChecks, setAutoAuditChecks] = useState({});
   const [tribalChromeSpec, setTribalChromeSpec] = useState(null);
   const [pendingLyrics, setPendingLyricsRaw] = useState(() => loadSession('home_pendingLyrics'));
+  const pendingLyricsRef = React.useRef(pendingLyrics);
+  React.useEffect(() => { pendingLyricsRef.current = pendingLyrics; }, [pendingLyrics]);
   const [suggestions, setSuggestions] = useState([]);
   const [activeArchDna, setActiveArchDna] = useState(null);
   const [betaSessionId, setBetaSessionIdRaw] = useState(() => loadSession('home_betaSessionId'));
@@ -657,7 +659,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                      onRemixConfigured={(cfg) => { setRemixConfig(cfg); setOriginalData(null); setIsRemix(true); }}
                      onClear={() => { setRemixConfig(null); setIsRemix(false); }}
                    />
-                   <UploadZone onUpload={(file) => handleUpload(file, pendingLyrics)} isLoading={isLoading} />
+                   <UploadZone onUpload={(file) => handleUpload(file, pendingLyricsRef.current)} isLoading={isLoading} />
                     <SunoLinkInput onSunoTrack={handleSunoTrack} />
                     <Link
                       to={createPageUrl('Architect')}
