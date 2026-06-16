@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 
@@ -14,7 +14,7 @@ function getAlerts(commentary = []) {
 }
 
 export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulted, autoAuditChecks = {} }) {
-  const [lyrics, setLyrics] = useState('');
+  const [lyrics, setLyrics] = useState(roasterData?.lyrics || '');
   const [isVaulting, setIsVaulting] = useState(false);
   const [vaultedState, setVaultedState] = useState(false);
   const [auditChecks, setAuditChecks] = useState({
@@ -26,6 +26,10 @@ export default function LyricArchitect({ roasterData, analysisId, onLyricsVaulte
   const [isListening, setIsListening] = useState(true);
   const [userBypassed, setUserBypassed] = useState(false);
   const [vaultedLyrics, setVaultedLyrics] = useState(null);
+
+  useEffect(() => {
+    if (roasterData?.lyrics && !lyrics) setLyrics(roasterData.lyrics);
+  }, [roasterData?.lyrics]);
 
   const alerts = useMemo(() => getAlerts(roasterData?.commentary || []), [roasterData?.commentary]);
   const targetBpm = 143;

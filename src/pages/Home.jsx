@@ -297,7 +297,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         metrics: { ...result.metrics, declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined, energy_type: declaredIntent?.energy_type, phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD' },
         verdict: result.overall_verdict,
         remix_prompt: result.remix_prompt,
-        lyrics: null,
+        lyrics: pendingLyricsRef.current || declaredIntent?._lyrics || null,
         delta: result.delta,
         detection: result.detection,
         declared_intent: declaredIntent,
@@ -337,7 +337,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
-  const handleUpload = async (file, lyrics = null) => {
+  const handleUpload = async (file, lyricsArg = null) => {
+    // Resolve lyrics from: explicit arg → pendingLyrics ref → declared intent _lyrics
+    const lyrics = lyricsArg || pendingLyricsRef.current || declaredIntent?._lyrics || null;
     setIsLoading(true);
     setError(null);
     setRoastData(null);
