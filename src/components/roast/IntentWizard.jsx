@@ -70,6 +70,7 @@ function buildIntent(answers) {
     style_spec: answers.style_spec || '',
     // Internal: carry lyrics through to review screen for syllable math
     _lyrics: answers.lyrics || '',
+    session_mode: answers.session_mode || 'fidelity_check',
     schema_version: 'v2',
   };
 }
@@ -120,9 +121,9 @@ function loadSaved() {
   } catch { return null; }
 }
 
-function saveDraft(step, answers, textValue, showOutput) {
+function saveDraft(step, answers, textValue, showOutput, sessionMode) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, textValue, showOutput }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, textValue, showOutput, sessionMode }));
   } catch {}
 }
 
@@ -132,18 +133,31 @@ export default function IntentWizard({ onComplete, onCancel }) {
   const [answers, setAnswers] = useState(saved?.answers ?? {});
   const [textValue, setTextValue] = useState(saved?.textValue ?? '');
   const [showOutput, setShowOutput] = useState(saved?.showOutput ?? false);
+  const [sessionMode, setSessionMode] = useState(saved?.sessionMode ?? null);
 
   React.useEffect(() => {
-    saveDraft(step, answers, textValue, showOutput);
-  }, [step, answers, textValue, showOutput]);
+    saveDraft(step, answers, textValue, showOutput, sessionMode);
+  }, [step, answers, textValue, showOutput, sessionMode]);
 
-  const current = STEPS[step];
-  const isLast = step === STEPS.length - 1;
+  // NEW DIRECTION mode relabels the track_name step to ask for a variant label
+  const stepsForMode = STEPS.map(s => {
+    if (s.id === 'track_name' && sessionMode === 'new_direction') {
+      return {
+        ...s,
+        question: "Give this version a variant label",
+        placeholder: 'e.g. Still Here (Front Porch), Still Here v2-Folk',
+      };
+    }
+    return s;
+  });
+
+  const current = stepsForMode[step];
+  const isLast = step === stepsForMode.length - 1;
 
   const handleSelect = (value) => {
     const newAnswers = { ...answers, [current.id]: value };
     setAnswers(newAnswers);
-    if (step < STEPS.length - 1) {
+    if (step < stepsForMode.length - 1) {
       setTimeout(() => { setStep(s => s + 1); setTextValue(''); }, 200);
     } else {
       setShowOutput(true);
@@ -151,11 +165,10 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const handleTextNext = () => {
-    // Optional fields can be skipped
     if (!textValue.trim() && !current.optional && current.id !== 'style_spec' && current.id !== 'lyrics') return;
     const newAnswers = { ...answers, [current.id]: textValue };
     setAnswers(newAnswers);
-    if (step < STEPS.length - 1) {
+    if (step < stepsForMode.length - 1) {
       setStep(s => s + 1);
       setTextValue('');
     } else {
@@ -169,10 +182,11 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const handleBack = () => {
-    if (step > 0) { setStep(s => s - 1); setTextValue(answers[STEPS[step - 1].id] || ''); }
+    if (step > 0) { setStep(s => s - 1); setTextValue(answers[stepsForMode[step - 1].id] || ''); }
+    else { setSessionMode(null); }
   };
 
-  const finalIntent = buildIntent(answers);
+  const finalIntent = buildIntent({ ...answers, session_mode: sessionMode });
   const warnings = showOutput ? detectContradictions(answers) : [];
 
   const handleConfirm = (lockedIntent) => {
@@ -181,6 +195,48 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const fieldClass = "w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-sm focus:border-[#00ff00] focus:outline-none transition-colors placeholder-[#00ff00]/20";
+
+  // STEP ZERO — session mode gate
+  if (!sessionMode) {
+    return (
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-[#00ff00]/20 bg-[#00ff00]/5">
+          <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — SESSION TYPE</span>
+          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-6 space-y-5">
+          <p className="font-mono text-sm text-[#00ff00] leading-relaxed">What are you doing with this render?</p>
+          <div className="grid gap-3">
+            <button
+              type="button"
+              onClick={() => setSessionMode('fidelity_check')}
+              className="text-left px-4 py-4 rounded border border-[#00ff00]/20 text-[#00ff00]/70 font-mono text-xs hover:border-[#00ff00]/50 hover:text-[#00ff00]/90 hover:bg-[#00ff00]/5 transition-all space-y-1"
+            >
+              <div className="font-bold tracking-widest text-[#00ff00]">FIDELITY CHECK</div>
+              <div className="text-[#00ff00]/40 text-[10px] leading-relaxed">
+                Did the AI deliver what I already declared? Compare this render against my existing locked intent and flag anything that drifts.
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionMode('new_direction')}
+              className="text-left px-4 py-4 rounded border border-cyan-500/20 text-cyan-400/70 font-mono text-xs hover:border-cyan-500/50 hover:text-cyan-400/90 hover:bg-cyan-500/5 transition-all space-y-1"
+            >
+              <div className="font-bold tracking-widest text-cyan-400">NEW DIRECTION</div>
+              <div className="text-cyan-400/40 text-[10px] leading-relaxed">
+                I'm exploring a different approach for this song. Don't compare against the old declared intent — build a fresh lineage for this variant.
+              </div>
+            </button>
+          </div>
+          <p className="font-mono text-[9px] text-[#00ff00]/20 leading-relaxed">
+            Fidelity check = same declared intent, new render. New direction = variant label, clean declared intent, no collision with prior scans.
+          </p>
+        </div>
+      </motion.div>
+    );
+  }
 
   if (showOutput) {
     return (
@@ -200,9 +256,17 @@ export default function IntentWizard({ onComplete, onCancel }) {
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-3 border-b border-[#00ff00]/20 bg-[#00ff00]/5">
-        <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD</span>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {STEPS.length}</span>
+          <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD</span>
+          {sessionMode === 'new_direction' && (
+            <span className="font-mono text-[9px] px-2 py-0.5 rounded border border-cyan-500/40 text-cyan-400">NEW DIRECTION</span>
+          )}
+          {sessionMode === 'fidelity_check' && (
+            <span className="font-mono text-[9px] px-2 py-0.5 rounded border border-[#00ff00]/30 text-[#00ff00]/50">FIDELITY CHECK</span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {stepsForMode.length}</span>
           <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
             <X className="w-4 h-4" />
           </button>
@@ -213,7 +277,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
       <div className="h-0.5 bg-[#00ff00]/10">
         <div
           className="h-full bg-[#00ff00]/60 transition-all duration-500"
-          style={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
+          style={{ width: `${((step + 1) / stepsForMode.length) * 100}%` }}
         />
       </div>
 
@@ -341,15 +405,13 @@ export default function IntentWizard({ onComplete, onCancel }) {
           </motion.div>
         </AnimatePresence>
 
-        {step > 0 && (
-          <button
-            type="button"
-            onClick={handleBack}
-            className="flex items-center gap-1 font-mono text-[10px] text-[#00ff00]/40 hover:text-[#00ff00]/70 transition-colors"
-          >
-            <ChevronLeft className="w-3 h-3" /> BACK
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleBack}
+          className="flex items-center gap-1 font-mono text-[10px] text-[#00ff00]/40 hover:text-[#00ff00]/70 transition-colors"
+        >
+          <ChevronLeft className="w-3 h-3" /> {step === 0 ? 'CHANGE SESSION TYPE' : 'BACK'}
+        </button>
       </div>
     </motion.div>
   );
