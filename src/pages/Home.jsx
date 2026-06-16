@@ -44,6 +44,7 @@ import AGTLPatternReport from '../components/agtl/AGTLPatternReport';
 import AGTLProtocolLog from '../components/agtl/AGTLProtocolLog';
 import RemixIntakePanel from '../components/remix/RemixIntakePanel';
 import SideEffectReport from '../components/remix/SideEffectReport';
+import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -731,6 +732,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     )}
 
                     <VerdictRatingPanel roastData={roastData} />
+
+                    <VersionHistoryPanel currentData={roastData} />
 
                     <MudToMasterPanel />
                     <EvolutionAuditPanel />
