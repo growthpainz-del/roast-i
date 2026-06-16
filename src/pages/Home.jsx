@@ -10,7 +10,7 @@ import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
-import LiveCommentaryDisplay from '../components/roast/LiveCommentaryDisplay';
+import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
@@ -820,10 +820,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
                     <SongStructureVisualizer roastData={roastData} />
 
-                    <LiveCommentaryDisplay 
+                    <AnnotatedListenPanel
                       commentary={roastData?.commentary || []}
                       currentTime={Math.floor(currentTime)}
                       onSeek={seekFunction}
+                      onAmendPrompt={(amendment) => setRoastData(prev => ({
+                        ...prev,
+                        remix_prompt: prev.remix_prompt
+                          ? `${prev.remix_prompt}\n\n${amendment}`
+                          : amendment
+                      }))}
                     />
                     
                   </div>
