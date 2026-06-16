@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ChevronLeft, AlertTriangle, Copy, Check, X, Lock } from 'lucide-react';
 
@@ -112,12 +112,33 @@ function detectContradictions(answers) {
   return warnings;
 }
 
+const STORAGE_KEY = 'intentWizardState';
+
+function loadSaved() {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveDraft(step, answers, textValue, showOutput) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, textValue, showOutput }));
+  } catch {}
+}
+
 export default function IntentWizard({ onComplete, onCancel }) {
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [textValue, setTextValue] = useState('');
+  const saved = loadSaved();
+  const [step, setStep] = useState(saved?.step ?? 0);
+  const [answers, setAnswers] = useState(saved?.answers ?? {});
+  const [textValue, setTextValue] = useState(saved?.textValue ?? '');
   const [copied, setCopied] = useState(false);
-  const [showOutput, setShowOutput] = useState(false);
+  const [showOutput, setShowOutput] = useState(saved?.showOutput ?? false);
+
+  // Persist draft on every relevant state change
+  React.useEffect(() => {
+    saveDraft(step, answers, textValue, showOutput);
+  }, [step, answers, textValue, showOutput]);
 
   const current = STEPS[step];
   const isLast = step === STEPS.length - 1;
@@ -160,6 +181,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const handleLoadIntoForm = () => {
+    sessionStorage.removeItem(STORAGE_KEY);
     onComplete(finalIntent);
   };
 
@@ -170,7 +192,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 p-5 space-y-4">
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — OUTPUT</span>
-          <button onClick={onCancel} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+          <button onClick={() => { sessionStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
         </div>
 
         {/* Contradiction warnings */}
@@ -233,7 +255,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
         <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD</span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {STEPS.length}</span>
-          <button onClick={onCancel} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+          <button onClick={() => { sessionStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
         </div>
       </div>
 
