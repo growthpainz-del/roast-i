@@ -1,7 +1,8 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, ChevronUp, Shield, Upload, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Shield, Upload, X, Wand2 } from 'lucide-react';
 import EmotionalTargetRegistry from './EmotionalTargetRegistry';
+import IntentWizard from './IntentWizard';
 
 const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'rubato', 'other'];
 const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
@@ -32,6 +33,7 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState('');
   const [showJsonModal, setShowJsonModal] = useState(false);
+  const [showWizard, setShowWizard] = useState(false);
 
   const set = (field, value) => setIntent(prev => ({ ...prev, [field]: value }));
 
@@ -58,6 +60,19 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
   const labelClass = "text-[#00ff00]/60 font-mono text-[10px] uppercase tracking-widest mb-1 block";
   const selectClass = fieldClass + " cursor-pointer";
 
+  if (showWizard) {
+    return (
+      <IntentWizard
+        onComplete={(wizardIntent) => {
+          setIntent(prev => ({ ...prev, ...wizardIntent }));
+          setShowWizard(false);
+          setExpanded(true);
+        }}
+        onCancel={() => setShowWizard(false)}
+      />
+    );
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -75,6 +90,14 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
         </span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] text-[#00ff00]/40">REQUIRED BEFORE SCAN</span>
+          <button
+            type="button"
+            onClick={e => { e.stopPropagation(); setShowWizard(true); }}
+            className="flex items-center gap-1 px-2 py-1 border border-[#00ff00]/50 rounded text-[#00ff00]/70 hover:text-[#00ff00] hover:border-[#00ff00] font-mono text-[10px] transition-colors bg-[#00ff00]/5"
+          >
+            <Wand2 className="w-3 h-3" />
+            WIZARD
+          </button>
           <button
             type="button"
             onClick={e => { e.stopPropagation(); setShowJsonModal(true); }}
