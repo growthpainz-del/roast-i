@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Shield, Upload, X, Wand2 } from 'lucide-react';
 import EmotionalTargetRegistry from './EmotionalTargetRegistry';
 import IntentWizard from './IntentWizard';
+import IntentEntryGate from '../intent/IntentEntryGate';
+import TheWash from '../intent/TheWash';
 
 const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'rubato', 'other'];
 const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
@@ -34,6 +36,9 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
   const [jsonError, setJsonError] = useState('');
   const [showJsonModal, setShowJsonModal] = useState(false);
   const [showWizard, setShowWizard] = useState(false);
+  const [showWash, setShowWash] = useState(false);
+  // If no initialIntent, show entry gate first
+  const [showGate, setShowGate] = useState(!initialIntent);
 
   const set = (field, value) => setIntent(prev => ({ ...prev, [field]: value }));
 
@@ -64,12 +69,46 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
     return (
       <IntentWizard
         onComplete={(wizardIntent) => {
-          setIntent(prev => ({ ...prev, ...wizardIntent }));
+          setShowGate(false);
           setShowWizard(false);
-          setExpanded(true);
+          // Wizard output goes straight to onSubmit (review screen is embedded inside wizard)
+          onSubmit({ ...defaultIntent, ...wizardIntent });
         }}
-        onCancel={() => setShowWizard(false)}
+        onCancel={() => { setShowWizard(false); setShowGate(!initialIntent); }}
       />
+    );
+  }
+
+  if (showWash) {
+    return (
+      <TheWash
+        onComplete={(washIntent) => {
+          setShowWash(false);
+          setShowGate(false);
+          onSubmit({ ...defaultIntent, ...washIntent });
+        }}
+        onCancel={() => { setShowWash(false); setShowGate(!initialIntent); }}
+      />
+    );
+  }
+
+  if (showGate) {
+    return (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border border-[#00ff00]/40 rounded-lg bg-black/80 px-4 py-2">
+        <IntentEntryGate
+          onWizard={() => { setShowGate(false); setShowWizard(true); }}
+          onWash={() => { setShowGate(false); setShowWash(true); }}
+        />
+        {/* Manual form fallback */}
+        <div className="text-center pb-3">
+          <button
+            onClick={() => setShowGate(false)}
+            className="font-mono text-[10px] text-[#00ff00]/30 hover:text-[#00ff00]/60 transition-colors underline decoration-dotted"
+          >
+            manual form mode
+          </button>
+        </div>
+      </motion.div>
     );
   }
 
@@ -92,11 +131,11 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
           <span className="font-mono text-[10px] text-[#00ff00]/40">REQUIRED BEFORE SCAN</span>
           <button
             type="button"
-            onClick={e => { e.stopPropagation(); setShowWizard(true); }}
+            onClick={e => { e.stopPropagation(); setShowGate(true); }}
             className="flex items-center gap-1 px-2 py-1 border border-[#00ff00]/50 rounded text-[#00ff00]/70 hover:text-[#00ff00] hover:border-[#00ff00] font-mono text-[10px] transition-colors bg-[#00ff00]/5"
           >
             <Wand2 className="w-3 h-3" />
-            WIZARD
+            MODE SELECT
           </button>
           <button
             type="button"

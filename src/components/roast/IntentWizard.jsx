@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, ChevronLeft, AlertTriangle, Copy, Check, X, Lock } from 'lucide-react';
+import { ChevronRight, ChevronLeft, X } from 'lucide-react';
+import IntentReviewScreen from '../intent/IntentReviewScreen';
 
 const GENRE_OPTIONS = [
   'trap soul', 'folk lament', 'folktronica', 'hip hop', 'afro trap',
@@ -40,7 +41,10 @@ const STEPS = [
   { id: 'ending_type', question: "Does this song end hard, or dissolve?", type: 'choice', options: Object.keys(ENDING_MAP) },
   { id: 'phonetic_system', question: 'Are your spelled-out lyrics (like "th\'Oh", "lafft\'er") intentional performance notation — not typos?', type: 'yesno' },
   { id: 'style_spec', question: "Paste your full Suno style prompt", type: 'textarea', placeholder: 'Paste your complete Suno style spec here...' },
-  { id: 'lock', question: "Lock this as canonical — supersedes all prior intents for this track?", type: 'yesno' },
+  { id: 'lyrics', question: "Paste your lyrics — exact text preserved, no normalization", type: 'textarea', placeholder: 'Paste lyrics here. Apostrophes, unusual spellings, and performance notation kept exactly as entered.' },
+  { id: 'bpm', question: "What's the BPM? (optional — power the syllable math engine)", type: 'text', placeholder: 'e.g. 143', optional: true },
+  { id: 'subgenre', question: "Subgenre? (optional)", type: 'text', placeholder: 'e.g. phonk soul, folktronica hybrid', optional: true },
+  { id: 'arrangement_intent', question: "Arrangement intent? (optional)", type: 'text', placeholder: 'e.g. builds into controlled chaos, drops tension suddenly', optional: true },
 ];
 
 function buildIntent(answers) {
@@ -51,8 +55,8 @@ function buildIntent(answers) {
   return {
     track_name: answers.track_name || '',
     genre: answers.genre || '',
-    subgenre: '',
-    bpm: '',
+    subgenre: answers.subgenre || '',
+    bpm: answers.bpm ? Number(answers.bpm) : '',
     feel: FEEL_MAP[feelRaw] || feelRaw,
     energy_type: ENERGY_MAP[energyRaw] || energyRaw,
     emotional_target: answers.emotional_target || '',
@@ -62,13 +66,11 @@ function buildIntent(answers) {
     phonetic_system: answers.phonetic_system === true,
     deviation_is_intentional: answers.phonetic_system === true,
     anti_dynamics_bias_override: false,
-    arrangement_intent: '',
+    arrangement_intent: answers.arrangement_intent || '',
     style_spec: answers.style_spec || '',
-    lock_notes: answers.lock === true ? {
-      canonical: 'true',
-      supersedes: 'all prior declared intents for this track',
-      locked_at: new Date().toISOString(),
-    } : null,
+    // Internal: carry lyrics through to review screen for syllable math
+    _lyrics: answers.lyrics || '',
+    schema_version: 'v2',
   };
 }
 
@@ -80,7 +82,6 @@ function detectContradictions(answers) {
   const energyRaw = answers.energy_type || '';
   const stage = answers.emotional_stage || '';
 
-  // Check 1: cold_stop vs fade words in style_spec
   if (endingMapped === 'cold_stop') {
     const found = FADE_WORDS.filter(w => styleSpec.includes(w));
     if (found.length > 0) {
@@ -88,12 +89,10 @@ function detectContradictions(answers) {
     }
   }
 
-  // Check 2: Stage 1 + melancholic/low energy
   if (stage.startsWith('in the moment') && energyRaw === 'low / melancholic') {
     warnings.push(`Stage 1 (in-the-moment) usually pairs with kinetic or restless energy. Melancholic + Stage 1 caused the Still Here mismatch. Confirm this is intentional, or switch to Stage 2 (aftermath).`);
   }
 
-  // Check 3: genre vs instrumentation clash
   const genreRaw = (answers.genre || '').toLowerCase();
   const classicalWords = ['classical guitar', 'bass clarinet', 'organ', 'cello', 'violin', 'orchestral'];
   const electronicWords = ['808', 'synth', 'trap', 'edm', 'bass drop', 'rave', 'glitch'];
@@ -132,10 +131,8 @@ export default function IntentWizard({ onComplete, onCancel }) {
   const [step, setStep] = useState(saved?.step ?? 0);
   const [answers, setAnswers] = useState(saved?.answers ?? {});
   const [textValue, setTextValue] = useState(saved?.textValue ?? '');
-  const [copied, setCopied] = useState(false);
   const [showOutput, setShowOutput] = useState(saved?.showOutput ?? false);
 
-  // Persist draft on every relevant state change
   React.useEffect(() => {
     saveDraft(step, answers, textValue, showOutput);
   }, [step, answers, textValue, showOutput]);
@@ -149,13 +146,13 @@ export default function IntentWizard({ onComplete, onCancel }) {
     if (step < STEPS.length - 1) {
       setTimeout(() => { setStep(s => s + 1); setTextValue(''); }, 200);
     } else {
-      setAnswers(newAnswers);
       setShowOutput(true);
     }
   };
 
   const handleTextNext = () => {
-    if (!textValue.trim() && current.id !== 'style_spec') return;
+    // Optional fields can be skipped
+    if (!textValue.trim() && !current.optional && current.id !== 'style_spec' && current.id !== 'lyrics') return;
     const newAnswers = { ...answers, [current.id]: textValue };
     setAnswers(newAnswers);
     if (step < STEPS.length - 1) {
@@ -166,84 +163,35 @@ export default function IntentWizard({ onComplete, onCancel }) {
     }
   };
 
+  const handleSkip = () => {
+    setStep(s => s + 1);
+    setTextValue('');
+  };
+
   const handleBack = () => {
     if (step > 0) { setStep(s => s - 1); setTextValue(answers[STEPS[step - 1].id] || ''); }
   };
 
   const finalIntent = buildIntent(answers);
   const warnings = showOutput ? detectContradictions(answers) : [];
-  const jsonString = JSON.stringify(finalIntent, null, 2);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(jsonString);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleLoadIntoForm = () => {
+  const handleConfirm = (lockedIntent) => {
     localStorage.removeItem(STORAGE_KEY);
-    onComplete(finalIntent);
+    onComplete(lockedIntent);
   };
 
   const fieldClass = "w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-sm focus:border-[#00ff00] focus:outline-none transition-colors placeholder-[#00ff00]/20";
 
   if (showOutput) {
     return (
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — OUTPUT</span>
-          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
-        </div>
-
-        {/* Contradiction warnings */}
-        {warnings.length > 0 && (
-          <div className="space-y-2">
-            {warnings.map((w, i) => (
-              <div key={i} className="flex gap-2 p-3 border border-yellow-400/40 rounded bg-yellow-400/5">
-                <AlertTriangle className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
-                <p className="font-mono text-[11px] text-yellow-300 leading-relaxed">{w}</p>
-              </div>
-            ))}
-            <p className="font-mono text-[10px] text-yellow-400/50">Fix contradictions above before loading, or proceed anyway.</p>
-          </div>
-        )}
-
-        {/* Lock badge */}
-        {finalIntent.lock_notes && (
-          <div className="flex items-center gap-2 px-3 py-2 border border-yellow-400/40 rounded bg-yellow-400/5">
-            <Lock className="w-3 h-3 text-yellow-400" />
-            <span className="font-mono text-[10px] text-yellow-300">CANONICAL LOCK active — supersedes all prior intents for this track</span>
-          </div>
-        )}
-
-        {/* JSON output */}
-        <div className="relative">
-          <pre className="bg-black border border-[#00ff00]/20 rounded p-3 text-[#00ff00]/80 font-mono text-[10px] overflow-auto max-h-64 leading-relaxed">
-            {jsonString}
-          </pre>
-          <button
-            onClick={handleCopy}
-            className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-black border border-[#00ff00]/30 rounded font-mono text-[10px] text-[#00ff00]/60 hover:text-[#00ff00] transition-colors"
-          >
-            {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
-            {copied ? 'COPIED' : 'COPY JSON'}
-          </button>
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={() => { setShowOutput(false); setStep(STEPS.length - 1); }}
-            className="flex-1 py-2 border border-[#00ff00]/30 text-[#00ff00]/50 font-mono text-xs rounded hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-colors"
-          >
-            ← EDIT
-          </button>
-          <button
-            onClick={handleLoadIntoForm}
-            className="flex-1 py-2 bg-[#00ff00]/20 border border-[#00ff00]/60 text-[#00ff00] font-mono text-xs font-bold tracking-widest uppercase rounded hover:bg-[#00ff00]/30 transition-all"
-          >
-            ▸ LOAD INTO INTAKE FORM
-          </button>
-        </div>
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 p-5">
+        <IntentReviewScreen
+          intent={finalIntent}
+          warnings={warnings}
+          mode="wizard"
+          onBack={() => { setShowOutput(false); setStep(STEPS.length - 1); }}
+          onConfirm={handleConfirm}
+        />
       </motion.div>
     );
   }
@@ -255,7 +203,9 @@ export default function IntentWizard({ onComplete, onCancel }) {
         <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD</span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {STEPS.length}</span>
-          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -277,7 +227,12 @@ export default function IntentWizard({ onComplete, onCancel }) {
             transition={{ duration: 0.15 }}
             className="space-y-4"
           >
-            <p className="font-mono text-sm text-[#00ff00] leading-relaxed">{current.question}</p>
+            <div className="space-y-1">
+              <p className="font-mono text-sm text-[#00ff00] leading-relaxed">{current.question}</p>
+              {current.optional && (
+                <p className="font-mono text-[9px] text-[#00ff00]/30">optional — press skip to continue</p>
+              )}
+            </div>
 
             {current.type === 'choice' && (
               <div className="grid gap-2">
@@ -317,25 +272,35 @@ export default function IntentWizard({ onComplete, onCancel }) {
               </div>
             )}
 
-            {(current.type === 'text') && (
+            {current.type === 'text' && (
               <div className="space-y-3">
                 <input
-                  type="text"
+                  type={current.id === 'bpm' ? 'number' : 'text'}
                   value={textValue}
                   onChange={e => setTextValue(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleTextNext()}
                   placeholder={current.placeholder}
                   className={fieldClass}
                   autoFocus
+                  spellCheck={current.id === 'track_name' ? true : false}
                 />
-                <button
-                  type="button"
-                  onClick={handleTextNext}
-                  disabled={!textValue.trim()}
-                  className="w-full py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] font-mono text-xs font-bold tracking-widest rounded hover:bg-[#00ff00]/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-                >
-                  NEXT <ChevronRight className="w-3 h-3" />
-                </button>
+                <div className="flex gap-2">
+                  {current.optional && (
+                    <button type="button" onClick={handleSkip}
+                      className="flex-1 py-2 border border-[#00ff00]/20 text-[#00ff00]/30 font-mono text-xs rounded hover:border-[#00ff00]/40 hover:text-[#00ff00]/50 transition-colors"
+                    >
+                      SKIP
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleTextNext}
+                    disabled={!current.optional && !textValue.trim()}
+                    className="flex-1 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] font-mono text-xs font-bold tracking-widest rounded hover:bg-[#00ff00]/20 disabled:opacity-30 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                  >
+                    {isLast ? 'REVIEW' : 'NEXT'} <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -345,17 +310,32 @@ export default function IntentWizard({ onComplete, onCancel }) {
                   value={textValue}
                   onChange={e => setTextValue(e.target.value)}
                   placeholder={current.placeholder}
-                  rows={5}
+                  rows={current.id === 'lyrics' ? 8 : 5}
                   className={fieldClass + " resize-none"}
                   autoFocus
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="off"
                 />
-                <button
-                  type="button"
-                  onClick={handleTextNext}
-                  className="w-full py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] font-mono text-xs font-bold tracking-widest rounded hover:bg-[#00ff00]/20 transition-all flex items-center justify-center gap-2"
-                >
-                  {isLast ? 'GENERATE OUTPUT' : 'NEXT'} <ChevronRight className="w-3 h-3" />
-                </button>
+                {current.id === 'lyrics' && (
+                  <p className="font-mono text-[9px] text-[#00ff00]/30">↳ Exact text preserved. No autocorrect. No normalization. Apostrophes and unconventional spellings kept as-is.</p>
+                )}
+                <div className="flex gap-2">
+                  {current.optional && (
+                    <button type="button" onClick={handleSkip}
+                      className="flex-1 py-2 border border-[#00ff00]/20 text-[#00ff00]/30 font-mono text-xs rounded hover:border-[#00ff00]/40 hover:text-[#00ff00]/50 transition-colors"
+                    >
+                      SKIP
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleTextNext}
+                    className="flex-1 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] font-mono text-xs font-bold tracking-widest rounded hover:bg-[#00ff00]/20 transition-all flex items-center justify-center gap-2"
+                  >
+                    {isLast ? 'GENERATE REVIEW' : 'NEXT'} <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             )}
           </motion.div>
