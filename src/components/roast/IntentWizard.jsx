@@ -116,14 +116,14 @@ const STORAGE_KEY = 'intentWizardState';
 
 function loadSaved() {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 }
 
 function saveDraft(step, answers, textValue, showOutput) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, textValue, showOutput }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ step, answers, textValue, showOutput }));
   } catch {}
 }
 
@@ -181,7 +181,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const handleLoadIntoForm = () => {
-    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     onComplete(finalIntent);
   };
 
@@ -192,7 +192,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="border border-[#00ff00]/40 rounded-lg bg-black/90 p-5 space-y-4">
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD — OUTPUT</span>
-          <button onClick={() => { sessionStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
         </div>
 
         {/* Contradiction warnings */}
@@ -255,7 +255,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
         <span className="font-mono text-xs text-[#00ff00] font-bold tracking-widest">▸ INTENT WIZARD</span>
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {STEPS.length}</span>
-          <button onClick={() => { sessionStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+          <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
         </div>
       </div>
 
