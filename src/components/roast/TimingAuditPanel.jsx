@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ruler, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Minus } from 'lucide-react';
+import { Ruler, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Minus, LayoutList, Grid3x3 } from 'lucide-react';
 import { timingAudit } from '@/utils/syllableMath';
+import RhythmGridPlot from './RhythmGridPlot';
 
 const BAND_COLORS = {
   green: { text: 'text-green-400', bg: 'bg-green-500/10', border: 'border-green-500/30', bar: 'bg-green-500' },
@@ -34,6 +35,7 @@ function SummaryBar({ summary }) {
 
 export default function TimingAuditPanel({ lyrics, bpm, feel }) {
   const [open, setOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
   const [barsDefault, setBarsDefault] = useState(1);
   const [densityProfile, setDensityProfile] = useState('standard');
   const [overrides, setOverrides] = useState({});
@@ -96,7 +98,7 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
             <div className="px-4 pb-4 space-y-3 border-t border-[#00ff00]/10">
 
               {/* Controls row */}
-              <div className="flex items-center gap-4 pt-3 flex-wrap">
+              <div className="flex items-center gap-4 pt-3 flex-wrap justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-[10px] text-[#00ff00]/50">BPM</span>
                   <span className="font-mono text-[10px] text-[#00ff00]">{hasBpm ? bpm : '—'}</span>
@@ -126,6 +128,32 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
                     <option value="dense">dense (~16 syl/bar)</option>
                   </select>
                 </div>
+
+                {/* View mode toggle */}
+                <div className="flex items-center gap-1 bg-black border border-[#00ff00]/20 rounded p-0.5">
+                  <button
+                    onClick={() => setViewMode('grid')}
+                    title="Beat grid plot"
+                    className={`flex items-center gap-1 px-2 py-1 rounded font-mono text-[9px] transition-all ${
+                      viewMode === 'grid'
+                        ? 'bg-[#00ff00]/20 text-[#00ff00] border border-[#00ff00]/40'
+                        : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'
+                    }`}
+                  >
+                    <Grid3x3 className="w-3 h-3" /> GRID
+                  </button>
+                  <button
+                    onClick={() => setViewMode('table')}
+                    title="Text audit table"
+                    className={`flex items-center gap-1 px-2 py-1 rounded font-mono text-[9px] transition-all ${
+                      viewMode === 'table'
+                        ? 'bg-[#00ff00]/20 text-[#00ff00] border border-[#00ff00]/40'
+                        : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'
+                    }`}
+                  >
+                    <LayoutList className="w-3 h-3" /> TABLE
+                  </button>
+                </div>
               </div>
 
               {/* Prerequisite warnings */}
@@ -147,8 +175,21 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
                 </div>
               )}
 
+              {/* Grid plot view */}
+              {hasLyrics && hasBpm && viewMode === 'grid' && lines.length > 0 && (
+                <div className="max-h-[480px] overflow-y-auto overflow-x-hidden pr-1"
+                  style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,255,0,0.1) transparent' }}
+                >
+                  <RhythmGridPlot
+                    lines={lines}
+                    intentional={intentional}
+                    onToggleIntentional={toggleIntentional}
+                  />
+                </div>
+              )}
+
               {/* Per-line audit table */}
-              {hasLyrics && hasBpm && lines.length > 0 && (
+              {hasLyrics && hasBpm && viewMode === 'table' && lines.length > 0 && (
                 <div className="space-y-1 max-h-96 overflow-y-auto pr-1"
                   style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,255,0,0.1) transparent' }}
                 >
@@ -241,7 +282,7 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
               )}
 
               {/* Draft mode notice */}
-              {hasLyrics && hasBpm && (
+              {hasLyrics && hasBpm && viewMode === 'table' && (
                 <p className="font-mono text-[9px] text-[#00ff00]/20 pt-1">
                   DRAFT MODE — grid math only, no audio. Results relative to bars-per-line mapping above.
                 </p>
