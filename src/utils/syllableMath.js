@@ -112,17 +112,46 @@ export function prescriptionFor(delta) {
 }
 
 /**
+ * BPM + density-aware syllable capacity per bar.
+ *
+ * densityProfile options:
+ *   'ballad'      ~1 syl/beat  → 4  base at 120bpm
+ *   'folk'        ~1.5 syl/beat → 6  base
+ *   'standard'    ~2 syl/beat  → 8  base  (DEFAULT)
+ *   'rap'         ~3 syl/beat  → 12 base
+ *   'dense'       ~4 syl/beat  → 16 base
+ *
+ * BPM scaling: slower tempo = slightly fewer syllables fit cleanly;
+ * faster tempo = more room. Scale is mild (±25% over 60–180bpm range).
+ */
+export function syllableCapacityPerBar(bpm, densityProfile = 'standard', beatsPerBar = 4) {
+  const BASE_DENSITY = {
+    ballad:   1.0,
+    folk:     1.5,
+    standard: 2.0,
+    rap:      3.0,
+    dense:    4.0,
+  };
+  const density = BASE_DENSITY[densityProfile] ?? BASE_DENSITY.standard;
+  // BPM scalar: anchored at 120bpm = 1.0x, ranges ~0.8x at 60bpm to ~1.15x at 180bpm
+  const bpmScalar = bpm > 0 ? Math.max(0.8, Math.min(1.15, bpm / 120)) : 1.0;
+  return Math.round(beatsPerBar * density * bpmScalar);
+}
+
+/**
  * Full per-line timing audit.
  * Returns array of line objects with delta, band, flag, prescription.
  *
  * barsPerLineDefault: global default (1 or 2).
  * barsPerLineOverrides: { lineIndex: barsCount } map for per-line overrides.
+ * densityProfile: 'ballad' | 'folk' | 'standard' | 'rap' | 'dense'
  */
 export function timingAudit(lyricsText, bpm, {
   beatsPerBar = 4,
   subdivision = 16,
   barsPerLineDefault = 1,
   barsPerLineOverrides = {},
+  densityProfile = 'standard',
 } = {}) {
   if (!lyricsText?.trim() || !bpm) return { lines: [], summary: null };
 
@@ -146,7 +175,10 @@ export function timingAudit(lyricsText, bpm, {
     lineN++;
     const n = lineN;
     const barsForThis = barsPerLineOverrides[idx] ?? barsPerLineDefault;
-    const capacity = lineCapacity(barsForThis, beatsPerBar, subdivision);
+    // Capacity = BPM/density-aware syllable target × bars for this line
+    // Grid resolution (16 slots) is kept separately for onset placement (future anchor work)
+    const capacityPerBar = syllableCapacityPerBar(bpm, densityProfile, beatsPerBar);
+    const capacity = capacityPerBar * barsForThis;
     const syllables = Math.round(lineWeight(trimmed)); // reuse existing rhythmic weight
     const delta = syllables - capacity;
     const { band, label } = severityBand(delta);

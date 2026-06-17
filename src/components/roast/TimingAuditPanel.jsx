@@ -35,12 +35,13 @@ function SummaryBar({ summary }) {
 export default function TimingAuditPanel({ lyrics, bpm, feel }) {
   const [open, setOpen] = useState(false);
   const [barsDefault, setBarsDefault] = useState(1);
+  const [densityProfile, setDensityProfile] = useState('standard');
   const [overrides, setOverrides] = useState({});
   const [intentional, setIntentional] = useState({});
 
   const { lines, summary } = useMemo(
-    () => timingAudit(lyrics || '', bpm, { barsPerLineDefault: barsDefault, barsPerLineOverrides: overrides }),
-    [lyrics, bpm, barsDefault, overrides]
+    () => timingAudit(lyrics || '', bpm, { barsPerLineDefault: barsDefault, barsPerLineOverrides: overrides, densityProfile }),
+    [lyrics, bpm, barsDefault, overrides, densityProfile]
   );
 
   const hasLyrics = lyrics?.trim()?.length > 0;
@@ -101,14 +102,28 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
                   <span className="font-mono text-[10px] text-[#00ff00]">{hasBpm ? bpm : '—'}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10px] text-[#00ff00]/50">BARS/LINE DEFAULT</span>
+                  <span className="font-mono text-[10px] text-[#00ff00]/50">BARS/LINE</span>
                   <select
                     value={barsDefault}
                     onChange={e => setBarsDefault(Number(e.target.value))}
                     className="bg-black border border-[#00ff00]/30 text-[#00ff00] font-mono text-[10px] rounded px-2 py-0.5 focus:outline-none focus:border-[#00ff00]/60"
                   >
-                    <option value={1}>1 bar (sung / folk)</option>
-                    <option value={2}>2 bars (rap / trap density)</option>
+                    <option value={1}>1 bar</option>
+                    <option value={2}>2 bars</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] text-[#00ff00]/50">DENSITY</span>
+                  <select
+                    value={densityProfile}
+                    onChange={e => setDensityProfile(e.target.value)}
+                    className="bg-black border border-[#00ff00]/30 text-[#00ff00] font-mono text-[10px] rounded px-2 py-0.5 focus:outline-none focus:border-[#00ff00]/60"
+                  >
+                    <option value="ballad">ballad (~4 syl/bar)</option>
+                    <option value="folk">folk (~6 syl/bar)</option>
+                    <option value="standard">standard (~8 syl/bar)</option>
+                    <option value="rap">rap (~12 syl/bar)</option>
+                    <option value="dense">dense (~16 syl/bar)</option>
                   </select>
                 </div>
               </div>
