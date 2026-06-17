@@ -1,0 +1,266 @@
+import React, { useState, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronDown, ChevronUp, Flame } from 'lucide-react';
+import { timingAudit, lineWeight } from '@/utils/syllableMath';
+
+/**
+ * Phonetic friction score per line:
+ * High friction = many hard consonant clusters, apostrophes, elongations, staccato cues.
+ * Returns 0–1.
+ */
+function phoneticFriction(text) {
+  if (!text) return 0;
+  const words = text.trim().split(/\s+/);
+  let score = 0;
+  for (const word of words) {
+    const w = word.toLowerCase();
+    // Hard consonant clusters
+    if (/[bkgdptqx]{2,}/.test(w)) score += 0.35;
+    if (/[sz]{2,}/.test(w)) score += 0.2;
+    if (/ck|tch|ph|gh/.test(w)) score += 0.2;
+    // Staccato cue markers
+    if (w.endsWith('!') || w.endsWith('-')) score += 0.25;
+    // Apostrophe slurs = friction indicators
+    const apostrophes = (word.match(/'/g) || []).length;
+    score += apostrophes * 0.3;
+    // Elongations = friction (stretching consonants)
+    if (/(.)\1{2,}/.test(word) && !/[aeiou]{3,}/.test(w)) score += 0.35;
+  }
+  // Normalise to 0–1, cap at 1
+  return Math.min(1, score / Math.max(1, words.length));
+}
+
+/**
+ * Rhythm looseness score per line (0–1).
+ * Derived from the timing delta — dead zone = loose, spillover = tight (different problem).
+ * Loose = negative delta relative to capacity (too few syllables = dead zone).
+ */
+function rhythmLooseness(line) {
+  if (!line || line.capacity <= 0) return 0;
+  const delta = line.delta ?? 0;
+  if (delta >= 0) return 0; // tight or locked — not loose
+  // dead zone: delta is negative
+  return Math.min(1, Math.abs(delta) / line.capacity);
+}
+
+/**
+ * Returns a CSS background color string blending from:
+ *   looseness  → cyan/blue  (#00cfff)
+ *   friction   → orange/red (#ff6b00)
+ *   both high  → white flash
+ *   both low   → dark base
+ */
+function cellColor(friction, looseness, intentional) {
+  if (intentional) return 'rgba(0,255,0,0.08)';
+  if (friction < 0.05 && looseness < 0.05) return 'rgba(0,255,0,0.04)'; // near-zero — dim green
+
+  // Blend: friction → warm, looseness → cool
+  const r = Math.round(friction * 255);
+  const g = Math.round((1 - Math.max(friction, looseness)) * 80);
+  const b = Math.round(looseness * 255);
+  const a = Math.max(0.1, Math.min(0.85, (friction + looseness) * 0.6));
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+function HeatRow({ line, intentional, onToggle }) {
+  const friction = useMemo(() => phoneticFriction(line.text), [line.text]);
+  const looseness = useMemo(() => rhythmLooseness(line), [line]);
+  const bg = cellColor(friction, looseness, intentional);
+
+  const dominantLabel =
+    intentional ? 'INTENTIONAL'
+    : friction > 0.4 && looseness > 0.3 ? 'FRICTION + LOOSE'
+    : friction > 0.4 ? 'HIGH FRICTION'
+    : looseness > 0.3 ? 'LOOSE POCKET'
+    : line.band === 'red' && line.delta > 0 ? 'TIGHT / SPILLOVER'
+    : 'OK';
+
+  const labelColor =
+    intentional ? 'text-green-400/60'
+    : friction > 0.4 && looseness > 0.3 ? 'text-white/80'
+    : friction > 0.4 ? 'text-orange-400'
+    : looseness > 0.3 ? 'text-cyan-400'
+    : line.band === 'red' && line.delta > 0 ? 'text-red-400'
+    : 'text-[#00ff00]/40';
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, x: -6 }}
+      animate={{ opacity: 1, x: 0 }}
+      className="relative flex items-center gap-2 rounded px-2 py-1.5 cursor-pointer group transition-all"
+      style={{ background: bg, border: '1px solid rgba(255,255,255,0.04)' }}
+      onClick={() => line.band !== 'green' && onToggle(line.idx)}
+      title={intentional ? 'Click to unmark intentional' : line.band !== 'green' ? 'Click to mark intentional' : ''}
+    >
+      {/* Heat intensity bar (left edge) */}
+      <div
+        className="absolute left-0 top-0 bottom-0 w-0.5 rounded-l"
+        style={{
+          background: friction > looseness
+            ? `rgba(255,107,0,${friction})`
+            : `rgba(0,207,255,${looseness})`
+        }}
+      />
+
+      <span className="font-mono text-[9px] text-[#00ff00]/30 w-6 flex-shrink-0 pl-1">
+        L{line.n}
+      </span>
+
+      <p className="font-mono text-[10px] text-white/70 flex-1 truncate leading-snug">
+        {line.text}
+      </p>
+
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {/* Mini friction / looseness indicators */}
+        <div className="flex items-center gap-1">
+          <div className="w-10 h-1.5 bg-black/40 rounded-full overflow-hidden">
+            <div className="h-full rounded-full bg-orange-500/80" style={{ width: `${friction * 100}%` }} />
+          </div>
+          <div className="w-10 h-1.5 bg-black/40 rounded-full overflow-hidden">
+            <div className="h-full rounded-full bg-cyan-500/80" style={{ width: `${looseness * 100}%` }} />
+          </div>
+        </div>
+
+        <span className={`font-mono text-[8px] w-28 text-right ${labelColor}`}>
+          {dominantLabel}
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
+export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standard' }) {
+  const [open, setOpen] = useState(false);
+  const [intentional, setIntentional] = useState({});
+
+  const { lines, summary } = useMemo(
+    () => timingAudit(lyrics || '', bpm, { densityProfile }),
+    [lyrics, bpm, densityProfile]
+  );
+
+  const contentLines = useMemo(() => lines.filter(l => !l.isHeader && !l.isEmpty), [lines]);
+
+  // Aggregate stats
+  const frictionScores = useMemo(() => contentLines.map(l => phoneticFriction(l.text)), [contentLines]);
+  const looseScores = useMemo(() => contentLines.map(l => rhythmLooseness(l)), [contentLines]);
+
+  const highFriction = frictionScores.filter(s => s > 0.4).length;
+  const loosePocket = looseScores.filter(s => s > 0.3).length;
+
+  const hasData = lyrics?.trim()?.length > 0 && bpm > 0 && contentLines.length > 0;
+
+  const toggleIntentional = (idx) => setIntentional(prev => ({ ...prev, [idx]: !prev[idx] }));
+
+  return (
+    <div className="bg-black/60 border border-[#00ff00]/20 rounded-lg overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-[#00ff00]/5 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Flame className="w-4 h-4 text-orange-400/70" />
+          <span className="font-mono text-xs text-[#00ff00]/80">INTENSITY HEATMAP</span>
+          <span className="font-mono text-[9px] text-[#00ff00]/30 border border-[#00ff00]/20 rounded px-1.5 py-0.5">
+            friction · pocket
+          </span>
+          {hasData && (
+            <div className="flex items-center gap-1.5 ml-1">
+              {highFriction > 0 && (
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded border text-orange-400 border-orange-500/30 bg-orange-500/10">
+                  🔥 {highFriction} friction
+                </span>
+              )}
+              {loosePocket > 0 && (
+                <span className="font-mono text-[9px] px-1.5 py-0.5 rounded border text-cyan-400 border-cyan-500/30 bg-cyan-500/10">
+                  〜 {loosePocket} loose
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        {open ? <ChevronUp className="w-3.5 h-3.5 text-[#00ff00]/40" /> : <ChevronDown className="w-3.5 h-3.5 text-[#00ff00]/40" />}
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 space-y-3 border-t border-[#00ff00]/10 pt-3">
+
+              {/* Legend */}
+              <div className="flex items-center gap-4 flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded-sm" style={{ background: 'rgba(255,107,0,0.7)' }} />
+                  <span className="font-mono text-[9px] text-orange-400/80">high phonetic friction</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded-sm" style={{ background: 'rgba(0,207,255,0.7)' }} />
+                  <span className="font-mono text-[9px] text-cyan-400/80">loose pocket / dead zone</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="w-3 h-3 rounded-sm" style={{ background: 'rgba(255,255,255,0.6)' }} />
+                  <span className="font-mono text-[9px] text-white/60">both — resolve first</span>
+                </div>
+                <span className="font-mono text-[9px] text-[#00ff00]/20 ml-auto">click flagged row to mark intentional</span>
+              </div>
+
+              {/* Mini bar labels */}
+              <div className="flex items-center gap-2 px-8">
+                <div className="flex items-center gap-1 flex-1">
+                  <div className="w-10 h-1.5 bg-orange-500/40 rounded-full" />
+                  <span className="font-mono text-[8px] text-orange-400/50">friction</span>
+                </div>
+                <div className="flex items-center gap-1 flex-1">
+                  <div className="w-10 h-1.5 bg-cyan-500/40 rounded-full" />
+                  <span className="font-mono text-[8px] text-cyan-400/50">looseness</span>
+                </div>
+              </div>
+
+              {!hasData && (
+                <p className="font-mono text-[10px] text-yellow-400/60 bg-yellow-500/10 border border-yellow-500/20 rounded px-3 py-2">
+                  Requires lyrics + BPM to render heatmap.
+                </p>
+              )}
+
+              {hasData && (
+                <div
+                  className="space-y-0.5 max-h-[420px] overflow-y-auto pr-1"
+                  style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,255,0,0.1) transparent' }}
+                >
+                  {lines.map((line, i) => {
+                    if (line.isHeader) {
+                      return (
+                        <div key={i} className="font-mono text-[9px] text-[#00ff00]/30 pt-2 pb-0.5 uppercase tracking-wider pl-2">
+                          [{line.section}]
+                        </div>
+                      );
+                    }
+                    if (line.isEmpty) return <div key={i} className="h-1" />;
+
+                    return (
+                      <HeatRow
+                        key={i}
+                        line={line}
+                        intentional={!!intentional[line.idx]}
+                        onToggle={toggleIntentional}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="font-mono text-[9px] text-[#00ff00]/15 pt-1">
+                Friction derived from consonant clusters, contractions & staccato markers. Looseness from syllable deficit vs. capacity.
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
