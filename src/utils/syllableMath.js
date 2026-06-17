@@ -73,6 +73,119 @@ export function expectedSyllablesPerBar(bpm, feel) {
   return Math.round(Math.min(8, Math.max(2, raw)));
 }
 
+// ─── TIMING AUDIT (v2) ────────────────────────────────────────────────────
+
+/**
+ * Returns the number of sixteenth-note slots in one bar at 4/4.
+ * subdivision = 16 by default (sixteenth notes).
+ */
+export function slotsPerBar(beatsPerBar = 4, subdivision = 16) {
+  return beatsPerBar * (subdivision / 4); // normalises: 4/4 @ 16 = 16 slots
+}
+
+/**
+ * Grid capacity for one lyric line.
+ * barsForLine: how many bars this line occupies (default 1).
+ */
+export function lineCapacity(barsForLine = 1, beatsPerBar = 4, subdivision = 16) {
+  return slotsPerBar(beatsPerBar, subdivision) * barsForLine;
+}
+
+/**
+ * Severity band from a raw delta.
+ * Returns { band: 'green'|'amber'|'red', label: string }
+ */
+export function severityBand(delta) {
+  const abs = Math.abs(delta);
+  if (abs === 0) return { band: 'green', label: 'LOCKED' };
+  if (abs <= 2)  return { band: 'amber', label: delta > 0 ? 'TIGHT' : 'LOOSE' };
+  return { band: 'red',   label: delta > 0 ? 'SPILLOVER' : 'DEAD ZONE' };
+}
+
+/**
+ * Prescription from delta direction.
+ */
+export function prescriptionFor(delta) {
+  if (delta === 0) return null;
+  if (delta > 0)   return 'ACCELERATE + BREAK (Machete) — compress syllables, drop weak fillers';
+  return 'DECELERATE + BOND — elongate key words or add a syllable';
+}
+
+/**
+ * Full per-line timing audit.
+ * Returns array of line objects with delta, band, flag, prescription.
+ *
+ * barsPerLineDefault: global default (1 or 2).
+ * barsPerLineOverrides: { lineIndex: barsCount } map for per-line overrides.
+ */
+export function timingAudit(lyricsText, bpm, {
+  beatsPerBar = 4,
+  subdivision = 16,
+  barsPerLineDefault = 1,
+  barsPerLineOverrides = {},
+} = {}) {
+  if (!lyricsText?.trim() || !bpm) return { lines: [], summary: null };
+
+  const rawLines = lyricsText.split('\n');
+  const lines = [];
+  let lineN = 0; // counts only non-empty, non-header lines
+
+  rawLines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+
+    // Section headers
+    if (/^\[.+\]$/.test(trimmed)) {
+      lines.push({ idx, raw: rawLine, isHeader: true, section: trimmed.replace(/[\[\]]/g, '').toLowerCase() });
+      return;
+    }
+    if (!trimmed) {
+      lines.push({ idx, raw: rawLine, isEmpty: true });
+      return;
+    }
+
+    lineN++;
+    const n = lineN;
+    const barsForThis = barsPerLineOverrides[idx] ?? barsPerLineDefault;
+    const capacity = lineCapacity(barsForThis, beatsPerBar, subdivision);
+    const syllables = Math.round(lineWeight(trimmed)); // reuse existing rhythmic weight
+    const delta = syllables - capacity;
+    const { band, label } = severityBand(delta);
+    const prescription = prescriptionFor(delta);
+
+    lines.push({
+      idx,
+      n,
+      raw: rawLine,
+      text: trimmed,
+      syllables,
+      capacity,
+      barsForThis,
+      delta,
+      band,
+      flag: label,
+      prescription,
+      intentional: false,
+      isHeader: false,
+      isEmpty: false,
+    });
+  });
+
+  // Summary stats
+  const contentLines = lines.filter(l => !l.isHeader && !l.isEmpty);
+  const locked    = contentLines.filter(l => l.band === 'green').length;
+  const amber     = contentLines.filter(l => l.band === 'amber').length;
+  const spillover = contentLines.filter(l => l.flag === 'SPILLOVER').length;
+  const deadZone  = contentLines.filter(l => l.flag === 'DEAD ZONE').length;
+  const worstLine = contentLines.reduce((worst, l) =>
+    Math.abs(l.delta) > Math.abs(worst?.delta ?? 0) ? l : worst, null);
+
+  const summary = { locked, amber, spillover, deadZone, worst_line: worstLine?.n ?? null, total: contentLines.length };
+
+  return { lines, summary };
+}
+
+// ─── END TIMING AUDIT ────────────────────────────────────────────────────────
+
 // Analyze lyrics lines and return per-line annotation
 export function analyzeLyrics(lyricsText, bpm, feel) {
   if (!lyricsText || !lyricsText.trim()) return [];
