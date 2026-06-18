@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRight, ChevronLeft, X, Upload } from 'lucide-react';
+import { ChevronRight, ChevronLeft, X, Upload, RotateCcw } from 'lucide-react';
 import IntentReviewScreen from '../intent/IntentReviewScreen';
 
 const GENRE_OPTIONS = [
@@ -112,12 +112,26 @@ function detectContradictions(answers) {
 }
 
 const STORAGE_KEY = 'intentWizardState';
+const LAST_INTENT_KEY = 'intentWizardLastIntent';
 
 function loadSaved() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
+}
+
+function loadLastIntent() {
+  try {
+    const raw = localStorage.getItem(LAST_INTENT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveLastIntent(intent) {
+  try {
+    localStorage.setItem(LAST_INTENT_KEY, JSON.stringify(intent));
+  } catch {}
 }
 
 function saveDraft(step, answers, textValue, showOutput, sessionMode) {
@@ -142,6 +156,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
   const [showJsonImport, setShowJsonImport] = useState(false);
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState('');
+  const lastIntent = loadLastIntent();
 
   // Persist every meaningful state change to localStorage immediately
   useEffect(() => {
@@ -211,6 +226,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
 
   const handleConfirm = (lockedIntent) => {
     localStorage.removeItem(STORAGE_KEY);
+    saveLastIntent(lockedIntent);
     onComplete(lockedIntent);
   };
 
@@ -299,7 +315,20 @@ export default function IntentWizard({ onComplete, onCancel }) {
             <p className="font-mono text-[9px] text-[#00ff00]/20 leading-relaxed">
               Fidelity check = same declared intent, new render. New direction = variant label, clean declared intent, no collision with prior scans.
             </p>
-            <div className="border-t border-[#00ff00]/10 pt-4">
+            <div className="border-t border-[#00ff00]/10 pt-4 space-y-2">
+              {lastIntent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.removeItem(STORAGE_KEY);
+                    onComplete(lastIntent);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 border border-[#00ff00]/30 rounded text-[#00ff00]/60 font-mono text-[10px] hover:border-[#00ff00]/60 hover:text-[#00ff00] hover:bg-[#00ff00]/5 transition-all"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  LOAD LAST INTENT — {lastIntent.track_name || 'unnamed'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => { setShowJsonImport(true); setJsonError(''); setJsonInput(''); }}
