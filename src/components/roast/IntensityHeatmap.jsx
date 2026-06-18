@@ -14,25 +14,23 @@ function phoneticFriction(text) {
   let score = 0;
   for (const word of words) {
     const w = word.toLowerCase().replace(/[^a-z']/g, '');
-    // Adjacent hard consonant pairs (any two hard consonants next to each other)
-    // e.g. "hitz" → tz, "prck" → rck, "Sunz" → nz
-    const hardConsonantPairs = (w.match(/[bdfghjklmnpqrstvwxyz]{2,}/g) || []);
-    score += hardConsonantPairs.length * 0.25;
-    // Explicit hard stop clusters
-    if (/ck|tch|ph|gh|tz|pss|ss|zz|tt/.test(w)) score += 0.2;
-    // Staccato cue markers (from original word before lowercasing)
-    if (word.endsWith('!') || word.endsWith('-') || word.endsWith("'")) score += 0.25;
+    // Hard stop clusters: plosive+fricative, affricate, or stop+stop combinations
+    // that are genuinely difficult to deliver at speed.
+    // Literal strings only — no broad char-class repetition.
+    // Regex: /ck|tch|tz|pf|kz|gz|bz|dz|xt|xk|nz|nk|nch|mpt|mpf|pps|ss|zz|tt|dd|bb/
+    const hardClusters = (w.match(/ck|tch|tz|pf|kz|gz|bz|dz|xt|xk|nz|nk|nch|mpt|mpf|pps|ss|zz|tt|dd|bb/g) || []);
+    score += hardClusters.length * 0.3;
     // Apostrophe slurs = friction (contraction-slurred delivery)
     const apostrophes = (word.match(/'/g) || []).length;
-    score += apostrophes * 0.35;
-    // Repeated consonants (double or triple): ss, tt, zz etc.
-    if (/([^aeiou\s])\1+/.test(w)) score += 0.25;
-    // Mixed-case mid-word (phonetic override signal, e.g. "precipiss'Hitz")
+    score += apostrophes * 0.3;
+    // Staccato cue markers at word end
+    if (word.endsWith('!') || word.endsWith('-')) score += 0.25;
+    // Mixed-case mid-word = intentional phonetic override signal
     if (/[a-z][A-Z]/.test(word)) score += 0.2;
   }
-  // Normalise: divide by words but with a floor so short dense lines aren't diluted
-  // Use sqrt of word count to partially preserve single-word density
-  return Math.min(1, score / Math.max(1, Math.sqrt(words.length)));
+  // Normalise by word count. No sqrt — that was an unvalidated nudge.
+  // Simple per-word average keeps axes independent across line lengths.
+  return Math.min(1, score / Math.max(1, words.length));
 }
 
 /**
