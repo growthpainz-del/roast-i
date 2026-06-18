@@ -28,8 +28,12 @@ function phoneticFriction(text) {
     // Mixed-case mid-word = intentional phonetic override signal
     if (/[a-z][A-Z]/.test(word)) score += 0.2;
   }
-  // Normalise by word count. No sqrt — that was an unvalidated nudge.
-  // Simple per-word average keeps axes independent across line lengths.
+  // Normalise by word count (plain average per word).
+  // Sqrt was removed: with the narrow explicit-cluster regex, padding words score exactly 0
+  // so they still dilute dense single-word content when surrounded by neutral words.
+  // Known open risk: "precipiss'hitz and the" → 0.9/3 = 0.30 (borderline, not flagged).
+  // Cluster weight 0.3 is the consolidated value from merging two prior rules (0.2 + 0.25),
+  // set to their midpoint. No other rule uses this constant.
   return Math.min(1, score / Math.max(1, words.length));
 }
 
