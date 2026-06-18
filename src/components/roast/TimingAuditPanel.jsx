@@ -69,14 +69,16 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
   };
 
   const commitEdit = (line, newText) => {
-    if (newText === line.text) { setEditingIdx(null); return; }
     setEditingIdx(null);
-    // Rebuild localLyrics using the raw line index (line.rawIdx = position in full lyrics array)
+    if (newText === line.text) return;
+    // line.idx is the raw line index in the full lyrics array
     const lyricsLines = localLyrics.split('\n');
-    lyricsLines[line.rawIdx] = newText;
+    lyricsLines[line.idx] = newText;
     const updated = lyricsLines.join('\n');
     setLocalLyrics(updated);
-    setHasUnsavedEdits(true);
+    // Auto-push to parent immediately so the roast reflects the change
+    if (onLyricsChange) onLyricsChange(updated);
+    setHasUnsavedEdits(false);
   };
 
   const pushEditsToParent = () => {
@@ -113,21 +115,10 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
               {summary.spillover + (summary.deadZone || 0)} flags
             </span>
           )}
-          {hasUnsavedEdits && (
-            <span className="font-mono text-[9px] px-1.5 py-0.5 rounded border text-yellow-400 border-yellow-500/30 bg-yellow-500/10 animate-pulse">
-              edits pending
-            </span>
-          )}
+
         </div>
         <div className="flex items-center gap-2">
-          {hasUnsavedEdits && (
-            <button
-              onClick={e => { e.stopPropagation(); pushEditsToParent(); }}
-              className="flex items-center gap-1 px-2 py-1 rounded font-mono text-[9px] border border-yellow-500/40 text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20 transition-all"
-            >
-              ↑ PUSH CHANGES
-            </button>
-          )}
+
           {open ? <ChevronUp className="w-3.5 h-3.5 text-[#00ff00]/40" /> : <ChevronDown className="w-3.5 h-3.5 text-[#00ff00]/40" />}
         </div>
       </button>
