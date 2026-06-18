@@ -23,10 +23,15 @@ function phoneticFriction(text) {
     // Apostrophe slurs = friction (contraction-slurred delivery)
     const apostrophes = (word.match(/'/g) || []).length;
     score += apostrophes * 0.3;
-    // Staccato cue markers at word end
+    // Staccato cue markers: trailing ! or -, OR internal hyphens (syllable-break convention
+    // e.g. "Con-va-say-shunns", "Day-dreem"). Count internal hyphens, each is a hard break.
+    const internalHyphens = (word.match(/-/g) || []).length;
     if (word.endsWith('!') || word.endsWith('-')) score += 0.25;
-    // Mixed-case mid-word = intentional phonetic override signal
-    if (/[a-z][A-Z]/.test(word)) score += 0.2;
+    if (internalHyphens > 0) score += internalHyphens * 0.15;
+    // Mixed-case mid-word = intentional stress marker. Two directions:
+    //   perFECT  → lowercase-then-uppercase: /[a-z][A-Z]/
+    //   PERfect  → uppercase-then-lowercase mid-word: /[A-Z]{2,}[a-z]/ (run of caps drops to lower)
+    if (/[a-z][A-Z]/.test(word) || /[A-Z]{2,}[a-z]/.test(word)) score += 0.2;
   }
   // Normalise by word count (plain average per word).
   // Sqrt was removed: with the narrow explicit-cluster regex, padding words score exactly 0
