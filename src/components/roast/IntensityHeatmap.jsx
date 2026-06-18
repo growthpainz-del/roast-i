@@ -13,21 +13,26 @@ function phoneticFriction(text) {
   const words = text.trim().split(/\s+/);
   let score = 0;
   for (const word of words) {
-    const w = word.toLowerCase();
-    // Hard consonant clusters
-    if (/[bkgdptqx]{2,}/.test(w)) score += 0.35;
-    if (/[sz]{2,}/.test(w)) score += 0.2;
-    if (/ck|tch|ph|gh/.test(w)) score += 0.2;
-    // Staccato cue markers
-    if (w.endsWith('!') || w.endsWith('-')) score += 0.25;
-    // Apostrophe slurs = friction indicators
+    const w = word.toLowerCase().replace(/[^a-z']/g, '');
+    // Adjacent hard consonant pairs (any two hard consonants next to each other)
+    // e.g. "hitz" → tz, "prck" → rck, "Sunz" → nz
+    const hardConsonantPairs = (w.match(/[bdfghjklmnpqrstvwxyz]{2,}/g) || []);
+    score += hardConsonantPairs.length * 0.25;
+    // Explicit hard stop clusters
+    if (/ck|tch|ph|gh|tz|pss|ss|zz|tt/.test(w)) score += 0.2;
+    // Staccato cue markers (from original word before lowercasing)
+    if (word.endsWith('!') || word.endsWith('-') || word.endsWith("'")) score += 0.25;
+    // Apostrophe slurs = friction (contraction-slurred delivery)
     const apostrophes = (word.match(/'/g) || []).length;
-    score += apostrophes * 0.3;
-    // Elongations = friction (stretching consonants)
-    if (/(.)\1{2,}/.test(word) && !/[aeiou]{3,}/.test(w)) score += 0.35;
+    score += apostrophes * 0.35;
+    // Repeated consonants (double or triple): ss, tt, zz etc.
+    if (/([^aeiou\s])\1+/.test(w)) score += 0.25;
+    // Mixed-case mid-word (phonetic override signal, e.g. "precipiss'Hitz")
+    if (/[a-z][A-Z]/.test(word)) score += 0.2;
   }
-  // Normalise to 0–1, cap at 1
-  return Math.min(1, score / Math.max(1, words.length));
+  // Normalise: divide by words but with a floor so short dense lines aren't diluted
+  // Use sqrt of word count to partially preserve single-word density
+  return Math.min(1, score / Math.max(1, Math.sqrt(words.length)));
 }
 
 /**
