@@ -47,7 +47,14 @@ function countBaseSyllables(word) {
     if (/[aeiouy]/.test(stemE)) w = stemE;
   }
 
-  // 4. Remaining vowel groups = syllable count
+  // 4. Silent -le ending after consonant (e.g. "little"→"littl", "people"→already stripped by step 3)
+  //    but only strip the e; the 'l' still contributes a syllable nucleus handled by vowel groups
+  //    (already handled by step 3 above for most cases)
+
+  // 5. -ious / -eous / -uous → treat ia/ea/ua as one syllable nucleus
+  w = w.replace(/ious$/, 'X').replace(/eous$/, 'X').replace(/uous$/, 'X');
+
+  // 6. Remaining vowel groups = syllable count
   const vowelGroups = w.match(/[aeiouyX]+/g);
   return Math.max(1, vowelGroups ? vowelGroups.length : 1);
 }
