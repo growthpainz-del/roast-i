@@ -3,7 +3,13 @@
  * Shared utility for both Wizard and Wash modes.
  */
 
+import CMUDICT from './cmudictLexicon';
+
 // Basic syllable counter (English approximation)
+// v3: Check the CMUdict lexicon FIRST for real dictionary words. Coined /
+//     phonetic words (Tayst, ClawZitt, Sunz, etc.) are absent from the lexicon
+//     and fall through to the spelling-based estimate below, so they stay
+//     un-normalized exactly as before.
 // Changelog v2:
 //   - Strip common silent-e suffixes BEFORE vowel-group counting so words like
 //     "rules" (rul-es→ruls), "makes" (mak-es→maks), "times" (tim-es→tims) don't
@@ -17,6 +23,12 @@
 function countBaseSyllables(word) {
   if (!word) return 0;
   let w = word.toLowerCase().replace(/[^a-z]/g, ''); // strip non-alpha (apostrophes handled by caller)
+  if (!w) return 0;
+
+  // 0. Dictionary lookup — real words use their true CMUdict syllable count.
+  //    Coined/phonetic words are absent and fall through to the estimate.
+  if (CMUDICT[w] != null) return CMUDICT[w];
+
   if (w.length <= 2) return 1;
 
   // 1. Collapse common 1-syllable suffixes first
