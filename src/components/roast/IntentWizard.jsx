@@ -129,8 +129,10 @@ function saveDraft(step, answers, textValue, showOutput, sessionMode) {
 export default function IntentWizard({ onComplete, onCancel }) {
   const saved = loadSaved();
 
-  // Guard: if saved sessionMode is null, reset step to 0 to avoid index-out-of-bounds crash
-  const savedStep = (saved?.sessionMode != null) ? (saved?.step ?? 0) : 0;
+  // Guard: clamp saved step to valid range and reset if sessionMode is null
+  const savedStep = (saved?.sessionMode != null)
+    ? Math.min(saved?.step ?? 0, STEPS.length - 1)
+    : 0;
 
   const [step, setStep] = useState(savedStep);
   const [answers, setAnswers] = useState(saved?.answers ?? {});
@@ -162,8 +164,10 @@ export default function IntentWizard({ onComplete, onCancel }) {
     return s;
   });
 
-  const current = stepsForMode[step];
-  const isLast = step === stepsForMode.length - 1;
+  // Safety clamp — stale localStorage step should never exceed current steps array length
+  const safeStep = Math.min(step, stepsForMode.length - 1);
+  const current = stepsForMode[safeStep] ?? stepsForMode[0];
+  const isLast = safeStep === stepsForMode.length - 1;
 
   const handleSelect = (value) => {
     const newAnswers = { ...answers, [current.id]: value };
@@ -193,8 +197,13 @@ export default function IntentWizard({ onComplete, onCancel }) {
   };
 
   const handleBack = () => {
-    if (step > 0) { setStep(s => s - 1); setTextValue(answers[stepsForMode[step - 1].id] || ''); }
-    else { setSessionMode(null); }
+    if (safeStep > 0) {
+      const prevStep = safeStep - 1;
+      setStep(prevStep);
+      setTextValue(answers[stepsForMode[prevStep]?.id] || '');
+    } else {
+      setSessionMode(null);
+    }
   };
 
   const finalIntent = buildIntent({ ...answers, session_mode: sessionMode });
@@ -363,7 +372,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-[10px] text-[#00ff00]/40">{step + 1} / {stepsForMode.length}</span>
+          <span className="font-mono text-[10px] text-[#00ff00]/40">{safeStep + 1} / {stepsForMode.length}</span>
           <button onClick={() => { localStorage.removeItem(STORAGE_KEY); onCancel(); }} className="text-[#00ff00]/40 hover:text-[#00ff00]">
             <X className="w-4 h-4" />
           </button>
@@ -374,14 +383,14 @@ export default function IntentWizard({ onComplete, onCancel }) {
       <div className="h-0.5 bg-[#00ff00]/10">
         <div
           className="h-full bg-[#00ff00]/60 transition-all duration-500"
-          style={{ width: `${((step + 1) / stepsForMode.length) * 100}%` }}
+          style={{ width: `${((safeStep + 1) / stepsForMode.length) * 100}%` }}
         />
       </div>
 
       <div className="p-6 space-y-5">
         <AnimatePresence mode="wait">
           <motion.div
-            key={step}
+            key={safeStep}
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
@@ -507,7 +516,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
           onClick={handleBack}
           className="flex items-center gap-1 font-mono text-[10px] text-[#00ff00]/40 hover:text-[#00ff00]/70 transition-colors"
         >
-          <ChevronLeft className="w-3 h-3" /> {step === 0 ? 'CHANGE SESSION TYPE' : 'BACK'}
+          <ChevronLeft className="w-3 h-3" /> {safeStep === 0 ? 'CHANGE SESSION TYPE' : 'BACK'}
         </button>
       </div>
     </motion.div>
