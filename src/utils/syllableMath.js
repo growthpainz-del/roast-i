@@ -198,13 +198,22 @@ export function timingAudit(lyricsText, bpm, {
   rawLines.forEach((rawLine, idx) => {
     const trimmed = rawLine.trim();
 
-    // Section headers
+    // Section headers: entire line is a [prompt] tag
     if (/^\[.+\]$/.test(trimmed)) {
       lines.push({ idx, raw: rawLine, isHeader: true, section: trimmed.replace(/[\[\]]/g, '').toLowerCase() });
       return;
     }
     if (!trimmed) {
       lines.push({ idx, raw: rawLine, isEmpty: true });
+      return;
+    }
+
+    // Strip ALL inline [prompt tags] before syllable counting — they are Suno directives, not lyrics
+    const lyricOnly = trimmed.replace(/\[[^\]]*\]/g, '').trim();
+
+    // If nothing remains after stripping, treat as a prompt-only line (skip from audit)
+    if (!lyricOnly) {
+      lines.push({ idx, raw: rawLine, isHeader: true, section: trimmed.replace(/[\[\]]/g, '').toLowerCase() });
       return;
     }
 
@@ -215,7 +224,7 @@ export function timingAudit(lyricsText, bpm, {
     // Grid resolution (16 slots) is kept separately for onset placement (future anchor work)
     const capacityPerBar = syllableCapacityPerBar(bpm, densityProfile, beatsPerBar);
     const capacity = capacityPerBar * barsForThis;
-    const syllables = Math.round(lineWeight(trimmed)); // reuse existing rhythmic weight
+    const syllables = Math.round(lineWeight(lyricOnly)); // count syllables on lyric-only text
     const delta = syllables - capacity;
     const { band, label } = severityBand(delta);
     const prescription = prescriptionFor(delta);
@@ -224,7 +233,7 @@ export function timingAudit(lyricsText, bpm, {
       idx,
       n,
       raw: rawLine,
-      text: trimmed,
+      text: lyricOnly,
       syllables,
       capacity,
       barsForThis,
