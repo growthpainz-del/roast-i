@@ -23,10 +23,13 @@ function phoneticFriction(text) {
     // Apostrophe slurs = friction (contraction-slurred delivery)
     const apostrophes = (word.match(/'/g) || []).length;
     score += apostrophes * 0.3;
-    // Staccato cue markers: trailing ! or -, OR internal hyphens (syllable-break convention
-    // e.g. "Con-va-say-shunns", "Day-dreem"). Count internal hyphens, each is a hard break.
-    const internalHyphens = (word.match(/-/g) || []).length;
-    if (word.endsWith('!') || word.endsWith('-')) score += 0.25;
+    // Staccato cue markers: trailing ! or - scores +0.25 (hard stop).
+    // Internal hyphens (syllable-break convention, e.g. "Con-va-say-shunns") score +0.15 each.
+    // Strip trailing hyphen before counting so the same character isn't scored by both rules.
+    const trailingHyphen = word.endsWith('-');
+    if (word.endsWith('!') || trailingHyphen) score += 0.25;
+    const wordForInternalCount = trailingHyphen ? word.slice(0, -1) : word;
+    const internalHyphens = (wordForInternalCount.match(/-/g) || []).length;
     if (internalHyphens > 0) score += internalHyphens * 0.15;
     // Mixed-case mid-word = intentional stress marker. Two directions:
     //   perFECT  → lowercase-then-uppercase: /[a-z][A-Z]/
