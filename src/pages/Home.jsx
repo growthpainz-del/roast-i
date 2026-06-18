@@ -47,6 +47,7 @@ import SideEffectReport from '../components/remix/SideEffectReport';
 import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
+import BeatTimelineView from '../components/roast/BeatTimelineView';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -804,6 +805,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     />
 
                     <IntensityHeatmap
+                      lyrics={roastData?.lyrics || ''}
+                      bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
+                      densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap') ? 'rap' : 'standard'}
+                    />
+
+                    <BeatTimelineView
                       lyrics={roastData?.lyrics || ''}
                       bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
                       densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap') ? 'rap' : 'standard'}
