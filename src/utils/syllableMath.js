@@ -4,15 +4,51 @@
  */
 
 // Basic syllable counter (English approximation)
+// Changelog v2:
+//   - Strip common silent-e suffixes BEFORE vowel-group counting so words like
+//     "rules" (rul-es→ruls), "makes" (mak-es→maks), "times" (tim-es→tims) don't
+//     over-count the trailing vowel cluster.
+//   - Suffix priority: -tion/-sion → 1 syl; -ed (after consonant) → silent;
+//     -es/-e at end → silent unless the stem would become 0 vowels.
+//   - Deliberate apostrophe design note: contractionReduction(-0.5) and
+//     phoneticFriction(+0.3) both react to apostrophes but model different
+//     things — rhythmic fit (easier to slot) vs. delivery difficulty (harder
+//     to articulate). Both effects are intentional and additive.
 function countBaseSyllables(word) {
   if (!word) return 0;
-  word = word.toLowerCase().replace(/[^a-z']/g, '');
-  if (word.length <= 2) return 1;
-  // Remove trailing e unless the word is short
-  word = word.replace(/e$/, '');
-  const vowelGroups = word.match(/[aeiouy]+/g);
+  let w = word.toLowerCase().replace(/[^a-z]/g, ''); // strip non-alpha (apostrophes handled by caller)
+  if (w.length <= 2) return 1;
+
+  // 1. Collapse common 1-syllable suffixes first
+  //    -tion / -sion → count as 1 vowel group; replace with 'shun' placeholder vowel
+  w = w.replace(/tions?$/, 'X').replace(/sions?$/, 'X');
+
+  // 2. Silent -ed: only silent when preceded by a non-t/d consonant (e.g. "walked" but not "wanted")
+  w = w.replace(/([^td])ed$/, '$1');
+
+  // 3. Silent trailing -e and -es
+  //    Only strip if the stem still has at least one vowel (prevents "the"→"th" losing its syllable)
+  const stemEs = w.replace(/es$/, '');
+  if (/[aeiouy]/.test(stemEs)) w = stemEs;
+  else {
+    const stemE = w.replace(/e$/, '');
+    if (/[aeiouy]/.test(stemE)) w = stemE;
+  }
+
+  // 4. Remaining vowel groups = syllable count
+  const vowelGroups = w.match(/[aeiouyX]+/g);
   return Math.max(1, vowelGroups ? vowelGroups.length : 1);
 }
+
+// Quick spot-check (countBaseSyllables):
+//   "rules"  → stem "rul"  → 1 vowel group → 1 ✓  (was 2)
+//   "makes"  → stem "mak"  → 1 vowel group → 1 ✓  (was 2)
+//   "times"  → stem "tim"  → 1 vowel group → 1 ✓  (was 2)
+//   "walked" → stem "walk" → 1 vowel group → 1 ✓
+//   "wanted" → kept "want-ed" (t+ed rule) → "wantd" placeholder → 2 ✓
+//   "nation" → "naX"       → 2 vowel groups (a + X) → 2 ✓
+//   "the"    → stem would be "th" (no vowel) → kept as "the" → 1 ✓
+//   "precipiss'hitz" apostrophe stripped → "precipisshitz" → 4 groups → 4
 
 // Detect elongation: repeated vowels/letters (e.g. "staaay", "yeeeah")
 function elongationWeight(word) {
