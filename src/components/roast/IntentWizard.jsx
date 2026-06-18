@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ChevronLeft, X, Upload } from 'lucide-react';
 import IntentReviewScreen from '../intent/IntentReviewScreen';
@@ -128,7 +128,11 @@ function saveDraft(step, answers, textValue, showOutput, sessionMode) {
 
 export default function IntentWizard({ onComplete, onCancel }) {
   const saved = loadSaved();
-  const [step, setStep] = useState(saved?.step ?? 0);
+
+  // Guard: if saved sessionMode is null, reset step to 0 to avoid index-out-of-bounds crash
+  const savedStep = (saved?.sessionMode != null) ? (saved?.step ?? 0) : 0;
+
+  const [step, setStep] = useState(savedStep);
   const [answers, setAnswers] = useState(saved?.answers ?? {});
   const [textValue, setTextValue] = useState(saved?.textValue ?? '');
   const [showOutput, setShowOutput] = useState(saved?.showOutput ?? false);
@@ -137,9 +141,15 @@ export default function IntentWizard({ onComplete, onCancel }) {
   const [jsonInput, setJsonInput] = useState('');
   const [jsonError, setJsonError] = useState('');
 
-  React.useEffect(() => {
+  // Persist every meaningful state change to localStorage immediately
+  useEffect(() => {
     saveDraft(step, answers, textValue, showOutput, sessionMode);
   }, [step, answers, textValue, showOutput, sessionMode]);
+
+  // Also save textValue on every keystroke (not just step transitions) so mid-answer text survives nav
+  const handleTextChange = (val) => {
+    setTextValue(val);
+  };
 
   const stepsForMode = STEPS.map(s => {
     if (s.id === 'track_name' && sessionMode === 'new_direction') {
@@ -428,7 +438,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
                 <input
                   type={current.id === 'bpm' ? 'number' : 'text'}
                   value={textValue}
-                  onChange={e => setTextValue(e.target.value)}
+                  onChange={e => handleTextChange(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleTextNext()}
                   placeholder={current.placeholder}
                   className={fieldClass}
@@ -459,7 +469,7 @@ export default function IntentWizard({ onComplete, onCancel }) {
               <div className="space-y-3">
                 <textarea
                   value={textValue}
-                  onChange={e => setTextValue(e.target.value)}
+                  onChange={e => handleTextChange(e.target.value)}
                   placeholder={current.placeholder}
                   rows={current.id === 'lyrics' ? 8 : 5}
                   className={fieldClass + " resize-none"}
