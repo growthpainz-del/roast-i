@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Pencil, Eye, RotateCcw } from 'lucide-react';
 
 function getAlerts(commentary = []) {
   const alerts = { mud: false, tempo: false, sub: false };
@@ -12,17 +13,83 @@ function getAlerts(commentary = []) {
   return alerts;
 }
 
+/** Renders lyrics with per-line change highlighting */
+function DiffView({ original, current }) {
+  const origLines = (original || '').split('\n');
+  const currLines = (current || '').split('\n');
+  const maxLen = Math.max(origLines.length, currLines.length);
+
+  return (
+    <div
+      className="w-full bg-[#0a0a0a] border border-[#00ff00]/20 rounded p-3 
+                 font-mono text-xs leading-relaxed overflow-y-auto"
+      style={{ minHeight: '10rem', maxHeight: '28rem' }}
+    >
+      {Array.from({ length: maxLen }, (_, i) => {
+        const orig = origLines[i] ?? '';
+        const curr = currLines[i] ?? '';
+        const changed = curr !== orig;
+        const isNew = i >= origLines.length;
+        const isSection = /^\[.+\]$/.test(curr.trim());
+
+        return (
+          <div key={i} className="relative group">
+            {changed && (
+              <span
+                className="absolute left-0 top-0 bottom-0 w-0.5 rounded-full"
+                style={{ background: isNew ? '#a78bfa' : '#facc15' }}
+              />
+            )}
+            <p
+              className={`pl-3 whitespace-pre-wrap break-words leading-relaxed ${
+                isSection
+                  ? 'text-[#00ff00]/40 text-[10px] tracking-widest pt-2'
+                  : changed
+                  ? isNew
+                    ? 'text-purple-300'
+                    : 'text-yellow-300'
+                  : 'text-[#c8ff00]/80'
+              }`}
+            >
+              {curr || '\u00A0'}
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '', onLyricsSaved, suggestions = [] }) {
   const [lyrics, setLyrics] = useState(initialLyrics);
+  const [originalLyrics, setOriginalLyrics] = useState(initialLyrics);
+  const [editMode, setEditMode] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const originalSetRef = useRef(false);
 
   useEffect(() => {
     if (initialLyrics) {
       setLyrics(initialLyrics);
+      // Only set original once — the first time AI lyrics arrive
+      if (!originalSetRef.current) {
+        setOriginalLyrics(initialLyrics);
+        originalSetRef.current = true;
+      }
     }
   }, [initialLyrics]);
-  const [saved, setSaved] = useState(false);
 
   const alerts = useMemo(() => getAlerts(commentary), [commentary]);
+
+  const changedLineCount = useMemo(() => {
+    const o = (originalLyrics || '').split('\n');
+    const c = (lyrics || '').split('\n');
+    const max = Math.max(o.length, c.length);
+    let count = 0;
+    for (let i = 0; i < max; i++) {
+      if ((o[i] ?? '') !== (c[i] ?? '')) count++;
+    }
+    return count;
+  }, [lyrics, originalLyrics]);
 
   const handleApplySuggestions = () => {
     if (suggestions.length === 0) return;
@@ -34,6 +101,11 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
       }
     });
     setLyrics(updated);
+    setSaved(false);
+  };
+
+  const handleRevert = () => {
+    setLyrics(originalLyrics);
     setSaved(false);
   };
 
@@ -51,8 +123,15 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-[#00ff00]/20">
-        <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_EDITOR.exe</span>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[#00ff00]/70 text-xs tracking-widest">LYRIC_EDITOR.exe</span>
+          {changedLineCount > 0 && !editMode && (
+            <span className="font-mono text-[9px] px-1.5 py-0.5 rounded border text-yellow-400 border-yellow-500/30 bg-yellow-500/10">
+              {changedLineCount} edit{changedLineCount !== 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
           {alerts.mud && (
             <motion.span
               animate={{ opacity: [1, 0.2, 1] }}
@@ -80,6 +159,17 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
               ↑ BOOST_SUB
             </motion.span>
           )}
+          {/* Edit / View toggle */}
+          <button
+            onClick={() => setEditMode(m => !m)}
+            className={`flex items-center gap-1 px-2 py-1 rounded font-mono text-[9px] border transition-all ${
+              editMode
+                ? 'bg-yellow-500/20 border-yellow-500/40 text-yellow-300'
+                : 'bg-[#00ff00]/10 border-[#00ff00]/30 text-[#00ff00]/60 hover:text-[#00ff00]'
+            }`}
+          >
+            {editMode ? <><Pencil className="w-3 h-3" /> EDITING</> : <><Eye className="w-3 h-3" /> VIEW</>}
+          </button>
         </div>
       </div>
 
@@ -92,21 +182,58 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
         </div>
       )}
 
-      {/* Textarea */}
+      {/* Legend (only when there are edits in view mode) */}
+      {!editMode && changedLineCount > 0 && (
+        <div className="flex items-center gap-4 px-4 py-1.5 bg-black/40 border-b border-[#00ff00]/10">
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-[#c8ff00]/70" />
+            <span className="font-mono text-[9px] text-[#00ff00]/40">original AI</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-yellow-400" />
+            <span className="font-mono text-[9px] text-yellow-400/70">your edit</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="w-2 h-2 rounded-full bg-purple-400" />
+            <span className="font-mono text-[9px] text-purple-400/70">new line</span>
+          </div>
+        </div>
+      )}
+
+      {/* Content */}
       <div className="p-4">
-        <textarea
-          value={lyrics}
-          onChange={e => { setLyrics(e.target.value); setSaved(false); }}
-          placeholder={"Paste your lyrics here...\n\n[VERSE 1]\n...\n\n[CHORUS]\n..."}
-          rows={10}
-          className="w-full bg-[#0a0a0a] border border-[#00ff00]/20 rounded p-3 
-                     font-mono text-[#c8ff00] text-xs leading-relaxed resize-y
-                     focus:outline-none focus:border-[#00ff00]/50 placeholder-[#00ff00]/20"
-        />
+        <AnimatePresence mode="wait">
+          {editMode ? (
+            <motion.div key="edit" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <textarea
+                value={lyrics}
+                onChange={e => { setLyrics(e.target.value); setSaved(false); }}
+                placeholder={"Paste your lyrics here...\n\n[VERSE 1]\n...\n\n[CHORUS]\n..."}
+                rows={10}
+                className="w-full bg-[#0a0a0a] border border-yellow-500/30 rounded p-3 
+                           font-mono text-yellow-200 text-xs leading-relaxed resize-y
+                           focus:outline-none focus:border-yellow-400/60 placeholder-[#00ff00]/20"
+              />
+            </motion.div>
+          ) : (
+            <motion.div key="view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <DiffView original={originalLyrics} current={lyrics} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Footer */}
-      <div className="px-4 pb-4 flex gap-2 justify-end">
+      <div className="px-4 pb-4 flex gap-2 justify-end flex-wrap">
+        {changedLineCount > 0 && (
+          <button
+            onClick={handleRevert}
+            className="flex items-center gap-1 px-3 py-2 font-mono text-[10px] rounded tracking-widest transition-all
+                       bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20"
+          >
+            <RotateCcw className="w-3 h-3" /> REVERT
+          </button>
+        )}
         {suggestions.length > 0 && (
           <button
             onClick={handleApplySuggestions}
