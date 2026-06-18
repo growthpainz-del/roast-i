@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ruler, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Minus, LayoutList, Grid3x3 } from 'lucide-react';
+import { Ruler, ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, Minus, LayoutList, Grid3x3, RefreshCw } from 'lucide-react';
 import { timingAudit } from '@/utils/syllableMath';
 import RhythmGridPlot from './RhythmGridPlot';
 
@@ -41,11 +41,24 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
   const [overrides, setOverrides] = useState({});
   const [intentional, setIntentional] = useState({});
   const [editingIdx, setEditingIdx] = useState(null);
-  const [editedLines, setEditedLines] = useState({}); // idx → edited text
+
+  // Local working copy of lyrics — edits here drive the audit re-run
+  const [localLyrics, setLocalLyrics] = useState(lyrics || '');
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
+  const prevLyricsRef = useRef(lyrics);
+
+  // Sync in new lyrics from parent ONLY when external lyrics change (not from our own edits)
+  useEffect(() => {
+    if (lyrics !== prevLyricsRef.current) {
+      prevLyricsRef.current = lyrics;
+      setLocalLyrics(lyrics || '');
+      setHasUnsavedEdits(false);
+    }
+  }, [lyrics]);
 
   const { lines, summary } = useMemo(
-    () => timingAudit(lyrics || '', bpm, { barsPerLineDefault: barsDefault, barsPerLineOverrides: overrides, densityProfile }),
-    [lyrics, bpm, barsDefault, overrides, densityProfile]
+    () => timingAudit(localLyrics || '', bpm, { barsPerLineDefault: barsDefault, barsPerLineOverrides: overrides, densityProfile }),
+    [localLyrics, bpm, barsDefault, overrides, densityProfile]
   );
 
   const hasLyrics = lyrics?.trim()?.length > 0;
@@ -56,20 +69,19 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
   };
 
   const commitEdit = (line, newText) => {
-    if (!newText.trim() || newText === line.text) { setEditingIdx(null); return; }
-    setEditedLines(prev => ({ ...prev, [line.idx]: newText }));
+    if (newText === line.text) { setEditingIdx(null); return; }
     setEditingIdx(null);
-    if (onLyricsChange) {
-      // Rebuild lyrics string: replace the matching line with the edited text
-      const lyricsLines = (lyrics || '').split('\n');
-      // Find the raw line index by matching original text
-      let matchCount = 0;
-      const updated = lyricsLines.map(l => {
-        if (l.trim() === line.text.trim() && matchCount === 0) { matchCount++; return newText; }
-        return l;
-      });
-      onLyricsChange(updated.join('\n'));
-    }
+    // Rebuild localLyrics using the raw line index (line.rawIdx = position in full lyrics array)
+    const lyricsLines = localLyrics.split('\n');
+    lyricsLines[line.rawIdx] = newText;
+    const updated = lyricsLines.join('\n');
+    setLocalLyrics(updated);
+    setHasUnsavedEdits(true);
+  };
+
+  const pushEditsToParent = () => {
+    if (onLyricsChange) onLyricsChange(localLyrics);
+    setHasUnsavedEdits(false);
   };
 
   const setLineOverride = (idx, val) => {
@@ -101,8 +113,23 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
               {summary.spillover + (summary.deadZone || 0)} flags
             </span>
           )}
+          {hasUnsavedEdits && (
+            <span className="font-mono text-[9px] px-1.5 py-0.5 rounded border text-yellow-400 border-yellow-500/30 bg-yellow-500/10 animate-pulse">
+              edits pending
+            </span>
+          )}
         </div>
-        {open ? <ChevronUp className="w-3.5 h-3.5 text-[#00ff00]/40" /> : <ChevronDown className="w-3.5 h-3.5 text-[#00ff00]/40" />}
+        <div className="flex items-center gap-2">
+          {hasUnsavedEdits && (
+            <button
+              onClick={e => { e.stopPropagation(); pushEditsToParent(); }}
+              className="flex items-center gap-1 px-2 py-1 rounded font-mono text-[9px] border border-yellow-500/40 text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20 transition-all"
+            >
+              ↑ PUSH CHANGES
+            </button>
+          )}
+          {open ? <ChevronUp className="w-3.5 h-3.5 text-[#00ff00]/40" /> : <ChevronDown className="w-3.5 h-3.5 text-[#00ff00]/40" />}
+        </div>
       </button>
 
       <AnimatePresence>
@@ -246,7 +273,7 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
                               {editingIdx === line.idx ? (
                                 <input
                                   autoFocus
-                                  defaultValue={editedLines[line.idx] ?? line.text}
+                                  defaultValue={line.text}
                                   onBlur={e => commitEdit(line, e.target.value)}
                                   onKeyDown={e => {
                                     if (e.key === 'Enter') commitEdit(line, e.target.value);
@@ -255,17 +282,15 @@ export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) 
                                   className="flex-1 font-mono text-[10px] bg-black/60 border border-yellow-400/50 text-yellow-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-yellow-400"
                                 />
                               ) : (
-                                <p
-                                  onClick={() => setEditingIdx(line.idx)}
-                                  title="Click to edit"
-                                  className={`flex-1 font-mono text-[10px] leading-relaxed cursor-text hover:underline decoration-dotted underline-offset-2 ${
-                                    editedLines[line.idx]
-                                      ? 'text-yellow-300'
-                                      : line.band === 'red' && !isMarkedIntentional ? 'text-red-300' : 'text-[#00ff00]/70'
-                                  }`}
-                                >
-                                  {editedLines[line.idx] ?? line.text}
-                                </p>
+                               <p
+                                 onClick={() => setEditingIdx(line.idx)}
+                                 title="Click to edit"
+                                 className={`flex-1 font-mono text-[10px] leading-relaxed cursor-text hover:underline decoration-dotted underline-offset-2 ${
+                                   line.band === 'red' && !isMarkedIntentional ? 'text-red-300' : 'text-[#00ff00]/70'
+                                 }`}
+                               >
+                                 {line.text}
+                               </p>
                               )}
                             </div>
 
