@@ -1,6 +1,18 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
+
+const HISTORY_KEY = 'sunoLinkHistory';
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; }
+}
+
+function saveToHistory(url) {
+  const prev = loadHistory().filter(u => u !== url);
+  const next = [url, ...prev].slice(0, 10);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+}
 
 function extractIdClientSide(input) {
   const songMatch = input.match(/suno\.com\/song\/([a-f0-9-]{36})/i);
@@ -19,6 +31,21 @@ export default function SunoLinkInput({ onSunoTrack }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState([]);
+  const historyRef = useRef(null);
+
+  useEffect(() => {
+    if (open) setHistory(loadHistory());
+  }, [open]);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (historyRef.current && !historyRef.current.contains(e.target)) setShowHistory(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   const handleLoad = async () => {
     setError('');
@@ -28,6 +55,8 @@ export default function SunoLinkInput({ onSunoTrack }) {
     // Try client-side first
     const directId = extractIdClientSide(trimmed);
     if (directId) {
+      saveToHistory(trimmed);
+      setHistory(loadHistory());
       onSunoTrack({ audioUrl: `https://cdn1.suno.ai/${directId}.mp3`, trackName: `suno_${directId.slice(0, 8)}`, sunoId: directId });
       setLink('');
       setOpen(false);
@@ -41,6 +70,8 @@ export default function SunoLinkInput({ onSunoTrack }) {
         const res = await base44.functions.invoke('resolveSunoLink', { url: trimmed });
         const data = res.data;
         if (data?.id) {
+          saveToHistory(trimmed);
+          setHistory(loadHistory());
           onSunoTrack({ audioUrl: data.audioUrl, trackName: `suno_${data.id.slice(0, 8)}`, sunoId: data.id });
           setLink('');
           setOpen(false);
@@ -74,17 +105,48 @@ export default function SunoLinkInput({ onSunoTrack }) {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-2"
         >
-          <div className="flex gap-2">
-            <input
-              autoFocus
-              value={link}
-              onChange={e => { setLink(e.target.value); setError(''); }}
-              onKeyDown={e => e.key === 'Enter' && !resolving && handleLoad()}
-              placeholder="https://suno.com/s/... or suno.com/song/..."
-              className="flex-1 bg-black border px-3 py-2 font-mono text-xs text-[#00ccff]/80 focus:outline-none placeholder-white/20 rounded-none"
-              style={{ borderColor: 'rgba(0,200,255,0.3)' }}
-              disabled={resolving}
-            />
+          <div className="flex gap-2" ref={historyRef}>
+            <div className="flex-1 relative">
+              <input
+                autoFocus
+                value={link}
+                onChange={e => { setLink(e.target.value); setError(''); setShowHistory(false); }}
+                onKeyDown={e => e.key === 'Enter' && !resolving && handleLoad()}
+                onFocus={() => { if (history.length > 0) setShowHistory(true); }}
+                placeholder="https://suno.com/s/... or suno.com/song/..."
+                className="w-full bg-black border px-3 py-2 font-mono text-xs text-[#00ccff]/80 focus:outline-none placeholder-white/20 rounded-none"
+                style={{ borderColor: 'rgba(0,200,255,0.3)' }}
+                disabled={resolving}
+              />
+              <AnimatePresence>
+                {showHistory && history.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.1 }}
+                    className="absolute left-0 right-0 top-full z-50 border border-[#00ccff]/30 bg-black/95 max-h-48 overflow-y-auto"
+                    style={{ borderTop: 'none' }}
+                  >
+                    <div className="px-3 py-1 font-mono text-[9px] text-[#00ccff]/30 tracking-widest border-b border-[#00ccff]/10">RECENT LINKS</div>
+                    {history.map((url, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onMouseDown={e => {
+                          e.preventDefault();
+                          setLink(url);
+                          setShowHistory(false);
+                        }}
+                        className="w-full text-left px-3 py-1.5 font-mono text-[10px] text-[#00ccff]/60 hover:bg-[#00ccff]/10 hover:text-[#00ccff] truncate transition-colors"
+                      >
+                        {url}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
             <button
               onClick={handleLoad}
               disabled={resolving || !link.trim()}
