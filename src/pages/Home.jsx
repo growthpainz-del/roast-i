@@ -305,7 +305,18 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         energy_type: declaredIntent?.energy_type,
         phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
       };
-      const canonicalDelta = result.delta ? { ...result.delta, delta_score: canonicalDeltaScore } : result.delta;
+      // phonetic_protect: always derived from declared intent, not LLM guess
+      const canonicalDelta = result.delta ? {
+        ...result.delta,
+        delta_score: canonicalDeltaScore,
+        phonetic_protect: !!declaredIntent?.phonetic_system,
+      } : result.delta;
+      // Rewrite verdict string so its inline delta score matches the canonical value
+      const rawVerdict = result.overall_verdict || '';
+      const canonicalVerdict = rawVerdict.replace(
+        /delta score:\s*-?\d+(\.\d+)?/i,
+        `Delta score: ${canonicalDeltaScore}`
+      );
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
 
@@ -313,7 +324,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         track_name: resolvedName,
         commentary: result.commentary,
         metrics: normMetrics,
-        verdict: result.overall_verdict,
+        verdict: canonicalVerdict,
         remix_prompt: result.remix_prompt,
         lyrics: resolvedLyrics,
         delta: canonicalDelta,
@@ -397,7 +408,18 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         energy_type: declaredIntent?.energy_type,
         phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
       };
-      const canonicalDelta = result.delta ? { ...result.delta, delta_score: canonicalDeltaScore } : result.delta;
+      // phonetic_protect: always derived from declared intent, not LLM guess
+      const canonicalDelta = result.delta ? {
+        ...result.delta,
+        delta_score: canonicalDeltaScore,
+        phonetic_protect: !!declaredIntent?.phonetic_system,
+      } : result.delta;
+      // Rewrite verdict string so its inline delta score matches the canonical value
+      const rawVerdict = result.overall_verdict || '';
+      const canonicalVerdict = rawVerdict.replace(
+        /delta score:\s*-?\d+(\.\d+)?/i,
+        `Delta score: ${canonicalDeltaScore}`
+      );
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
 
@@ -405,7 +427,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         track_name: resolvedName,
         commentary: result.commentary,
         metrics: normMetrics,
-        verdict: result.overall_verdict,
+        verdict: canonicalVerdict,
         remix_prompt: result.remix_prompt,
         lyrics: resolvedLyrics,
         delta: canonicalDelta,
