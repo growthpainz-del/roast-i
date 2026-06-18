@@ -842,6 +842,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       lyrics={roastData?.lyrics || ''}
                       bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
                       feel={roastData?.declared_intent?.feel}
+                      onLyricsChange={(updatedLyrics) => setRoastData(prev => ({ ...prev, lyrics: updatedLyrics }))}
                     />
 
                     <MasteryBreakdown

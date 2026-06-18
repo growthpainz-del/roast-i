@@ -33,13 +33,15 @@ function SummaryBar({ summary }) {
   );
 }
 
-export default function TimingAuditPanel({ lyrics, bpm, feel }) {
+export default function TimingAuditPanel({ lyrics, bpm, feel, onLyricsChange }) {
   const [open, setOpen] = useState(false);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'table'
   const [barsDefault, setBarsDefault] = useState(1);
   const [densityProfile, setDensityProfile] = useState('standard');
   const [overrides, setOverrides] = useState({});
   const [intentional, setIntentional] = useState({});
+  const [editingIdx, setEditingIdx] = useState(null);
+  const [editedLines, setEditedLines] = useState({}); // idx → edited text
 
   const { lines, summary } = useMemo(
     () => timingAudit(lyrics || '', bpm, { barsPerLineDefault: barsDefault, barsPerLineOverrides: overrides, densityProfile }),
@@ -51,6 +53,23 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
 
   const toggleIntentional = (idx) => {
     setIntentional(prev => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const commitEdit = (line, newText) => {
+    if (!newText.trim() || newText === line.text) { setEditingIdx(null); return; }
+    setEditedLines(prev => ({ ...prev, [line.idx]: newText }));
+    setEditingIdx(null);
+    if (onLyricsChange) {
+      // Rebuild lyrics string: replace the matching line with the edited text
+      const lyricsLines = (lyrics || '').split('\n');
+      // Find the raw line index by matching original text
+      let matchCount = 0;
+      const updated = lyricsLines.map(l => {
+        if (l.trim() === line.text.trim() && matchCount === 0) { matchCount++; return newText; }
+        return l;
+      });
+      onLyricsChange(updated.join('\n'));
+    }
   };
 
   const setLineOverride = (idx, val) => {
@@ -221,13 +240,34 @@ export default function TimingAuditPanel({ lyrics, bpm, feel }) {
                         <div className="flex items-start gap-2">
                           <Icon className={`w-3 h-3 mt-0.5 flex-shrink-0 ${colors.text}`} />
                           <div className="flex-1 min-w-0">
-                            {/* Line text */}
-                            <p className={`font-mono text-[10px] leading-relaxed mb-1 ${
-                              line.band === 'red' && !isMarkedIntentional ? 'text-red-300' : 'text-[#00ff00]/70'
-                            }`}>
-                              <span className="text-[#00ff00]/30 mr-1.5">L{line.n}.</span>
-                              {line.text}
-                            </p>
+                            {/* Line text — click to edit */}
+                            <div className="mb-1 flex items-start gap-1.5">
+                              <span className="font-mono text-[9px] text-[#00ff00]/30 mt-0.5 flex-shrink-0">L{line.n}.</span>
+                              {editingIdx === line.idx ? (
+                                <input
+                                  autoFocus
+                                  defaultValue={editedLines[line.idx] ?? line.text}
+                                  onBlur={e => commitEdit(line, e.target.value)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter') commitEdit(line, e.target.value);
+                                    if (e.key === 'Escape') setEditingIdx(null);
+                                  }}
+                                  className="flex-1 font-mono text-[10px] bg-black/60 border border-yellow-400/50 text-yellow-300 rounded px-1.5 py-0.5 focus:outline-none focus:border-yellow-400"
+                                />
+                              ) : (
+                                <p
+                                  onClick={() => setEditingIdx(line.idx)}
+                                  title="Click to edit"
+                                  className={`flex-1 font-mono text-[10px] leading-relaxed cursor-text hover:underline decoration-dotted underline-offset-2 ${
+                                    editedLines[line.idx]
+                                      ? 'text-yellow-300'
+                                      : line.band === 'red' && !isMarkedIntentional ? 'text-red-300' : 'text-[#00ff00]/70'
+                                  }`}
+                                >
+                                  {editedLines[line.idx] ?? line.text}
+                                </p>
+                              )}
+                            </div>
 
                             {/* Grid stats row */}
                             <div className="flex items-center gap-3 flex-wrap">
