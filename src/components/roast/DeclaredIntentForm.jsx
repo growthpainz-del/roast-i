@@ -29,7 +29,7 @@ const defaultIntent = {
   lock_notes: null,
 };
 
-export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent }) {
+export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent, trackName }) {
   const [intent, setIntent] = useState(initialIntent || defaultIntent);
   const [expanded, setExpanded] = useState(true);
   const [jsonInput, setJsonInput] = useState('');
@@ -98,6 +98,11 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent 
         <IntentEntryGate
           onWizard={() => { setShowGate(false); setShowWizard(true); }}
           onWash={() => { setShowGate(false); setShowWash(true); }}
+          trackName={trackName}
+          onLoadPrior={(priorIntent) => {
+            setIntent(prev => ({ ...prev, ...priorIntent }));
+            setShowGate(false);
+          }}
         />
         {/* Manual form fallback */}
         <div className="text-center pb-3">

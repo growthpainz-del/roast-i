@@ -716,7 +716,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               >
                 {/* Layer 1: Declared Intent */}
                 {!intentLocked ? (
-                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} />
+                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} trackName={declaredIntent?.track_name || undefined} />
                 ) : (
                   <motion.div
                     initial={{ opacity: 0 }}

@@ -1,14 +1,48 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Wand2, Waves } from 'lucide-react';
+import PriorIntentPicker from './PriorIntentPicker';
 
-export default function IntentEntryGate({ onWizard, onWash }) {
+export default function IntentEntryGate({ onWizard, onWash, trackName, onLoadPrior }) {
+  // If a trackName is known, show the prior intent picker first
+  const [showPicker, setShowPicker] = useState(!!(trackName));
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       className="flex flex-col items-center gap-6 py-8"
     >
+      {/* Prior intent recovery — shown when trackName is available */}
+      <AnimatePresence>
+        {showPicker && trackName && (
+          <motion.div
+            key="picker"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="w-full max-w-xl"
+          >
+            <PriorIntentPicker
+              trackName={trackName}
+              onSelect={(intent) => onLoadPrior && onLoadPrior(intent)}
+              onFresh={() => setShowPicker(false)}
+            />
+            <div className="mt-4 text-center">
+              <button
+                onClick={() => setShowPicker(false)}
+                className="font-mono text-[10px] text-[#00ff00]/30 hover:text-[#00ff00]/60 transition-colors underline decoration-dotted"
+              >
+                skip — choose entry mode
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Standard Wizard / Wash gate — hidden while picker is showing */}
+      {!showPicker && (
+        <>
       <div className="text-center space-y-2">
         <h2 className="font-mono text-xs text-[#00ff00]/60 tracking-widest uppercase">▸ UNIFIED INTENT SYSTEM — v2.0</h2>
         <p className="font-mono text-[10px] text-[#00ff00]/30">Choose your entry mode. Both routes output the same declared_intent schema.</p>
@@ -57,6 +91,8 @@ export default function IntentEntryGate({ onWizard, onWash }) {
       <p className="font-mono text-[10px] text-[#00ff00]/20 text-center max-w-sm">
         Both modes include syllable math engine + conflict resolution hierarchy.<br/>Output converges to the same review screen.
       </p>
+        </>
+      )}
     </motion.div>
   );
 }
