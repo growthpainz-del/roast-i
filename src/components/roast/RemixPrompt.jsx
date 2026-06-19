@@ -59,6 +59,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [editMode, setEditMode] = React.useState(false);
   const [editedLyrics, setEditedLyrics] = React.useState('');
   const [appliedTrims, setAppliedTrims] = React.useState([]);
+  const [excludeCopied, setExcludeCopied] = React.useState(false);
 
   // Force sync roasterData.lyrics to displayLyrics on mount
   React.useEffect(() => {
@@ -435,22 +436,46 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       />
 
       {/* Negative Prompt Section */}
-      <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(255,100,100,0.05)', border: '1px solid rgba(255,100,100,0.2)' }}>
-        <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(255,100,100,0.8)' }}>
-          AVOID (NEGATIVE PROMPTS)
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {NEGATIVE_PROMPTS.map((item, idx) => (
-            <span
-              key={idx}
-              className="px-2 py-1 rounded text-[10px] font-mono"
-              style={{ background: 'rgba(255,100,100,0.1)', color: 'rgba(255,100,100,0.6)', border: '1px solid rgba(255,100,100,0.2)' }}
-            >
-              ✗ {item}
-            </span>
-          ))}
-        </div>
-      </div>
+      {(() => {
+        const aiExclude = analysisData?.remix_exclude;
+        const excludeTerms = aiExclude
+          ? aiExclude.split(',').map(s => s.trim()).filter(Boolean)
+          : NEGATIVE_PROMPTS;
+        const isAiGenerated = !!aiExclude;
+        return (
+          <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(255,100,100,0.05)', border: '1px solid rgba(255,100,100,0.2)' }}>
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(255,100,100,0.8)' }}>
+                EXCLUDE STYLES {isAiGenerated && <span style={{ color: 'rgba(255,100,100,0.5)', fontSize: 9 }}> — AI GENERATED</span>}
+              </span>
+              {isAiGenerated && (
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(excludeTerms.join(', '));
+                    setExcludeCopied(true);
+                    setTimeout(() => setExcludeCopied(false), 2000);
+                  }}
+                  className="flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[9px] transition-all"
+                  style={{ border: '1px solid rgba(255,100,100,0.3)', color: 'rgba(255,100,100,0.7)', background: 'transparent' }}
+                >
+                  {excludeCopied ? '✓ COPIED' : 'COPY'}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {excludeTerms.map((item, idx) => (
+                <span
+                  key={idx}
+                  className="px-2 py-1 rounded text-[10px] font-mono"
+                  style={{ background: 'rgba(255,100,100,0.1)', color: 'rgba(255,100,100,0.6)', border: '1px solid rgba(255,100,100,0.2)' }}
+                >
+                  ✗ {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Action buttons */}
       <div className="flex gap-2">

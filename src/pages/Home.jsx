@@ -206,6 +206,26 @@ CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
 Before outputting remix_prompt, run a mental cleanse pass:
 - If no banned word list available: append [CATALYST_CHECK_REQUIRED] to remix_prompt.
 - If all terms clear: append [CATALYST_CLEARED] to remix_prompt.
+
+SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
+
+1. GENRE LEADS, ALWAYS. The remix_prompt MUST start with genre/subgenre tags from declared_intent (e.g. "trap, night trap, rnb"). Suno weights the front of the style field most heavily. NEVER lead with mood, texture, or atmosphere words — those come AFTER the genre anchor.
+
+2. SEPARATE POSITIVE AND NEGATIVE. The remix_prompt contains ONLY positive descriptors. Negative terms (what to avoid) go EXCLUSIVELY in the remix_exclude field as a comma-separated list. NEVER write "avoid X", "no X", or "without X" inside remix_prompt. Inline negation leaks the very token it's trying to exclude.
+
+3. MUD-RISK TERMS — downgrade or drop from positive prompt and move to remix_exclude:
+   - "granular" / "glitchy granular" → downgrade to "subtle granular texture" OR drop entirely
+   - Stacked reverb cues (e.g. "lush reverb tails" + "airy vocal space" together) → keep AT MOST ONE reverb/space cue
+   - "muddy", "washed-out", "cluttered", "lo-fi" → move to remix_exclude, NEVER in remix_prompt
+
+4. NO NO-OP MIX DESCRIPTORS. Drop from remix_prompt: "sleek modern mix", "professional master", "polished production", "glossy finish". These waste token weight without changing Suno output.
+
+5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, append [VOCAL_CONFLICT_FLAGGED] to remix_prompt.
+
+6. TIGHT TAG COUNT. After the genre anchor, include ONLY: groove/rhythm character, kick/bass character, vocal character (matching declared vocal_style), and at most ONE atmosphere cue. 5–9 tags total beats a long prose sentence.
+
+REMIX_PROMPT TARGET SHAPE: "<genre>, <subgenre>, <groove/rhythm>, <kick/bass>, <vocal matching intent>, <one atmosphere cue>, [tags]"
+REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-separated, no "avoid" prefix)
 `;
   };
 
@@ -265,9 +285,10 @@ Before outputting remix_prompt, run a mental cleanse pass:
         required: ["delta_score","deviation_classification","delta_note"]
       },
       overall_verdict: { type: "string" },
-      remix_prompt: { type: "string" }
+      remix_prompt: { type: "string" },
+      remix_exclude: { type: "string" }
     },
-    required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt"]
+    required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt","remix_exclude"]
   });
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
@@ -326,6 +347,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         metrics: normMetrics,
         verdict: canonicalVerdict,
         remix_prompt: result.remix_prompt,
+        remix_exclude: result.remix_exclude || '',
         lyrics: resolvedLyrics,
         delta: canonicalDelta,
         detection: result.detection,
@@ -429,6 +451,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         metrics: normMetrics,
         verdict: canonicalVerdict,
         remix_prompt: result.remix_prompt,
+        remix_exclude: result.remix_exclude || '',
         lyrics: resolvedLyrics,
         delta: canonicalDelta,
         detection: result.detection,
