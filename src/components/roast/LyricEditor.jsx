@@ -1,6 +1,32 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Pencil, Eye, RotateCcw } from 'lucide-react';
+import { Pencil, Eye, RotateCcw, Copy, Check } from 'lucide-react';
+
+/** Transform stored lyrics into clean paste-ready text for Suno */
+function cleanLyricsForSuno(raw) {
+  if (!raw) return '';
+  let text = raw;
+
+  // 1. Strip JSON wrapper if it leaked in: "_lyrics": "..." or leading key/quote
+  text = text.replace(/^["']?_lyrics["']?\s*:\s*["']/, '');
+  // Strip trailing stray quote that was the JSON string close
+  text = text.replace(/["']$/, '');
+
+  // 2. Convert literal \n escape sequences into real newlines
+  //    (handles both \\n in JS string and the literal two-char sequence in stored text)
+  text = text.replace(/\\n/g, '\n');
+
+  // 3. Collapse runs of 3+ consecutive newlines down to 2 (one blank line between sections)
+  text = text.replace(/\n{3,}/g, '\n\n');
+
+  // 4. Strip any leading whitespace before the first [ tag or first word
+  text = text.replace(/^[\s\n]+/, '');
+
+  // 5. Trim trailing whitespace
+  text = text.trim();
+
+  return text;
+}
 
 function getAlerts(commentary = []) {
   const alerts = { mud: false, tempo: false, sub: false };
@@ -65,6 +91,14 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
   const [originalLyrics, setOriginalLyrics] = useState(initialLyrics);
   const [editMode, setEditMode] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [sunoCopied, setSunoCopied] = useState(false);
+
+  const handleCopyForSuno = () => {
+    const clean = cleanLyricsForSuno(lyrics);
+    navigator.clipboard.writeText(clean);
+    setSunoCopied(true);
+    setTimeout(() => setSunoCopied(false), 2000);
+  };
   const originalSetRef = useRef(false);
 
   useEffect(() => {
@@ -224,7 +258,7 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
       </div>
 
       {/* Footer */}
-      <div className="px-4 pb-4 flex gap-2 justify-end flex-wrap">
+      <div className="px-4 pb-4 flex gap-2 justify-end flex-wrap items-center">
         {changedLineCount > 0 && (
           <button
             onClick={handleRevert}
@@ -242,6 +276,18 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
                        hover:bg-purple-500/20"
           >
             [ APPLY FIXES ]
+          </button>
+        )}
+        {lyrics.trim() && (
+          <button
+            onClick={handleCopyForSuno}
+            className={`flex items-center gap-1.5 px-4 py-2 font-mono text-xs rounded tracking-widest transition-all ${
+              sunoCopied
+                ? 'bg-orange-400/30 border-2 border-orange-400 text-orange-300'
+                : 'bg-orange-500/10 border border-orange-500/40 text-orange-400 hover:bg-orange-500/20'
+            }`}
+          >
+            {sunoCopied ? <><Check className="w-3 h-3" /> COPIED</> : <><Copy className="w-3 h-3" /> COPY FOR SUNO</>}
           </button>
         )}
         <button
