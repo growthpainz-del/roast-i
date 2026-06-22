@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layers, Play, RotateCcw, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Layers, Play, RotateCcw, CheckCircle2, AlertCircle, Loader2, Download } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import BulkBatchInput from '@/components/bulk/BulkBatchInput';
 import BulkTrackCard from '@/components/bulk/BulkTrackCard';
@@ -112,6 +112,31 @@ export default function BulkAnalysis() {
     setTracks([]);
   };
 
+  const downloadAllJson = () => {
+    const completed = tracks.filter(t => t.status === 'done' && t.analysisData);
+    const payload = {
+      batch_export: true,
+      exported_at: new Date().toISOString(),
+      total_tracks: completed.length,
+      tracks: completed.map(t => ({
+        track_name: t.title,
+        analysis_id: t.analysisId,
+        suno_link: t.suno_link || null,
+        genre: t.genre || null,
+        subgenre_tag: t.subgenre_tag || null,
+        bpm: t.bpm || null,
+        analysis: t.analysisData,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bulk_roast_batch_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const completedCount = tracks.filter(t => t.status === 'done').length;
   const errorCount = tracks.filter(t => t.status === 'error').length;
   const allReady = tracks.length > 0 && tracks.every(t => t.suno_link || t.audioFile);
@@ -198,6 +223,16 @@ export default function BulkAnalysis() {
                   >
                     <Play className="w-3.5 h-3.5" />
                     {completedCount > 0 ? 'RESUME BATCH' : 'RUN BATCH'}
+                  </button>
+                )}
+                {completedCount > 0 && !isRunning && (
+                  <button
+                    onClick={downloadAllJson}
+                    className="flex items-center gap-2 px-4 py-2 font-mono text-xs font-black uppercase tracking-widest transition-all"
+                    style={{ background: 'rgba(204,255,0,0.15)', border: '1px solid rgba(204,255,0,0.4)', color: '#ccff00' }}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    DOWNLOAD ALL JSON
                   </button>
                 )}
                 <button

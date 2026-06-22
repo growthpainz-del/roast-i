@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Music, Link2, Loader2, CheckCircle2, AlertCircle, Upload, ChevronDown, ChevronRight } from 'lucide-react';
+import { Music, Link2, Loader2, CheckCircle2, AlertCircle, Upload, ChevronDown, ChevronRight, Download } from 'lucide-react';
 
 const STATUS_CONFIG = {
   pending: { label: 'PENDING', color: '#666', icon: null },
@@ -22,6 +22,26 @@ export default function BulkTrackCard({ track, index, onFileUpload, isLoading })
   const handleFile = (file) => {
     if (!file) return;
     onFileUpload(index, file);
+  };
+
+  const downloadJson = () => {
+    const payload = {
+      track_name: track.title,
+      analysis_id: track.analysisId,
+      suno_link: track.suno_link || null,
+      genre: track.genre || null,
+      subgenre_tag: track.subgenre_tag || null,
+      bpm: track.bpm || null,
+      analysis: track.analysisData,
+      exported_at: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${track.title.replace(/[^a-z0-9]/gi, '_')}_roast.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const deltaScore = track.analysisData?.delta?.delta_score;
@@ -174,12 +194,21 @@ export default function BulkTrackCard({ track, index, onFileUpload, isLoading })
                 </div>
               )}
 
-              {/* Analysis ID */}
-              {track.analysisId && (
-                <p className="font-mono text-[9px] text-white/20">
-                  Analysis ID: {track.analysisId}
-                </p>
-              )}
+              {/* Download JSON + Analysis ID */}
+              <div className="flex items-center justify-between gap-2">
+                {track.analysisId && (
+                  <p className="font-mono text-[9px] text-white/20">
+                    Analysis ID: {track.analysisId}
+                  </p>
+                )}
+                <button
+                  onClick={downloadJson}
+                  className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest border border-[#ccff00]/30 text-[#ccff00]/70 hover:bg-[#ccff00]/10 rounded transition-all"
+                >
+                  <Download className="w-3 h-3" />
+                  JSON
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
