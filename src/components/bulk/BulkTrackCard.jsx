@@ -1,28 +1,22 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Music, Link2, Loader2, CheckCircle2, AlertCircle, Upload, ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { Music, Link2, Loader2, CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Download, Clock } from 'lucide-react';
 
 const STATUS_CONFIG = {
-  pending: { label: 'PENDING', color: '#666', icon: null },
-  resolving: { label: 'RESOLVING LINK', color: '#00ccff', icon: Loader2, spin: true },
-  uploading: { label: 'UPLOADING', color: '#00ccff', icon: Loader2, spin: true },
-  analyzing: { label: 'ANALYZING', color: '#ccff00', icon: Loader2, spin: true },
-  saving: { label: 'SAVING', color: '#ccff00', icon: Loader2, spin: true },
+  pending: { label: 'QUEUED', color: '#888', icon: Clock },
+  processing: { label: 'ANALYZING', color: '#ccff00', icon: Loader2, spin: true },
   done: { label: 'COMPLETE', color: '#00ff00', icon: CheckCircle2 },
   error: { label: 'ERROR', color: '#ff4444', icon: AlertCircle },
 };
 
-export default function BulkTrackCard({ track, index, onFileUpload, isLoading }) {
+export default function BulkTrackCard({ track, index }) {
   const status = STATUS_CONFIG[track.status] || STATUS_CONFIG.pending;
   const StatusIcon = status.icon;
-  const [expanded, setExpanded] = useState(false);
   const [showResults, setShowResults] = useState(false);
-  const fileInputRef = useRef(null);
 
-  const handleFile = (file) => {
-    if (!file) return;
-    onFileUpload(index, file);
-  };
+  const deltaScore = track.analysisData?.delta?.delta_score;
+  const verdict = track.analysisData?.verdict;
+  const remixPrompt = track.analysisData?.remix_prompt;
 
   const downloadJson = () => {
     const payload = {
@@ -43,10 +37,6 @@ export default function BulkTrackCard({ track, index, onFileUpload, isLoading })
     a.click();
     URL.revokeObjectURL(url);
   };
-
-  const deltaScore = track.analysisData?.delta?.delta_score;
-  const verdict = track.analysisData?.verdict;
-  const remixPrompt = track.analysisData?.remix_prompt;
 
   return (
     <div
@@ -90,34 +80,6 @@ export default function BulkTrackCard({ track, index, onFileUpload, isLoading })
               <Link2 className="w-3 h-3" />
               {track.suno_link}
             </a>
-          )}
-
-          {/* Audio file upload (fallback or no link) */}
-          {!track.suno_link && track.status === 'pending' && (
-            <div className="mt-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="audio/*"
-                className="hidden"
-                onChange={(e) => handleFile(e.target.files?.[0])}
-              />
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] border border-[#00ccff]/30 text-[#00ccff]/70 hover:bg-[#00ccff]/10 rounded transition-all disabled:opacity-40"
-              >
-                <Upload className="w-3 h-3" />
-                UPLOAD AUDIO FILE
-              </button>
-            </div>
-          )}
-
-          {/* Uploaded file indicator */}
-          {track.audioFile && (
-            <p className="font-mono text-[9px] text-[#00ccff]/50 mt-1">
-              ✓ {track.audioFile.name}
-            </p>
           )}
 
           {/* Error */}

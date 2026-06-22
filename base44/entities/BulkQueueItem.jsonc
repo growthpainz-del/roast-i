@@ -1,0 +1,59 @@
+{
+  "name": "BulkQueueItem",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Name of the track to analyze"
+    },
+    "batch_id": {
+      "type": "string",
+      "description": "Grouping ID for tracks submitted in the same batch"
+    },
+    "raw_track": {
+      "type": "object",
+      "description": "Full track data from the intent batch JSON"
+    },
+    "intent": {
+      "type": "object",
+      "description": "Pre-built declared intent (v2 schema) for analysis"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "Pre-built LLM analysis prompt"
+    },
+    "is_suno": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the track source is a Suno link"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processing",
+        "done",
+        "error"
+      ],
+      "default": "pending",
+      "description": "Processing status of the queue item"
+    },
+    "analysis_id": {
+      "type": "string",
+      "description": "Reference to the created Analysis entity"
+    },
+    "analysis_data": {
+      "type": "object",
+      "description": "Full normalized analysis result data"
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Error message if processing failed"
+    }
+  },
+  "required": [
+    "track_name",
+    "prompt",
+    "status"
+  ]
+}

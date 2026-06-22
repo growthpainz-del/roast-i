@@ -1,0 +1,199 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+
+// --- Inlined from utils/analysisEngine.js (backend functions cannot import local files) ---
+
+function norm01(v) {
+  if (v == null) return 0.5;
+  return v > 1 ? Math.min(v / 10, 1) : v;
+}
+
+function buildV2Schema() {
+  return {
+    type: "object",
+    properties: {
+      commentary: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            timestamp: { type: "number" },
+            message: { type: "string" },
+            type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] },
+            against_declared_intent: { type: "boolean" },
+            flag_type: { type: "string", enum: ["production_issue", "delta_mismatch", "intentional", "praise"] }
+          },
+          required: ["timestamp", "message", "type", "against_declared_intent", "flag_type"]
+        }
+      },
+      metrics: {
+        type: "object",
+        properties: {
+          declared_bpm: { type: "number" },
+          detected_bpm: { type: "number" },
+          energy_type: { type: "string" },
+          energy_level: { type: "number" },
+          danceability: { type: "number" },
+          valence: { type: "number" },
+          loudness: { type: "number" },
+          delta_score: { type: "number" },
+          phonetic_integrity: { type: "string" },
+          intentional_deviation_score: { type: "number" }
+        },
+        required: ["detected_bpm", "energy_level", "danceability", "valence", "loudness", "delta_score"]
+      },
+      detection: {
+        type: "object",
+        properties: {
+          detection_confidence: { type: "string", enum: ["high", "medium", "low", "unconventional_architecture"] },
+          detection_note: { type: "string" }
+        },
+        required: ["detection_confidence"]
+      },
+      delta: {
+        type: "object",
+        properties: {
+          bpm_delta: { type: "string" },
+          genre_delta: { type: "string" },
+          energy_delta: { type: "string" },
+          deviation_classification: { type: "string", enum: ["INTENTIONAL", "UNINTENTIONAL", "UNCLEAR"] },
+          delta_score: { type: "number" },
+          delta_note: { type: "string" },
+          SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
+          phonetic_protect: { type: "boolean" }
+        },
+        required: ["delta_score", "deviation_classification", "delta_note"]
+      },
+      overall_verdict: { type: "string" },
+      remix_prompt: { type: "string" },
+      remix_exclude: { type: "string" }
+    },
+    required: ["commentary", "metrics", "detection", "delta", "overall_verdict", "remix_prompt", "remix_exclude"]
+  };
+}
+
+function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
+  const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
+  const normMetrics = {
+    ...result.metrics,
+    delta_score: canonicalDeltaScore,
+    danceability: norm01(result.metrics?.danceability),
+    valence: norm01(result.metrics?.valence),
+    declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
+    energy_type: declaredIntent?.energy_type,
+    phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+  };
+  const canonicalDelta = result.delta ? {
+    ...result.delta,
+    delta_score: canonicalDeltaScore,
+    phonetic_protect: !!declaredIntent?.phonetic_system,
+  } : result.delta;
+  const rawVerdict = result.overall_verdict || '';
+  const canonicalVerdict = rawVerdict.replace(
+    /delta score:\s*-?\d+(\.\d+)?/i,
+    `Delta score: ${canonicalDeltaScore}`
+  );
+  return {
+    track_name: resolvedName,
+    commentary: result.commentary,
+    metrics: normMetrics,
+    verdict: canonicalVerdict,
+    remix_prompt: result.remix_prompt,
+    remix_exclude: result.remix_exclude || '',
+    lyrics: resolvedLyrics,
+    delta: canonicalDelta,
+    detection: result.detection,
+    declared_intent: declaredIntent,
+    schema_version: 'v2',
+  };
+}
+
+// --- Main handler ---
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+
+    // Fetch pending queue items (limit to 5 per run to avoid timeout)
+    const pendingItems = await base44.asServiceRole.entities.BulkQueueItem.filter({
+      status: 'pending'
+    });
+
+    const toProcess = (pendingItems || []).slice(0, 5);
+    const results = [];
+
+    for (const item of toProcess) {
+      try {
+        // Mark as processing
+        await base44.asServiceRole.entities.BulkQueueItem.update(item.id, { status: 'processing' });
+
+        // Call InvokeLLM with the pre-built prompt
+        const llmResult = await base44.asServiceRole.integrations.Core.InvokeLLM({
+          prompt: item.prompt,
+          response_json_schema: buildV2Schema(),
+        });
+
+        // Normalize the result
+        const resolvedLyrics = item.intent?._lyrics || null;
+        const analysisData = normalizeResult(llmResult, item.intent, item.track_name, resolvedLyrics);
+
+        // Save Analysis entity
+        const analysis = await base44.asServiceRole.entities.Analysis.create(analysisData);
+
+        // Save SessionLibrary record
+        await base44.asServiceRole.entities.SessionLibrary.create({
+          session_type: 'analysis',
+          track_name: analysisData.track_name,
+          session_date: new Date().toISOString(),
+          user_name: 'SYSTEM',
+          analysis_id: analysis.id,
+          report_data: analysisData,
+        });
+
+        // Save BetaSession record
+        await base44.asServiceRole.entities.BetaSession.create({
+          tester_email: '',
+          tester_name: 'SYSTEM',
+          track_name: analysisData.track_name,
+          verdict: llmResult.overall_verdict,
+          metrics: llmResult.metrics,
+        });
+
+        // Cold-stop failure tracking
+        if (item.intent?.ending_type === 'cold_stop') {
+          const coldStopFlagged = analysisData.commentary?.some(
+            c => c.message?.toLowerCase().includes('fade') || c.message?.toLowerCase().includes('graceful')
+          );
+          if (coldStopFlagged) {
+            await base44.asServiceRole.entities.SessionLibrary.create({
+              session_type: 'analysis',
+              track_name: `[COLD_STOP_FAIL] ${analysisData.track_name}`,
+              session_date: new Date().toISOString(),
+              user_name: 'SYSTEM',
+              report_data: { flag: 'cold_stop_failure', track: analysisData.track_name },
+            });
+          }
+        }
+
+        // Update queue item to done
+        await base44.asServiceRole.entities.BulkQueueItem.update(item.id, {
+          status: 'done',
+          analysis_id: analysis.id,
+          analysis_data: analysisData,
+        });
+
+        results.push({ id: item.id, track_name: item.track_name, status: 'done' });
+      } catch (err) {
+        // Mark as error and continue to next item
+        await base44.asServiceRole.entities.BulkQueueItem.update(item.id, {
+          status: 'error',
+          error_message: err.message || 'Processing failed',
+        });
+        results.push({ id: item.id, track_name: item.track_name, status: 'error', error: err.message });
+      }
+    }
+
+    return Response.json({ processed: results.length, results });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});
