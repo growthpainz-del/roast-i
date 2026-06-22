@@ -49,6 +49,7 @@
  */
 import AGTLDashboard from './pages/AGTLDashboard';
 import Architect from './pages/Architect';
+import BulkAnalysis from './pages/BulkAnalysis';
 import Manual from './pages/Manual';
 import Battle from './pages/Battle';
 import BetaAdmin from './pages/BetaAdmin';
@@ -62,6 +63,7 @@ import __Layout from './Layout.jsx';
 export const PAGES = {
     "AGTLDashboard": AGTLDashboard,
     "Architect": Architect,
+    "BulkAnalysis": BulkAnalysis,
     "Battle": Battle,
     "BetaAdmin": BetaAdmin,
     "CoListen": CoListen,

@@ -1,0 +1,282 @@
+// Shared analysis engine — extracted from Home.jsx so both single-track and bulk flows
+// use identical intent-context building, LLM schema, normalization, and save logic.
+// Behavior is identical to the original Home.jsx implementations.
+
+import { base44 } from '@/api/base44Client';
+
+// Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
+export function norm01(v) {
+  if (v == null) return 0.5;
+  return v > 1 ? Math.min(v / 10, 1) : v;
+}
+
+// v2.0 DELTA-AWARE analysis JSON schema — enforced on every InvokeLLM call
+export function buildV2Schema() {
+  return {
+    type: "object",
+    properties: {
+      commentary: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            timestamp: { type: "number" },
+            message: { type: "string" },
+            type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] },
+            against_declared_intent: { type: "boolean" },
+            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] }
+          },
+          required: ["timestamp","message","type","against_declared_intent","flag_type"]
+        }
+      },
+      metrics: {
+        type: "object",
+        properties: {
+          declared_bpm: { type: "number" },
+          detected_bpm: { type: "number" },
+          energy_type: { type: "string" },
+          energy_level: { type: "number" },
+          danceability: { type: "number" },
+          valence: { type: "number" },
+          loudness: { type: "number" },
+          delta_score: { type: "number" },
+          phonetic_integrity: { type: "string" },
+          intentional_deviation_score: { type: "number" }
+        },
+        required: ["detected_bpm","energy_level","danceability","valence","loudness","delta_score"]
+      },
+      detection: {
+        type: "object",
+        properties: {
+          detection_confidence: { type: "string", enum: ["high","medium","low","unconventional_architecture"] },
+          detection_note: { type: "string" }
+        },
+        required: ["detection_confidence"]
+      },
+      delta: {
+        type: "object",
+        properties: {
+          bpm_delta: { type: "string" },
+          genre_delta: { type: "string" },
+          energy_delta: { type: "string" },
+          deviation_classification: { type: "string", enum: ["INTENTIONAL","UNINTENTIONAL","UNCLEAR"] },
+          delta_score: { type: "number" },
+          delta_note: { type: "string" },
+          SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
+          phonetic_protect: { type: "boolean" }
+        },
+        required: ["delta_score","deviation_classification","delta_note"]
+      },
+      overall_verdict: { type: "string" },
+      remix_prompt: { type: "string" },
+      remix_exclude: { type: "string" }
+    },
+    required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt","remix_exclude"]
+  };
+}
+
+// Build the declared-intent context string injected into the LLM prompt.
+// coldStopFailures is passed explicitly (was a closure var in Home).
+export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
+  if (!intent) return '';
+  const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
+  const stage = intent.emotional_stage;
+  const hasStage = stage !== null && stage !== undefined;
+  const isLowStage = hasStage && stage <= 1;
+  const isHighStage = hasStage && stage >= 3;
+  const manicOverride = isLowStage && intent.phonetic_system;
+  const coldStopBoost = coldStopFailures >= 3;
+
+  const stageScoring = hasStage ? `
+STAGE-WEIGHTED SCORING (Stage ${stage}):
+${isLowStage ? `- Stage ${stage} track: SUPPRESS euphoric energy curve expectations. Low energy = intentional architecture, NOT a production failure.
+- Score against survival/tension/dread baselines.
+- Do NOT flag absence of euphoria. Flag only if structural breakdown contradicts declared emotional target.` : ''}
+${isHighStage ? `- Stage ${stage} track: Score against DOMINANCE and PRECISION baselines.
+- Flag anything that breaks cold authority or kinetic mastery intention.
+- Energy expectations: HIGH. Execution must be surgical.` : ''}
+${stage === 2 ? `- Stage 2 track: Score against ENDURANCE and RESOLVE baselines. Quiet intensity is intentional.` : ''}
+- Any mismatch between detected energy profile and declared stage = flag_type: delta_mismatch, NOT production_issue.` : '';
+
+  const manicCtx = manicOverride ? `
+MANIC_OVERRIDE ACTIVE (Stage ${stage} + PHONETIC_PROTECT):
+- Suspend automatic Machete Rule triggers on dense lyric lines.
+- DO NOT auto-flag syllable overload. Flag dense lines for HUMAN_REVIEW instead.
+- Tag such commentary items as flag_type: intentional, with note [MANIC_OVERRIDE].` : '';
+
+  const dynamicsBiasOverride = intent.anti_dynamics_bias_override ? `
+ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
+- DO NOT generate commentary about "dynamics", "dynamic range", "lack of variation", or "monotone energy."
+- DO NOT flag flat energy curves, sustained loudness, or absence of build/drop structures as production issues.
+- These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
+- [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
+
+  return `
+DECLARED INTENT (v2.0 — score against this FIRST):
+- Track: ${intent.track_name || trackName}
+- Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
+- BPM: ${intent.bpm || 'not declared'}
+- Feel: ${intent.feel}
+- Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
+- Energy Type: ${intent.energy_type}
+- Vocal Style: ${intent.vocal_style || 'not declared'}
+- Phonetic System: ${intent.phonetic_system ? 'YES — [PHONETIC_PROTECT] active. DO NOT flag apostrophe slurring, intentional misspellings, or mid-word capitalization.' : 'NO'}
+- Arrangement Intent: ${intent.arrangement_intent || 'not declared'}
+- Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
+- Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
+${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup or polish. Flag type: intentional.' : ''}
+- Style Spec: ${intent.style_spec || 'not provided'}
+${stageScoring}
+${manicCtx}
+${dynamicsBiasOverride}
+PERSONA VOICE — R'kZ Protocol:
+Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
+INSTEAD use architecture-aware language. Examples:
+- NOT "energy level low" → "Architecture is operating at Stage ${stage ?? '?'} threshold — ${isLowStage ? 'kinetic dread active, euphoric energy suppressed by design' : isHighStage ? 'dominance baseline active, precision is the metric' : 'endurance mode, resolve is the texture'}"
+- NOT "verse is unclear" → "Lyrical grid locks into the pocket — phonetic chain holds under pressure"
+- NOT "the track sounds unfinished" → "The void hasn't resolved — Stage ${stage ?? '?'} architecture holds the tension intentionally"
+Keep commentary voice: technical precision + street-level clarity. No academic language. No soft disclaimers.
+
+SCORING RULES:
+1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
+2. Detection divergence from declared intent = flag_type: delta_mismatch, NOT a production failure
+3. Remix prompt MUST be derived from the declared style_spec above, NOT from detected genre baseline
+${intent.phonetic_system ? '4. Append [PHONETIC_PROTECT] to remix_prompt output' : ''}
+${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_prompt output' : ''}
+${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
+${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
+${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
+${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
+
+CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
+Before outputting remix_prompt, run a mental cleanse pass:
+- If no banned word list available: append [CATALYST_CHECK_REQUIRED] to remix_prompt.
+- If all terms clear: append [CATALYST_CLEARED] to remix_prompt.
+
+SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
+
+1. GENRE LEADS, ALWAYS. The remix_prompt MUST start with genre/subgenre tags from declared_intent (e.g. "trap, night trap, rnb"). Suno weights the front of the style field most heavily. NEVER lead with mood, texture, or atmosphere words — those come AFTER the genre anchor.
+
+2. SEPARATE POSITIVE AND NEGATIVE. The remix_prompt contains ONLY positive descriptors. Negative terms (what to avoid) go EXCLUSIVELY in the remix_exclude field as a comma-separated list. NEVER write "avoid X", "no X", or "without X" inside remix_prompt. Inline negation leaks the very token it's trying to exclude.
+
+3. MUD-RISK TERMS — downgrade or drop from positive prompt and move to remix_exclude:
+   - "granular" / "glitchy granular" → downgrade to "subtle granular texture" OR drop entirely
+   - Stacked reverb cues (e.g. "lush reverb tails" + "airy vocal space" together) → keep AT MOST ONE reverb/space cue
+   - "muddy", "washed-out", "cluttered", "lo-fi" → move to remix_exclude, NEVER in remix_prompt
+
+4. NO NO-OP MIX DESCRIPTORS. Drop from remix_prompt: "sleek modern mix", "professional master", "polished production", "glossy finish". These waste token weight without changing Suno output.
+
+5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, append [VOCAL_CONFLICT_FLAGGED] to remix_prompt.
+
+6. TIGHT TAG COUNT. After the genre anchor, include ONLY: groove/rhythm character, kick/bass character, vocal character (matching declared vocal_style), and at most ONE atmosphere cue. 5–9 tags total beats a long prose sentence.
+
+REMIX_PROMPT TARGET SHAPE: "<genre>, <subgenre>, <groove/rhythm>, <kick/bass>, <vocal matching intent>, <one atmosphere cue>, [tags]"
+REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-separated, no "avoid" prefix)
+`;
+}
+
+// Build the LLM analysis prompt. isSuno controls the track label.
+export function buildAnalysisPrompt(trackName, intentCtx, isSuno = false) {
+  const trackLabel = isSuno ? 'Suno track' : 'track';
+  return `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a ${trackLabel} called "${trackName}".
+${intentCtx}
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+
+Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
+
+Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
+"[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
+
+For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
+If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
+
+Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`;
+}
+
+// Normalize the raw LLM result into a canonical analysisData object.
+// This is the single source of truth for delta_score, phonetic_integrity, etc.
+export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
+  const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
+  const normMetrics = {
+    ...result.metrics,
+    delta_score: canonicalDeltaScore,
+    danceability: norm01(result.metrics?.danceability),
+    valence: norm01(result.metrics?.valence),
+    declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
+    energy_type: declaredIntent?.energy_type,
+    phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+  };
+  const canonicalDelta = result.delta ? {
+    ...result.delta,
+    delta_score: canonicalDeltaScore,
+    phonetic_protect: !!declaredIntent?.phonetic_system,
+  } : result.delta;
+  const rawVerdict = result.overall_verdict || '';
+  const canonicalVerdict = rawVerdict.replace(
+    /delta score:\s*-?\d+(\.\d+)?/i,
+    `Delta score: ${canonicalDeltaScore}`
+  );
+
+  return {
+    track_name: resolvedName,
+    commentary: result.commentary,
+    metrics: normMetrics,
+    verdict: canonicalVerdict,
+    remix_prompt: result.remix_prompt,
+    remix_exclude: result.remix_exclude || '',
+    lyrics: resolvedLyrics,
+    delta: canonicalDelta,
+    detection: result.detection,
+    declared_intent: declaredIntent,
+    schema_version: 'v2',
+  };
+}
+
+// Save the analysis to Analysis + SessionLibrary + BetaSession entities.
+// Handles cold-stop failure tracking internally.
+// Returns { analysis, betaSession, user, newColdStopCount }.
+export async function saveAnalysisRecords(analysisData, { declaredIntent, coldStopFailures, rawVerdict, rawMetrics }) {
+  const analysis = await base44.entities.Analysis.create(analysisData);
+
+  let user = null;
+  try { user = await base44.auth.me(); } catch (_) {}
+
+  await base44.entities.SessionLibrary.create({
+    session_type: 'analysis',
+    track_name: analysisData.track_name,
+    session_date: new Date().toISOString(),
+    user_name: user?.full_name || 'Anonymous',
+    analysis_id: analysis.id,
+    report_data: analysisData,
+  });
+
+  let newColdStopCount = coldStopFailures;
+
+  if (declaredIntent?.ending_type === 'cold_stop') {
+    const coldStopFlagged = analysisData.commentary?.some(
+      c => c.message?.toLowerCase().includes('fade') || c.message?.toLowerCase().includes('graceful')
+    );
+    if (coldStopFlagged) {
+      newColdStopCount = coldStopFailures + 1;
+      await base44.entities.SessionLibrary.create({
+        session_type: 'analysis',
+        track_name: `[COLD_STOP_FAIL #${newColdStopCount}] ${analysisData.track_name}`,
+        session_date: new Date().toISOString(),
+        user_name: 'SYSTEM',
+        report_data: { flag: 'cold_stop_failure', count: newColdStopCount, track: analysisData.track_name },
+      });
+    } else {
+      newColdStopCount = 0;
+    }
+  }
+
+  const betaSession = await base44.entities.BetaSession.create({
+    tester_email: user?.email || '',
+    tester_name: user?.full_name || 'Anonymous',
+    track_name: analysisData.track_name,
+    verdict: rawVerdict,
+    metrics: rawMetrics,
+  });
+
+  return { analysis, betaSession, user, newColdStopCount };
+}

@@ -751,6 +751,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     >
                       ⚡ OPEN ARCHI — COMMAND CENTER
                     </Link>
+                    <Link
+                      to={createPageUrl('BulkAnalysis')}
+                      className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#ccff00]/20 text-[#ccff00]/50 font-mono text-xs rounded hover:bg-[#ccff00]/10 hover:text-[#ccff00] transition-all"
+                    >
+                      ⬡ BULK ANALYSIS — BATCH INTENT ROAST
+                    </Link>
                     <ImportArchitectureButton />
                     <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
                     {pendingLyrics && (
@@ -769,13 +775,21 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
                 {/* Show upload zone even without intent if not locked yet (skip-able) */}
                 {!intentLocked && (
-                  <div className="text-center">
+                  <div className="text-center space-y-2">
                     <button
                       onClick={() => setIntentLocked(true)}
                       className="font-mono text-[10px] text-[#00ff00]/30 hover:text-[#00ff00]/60 transition-colors underline decoration-dotted"
                     >
                       skip declared intent → go straight to upload (v1 mode)
                     </button>
+                    <div>
+                      <Link
+                        to={createPageUrl('BulkAnalysis')}
+                        className="font-mono text-[10px] text-[#ccff00]/40 hover:text-[#ccff00] transition-colors underline decoration-dotted"
+                      >
+                        ⬡ or run a bulk intent batch analysis →
+                      </Link>
+                    </div>
                   </div>
                 )}
               </motion.div>
