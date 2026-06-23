@@ -122,9 +122,13 @@ export function validateBatch(batch) {
   if (!batch || typeof batch !== 'object') {
     return { valid: false, error: 'No batch object provided.' };
   }
-  const tracks = batch.tracks;
+  let tracks = batch.tracks;
+  // Single-track JSON: object with title + lyrics but no tracks array — wrap as one-track batch
+  if (!Array.isArray(tracks) && batch.title && batch.lyrics) {
+    tracks = [batch];
+  }
   if (!Array.isArray(tracks) || tracks.length === 0) {
-    return { valid: false, error: 'No tracks array found in intent_batch.' };
+    return { valid: false, error: 'No tracks array or single track found in JSON.' };
   }
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i];

@@ -18,8 +18,11 @@ export default function BulkBatchInput({ onParsed, isLoading }) {
     }
     try {
       const parsed = JSON.parse(jsonText);
-      // Accept either { intent_batch: { tracks: [...] } } or { tracks: [...] }
-      const batch = parsed.intent_batch || parsed;
+      // Accept { intent_batch: { tracks: [...] } }, { tracks: [...] }, or a single track { title, lyrics, ... }
+      let batch = parsed.intent_batch || parsed;
+      if (!Array.isArray(batch.tracks) && batch.title && batch.lyrics) {
+        batch = { tracks: [batch] };
+      }
       const result = validateBatch(batch);
       if (!result.valid) {
         setError(result.error);
@@ -58,7 +61,7 @@ export default function BulkBatchInput({ onParsed, isLoading }) {
         className="w-full py-3 font-mono text-xs uppercase tracking-widest border transition-all disabled:opacity-40"
         style={{ background: 'rgba(204,255,0,0.05)', border: '1px solid rgba(204,255,0,0.25)', color: 'rgba(204,255,0,0.8)', borderRadius: 2 }}
       >
-        ⬡ BULK ANALYSIS — PASTE INTENT BATCH JSON
+        ⬡ BULK ANALYSIS — PASTE TRACK OR BATCH JSON
       </button>
     );
   }
@@ -129,7 +132,7 @@ export default function BulkBatchInput({ onParsed, isLoading }) {
       </div>
 
       <p className="font-mono text-[9px] text-white/20">
-        Accepts: {`{ intent_batch: { tracks: [...] } }`} or {`{ tracks: [...] }`}
+        Accepts: {`{ intent_batch: { tracks: [...] } }`}, {`{ tracks: [...] }`}, or a single track {`{ title, lyrics, ... }`}
       </p>
     </motion.div>
   );
