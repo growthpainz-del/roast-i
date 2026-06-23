@@ -3,6 +3,7 @@
 // Behavior is identical to the original Home.jsx implementations.
 
 import { base44 } from '@/api/base44Client';
+import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -75,6 +76,30 @@ export function buildV2Schema() {
   };
 }
 
+// Build a compact frequency zone reference block for the LLM prompt.
+// Feeds the 7 spectral zones + prompt-word conflict map so the LLM evaluates
+// renders against actual Hz targets instead of generic frequency vibes.
+function buildFrequencyReference() {
+  const zones = FREQ_ZONES.map(z =>
+    `${z.range} ${z.name.toUpperCase()}: prompt=[${z.prompt}] avoid=[${z.avoid}]`
+  ).join('\n');
+  const words = PROMPT_WORDS.map(p =>
+    `"${p.word}" → ${p.target} (conflicts: ${p.avoid})`
+  ).join('\n');
+  return `
+FREQUENCY ZONE REFERENCE (use for spectral evaluation):
+${zones}
+
+PROMPT WORD → FREQUENCY MAP (conflict detection):
+${words}
+
+FREQUENCY EVALUATION RULES:
+- Identify which frequency zones are present/absent vs declared intent.
+- Flag frequency collisions (muddy low-mids, harsh presence) ONLY if they conflict with declared style.
+- Cross-check prompt words in declared style_spec against the conflict map — if a word and its avoid-pair both appear, flag as [FREQ_CONFLICT].
+- Use zone-specific language in commentary (e.g. "sub weight absent at 20-60Hz", "vocal intimacy missing at 2-5kHz").`;
+}
+
 // Build the declared-intent context string injected into the LLM prompt.
 // coldStopFailures is passed explicitly (was a closure var in Home).
 export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
@@ -136,6 +161,7 @@ INSTEAD use architecture-aware language. Examples:
 - NOT "verse is unclear" → "Lyrical grid locks into the pocket — phonetic chain holds under pressure"
 - NOT "the track sounds unfinished" → "The void hasn't resolved — Stage ${stage ?? '?'} architecture holds the tension intentionally"
 Keep commentary voice: technical precision + street-level clarity. No academic language. No soft disclaimers.
+${buildFrequencyReference()}
 
 SCORING RULES:
 1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
