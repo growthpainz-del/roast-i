@@ -48,6 +48,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
+import { normalizeResult } from '@/utils/analysisEngine';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -315,54 +316,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         response_json_schema: buildV2Schema()
       });
 
-      // Single source of truth: delta.delta_score always wins; normalize danceability/valence to 0-1
-      const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
-      const normMetrics = {
-        ...result.metrics,
-        delta_score: canonicalDeltaScore,
-        danceability: norm01(result.metrics?.danceability),
-        valence: norm01(result.metrics?.valence),
-        declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
-        energy_type: declaredIntent?.energy_type,
-        phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
-      };
-      // phonetic_protect: always derived from declared intent, not LLM guess
-      const canonicalDelta = result.delta ? {
-        ...result.delta,
-        delta_score: canonicalDeltaScore,
-        phonetic_protect: !!declaredIntent?.phonetic_system,
-      } : result.delta;
-      // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
-      // Preserves original classification, queues for rerender, notes insufficient confidence.
-      if (canonicalDelta?.deviation_classification === 'UNCLEAR') {
-        canonicalDelta.original_deviation_classification = 'UNCLEAR';
-        canonicalDelta.deviation_classification = 'UNINTENTIONAL';
-        canonicalDelta.queue_rerender = true;
-        const _note = canonicalDelta.delta_note || '';
-        canonicalDelta.delta_note = `${_note} [UNCLEAR → UNINTENTIONAL: scoring confidence insufficient, queued for rerender]`.trim();
-      }
-      // Rewrite verdict string so its inline delta score matches the canonical value
-      const rawVerdict = result.overall_verdict || '';
-      const canonicalVerdict = rawVerdict.replace(
-        /delta score:\s*-?\d+(\.\d+)?/i,
-        `Delta score: ${canonicalDeltaScore}`
-      );
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
-
-      const analysisData = {
-        track_name: resolvedName,
-        commentary: result.commentary,
-        metrics: normMetrics,
-        verdict: canonicalVerdict,
-        remix_prompt: result.remix_prompt,
-        remix_exclude: result.remix_exclude || '',
-        lyrics: resolvedLyrics,
-        delta: canonicalDelta,
-        detection: result.detection,
-        declared_intent: declaredIntent,
-        schema_version: 'v2',
-      };
+      const analysisData = normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics);
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -428,54 +384,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         response_json_schema: buildV2Schema()
       });
 
-      // Single source of truth: delta.delta_score always wins; normalize danceability/valence to 0-1
-      const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
-      const normMetrics = {
-        ...result.metrics,
-        delta_score: canonicalDeltaScore,
-        danceability: norm01(result.metrics?.danceability),
-        valence: norm01(result.metrics?.valence),
-        declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
-        energy_type: declaredIntent?.energy_type,
-        phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
-      };
-      // phonetic_protect: always derived from declared intent, not LLM guess
-      const canonicalDelta = result.delta ? {
-        ...result.delta,
-        delta_score: canonicalDeltaScore,
-        phonetic_protect: !!declaredIntent?.phonetic_system,
-      } : result.delta;
-      // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
-      // Preserves original classification, queues for rerender, notes insufficient confidence.
-      if (canonicalDelta?.deviation_classification === 'UNCLEAR') {
-        canonicalDelta.original_deviation_classification = 'UNCLEAR';
-        canonicalDelta.deviation_classification = 'UNINTENTIONAL';
-        canonicalDelta.queue_rerender = true;
-        const _note = canonicalDelta.delta_note || '';
-        canonicalDelta.delta_note = `${_note} [UNCLEAR → UNINTENTIONAL: scoring confidence insufficient, queued for rerender]`.trim();
-      }
-      // Rewrite verdict string so its inline delta score matches the canonical value
-      const rawVerdict = result.overall_verdict || '';
-      const canonicalVerdict = rawVerdict.replace(
-        /delta score:\s*-?\d+(\.\d+)?/i,
-        `Delta score: ${canonicalDeltaScore}`
-      );
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
-
-      const analysisData = {
-        track_name: resolvedName,
-        commentary: result.commentary,
-        metrics: normMetrics,
-        verdict: canonicalVerdict,
-        remix_prompt: result.remix_prompt,
-        remix_exclude: result.remix_exclude || '',
-        lyrics: resolvedLyrics,
-        delta: canonicalDelta,
-        detection: result.detection,
-        declared_intent: declaredIntent,
-        schema_version: 'v2',
-      };
+      const analysisData = normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics);
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
