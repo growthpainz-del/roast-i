@@ -5,6 +5,7 @@ import EmotionalTargetRegistry from './EmotionalTargetRegistry';
 import IntentWizard from './IntentWizard';
 import IntentEntryGate from '../intent/IntentEntryGate';
 import TheWash from '../intent/TheWash';
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
 
 const FEEL_OPTIONS = ['half-time', 'double-time', 'straight', 'swing', 'rubato', 'other'];
 const ENERGY_OPTIONS = ['euphoric', 'tension-based', 'melancholic', 'kinetic', 'ambient'];
@@ -60,7 +61,8 @@ export default function DeclaredIntentForm({ onSubmit, isLoading, initialIntent,
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!intent.track_name || !intent.genre) return;
-    onSubmit(intent);
+    const frequencyLockMap = getFrequencyLockMap(intent.track_name);
+    onSubmit({ ...intent, frequency_lock_map: frequencyLockMap });
   };
 
   const fieldClass = "w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-[#00ff00] focus:outline-none transition-colors placeholder-[#00ff00]/20";

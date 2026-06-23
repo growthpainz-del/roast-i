@@ -1,3 +1,5 @@
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
+
 // Maps an intent_batch track object (GrowthpAInz format) to the declared_intent v2 schema
 // used by the analysis engine. Also flattens the sectioned lyrics object into a single
 // string with [Section] headers for Suno-ready storage.
@@ -116,6 +118,7 @@ export function batchTrackToIntent(track) {
       status: track.status,
     },
     _lyrics: flattenLyrics(track.lyrics),
+    frequency_lock_map: getFrequencyLockMap(track.title),
   };
 }
 

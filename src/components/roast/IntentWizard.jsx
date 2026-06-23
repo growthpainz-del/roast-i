@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, ChevronLeft, X, Upload, RotateCcw } from 'lucide-react';
 import IntentReviewScreen from '../intent/IntentReviewScreen';
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
 
 const GENRE_OPTIONS = [
   'trap soul', 'folk lament', 'folktronica', 'hip hop', 'afro trap',
@@ -71,6 +72,7 @@ function buildIntent(answers) {
     arrangement_intent: answers.arrangement_intent || '',
     style_spec: answers.style_spec || '',
     _lyrics: answers.lyrics || '',
+    frequency_lock_map: getFrequencyLockMap(answers.track_name),
     session_mode: answers.session_mode || 'fidelity_check',
     schema_version: 'v2',
   };
