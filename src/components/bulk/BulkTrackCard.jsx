@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Music, Link2, Loader2, CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Download, Clock, Copy, Check, Zap } from 'lucide-react';
 import SunoPlayer from '@/components/bulk/SunoPlayer';
+import SpectralBadge from '@/components/spectral/SpectralBadge';
 
 const STATUS_CONFIG = {
   pending: { label: 'QUEUED', color: '#888', icon: Clock },
@@ -113,8 +114,9 @@ export default function BulkTrackCard({ track, index, onRemixSubmit }) {
           )}
         </div>
 
-        {/* Status badge */}
-        <div className="shrink-0">
+        {/* Spectral indicator + Status badge */}
+        <div className="shrink-0 flex items-center gap-1.5">
+          <SpectralBadge analysisData={track.analysisData} />
           <span
             className="font-mono text-[9px] font-bold tracking-widest px-2 py-1 rounded border"
             style={{ color: status.color, borderColor: `${status.color}40`, background: `${status.color}10` }}

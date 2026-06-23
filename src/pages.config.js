@@ -58,6 +58,7 @@ import FrequencyGuide from './pages/FrequencyGuide';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
 import VaultViewer from './pages/VaultViewer';
+import SpectralIngest from './pages/SpectralIngest';
 import __Layout from './Layout.jsx';
 
 
@@ -72,6 +73,7 @@ export const PAGES = {
     "Home": Home,
     "SessionLibrary": SessionLibrary,
     "VaultViewer": VaultViewer,
+    "SpectralIngest": SpectralIngest,
     "Manual": Manual,
 }
 

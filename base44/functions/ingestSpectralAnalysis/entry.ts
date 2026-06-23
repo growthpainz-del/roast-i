@@ -1,0 +1,112 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+
+// Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
+const ENERGY_THRESHOLD_LOW = 0.30;
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json();
+    const { source, track_id, suno_link, elements } = body;
+
+    // Validate shape
+    if (!track_id) return Response.json({ error: 'track_id is required' }, { status: 400 });
+    if (!Array.isArray(elements) || elements.length === 0) {
+      return Response.json({ error: 'elements array is required and must be non-empty' }, { status: 400 });
+    }
+    for (const el of elements) {
+      if (!el.element || !el.declared_range) {
+        return Response.json({ error: `Element missing required fields (element, declared_range): ${JSON.stringify(el).slice(0, 120)}` }, { status: 400 });
+      }
+    }
+
+    const spectralAnalysis = {
+      source: source || 'Spectrogram Trainer',
+      track_id,
+      suno_link: suno_link || null,
+      elements,
+      ingested_at: new Date().toISOString(),
+    };
+
+    // Find the Analysis entity by track_id — try entity ID first, then track_name match
+    let analysis = null;
+    try {
+      analysis = await base44.entities.Analysis.get(track_id);
+    } catch (_) { /* not a valid entity ID */ }
+
+    if (!analysis) {
+      const matches = await base44.entities.Analysis.filter({ track_name: track_id }, '-created_date', 1);
+      analysis = matches && matches.length > 0 ? matches[0] : null;
+    }
+
+    if (!analysis) {
+      return Response.json({ error: `No Analysis found for track_id: ${track_id}` }, { status: 404 });
+    }
+
+    // --- Apply spectral overrides to stored commentary and delta ---
+
+    // Suppress LLM frequency commentary for zones with real spectral data
+    const suppressedCommentary = (analysis.commentary || []).filter(c => {
+      const text = ((c.message || '') + ' ' + (c.text || '')).toLowerCase();
+      return !elements.some(e => {
+        const elemName = (e.element || '').toLowerCase();
+        return elemName.length > 2 && text.includes(elemName);
+      });
+    });
+
+    // Generate spectral delta flags from DSP measurements
+    const spectralFlags = [];
+    for (const el of elements) {
+      if (el.within_lock === false) {
+        // Real frequency miss — element measured outside declared lock range
+        spectralFlags.push({
+          timestamp: null,
+          message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz. ${el.note || ''}`.trim(),
+          flag_type: 'production_issue',
+          against_declared_intent: true,
+          source: 'spectral_analysis',
+          spectral_element: el.element,
+        });
+      } else if (el.within_lock === true && typeof el.measured_energy === 'number' && el.measured_energy < ENERGY_THRESHOLD_LOW) {
+        // Buried-vocal case — in lock range but energy too low
+        spectralFlags.push({
+          timestamp: null,
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}) is below threshold (${ENERGY_THRESHOLD_LOW}). Buried in the mix. ${el.note || ''}`.trim(),
+          flag_type: 'production_issue',
+          against_declared_intent: true,
+          source: 'spectral_analysis',
+          spectral_element: el.element,
+          buried_vocal: true,
+        });
+      }
+    }
+
+    const mergedCommentary = [...suppressedCommentary, ...spectralFlags];
+    const updatedDelta = {
+      ...(analysis.delta || {}),
+      spectral_flags: spectralFlags.length,
+      has_spectral_data: true,
+    };
+
+    const updated = await base44.entities.Analysis.update(analysis.id, {
+      spectral_analysis: spectralAnalysis,
+      commentary: mergedCommentary,
+      delta: updatedDelta,
+    });
+
+    return Response.json({
+      success: true,
+      analysis_id: analysis.id,
+      track_name: analysis.track_name,
+      spectral_flags_generated: spectralFlags.length,
+      commentary_suppressed: (analysis.commentary || []).length - suppressedCommentary.length,
+      buried_vocal_flags: spectralFlags.filter(f => f.buried_vocal).length,
+      frequency_miss_flags: spectralFlags.filter(f => !f.buried_vocal).length,
+    });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+});

@@ -49,6 +49,7 @@ import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult } from '@/utils/analysisEngine';
+import SpectralBadge from '@/components/spectral/SpectralBadge';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -754,6 +755,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       />
                     )}
                     
+                    <div className="flex items-center gap-2">
+                      <SpectralBadge analysisData={roastData} size="md" />
+                    </div>
                     <RoastDisplay data={roastData} currentTime={currentTime} />
 
                     {(roastData?.delta || roastData?.detection) && (

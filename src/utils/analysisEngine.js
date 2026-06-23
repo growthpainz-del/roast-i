@@ -241,8 +241,70 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 }
 
 // Normalize the raw LLM result into a canonical analysisData object.
+// Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
+export const ENERGY_THRESHOLD_LOW = 0.30;
+
+// Apply DSP-measured spectral analysis overrides to a normalized result.
+// - within_lock: false → frequency miss flag (production issue)
+// - within_lock: true + measured_energy < threshold → buried-vocal flag
+// - LLM frequency commentary for measured zones is suppressed (ground truth replaces guesses)
+export function applySpectralOverrides(normalized, spectralAnalysis) {
+  if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
+    return normalized;
+  }
+
+  const elements = spectralAnalysis.elements;
+
+  // Suppress LLM frequency commentary for zones with real spectral data
+  const suppressedCommentary = (normalized.commentary || []).filter(c => {
+    const text = ((c.message || '') + ' ' + (c.text || '')).toLowerCase();
+    return !elements.some(e => {
+      const elemName = (e.element || '').toLowerCase();
+      return elemName.length > 2 && text.includes(elemName);
+    });
+  });
+
+  // Generate spectral delta flags from DSP measurements
+  const spectralFlags = [];
+  for (const el of elements) {
+    if (el.within_lock === false) {
+      spectralFlags.push({
+        timestamp: null,
+        message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz. ${el.note || ''}`.trim(),
+        flag_type: 'production_issue',
+        against_declared_intent: true,
+        source: 'spectral_analysis',
+        spectral_element: el.element,
+      });
+    } else if (el.within_lock === true && typeof el.measured_energy === 'number' && el.measured_energy < ENERGY_THRESHOLD_LOW) {
+      spectralFlags.push({
+        timestamp: null,
+        message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}) is below threshold (${ENERGY_THRESHOLD_LOW}). Buried in the mix. ${el.note || ''}`.trim(),
+        flag_type: 'production_issue',
+        against_declared_intent: true,
+        source: 'spectral_analysis',
+        spectral_element: el.element,
+        buried_vocal: true,
+      });
+    }
+  }
+
+  const mergedCommentary = [...suppressedCommentary, ...spectralFlags];
+  const spectralDelta = normalized.delta
+    ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true }
+    : { spectral_flags: spectralFlags.length, has_spectral_data: true };
+
+  return {
+    ...normalized,
+    commentary: mergedCommentary,
+    delta: spectralDelta,
+    has_spectral_data: true,
+    spectral_analysis: spectralAnalysis,
+  };
+}
+
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
-export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
+export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
   // Step 2: read first-class evaluation modifier flags
   const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
   const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system;
@@ -297,7 +359,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     ? { ...declaredIntent, frequency_lock_map: frequencyLockMap }
     : declaredIntent;
 
-  return {
+  const normalized = {
     track_name: resolvedName,
     commentary: suppressedCommentary,
     metrics: normMetrics,
@@ -310,6 +372,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     declared_intent: declaredIntentWithLockMap,
     schema_version: 'v2',
   };
+  return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
 }
 
 // Save the analysis to Analysis + SessionLibrary + BetaSession entities.

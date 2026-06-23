@@ -37,6 +37,10 @@
     "original_analysis_id": {
       "type": "string",
       "description": "ID of original analysis if this is a remix"
+    },
+    "spectral_analysis": {
+      "type": "object",
+      "description": "DSP-measured spectral analysis from Spectrogram Trainer: {source, track_id, suno_link, elements: [{element, declared_range, measured_peak_hz, measured_energy, within_lock, note}]}"
     }
   },
   "required": [
