@@ -104,6 +104,9 @@ FREQUENCY EVALUATION RULES:
 // coldStopFailures is passed explicitly (was a closure var in Home).
 export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
   if (!intent) return '';
+  // Step 2: first-class evaluation modifier flags
+  const spectralAnchor = intent.spectral_anchor ?? false;
+  const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system;
   const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
   const stage = intent.emotional_stage;
   const hasStage = stage !== null && stage !== undefined;
@@ -136,6 +139,18 @@ ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
 - These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
 - [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
 
+  // Step 2: spectral anchor + phonetic protect evaluation modifiers
+  const spectralAnchorCtx = spectralAnchor ? `
+SPECTRAL_ANCHOR CONFIRMED:
+- Frequency locks are landing. SUPPRESS all [FREQ_CONFLICT] flags on declared overlap zones.
+- Declared spectral tensions (e.g. airy reverb + bone dry vocal) are intentional architecture, NOT production errors.
+- Do not penalize frequency collisions that match the declared style_spec overlap map.` : '';
+
+  const phoneticProtectCtx = phoneticProtect ? `
+PHONETIC_PROTECT ACTIVE:
+- SUPPRESS any commentary flagging phonetic spelling, apostrophe slurring, intentional misspellings, or mid-word capitalization as errors.
+- These are performance notation, not typos. Any detection of phonetic spelling = flag_type: intentional, NOT production_issue.` : '';
+
   return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
@@ -145,7 +160,8 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 - Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
 - Energy Type: ${intent.energy_type}
 - Vocal Style: ${intent.vocal_style || 'not declared'}
-- Phonetic System: ${intent.phonetic_system ? 'YES — [PHONETIC_PROTECT] active. DO NOT flag apostrophe slurring, intentional misspellings, or mid-word capitalization.' : 'NO'}
+- Phonetic System: ${intent.phonetic_system ? 'YES' : 'NO'}${phoneticProtect ? ' — [PHONETIC_PROTECT] active' : ''}
+- Spectral Anchor: ${spectralAnchor ? 'CONFIRMED — declared overlap zones are intentional' : 'NOT CONFIRMED — evaluate normally'}
 - Arrangement Intent: ${intent.arrangement_intent || 'not declared'}
 - Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
 - Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
@@ -154,6 +170,8 @@ ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup 
 ${stageScoring}
 ${manicCtx}
 ${dynamicsBiasOverride}
+${spectralAnchorCtx}
+${phoneticProtectCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
@@ -222,6 +240,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 // Normalize the raw LLM result into a canonical analysisData object.
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
 export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
+  // Step 2: read first-class evaluation modifier flags
+  const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
+  const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system;
   const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
   const normMetrics = {
     ...result.metrics,
@@ -230,12 +251,13 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     valence: norm01(result.metrics?.valence),
     declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
     energy_type: declaredIntent?.energy_type,
-    phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+    phonetic_integrity: phoneticProtect ? 'PROTECTED' : 'STANDARD',
   };
   const canonicalDelta = result.delta ? {
     ...result.delta,
     delta_score: canonicalDeltaScore,
-    phonetic_protect: !!declaredIntent?.phonetic_system,
+    phonetic_protect: phoneticProtect,
+    SPECTRAL_ANCHOR_ACTIVE: spectralAnchor,
   } : result.delta;
   // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
   // Preserves original classification, queues for rerender, notes insufficient confidence.
@@ -252,9 +274,23 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     `Delta score: ${canonicalDeltaScore}`
   );
 
+  // Step 2: commentary suppression safety net — filter flags the LLM should have
+  // suppressed based on spectral_anchor and phonetic_protect evaluation modifiers.
+  let suppressedCommentary = result.commentary || [];
+  if (spectralAnchor) {
+    suppressedCommentary = suppressedCommentary.filter(c => !/FREQ_CONFLICT/i.test(c.message || ''));
+  }
+  if (phoneticProtect) {
+    suppressedCommentary = suppressedCommentary.filter(c => {
+      if (c.flag_type !== 'production_issue') return true;
+      const msg = (c.message || '').toLowerCase();
+      return !/phonetic|apostrophe|misspell|slur|intentional spelling|mid-word capital/i.test(msg);
+    });
+  }
+
   return {
     track_name: resolvedName,
-    commentary: result.commentary,
+    commentary: suppressedCommentary,
     metrics: normMetrics,
     verdict: canonicalVerdict,
     remix_prompt: result.remix_prompt,

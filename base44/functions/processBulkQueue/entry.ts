@@ -72,6 +72,9 @@ function buildV2Schema() {
 }
 
 function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
+  // Step 2: read first-class evaluation modifier flags
+  const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
+  const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system;
   const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
   const normMetrics = {
     ...result.metrics,
@@ -80,12 +83,13 @@ function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
     valence: norm01(result.metrics?.valence),
     declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
     energy_type: declaredIntent?.energy_type,
-    phonetic_integrity: declaredIntent?.phonetic_system ? 'PROTECTED' : 'STANDARD',
+    phonetic_integrity: phoneticProtect ? 'PROTECTED' : 'STANDARD',
   };
   const canonicalDelta = result.delta ? {
     ...result.delta,
     delta_score: canonicalDeltaScore,
-    phonetic_protect: !!declaredIntent?.phonetic_system,
+    phonetic_protect: phoneticProtect,
+    SPECTRAL_ANCHOR_ACTIVE: spectralAnchor,
   } : result.delta;
   // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
   // Preserves original classification, queues for rerender, notes insufficient confidence.
@@ -101,9 +105,21 @@ function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
     /delta score:\s*-?\d+(\.\d+)?/i,
     `Delta score: ${canonicalDeltaScore}`
   );
+  // Step 2: commentary suppression safety net
+  let suppressedCommentary = result.commentary || [];
+  if (spectralAnchor) {
+    suppressedCommentary = suppressedCommentary.filter(c => !/FREQ_CONFLICT/i.test(c.message || ''));
+  }
+  if (phoneticProtect) {
+    suppressedCommentary = suppressedCommentary.filter(c => {
+      if (c.flag_type !== 'production_issue') return true;
+      const msg = (c.message || '').toLowerCase();
+      return !/phonetic|apostrophe|misspell|slur|intentional spelling|mid-word capital/i.test(msg);
+    });
+  }
   return {
     track_name: resolvedName,
-    commentary: result.commentary,
+    commentary: suppressedCommentary,
     metrics: normMetrics,
     verdict: canonicalVerdict,
     remix_prompt: result.remix_prompt,

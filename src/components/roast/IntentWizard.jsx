@@ -64,6 +64,8 @@ function buildIntent(answers) {
     vocal_style: answers.vocal_style || '',
     ending_type: ENDING_MAP[endingRaw] || endingRaw,
     phonetic_system: answers.phonetic_system === true,
+    spectral_anchor: false,
+    phonetic_protect: answers.phonetic_system === true,
     deviation_is_intentional: answers.phonetic_system === true,
     anti_dynamics_bias_override: false,
     arrangement_intent: answers.arrangement_intent || '',

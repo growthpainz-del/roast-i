@@ -95,6 +95,8 @@ export function batchTrackToIntent(track) {
     energy_type: inferEnergyType(moodArc),
     vocal_style: (track.vocal_range || []).join(', ') || undefined,
     phonetic_system: true, // batch lyrics contain phonetic spellings by design
+    spectral_anchor: false, // Step 2: default false until render confirms frequency locks
+    phonetic_protect: true, // Step 2: default true for tracks using phonetic system
     arrangement_intent: [track.concept_line, track.signature_element].filter(Boolean).join(' ') || undefined,
     ending_type: inferEndingType(outroStr),
     deviation_is_intentional: true,

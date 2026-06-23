@@ -21,6 +21,8 @@ const defaultIntent = {
   energy_type: 'kinetic',
   vocal_style: '',
   phonetic_system: true,
+  spectral_anchor: false,
+  phonetic_protect: true,
   arrangement_intent: '',
   ending_type: 'cold_stop',
   deviation_is_intentional: true,
