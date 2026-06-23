@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Music, Link2, Loader2, CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Download, Clock } from 'lucide-react';
+import { Music, Link2, Loader2, CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Download, Clock, Copy, Check, Zap } from 'lucide-react';
 
 const STATUS_CONFIG = {
   pending: { label: 'QUEUED', color: '#888', icon: Clock },
@@ -9,14 +9,35 @@ const STATUS_CONFIG = {
   error: { label: 'ERROR', color: '#ff4444', icon: AlertCircle },
 };
 
-export default function BulkTrackCard({ track, index }) {
+export default function BulkTrackCard({ track, index, onRemixSubmit }) {
   const status = STATUS_CONFIG[track.status] || STATUS_CONFIG.pending;
   const StatusIcon = status.icon;
   const [showResults, setShowResults] = useState(false);
+  const [remixLink, setRemixLink] = useState('');
+  const [remixing, setRemixing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const deltaScore = track.analysisData?.delta?.delta_score;
   const verdict = track.analysisData?.verdict;
   const remixPrompt = track.analysisData?.remix_prompt;
+  const needsRemix = deltaScore != null && deltaScore < 0;
+
+  const copyRemixPrompt = () => {
+    navigator.clipboard.writeText(remixPrompt || '');
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleRemix = async () => {
+    if (!remixLink.trim() || !onRemixSubmit) return;
+    setRemixing(true);
+    try {
+      await onRemixSubmit(track, remixLink.trim(), remixPrompt);
+      setRemixLink('');
+    } finally {
+      setRemixing(false);
+    }
+  };
 
   const downloadJson = () => {
     const payload = {
@@ -127,6 +148,43 @@ export default function BulkTrackCard({ track, index }) {
 
               {verdict && (
                 <p className="font-mono text-[10px] text-white/60 leading-relaxed">{verdict}</p>
+              )}
+
+              {/* Remix required — in-process section */}
+              {needsRemix && (
+                <div className="border border-[#ccff00]/30 bg-[#ccff00]/5 rounded p-3 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-3.5 h-3.5 text-[#ccff00]" />
+                    <span className="font-mono text-[10px] font-bold text-[#ccff00] tracking-widest">
+                      REMIX REQUIRED — DELTA {deltaScore}
+                    </span>
+                  </div>
+                  <p className="font-mono text-[9px] text-white/40 leading-relaxed">
+                    Copy the remix prompt → generate in Suno → paste the new link below for quick re-analysis.
+                  </p>
+                  <button
+                    onClick={copyRemixPrompt}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 font-mono text-[9px] uppercase tracking-widest border border-[#ccff00]/30 text-[#ccff00]/70 hover:bg-[#ccff00]/10 rounded transition-all"
+                  >
+                    {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    {copied ? 'COPIED' : 'COPY REMIX PROMPT'}
+                  </button>
+                  <input
+                    value={remixLink}
+                    onChange={(e) => setRemixLink(e.target.value)}
+                    placeholder="Paste new Suno link..."
+                    className="w-full bg-black border border-[#ccff00]/20 px-3 py-2 font-mono text-[10px] text-white/70 focus:outline-none focus:border-[#ccff00]/50 rounded"
+                  />
+                  <button
+                    onClick={handleRemix}
+                    disabled={!remixLink.trim() || remixing}
+                    className="w-full inline-flex items-center justify-center gap-2 py-2 font-mono text-[10px] font-black uppercase tracking-widest transition-all disabled:opacity-40"
+                    style={{ background: 'rgba(204,255,0,0.2)', border: '1px solid rgba(204,255,0,0.5)', color: '#ccff00' }}
+                  >
+                    {remixing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                    {remixing ? 'QUEUING...' : 'RE-ANALYZE REMIX'}
+                  </button>
+                </div>
               )}
 
               {/* Expandable remix prompt */}

@@ -136,6 +136,13 @@ Deno.serve(async (req) => {
         const resolvedLyrics = item.intent?._lyrics || null;
         const analysisData = normalizeResult(llmResult, item.intent, item.track_name, resolvedLyrics);
 
+        // Pass remix source prompt through to analysis data for JSON export
+        if (item.intent?.remix_source_prompt) {
+          analysisData.remix_source_prompt = item.intent.remix_source_prompt;
+          analysisData.is_remix = true;
+          analysisData.original_analysis_id = item.raw_track?.original_analysis_id || null;
+        }
+
         // Save Analysis entity
         const analysis = await base44.asServiceRole.entities.Analysis.create(analysisData);
 

@@ -63,6 +63,45 @@ export default function BulkAnalysis() {
     }
   };
 
+  const handleRemixSubmit = async (track, sunoLink, sourceRemixPrompt) => {
+    const originalIntent = track.intent;
+    if (!originalIntent) return;
+
+    const remixTitle = `${track.title} (Remix)`;
+    const remixIntent = {
+      ...originalIntent,
+      track_name: remixTitle,
+      style_spec: sourceRemixPrompt,
+      remix_source_prompt: sourceRemixPrompt,
+      _lyrics: originalIntent._lyrics || track.analysisData?.lyrics || null,
+    };
+    const intentCtx = buildIntentContext(remixIntent, remixTitle, 0);
+    const prompt = buildAnalysisPrompt(remixTitle, intentCtx, true);
+
+    const record = {
+      track_name: remixTitle,
+      batch_id: batchId,
+      raw_track: {
+        ...(track.rawTrack || {}),
+        title: remixTitle,
+        suno_link: sunoLink,
+        original_analysis_id: track.analysisId,
+      },
+      intent: remixIntent,
+      prompt,
+      is_suno: true,
+      status: 'pending',
+    };
+
+    try {
+      const created = await base44.entities.BulkQueueItem.create(record);
+      setQueueItems(prev => [...prev, created]);
+      base44.functions.invoke('processBulkQueue', {}).catch(() => {});
+    } catch (err) {
+      console.error('Failed to queue remix:', err);
+    }
+  };
+
   const handleReset = () => {
     setBatchId(null);
     setQueueItems([]);
@@ -110,6 +149,8 @@ export default function BulkAnalysis() {
     analysisData: item.analysis_data,
     analysisId: item.analysis_id,
     error: item.error_message,
+    intent: item.intent,
+    rawTrack: item.raw_track,
   }));
 
   return (
@@ -234,6 +275,7 @@ export default function BulkAnalysis() {
                   key={track.id || i}
                   track={track}
                   index={i}
+                  onRemixSubmit={handleRemixSubmit}
                 />
               ))}
             </div>
