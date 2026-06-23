@@ -54,6 +54,7 @@ import Manual from './pages/Manual';
 import Battle from './pages/Battle';
 import BetaAdmin from './pages/BetaAdmin';
 import CoListen from './pages/CoListen';
+import FrequencyGuide from './pages/FrequencyGuide';
 import Home from './pages/Home';
 import SessionLibrary from './pages/SessionLibrary';
 import VaultViewer from './pages/VaultViewer';
@@ -67,6 +68,7 @@ export const PAGES = {
     "Battle": Battle,
     "BetaAdmin": BetaAdmin,
     "CoListen": CoListen,
+    "FrequencyGuide": FrequencyGuide,
     "Home": Home,
     "SessionLibrary": SessionLibrary,
     "VaultViewer": VaultViewer,
