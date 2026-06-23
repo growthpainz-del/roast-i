@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Music, Link2, Loader2, CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Download, Clock, Copy, Check, Zap } from 'lucide-react';
+import SunoPlayer from '@/components/bulk/SunoPlayer';
 
 const STATUS_CONFIG = {
   pending: { label: 'QUEUED', color: '#888', icon: Clock },
@@ -90,17 +91,20 @@ export default function BulkTrackCard({ track, index, onRemixSubmit }) {
             {track.bpm ? ` · ${track.bpm} BPM` : ' · BPM not declared'}
           </p>
 
-          {/* Suno link */}
+          {/* Suno link + player */}
           {track.suno_link && (
-            <a
-              href={track.suno_link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 mt-1 font-mono text-[9px] text-[#00ccff]/60 hover:text-[#00ccff] transition-colors"
-            >
-              <Link2 className="w-3 h-3" />
-              {track.suno_link}
-            </a>
+            <div className="mt-1 space-y-1.5">
+              <a
+                href={track.suno_link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[9px] text-[#00ccff]/60 hover:text-[#00ccff] transition-colors"
+              >
+                <Link2 className="w-3 h-3" />
+                {track.suno_link}
+              </a>
+              <SunoPlayer sunoLink={track.suno_link} />
+            </div>
           )}
 
           {/* Error */}

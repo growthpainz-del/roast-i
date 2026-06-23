@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Layers, RotateCcw, CheckCircle2, AlertCircle, Loader2, Download, Clock, Zap } from 'lucide-react';
+import { Layers, RotateCcw, CheckCircle2, AlertCircle, Loader2, Download, Clock, Zap, Library, ChevronRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import BulkBatchInput from '@/components/bulk/BulkBatchInput';
 import BulkTrackCard from '@/components/bulk/BulkTrackCard';
@@ -11,6 +11,35 @@ export default function BulkAnalysis() {
   const [batchId, setBatchId] = useState(null);
   const [queueItems, setQueueItems] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [batches, setBatches] = useState([]);
+  const [loadingLibrary, setLoadingLibrary] = useState(true);
+
+  // Load library of previous imports on mount
+  const loadLibrary = async () => {
+    setLoadingLibrary(true);
+    try {
+      const items = await base44.entities.BulkQueueItem.list('-created_date', 200);
+      const grouped = {};
+      for (const item of items) {
+        const bid = item.batch_id;
+        if (!bid) continue;
+        if (!grouped[bid]) grouped[bid] = { batch_id: bid, date: item.created_date, items: [] };
+        grouped[bid].items.push(item);
+      }
+      setBatches(Object.values(grouped).sort((a, b) => new Date(b.date) - new Date(a.date)));
+    } catch (err) {
+      console.error('Failed to load library:', err);
+    } finally {
+      setLoadingLibrary(false);
+    }
+  };
+
+  useEffect(() => { loadLibrary(); }, []);
+
+  const loadBatch = (batch) => {
+    setBatchId(batch.batch_id);
+    setQueueItems(batch.items);
+  };
 
   // Subscribe to queue item updates for live status
   useEffect(() => {
@@ -105,6 +134,7 @@ export default function BulkAnalysis() {
   const handleReset = () => {
     setBatchId(null);
     setQueueItems([]);
+    loadLibrary();
   };
 
   const downloadAllJson = () => {
@@ -176,20 +206,63 @@ export default function BulkAnalysis() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[#ccff00]/30 bg-[#ccff00]/5 mb-4">
             <Layers className="w-3.5 h-3.5 text-[#ccff00]/70" />
-            <span className="font-mono text-[10px] text-[#ccff00]/70 tracking-widest uppercase">Growth pAInz · Bulk Engine</span>
+            <span className="font-mono text-[10px] text-[#ccff00]/70 tracking-widest uppercase">Growth pAInz · JSON Importer</span>
           </div>
           <h1 className="text-3xl md:text-5xl font-mono font-bold mb-2 tracking-wider">
-            <span className="text-[#ccff00]">BULK</span>{' '}
-            <span className="text-white">ANALYSIS</span>
+            <span className="text-[#ccff00]">JSON</span>{' '}
+            <span className="text-white">IMPORTER</span>
           </h1>
           <p className="text-white/40 font-mono text-xs md:text-sm max-w-lg mx-auto">
-            Drop an intent batch — a background worker auto-processes every track. No manual triggers.
+            Import a track or batch JSON — a background worker auto-processes every track. Previous imports are saved below.
           </p>
         </motion.div>
 
-        {/* Input (when no batch loaded) */}
+        {/* Library + Input (when no batch loaded) */}
         {!batchId && !isSubmitting && (
-          <BulkBatchInput onParsed={handleParsed} isLoading={isSubmitting} />
+          <div className="space-y-6">
+            <BulkBatchInput onParsed={handleParsed} isLoading={isSubmitting} />
+
+            {/* Previous imports library */}
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <Library className="w-4 h-4 text-[#ccff00]/60" />
+                <span className="font-mono text-xs font-bold text-white/60 tracking-widest">PREVIOUS IMPORTS</span>
+              </div>
+              {loadingLibrary ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-5 h-5 animate-spin text-[#ccff00]/60" />
+                </div>
+              ) : batches.length === 0 ? (
+                <p className="font-mono text-[10px] text-white/30 text-center py-8">No previous imports yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {batches.map(batch => {
+                    const done = batch.items.filter(i => i.status === 'done').length;
+                    const total = batch.items.length;
+                    const firstTitle = batch.items[0]?.track_name || 'Unknown';
+                    return (
+                      <button
+                        key={batch.batch_id}
+                        onClick={() => loadBatch(batch)}
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-black/40 border border-white/10 hover:border-[#ccff00]/30 rounded-lg transition-all text-left"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs text-white/80 truncate">{firstTitle}</p>
+                          <p className="font-mono text-[9px] text-white/30 mt-0.5">
+                            {new Date(batch.date).toLocaleString()} · {total} track{total !== 1 ? 's' : ''}
+                          </p>
+                        </div>
+                        <div className="shrink-0 flex items-center gap-2">
+                          <span className="font-mono text-[9px] text-[#00ff00]/60">{done}/{total} done</span>
+                          <ChevronRight className="w-4 h-4 text-white/30" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         {/* Submitting state */}
@@ -255,7 +328,7 @@ export default function BulkAnalysis() {
                   className="flex items-center gap-2 px-4 py-2 font-mono text-xs uppercase tracking-widest border border-white/20 text-white/50 hover:text-white/80 hover:border-white/40 rounded transition-all"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  NEW BATCH
+                  BACK TO LIBRARY
                 </button>
               </div>
             </div>

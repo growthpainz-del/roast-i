@@ -61,7 +61,7 @@ export default function BulkBatchInput({ onParsed, isLoading }) {
         className="w-full py-3 font-mono text-xs uppercase tracking-widest border transition-all disabled:opacity-40"
         style={{ background: 'rgba(204,255,0,0.05)', border: '1px solid rgba(204,255,0,0.25)', color: 'rgba(204,255,0,0.8)', borderRadius: 2 }}
       >
-        ⬡ BULK ANALYSIS — PASTE TRACK OR BATCH JSON
+        ⬡ JSON IMPORTER — PASTE TRACK OR BATCH JSON
       </button>
     );
   }
@@ -73,7 +73,7 @@ export default function BulkBatchInput({ onParsed, isLoading }) {
       className="space-y-3"
     >
       <div className="flex items-center justify-between">
-        <span className="font-mono text-xs font-bold tracking-widest text-[#ccff00]/80">INTENT BATCH INPUT</span>
+        <span className="font-mono text-xs font-bold tracking-widest text-[#ccff00]/80">JSON IMPORT</span>
         <button
           onClick={() => { setOpen(false); setError(''); setJsonText(''); }}
           disabled={isLoading}
