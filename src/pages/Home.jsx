@@ -332,6 +332,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         delta_score: canonicalDeltaScore,
         phonetic_protect: !!declaredIntent?.phonetic_system,
       } : result.delta;
+      // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
+      // Preserves original classification, queues for rerender, notes insufficient confidence.
+      if (canonicalDelta?.deviation_classification === 'UNCLEAR') {
+        canonicalDelta.original_deviation_classification = 'UNCLEAR';
+        canonicalDelta.deviation_classification = 'UNINTENTIONAL';
+        canonicalDelta.queue_rerender = true;
+        const _note = canonicalDelta.delta_note || '';
+        canonicalDelta.delta_note = `${_note} [UNCLEAR → UNINTENTIONAL: scoring confidence insufficient, queued for rerender]`.trim();
+      }
       // Rewrite verdict string so its inline delta score matches the canonical value
       const rawVerdict = result.overall_verdict || '';
       const canonicalVerdict = rawVerdict.replace(
@@ -436,6 +445,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         delta_score: canonicalDeltaScore,
         phonetic_protect: !!declaredIntent?.phonetic_system,
       } : result.delta;
+      // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
+      // Preserves original classification, queues for rerender, notes insufficient confidence.
+      if (canonicalDelta?.deviation_classification === 'UNCLEAR') {
+        canonicalDelta.original_deviation_classification = 'UNCLEAR';
+        canonicalDelta.deviation_classification = 'UNINTENTIONAL';
+        canonicalDelta.queue_rerender = true;
+        const _note = canonicalDelta.delta_note || '';
+        canonicalDelta.delta_note = `${_note} [UNCLEAR → UNINTENTIONAL: scoring confidence insufficient, queued for rerender]`.trim();
+      }
       // Rewrite verdict string so its inline delta score matches the canonical value
       const rawVerdict = result.overall_verdict || '';
       const canonicalVerdict = rawVerdict.replace(
