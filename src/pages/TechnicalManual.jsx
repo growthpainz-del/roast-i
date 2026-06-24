@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { jsPDF } from 'jspdf';
 import {
   BookOpen, ScanLine, Waves, Database, Cpu, GitBranch, Mic2,
-  ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music
+  ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music, Download
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -156,19 +157,97 @@ const SECTIONS = [
   },
 ];
 
+function exportPDF() {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 48;
+  const maxW = pageW - margin * 2;
+  let y = margin;
+
+  const ensureSpace = (h) => {
+    if (y + h > pageH - margin) { doc.addPage(); y = margin; }
+  };
+
+  // Title block
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(0, 0, 0);
+  doc.text('AI ROASTER — Technical Manual', margin, y);
+  y += 24;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(90, 90, 90);
+  doc.text('Production & Intent-Fidelity Platform  ·  Growth pAInz Standard  ·  R\'kZ Protocol', margin, y);
+  y += 16;
+  doc.setDrawColor(200, 200, 200);
+  doc.line(margin, y, margin + maxW, y);
+  y += 18;
+
+  SECTIONS.forEach((s) => {
+    // Section title
+    ensureSpace(28);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(20, 20, 20);
+    const titleLines = doc.splitTextToSize(s.title, maxW);
+    doc.text(titleLines, margin, y);
+    y += titleLines.length * 16 + 4;
+
+    s.body.forEach((item) => {
+      // Sub-heading
+      ensureSpace(20);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(40, 40, 40);
+      doc.text(`> ${item.h}`, margin, y);
+      y += 14;
+      // Body
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(70, 70, 70);
+      const bodyLines = doc.splitTextToSize(item.p, maxW);
+      bodyLines.forEach((line) => {
+        ensureSpace(12);
+        doc.text(line, margin, y);
+        y += 12;
+      });
+      y += 6;
+    });
+    y += 8;
+  });
+
+  // Footer on every page
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text(`AI ROASTER Technical Manual  ·  Page ${i} of ${pageCount}`, margin, pageH - 20);
+  }
+
+  doc.save('AI-Roaster-Technical-Manual.pdf');
+}
+
 export default function TechnicalManual() {
   const [openId, setOpenId] = useState('overview');
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8 pb-28">
-      <div className="flex items-center gap-3 mb-2">
-        <div className="w-10 h-10 rounded bg-[#00ff00]/10 border border-[#00ff00]/40 flex items-center justify-center">
-          <BookOpen className="w-5 h-5 text-[#00ff00]" />
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded bg-[#00ff00]/10 border border-[#00ff00]/40 flex items-center justify-center">
+            <BookOpen className="w-5 h-5 text-[#00ff00]" />
+          </div>
+          <div>
+            <h1 className="text-xl md:text-2xl font-mono font-bold text-[#00ff00]">TECHNICAL MANUAL</h1>
+            <p className="text-[#00ff00]/50 font-mono text-[10px]">AI ROASTER · Production & Intent-Fidelity Platform</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl md:text-2xl font-mono font-bold text-[#00ff00]">TECHNICAL MANUAL</h1>
-          <p className="text-[#00ff00]/50 font-mono text-[10px]">AI ROASTER · Production & Intent-Fidelity Platform</p>
-        </div>
+        <button onClick={exportPDF} className="flex items-center gap-1.5 px-3 py-2 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all shrink-0">
+          <Download className="w-3.5 h-3.5" /> PDF
+        </button>
       </div>
 
       <div className="mb-6 p-3 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-[11px] text-[#00ff00]/60 leading-relaxed">
