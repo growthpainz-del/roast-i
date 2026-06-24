@@ -71,6 +71,46 @@ function buildV2Schema() {
   };
 }
 
+// Standard frequency lock ranges for known audio elements (Hz).
+const STANDARD_LOCK_MAP = {
+  sub_bass: { range: [20, 80], aliases: ['sub_bass', 'sub bass', 'subbass'] },
+  bass: { range: [80, 250], aliases: ['bass'] },
+  kick: { range: [60, 100], aliases: ['kick'] },
+  snare: { range: [150, 250], aliases: ['snare'] },
+  hi_hat: { range: [8000, 16000], aliases: ['hi_hat', 'hi hat', 'hi-hat', 'hihat'] },
+  vocals: { range: [300, 3400], aliases: ['vocals', 'vocal'] },
+  reverb_tail: { range: [500, 8000], aliases: ['reverb_tail', 'reverb tail', 'reverb'] },
+  air: { range: [12000, 20000], aliases: ['air'] },
+};
+const ELEMENT_KEYWORDS = ['drum', 'perc', 'synth', 'pad', 'lead', 'guitar', 'piano', 'string', 'brass', 'horn', 'clap', '808', 'tom', 'cymbal', 'ride', 'crash', 'fx', 'sfx', 'arp', 'pluck', 'stab', 'bassline', 'saw', 'sine', 'square'];
+
+function buildLockMapFromStyleSpec(styleSpec) {
+  if (!styleSpec || typeof styleSpec !== 'string') return [];
+  const tokens = styleSpec.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+  const lockMap = [];
+  const seen = new Set();
+  for (const token of tokens) {
+    const normalized = token.replace(/[\s-]+/g, '_');
+    let matched = null;
+    for (const [key, def] of Object.entries(STANDARD_LOCK_MAP)) {
+      const hit = def.aliases.some(a => {
+        const aNorm = a.replace(/[\s-]+/g, '_');
+        return normalized === aNorm || (aNorm.length >= 4 && normalized.includes(aNorm));
+      });
+      if (hit) { matched = { element: key, hz_range: def.range }; break; }
+    }
+    if (matched) {
+      if (!seen.has(matched.element)) { seen.add(matched.element); lockMap.push(matched); }
+      continue;
+    }
+    if (ELEMENT_KEYWORDS.some(kw => token.includes(kw))) {
+      const elemName = normalized.replace(/[^a-z0-9_]/g, '_');
+      if (!seen.has(elemName)) { seen.add(elemName); lockMap.push({ element: elemName, hz_range: [100, 500] }); }
+    }
+  }
+  return lockMap;
+}
+
 function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
   // Step 2: read first-class evaluation modifier flags
   const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
@@ -119,6 +159,8 @@ function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
   }
   return {
     track_name: resolvedName,
+    bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
+    lock_map: buildLockMapFromStyleSpec(declaredIntent?.style_spec),
     commentary: suppressedCommentary,
     metrics: normMetrics,
     verdict: canonicalVerdict,

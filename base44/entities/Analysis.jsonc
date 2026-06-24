@@ -6,6 +6,28 @@
       "type": "string",
       "description": "Name of the analyzed track"
     },
+    "bpm": {
+      "type": "number",
+      "description": "Centralized BPM \u2014 copied from metrics.detected_bpm on every roast ingest so root-level bpm is never null"
+    },
+    "lock_map": {
+      "type": "array",
+      "description": "Frequency lock map derived from declared_intent.style_spec: [{element, hz_range:[low_hz,high_hz]}]",
+      "items": {
+        "type": "object",
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "hz_range": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
     "commentary": {
       "type": "array",
       "description": "Timestamp-based commentary",

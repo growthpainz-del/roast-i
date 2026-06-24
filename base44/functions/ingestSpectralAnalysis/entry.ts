@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
       ...(analysis.delta || {}),
       spectral_flags: spectralFlags.length,
       has_spectral_data: true,
+      SPECTRAL_ANCHOR_ACTIVE: true,
     };
 
     const updated = await base44.entities.Analysis.update(analysis.id, {
