@@ -58,7 +58,16 @@
     },
     "original_analysis_id": {
       "type": "string",
-      "description": "ID of original analysis if this is a remix"
+      "description": "ID of the ORIGINAL source analysis this remix is anchored to (chain root, not immediate parent)"
+    },
+    "remix_chain_depth": {
+      "type": "number",
+      "default": 0,
+      "description": "Remix chain depth \u2014 0 for original, 1 for first remix, 2 for remix-of-remix. >2 triggers a drift warning."
+    },
+    "origin_reference": {
+      "type": "object",
+      "description": "Chain-break origin block anchoring this remix to its original source: {original_analysis_id, original_bpm, original_feel, original_ending_type, chain_depth}"
     },
     "spectral_analysis": {
       "type": "object",

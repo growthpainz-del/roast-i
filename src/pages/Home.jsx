@@ -49,6 +49,7 @@ import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult } from '@/utils/analysisEngine';
+import { resolveRemixOrigin } from '@/utils/remixChain';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 
 
@@ -318,7 +319,20 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
     setUploadedFile({ name: resolvedName, url: audioUrl });
 
     try {
-      const intentCtx = buildIntentContext(declaredIntent, resolvedName);
+      let activeIntent = declaredIntent;
+      let remixMeta = {};
+      if (isRemix) {
+        const parentId = remixConfig?.parentAnalysisId || originalData?.id;
+        const origin = await resolveRemixOrigin(parentId, declaredIntent);
+        activeIntent = origin.anchoredIntent;
+        remixMeta = {
+          is_remix: true,
+          original_analysis_id: origin.originReference?.original_analysis_id || null,
+          remix_chain_depth: origin.chainDepth,
+          origin_reference: origin.originReference,
+        };
+      }
+      const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
@@ -336,7 +350,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics);
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics), ...remixMeta };
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -384,7 +398,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setUploadedFile({ name: resolvedName, url: file_url });
 
-      const intentCtx = buildIntentContext(declaredIntent, resolvedName);
+      let activeIntent = declaredIntent;
+      let remixMeta = {};
+      if (isRemix) {
+        const parentId = remixConfig?.parentAnalysisId || originalData?.id;
+        const origin = await resolveRemixOrigin(parentId, declaredIntent);
+        activeIntent = origin.anchoredIntent;
+        remixMeta = {
+          is_remix: true,
+          original_analysis_id: origin.originReference?.original_analysis_id || null,
+          remix_chain_depth: origin.chainDepth,
+          origin_reference: origin.originReference,
+        };
+      }
+      const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
@@ -404,7 +431,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics);
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics), ...remixMeta };
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;

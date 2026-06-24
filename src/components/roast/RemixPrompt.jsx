@@ -6,6 +6,7 @@ import ArchitectureSwitcher, { ARCHITECTURES } from './ArchitectureSwitcher';
 import SyllableTrimsPanel from './SyllableTrimsPanel';
 import PromptHistory, { saveToHistory } from './PromptHistory';
 import TagSuggestionEngine from './TagSuggestionEngine';
+import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
 
 const PLATFORMS = [
   { id: 'suno', label: 'Suno', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20' },
@@ -163,8 +164,12 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
         generic: `Format as a clear paragraph description usable in any AI music tool.`,
       };
 
+      const isRemixTrack = !!analysisData?.is_remix;
+      const bpmLockTag = isRemixTrack ? buildBpmLockTag(analysisData) : null;
+      const remixChainDirective = isRemixTrack ? `\n\n${CHAIN_BREAK_PREAMBLE}${bpmLockTag ? `\nBPM LOCK: The prompt MUST include "${bpmLockTag}" immediately after the genre tags. This is the original source BPM — do not drift from it across remix generations.` : ''}` : '';
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}
 
 TRACK: "${analysisData?.track_name || 'Unknown'}"
 METRICS: ${metricsInfo}
@@ -249,6 +254,14 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           </button>
         </div>
       </div>
+
+      {analysisData?.remix_chain_depth > 2 && (
+        <div className="px-3 py-2 rounded flex items-center gap-2" style={{ background: 'rgba(255,180,0,0.08)', border: '1px solid rgba(255,180,0,0.4)' }}>
+          <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#ffb400' }}>
+            ⚠ CHAIN DEPTH {analysisData.remix_chain_depth} — consider returning to original source to avoid intent drift.
+          </span>
+        </div>
+      )}
 
       {/* Platform selector */}
       <div className="flex gap-2">
