@@ -565,6 +565,27 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIntentLocked(false);
   };
 
+  // New render against the SAME locked intent — clears only the current roast so a
+  // fresh Suno link / upload can be roasted against the identical declared_intent.
+  const handleNewRender = () => {
+    setRoastData(null);
+    setUploadedFile(null);
+    setError(null);
+    setCurrentTime(0);
+    setSuggestions([]);
+    setRevisionComparison(null);
+    setAutoAuditChecks({});
+    setCompareData(null);
+    setSideEffectReport(null);
+    setShowCertificate(false);
+    setShowBetaModal(false);
+    setBetaSessionId(null);
+    setOriginalData(null);
+    setIsRemix(false);
+    setRemixConfig(null);
+    sessionStorage.removeItem('currentAnalysisId');
+  };
+
   const handleFreshScan = () => {
     // Hard clear — null out everything, no carryover
     setRoastDataRaw(null); saveSession('home_roastData', null);
@@ -675,6 +696,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                                font-mono text-xs rounded hover:bg-yellow-500/30 transition-all"
                     >
                       [ ADJUST + RESCAN ]
+                    </button>
+                  )}
+                  {roastData && (
+                    <button
+                      onClick={handleNewRender}
+                      className="px-4 py-2 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00]
+                               font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all"
+                    >
+                      [ NEW RENDER — SAME INTENT ]
                     </button>
                   )}
                   {roastData?.spectral_analysis?.elements?.length > 0 && (
