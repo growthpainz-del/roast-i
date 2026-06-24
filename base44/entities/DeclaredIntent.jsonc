@@ -1,0 +1,91 @@
+{
+  "name": "DeclaredIntent",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Track name"
+    },
+    "genre": {
+      "type": "string",
+      "description": "Primary genre"
+    },
+    "subgenre": {
+      "type": "string",
+      "description": "Vibe / subgenre tag"
+    },
+    "bpm": {
+      "type": "number",
+      "description": "Target BPM (null if skipped / detected)"
+    },
+    "bpm_skipped": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if user let the roaster detect BPM"
+    },
+    "feel": {
+      "type": "string",
+      "description": "Rhythmic feel"
+    },
+    "emotional_arc": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ordered emotional stages"
+    },
+    "flavor_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ordered flavor profile tags (first = dominant)"
+    },
+    "flavor_free_text": {
+      "type": "string",
+      "description": "Free-text flavor description"
+    },
+    "vocal_style": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Vocal character tags"
+    },
+    "phonetic_system": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if a custom phonetic spelling system is in use (PHONETIC_PROTECT)"
+    },
+    "arrangement_intent": {
+      "type": "string",
+      "description": "Narrative / concept intent"
+    },
+    "ending_type": {
+      "type": "string",
+      "description": "How the track ends"
+    },
+    "style_spec": {
+      "type": "string",
+      "description": "Suno style prompt / lock-map source"
+    },
+    "deviation_is_intentional": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if deviation from genre norms is intentional"
+    },
+    "lyrics": {
+      "type": "string",
+      "description": "Vaulted lyrics (phonetic spelling preserved)"
+    },
+    "is_current": {
+      "type": "boolean",
+      "default": false,
+      "description": "Most recently locked intent"
+    }
+  },
+  "required": [
+    "track_name",
+    "genre"
+  ]
+}

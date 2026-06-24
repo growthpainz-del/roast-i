@@ -24,6 +24,9 @@ export default function TrackList() {
     sessionStorage.removeItem('home_declaredIntent');
     sessionStorage.removeItem('home_stage');
     sessionStorage.removeItem('currentAnalysisId');
+    sessionStorage.removeItem('wizard_step');
+    sessionStorage.removeItem('wizard_draft');
+    sessionStorage.setItem('home_forceFresh', '1');
     navigate('/Home');
   };
 

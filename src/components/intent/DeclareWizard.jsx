@@ -1,0 +1,486 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { base44 } from '@/api/base44Client';
+import { ArrowLeft, Lock, RotateCcw, Shield } from 'lucide-react';
+
+const GENRES = ['Trap', 'R&B', 'Electronic', 'Hip-Hop', 'Pop', 'Folk', 'Dark Pop', 'Hybrid'];
+const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
+const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
+const FLAVORS = [
+  { key: 'Sweet', emoji: '🍬', desc: 'bright melodies, airy highs, major key lift' },
+  { key: 'Bitter', emoji: '☕', desc: 'minor chords, grit, low frequencies that linger' },
+  { key: 'Salty', emoji: '🧂', desc: 'punchy drops, crisp percussion, unexpected cuts' },
+  { key: 'Smoky', emoji: '🔥', desc: 'reverb warmth, analog haze, drenched atmosphere' },
+  { key: 'Creamy', emoji: '🧈', desc: 'lush pads, buttery bass, full chest weight' },
+  { key: 'Sour', emoji: '🍋', desc: 'dissonance, tension, unresolved chords' },
+  { key: 'Spicy', emoji: '🌶️', desc: 'distortion, aggression, high energy peaks' },
+  { key: 'Dark', emoji: '🍫', desc: 'sub-heavy, brooding, minimal top end' },
+];
+const VOCALS = ['Intimate', 'Breathy', 'Airy', 'Dry', "Close-mic'd", 'Distant', 'Processed', 'Raw', 'Doubled', 'Whispered', 'Belted', 'Spoken'];
+const ENDINGS = ['Cold Stop', 'Fade Out', 'Loop', 'Unresolved', 'Build Drop'];
+const BPM_REF = [
+  { min: 60, max: 70, song: '"Hotline Bling" Drake', note: 'slow grind / minimal' },
+  { min: 70, max: 80, song: '"Bad Guy" Billie Eilish', note: 'dark pop / halftime feel' },
+  { min: 80, max: 90, song: '"Mood" 24kGoldn', note: 'trap bounce / laid back' },
+  { min: 90, max: 100, song: "\"God's Plan\" Drake", note: 'midtempo trap / anthem' },
+  { min: 100, max: 110, song: '"Blinding Lights" The Weeknd', note: 'synth pop / driving' },
+  { min: 110, max: 120, song: '"Savage" Megan Thee Stallion', note: 'club trap / confident' },
+  { min: 120, max: 128, song: '"Levitating" Dua Lipa', note: 'dance pop / euphoric' },
+  { min: 128, max: 135, song: '"Titanium" David Guetta', note: 'EDM / peak energy' },
+  { min: 135, max: 145, song: '"Sicko Mode" Travis Scott', note: 'variable tempo / chaotic' },
+  { min: 145, max: 160, song: '"Goliath" Disclosure', note: 'UK bass / high tension' },
+];
+
+const STEPS = [
+  { num: 1, key: 'track' }, { num: 2, key: 'genre' }, { num: 3, key: 'subgenre' },
+  { num: 4, key: 'bpm' }, { num: 5, key: 'feel' }, { num: 6, key: 'arc' },
+  { num: 6.5, key: 'flavor' }, { num: 7, key: 'vocal' }, { num: 8, key: 'phonetic' },
+  { num: 9, key: 'arrangement' }, { num: 10, key: 'ending' }, { num: 11, key: 'style' },
+  { num: 12, key: 'deviation' }, { num: 13, key: 'lyrics' }, { num: 'Review', key: 'summary' },
+];
+
+const DEFAULT_DRAFT = {
+  track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
+  emotional_arc: [], flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
+  phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
+  deviation_is_intentional: false, lyrics: '',
+};
+
+function fromIntent(intent) {
+  if (!intent) return { ...DEFAULT_DRAFT };
+  return {
+    ...DEFAULT_DRAFT,
+    track_name: intent.track_name || '',
+    genre: intent.genre || '',
+    subgenre: intent.subgenre || '',
+    bpm: intent.bpm == null ? '' : intent.bpm,
+    bpmSkipped: intent.bpm == null,
+    feel: intent.feel || '',
+    emotional_arc: intent.emotional_arc || (intent.emotional_target ? intent.emotional_target.split(' → ') : []),
+    flavor_tags: intent.flavor_tags || [],
+    flavor_free_text: intent.flavor_free_text || '',
+    vocal_style: intent.vocal_style_tags || (intent.vocal_style ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean) : []),
+    phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect),
+    arrangement_intent: intent.arrangement_intent || '',
+    ending_type: intent.ending_type || '',
+    style_spec: intent.style_spec || '',
+    deviation_is_intentional: !!intent.deviation_is_intentional,
+    lyrics: intent.lyrics || intent._lyrics || '',
+  };
+}
+
+function Tile({ active, onClick, children }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`w-full text-left px-4 py-3 rounded border font-mono text-sm transition-all ${active ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/20 text-white/80 hover:border-[#00ff00]/50'}`}>
+      {children}
+    </button>
+  );
+}
+
+export default function DeclareWizard({ onSubmit, initialIntent }) {
+  const [idx, setIdx] = useState(() => {
+    const s = sessionStorage.getItem('wizard_step');
+    if (s) { const n = JSON.parse(s); return Math.min(Math.max(n, 0), STEPS.length - 1); }
+    return 0;
+  });
+  const [draft, setDraft] = useState(() => {
+    const saved = sessionStorage.getItem('wizard_draft');
+    if (saved) { try { return { ...DEFAULT_DRAFT, ...JSON.parse(saved) }; } catch {} }
+    return fromIntent(initialIntent);
+  });
+  const [confirming, setConfirming] = useState(false);
+  const [expandedLyrics, setExpandedLyrics] = useState(false);
+
+  useEffect(() => {
+    sessionStorage.setItem('wizard_step', JSON.stringify(idx));
+    sessionStorage.setItem('wizard_draft', JSON.stringify(draft));
+  }, [idx, draft]);
+
+  const set = (patch) => setDraft(d => ({ ...d, ...patch }));
+  const cur = STEPS[idx];
+  const isSummary = cur.key === 'summary';
+  const progress = isSummary ? 100 : Math.round((cur.num / 13) * 100);
+  const phoneticIdx = STEPS.findIndex(s => s.key === 'phonetic');
+  const showPhoneticBadge = draft.phonetic_system && idx >= phoneticIdx;
+
+  const valid = () => {
+    switch (cur.key) {
+      case 'track': return draft.track_name.trim().length > 0;
+      case 'genre': return !!draft.genre;
+      case 'subgenre': return draft.subgenre.trim().length > 0;
+      case 'bpm': return draft.bpmSkipped || (draft.bpm !== '' && !isNaN(Number(draft.bpm)));
+      case 'feel': return !!draft.feel;
+      case 'arc': return draft.emotional_arc.length > 0;
+      case 'flavor': return draft.flavor_tags.length > 0 || draft.flavor_free_text.trim().length > 0;
+      case 'vocal': return draft.vocal_style.length > 0 || draft.vocal_notes.trim().length > 0;
+      case 'phonetic': return true;
+      case 'arrangement': return draft.arrangement_intent.trim().length > 0;
+      case 'ending': return !!draft.ending_type;
+      case 'style': return draft.style_spec.trim().length > 0;
+      case 'deviation': return true;
+      case 'lyrics': return draft.lyrics.trim().length > 0;
+      default: return true;
+    }
+  };
+
+  const goToKey = (key) => setIdx(STEPS.findIndex(s => s.key === key));
+  const next = () => { if (idx < STEPS.length - 1) setIdx(idx + 1); };
+  const back = () => { if (idx > 0) setIdx(idx - 1); };
+
+  const toggleArr = (field, val) => {
+    const arr = draft[field];
+    set({ [field]: arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val] });
+  };
+  // ordered toggle (flavor + emotional arc) — remove if present, else append (order = selection order)
+  const toggleOrdered = (field, val) => {
+    const arr = draft[field];
+    set({ [field]: arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val] });
+  };
+
+  const buildIntent = () => {
+    const vocalArr = [...draft.vocal_style];
+    if (draft.vocal_notes.trim()) vocalArr.push(draft.vocal_notes.trim());
+    return {
+      track_name: draft.track_name.trim(),
+      genre: draft.genre,
+      subgenre: draft.subgenre.trim(),
+      bpm: draft.bpmSkipped ? null : (draft.bpm !== '' ? Number(draft.bpm) : null),
+      feel: draft.feel,
+      emotional_target: draft.emotional_arc.join(' → '),
+      emotional_arc: draft.emotional_arc,
+      flavor_tags: draft.flavor_tags,
+      flavor_free_text: draft.flavor_free_text.trim(),
+      vocal_style: vocalArr.join(', '),
+      vocal_style_tags: vocalArr,
+      phonetic_system: draft.phonetic_system,
+      phonetic_protect: draft.phonetic_system,
+      arrangement_intent: draft.arrangement_intent.trim(),
+      ending_type: draft.ending_type,
+      style_spec: draft.style_spec.trim(),
+      deviation_is_intentional: draft.deviation_is_intentional,
+      lyrics: draft.lyrics,
+      _lyrics: draft.lyrics,
+      energy_type: '',
+    };
+  };
+
+  const handleConfirm = async () => {
+    if (confirming) return;
+    setConfirming(true);
+    const intent = buildIntent();
+    try {
+      const rec = await base44.entities.DeclaredIntent.create({
+        track_name: intent.track_name, genre: intent.genre, subgenre: intent.subgenre,
+        bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
+        emotional_arc: intent.emotional_arc, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
+        vocal_style: intent.vocal_style_tags, phonetic_system: intent.phonetic_system,
+        arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
+        style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
+        lyrics: intent.lyrics, is_current: true,
+      });
+      sessionStorage.setItem('currentIntentId', rec.id);
+      intent._intent_id = rec.id;
+    } catch (e) { /* DB write failed — session intent still proceeds */ }
+    sessionStorage.removeItem('wizard_step');
+    sessionStorage.removeItem('wizard_draft');
+    onSubmit(intent);
+  };
+
+  const bpmNum = draft.bpm !== '' ? Number(draft.bpm) : NaN;
+  const bpmRefs = (() => {
+    if (draft.bpmSkipped || isNaN(bpmNum)) return [];
+    let matchIdx = BPM_REF.findIndex(r => bpmNum >= r.min && bpmNum < r.max);
+    if (matchIdx === -1) matchIdx = bpmNum < 60 ? 0 : BPM_REF.length - 1;
+    const out = [];
+    for (const i of [matchIdx - 1, matchIdx, matchIdx + 1]) if (i >= 0 && i < BPM_REF.length) out.push(BPM_REF[i]);
+    return out;
+  })();
+
+  const renderBody = () => {
+    switch (cur.key) {
+      case 'track':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">What's this track called?</h2>
+            <input autoFocus value={draft.track_name} onChange={e => set({ track_name: e.target.value })}
+              placeholder="Track name" className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'genre':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">What genre is this?</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+              {GENRES.map(g => <Tile key={g} active={draft.genre === g} onClick={() => set({ genre: g })}>{g}</Tile>)}
+            </div>
+            <input value={draft.genre} onChange={e => set({ genre: e.target.value })} placeholder="Or type a custom genre"
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'subgenre':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">Give it a vibe tag — what's the sonic world?</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">e.g. Nocturnal Club / Ethereal Trap</p>
+            <input autoFocus value={draft.subgenre} onChange={e => set({ subgenre: e.target.value })}
+              placeholder="Vibe tag" className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'bpm':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">What BPM did you target?</h2>
+            <div className="flex items-center gap-4 mb-2">
+              <input type="number" value={draft.bpm} disabled={draft.bpmSkipped}
+                onChange={e => set({ bpm: e.target.value, bpmSkipped: false })}
+                className="w-32 px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none disabled:opacity-40" />
+              <input type="range" min="60" max="160" value={draft.bpm === '' ? 90 : Number(draft.bpm)} disabled={draft.bpmSkipped}
+                onChange={e => set({ bpm: e.target.value, bpmSkipped: false })} className="flex-1 accent-[#00ff00]" />
+            </div>
+            <button onClick={() => set({ bpmSkipped: !draft.bpmSkipped, bpm: draft.bpmSkipped ? draft.bpm : '' })}
+              className={`px-3 py-1.5 rounded font-mono text-xs border transition-all ${draft.bpmSkipped ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10'}`}>
+              {draft.bpmSkipped ? '✓ Let the roaster detect it' : 'Let the roaster detect it'}
+            </button>
+            {!draft.bpmSkipped && bpmRefs.length > 0 && (
+              <div className="mt-4 space-y-1.5">
+                {bpmRefs.map((r, i) => (
+                  <div key={i} className="px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
+                    <span className="text-[#00ff00]">{r.min}-{r.max} BPM</span> <span className="text-white">— {r.song}</span> <span className="text-[#00ff00]/50">· {r.note}</span>
+                  </div>
+                ))}
+                {!isNaN(bpmNum) && bpmNum >= 130 && (
+                  <div className="px-3 py-2 bg-yellow-500/10 border border-yellow-500/30 rounded font-mono text-xs text-yellow-400">
+                    Halftime feel at {bpmNum} BPM sounds like {Math.round(bpmNum / 2)} BPM — slow, heavy, seismic.
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        );
+      case 'feel':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">What's the rhythmic feel?</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {FEELS.map(f => <Tile key={f} active={draft.feel === f} onClick={() => set({ feel: f })}>{f}</Tile>)}
+            </div>
+          </>
+        );
+      case 'arc':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">Walk me through the emotional journey.</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">Tap stages in order to build your arc.</p>
+            {draft.emotional_arc.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 mb-3 px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs">
+                {draft.emotional_arc.map((e, i) => (
+                  <React.Fragment key={i}>
+                    <span className="text-[#00ff00]">{e}</span>{i < draft.emotional_arc.length - 1 && <span className="text-[#00ff00]/40">→</span>}
+                  </React.Fragment>
+                ))}
+                <button onClick={() => set({ emotional_arc: [] })} className="ml-auto text-red-400/70 hover:text-red-400 flex items-center gap-1"><RotateCcw className="w-3 h-3" />clear</button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {EMOTIONS.map(e => <Tile key={e} active={draft.emotional_arc.includes(e)} onClick={() => toggleOrdered('emotional_arc', e)}>{e}</Tile>)}
+            </div>
+          </>
+        );
+      case 'flavor':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">If this track had a taste — what would it be?</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">This isn't a joke. Flavor maps directly to frequency behavior — a ground-truth check layer. First tile = dominant flavor.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+              {FLAVORS.map(f => {
+                const order = draft.flavor_tags.indexOf(f.key);
+                const active = order !== -1;
+                return (
+                  <button key={f.key} onClick={() => toggleOrdered('flavor_tags', f.key)}
+                    className={`text-left px-3 py-3 rounded border transition-all ${active ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/20 text-white/80 hover:border-[#00ff00]/50'}`}>
+                    <div className="font-mono text-sm">{f.emoji} {f.key}{active && <span className="text-[10px] ml-1">#{order + 1}</span>}</div>
+                    <div className="font-mono text-[10px] text-[#00ff00]/50 mt-0.5">{f.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <textarea value={draft.flavor_free_text} onChange={e => set({ flavor_free_text: e.target.value })} rows={2}
+              placeholder="Describe it in your own words. e.g. Smoked maple bacon ice cream — sweet base, salty-sweet twist, charred depth, smooth texture."
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'vocal':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">Describe the vocal character.</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+              {VOCALS.map(v => <Tile key={v} active={draft.vocal_style.includes(v)} onClick={() => toggleArr('vocal_style', v)}>{v}</Tile>)}
+            </div>
+            <input value={draft.vocal_notes} onChange={e => set({ vocal_notes: e.target.value })} placeholder="Additional vocal notes (optional)"
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'phonetic':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-4">Are you using a custom phonetic spelling system in your lyrics?</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => set({ phonetic_system: true })}
+                className={`py-6 rounded border font-mono text-lg transition-all ${draft.phonetic_system ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/30 text-white/80 hover:border-[#00ff00]/50'}`}>YES</button>
+              <button onClick={() => set({ phonetic_system: false })}
+                className={`py-6 rounded border font-mono text-lg transition-all ${!draft.phonetic_system ? 'bg-white/10 border-white/40 text-white' : 'bg-black/40 border-[#00ff00]/30 text-white/80 hover:border-[#00ff00]/50'}`}>NO</button>
+            </div>
+            {draft.phonetic_system && (
+              <div className="mt-4 px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs text-[#00ff00]">
+                PHONETIC PROTECT ON — the roaster will not suggest lyric corrections. Spelling is architecture, not error.
+              </div>
+            )}
+          </>
+        );
+      case 'arrangement':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">What is this track doing?</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">Describe the narrative, the moment, the concept. What should the listener feel happened?</p>
+            <textarea autoFocus value={draft.arrangement_intent} onChange={e => set({ arrangement_intent: e.target.value })} rows={4}
+              placeholder="e.g. Walked in on the wrong moment. Stayed to watch. Recorded it. The hook is not a question — it is a verdict."
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'ending':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">How does this track end?</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {ENDINGS.map(e => <Tile key={e} active={draft.ending_type === e} onClick={() => set({ ending_type: e })}>{e}</Tile>)}
+            </div>
+          </>
+        );
+      case 'style':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">Paste your Suno style prompt here.</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">This becomes the source for your lock map. Include all genre tags, production descriptors, and any system tags like [PHONETIC_PROTECT].</p>
+            <textarea autoFocus value={draft.style_spec} onChange={e => set({ style_spec: e.target.value })} rows={5}
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'deviation':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-4">Is deviation from genre norms intentional?</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-4">This controls how the roaster classifies mismatches — intentional by design vs production errors.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button onClick={() => set({ deviation_is_intentional: true })}
+                className={`py-6 rounded border font-mono text-lg transition-all ${draft.deviation_is_intentional ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/30 text-white/80 hover:border-[#00ff00]/50'}`}>YES</button>
+              <button onClick={() => set({ deviation_is_intentional: false })}
+                className={`py-6 rounded border font-mono text-lg transition-all ${!draft.deviation_is_intentional ? 'bg-white/10 border-white/40 text-white' : 'bg-black/40 border-[#00ff00]/30 text-white/80 hover:border-[#00ff00]/50'}`}>NO</button>
+            </div>
+            {draft.deviation_is_intentional && (
+              <div className="mt-4 px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs text-[#00ff00]">
+                INTENTIONAL_ARCH mode active — genre baseline mismatches will be classified as intentional deviations, not flags.
+              </div>
+            )}
+          </>
+        );
+      case 'lyrics':
+        return (
+          <>
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">Paste your lyrics here.</h2>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">Phonetic spelling preserved exactly as written. Do not autocorrect.</p>
+            <textarea autoFocus value={draft.lyrics} onChange={e => set({ lyrics: e.target.value })} rows={8}
+              autoCorrect="off" autoCapitalize="off" spellCheck={false}
+              className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+          </>
+        );
+      case 'summary':
+        return (
+          <div className="space-y-2">
+            <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">Intent Summary</h2>
+            <SummaryRow label="Track" value={`${draft.track_name} · ${draft.genre} · ${draft.subgenre}`} onClick={() => goToKey('track')} />
+            <SummaryRow label="BPM + Feel" value={`${draft.bpmSkipped ? 'detect' : draft.bpm} BPM · ${draft.feel}`} onClick={() => goToKey('bpm')} />
+            <SummaryRow label="Emotional Arc" value={draft.emotional_arc.join(' → ') || '—'} onClick={() => goToKey('arc')} />
+            <SummaryRow label="Flavor" value={draft.flavor_tags.length ? `FLAVOR: ${draft.flavor_tags.join(' · ')}` : '—'} onClick={() => goToKey('flavor')} />
+            {draft.flavor_free_text && <SummaryRow label="Flavor (free text)" value={draft.flavor_free_text} onClick={() => goToKey('flavor')} />}
+            <SummaryRow label="Vocal Style" value={[...draft.vocal_style, draft.vocal_notes.trim()].filter(Boolean).join(', ') || '—'} onClick={() => goToKey('vocal')} />
+            <SummaryRow label="Phonetic Protect" value={draft.phonetic_system ? 'ON' : 'OFF'} onClick={() => goToKey('phonetic')} />
+            <SummaryRow label="Arrangement" value={draft.arrangement_intent} onClick={() => goToKey('arrangement')} />
+            <SummaryRow label="Ending" value={draft.ending_type} onClick={() => goToKey('ending')} />
+            <SummaryRow label="Deviation" value={draft.deviation_is_intentional ? 'Intentional' : 'Not intentional'} onClick={() => goToKey('deviation')} />
+            <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
+            <div className="px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
+              <div className="text-[#00ff00]/50 uppercase text-[10px] mb-1">Lyrics {draft.lyrics ? '' : '—'}</div>
+              {draft.lyrics && (
+                <>
+                  <pre className="whitespace-pre-wrap text-white/80">{expandedLyrics ? draft.lyrics : draft.lyrics.split('\n').slice(0, 4).join('\n')}</pre>
+                  {draft.lyrics.split('\n').length > 4 && (
+                    <button onClick={() => setExpandedLyrics(v => !v)} className="text-[#00ff00]/60 hover:text-[#00ff00] mt-1">{expandedLyrics ? 'collapse' : 'expand'}</button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      {/* Progress header */}
+      <div className="sticky top-12 z-20 bg-[#0a0a0a]/95 backdrop-blur-sm pt-3 pb-2 mb-4">
+        <div className="flex items-center gap-3 mb-2">
+          <button onClick={back} disabled={idx === 0}
+            className={`flex items-center justify-center w-9 h-9 rounded border transition-all ${idx === 0 ? 'border-white/10 text-white/20 cursor-not-allowed' : 'border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/10'}`}>
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="flex-1 font-mono text-xs text-[#00ff00]/70">{isSummary ? 'REVIEW' : `Step ${cur.num} of 13`}</div>
+          {showPhoneticBadge && (
+            <div className="flex items-center gap-1 px-2 py-1 bg-[#00ff00]/15 border border-[#00ff00]/50 rounded font-mono text-[10px] text-[#00ff00]">
+              <Shield className="w-3 h-3" /> PHONETIC PROTECT
+            </div>
+          )}
+        </div>
+        <div className="h-1.5 w-full bg-white/10 rounded overflow-hidden">
+          <motion.div className="h-full bg-[#00ff00]" animate={{ width: `${progress}%` }} transition={{ duration: 0.3 }} />
+        </div>
+      </div>
+
+      {/* Step body */}
+      <AnimatePresence mode="wait">
+        <motion.div key={cur.key} initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.2 }}>
+          {renderBody()}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Footer nav */}
+      <div className="mt-6 flex gap-3">
+        {!isSummary ? (
+          <button onClick={next} disabled={!valid()}
+            className={`w-full flex items-center justify-center gap-2 py-3 rounded font-mono text-sm border transition-all ${valid() ? 'bg-[#00ff00]/20 border-[#00ff00]/50 text-[#00ff00] hover:bg-[#00ff00]/30' : 'border-white/10 text-white/30 cursor-not-allowed'}`}>
+            {cur.key === 'lyrics' ? <><Lock className="w-4 h-4" /> LOCK LYRICS</> : 'CONTINUE →'}
+          </button>
+        ) : (
+          <>
+            <button onClick={() => goToKey('track')} className="px-4 py-3 rounded font-mono text-sm border border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10 transition-all">EDIT</button>
+            <button onClick={handleConfirm} disabled={confirming}
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded font-mono text-sm bg-[#00ff00] text-black hover:bg-[#00ff00]/90 transition-all disabled:opacity-60">
+              {confirming ? 'LOCKING…' : <><Lock className="w-4 h-4" /> CONFIRM + LOCK INTENT</>}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SummaryRow({ label, value, onClick }) {
+  return (
+    <button onClick={onClick} className="w-full text-left px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded hover:border-[#00ff00]/50 transition-all">
+      <div className="text-[#00ff00]/50 font-mono text-[10px] uppercase">{label}</div>
+      <div className="text-white font-mono text-xs whitespace-pre-wrap break-words">{value || '—'}</div>
+    </button>
+  );
+}

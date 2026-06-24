@@ -36,7 +36,7 @@ import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 import LiveSessionsWidget from '../components/home/LiveSessionsWidget';
-import DeclaredIntentForm from '../components/roast/DeclaredIntentForm';
+import DeclareWizard from '../components/intent/DeclareWizard';
 import DeltaScorePanel from '../components/roast/DeltaScorePanel';
 import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
 import AGTLTestQueuePanel from '../components/agtl/AGTLTestQueuePanel';
@@ -162,6 +162,42 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
+  // Restore the last locked intent from the DB on mount if nothing is in session —
+  // intent survives reload / session end. Suppressed when TrackList forced a fresh scan.
+  useEffect(() => {
+    if (declaredIntent) return;
+    if (sessionStorage.getItem('home_forceFresh') === '1') {
+      sessionStorage.removeItem('home_forceFresh');
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const latest = await base44.entities.DeclaredIntent.list('-created_date', 1);
+        const rec = latest?.[0];
+        if (cancelled || !rec) return;
+        const intent = {
+          track_name: rec.track_name, genre: rec.genre, subgenre: rec.subgenre || '',
+          bpm: rec.bpm ?? null, feel: rec.feel || '',
+          emotional_target: (rec.emotional_arc || []).join(' → '),
+          emotional_arc: rec.emotional_arc || [],
+          flavor_tags: rec.flavor_tags || [], flavor_free_text: rec.flavor_free_text || '',
+          vocal_style: (rec.vocal_style || []).join(', '),
+          phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
+          arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
+          style_spec: rec.style_spec || '', deviation_is_intentional: !!rec.deviation_is_intentional,
+          lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
+          _intent_id: rec.id,
+        };
+        setDeclaredIntent(intent);
+        sessionStorage.setItem('currentIntentId', rec.id);
+        setIntentLocked(true);
+        setStage('analyze');
+      } catch (_) {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const buildIntentContext = (intent, trackName) => {
     if (!intent) return '';
     const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
@@ -196,7 +232,27 @@ ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
 - These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
 - [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
 
-    return `
+  const flavorCtx = intent.flavor_tags?.length ? `
+FLAVOR PROFILE (ground-truth check layer):
+Declared flavors (in order): ${intent.flavor_tags.join(' · ')}${intent.flavor_free_text ? `\nFree text: ${intent.flavor_free_text}` : ''}
+FLAVOR → FREQUENCY MAPPING:
+- Sweet → hi_hat 8k-16k + vocals 1k-3k energy high
+- Bitter → sub_bass 20-80 + minor harmonic content
+- Salty → kick transient sharpness + snare crack
+- Smoky → reverb_tail 500-8k energy + granular_echoes present
+- Creamy → bass 80-250 energy high + vocal intimacy
+- Sour → dissonance flags + unresolved tension
+- Spicy → distortion indicators + energy_level 7+
+- Dark → sub_bass dominant + hi_hat buried
+ROASTER FLAVOR RULES:
+- Cross-reference declared flavors against the spectral profile.
+- Flag contradictions (e.g. SMOKY declared but reverb_tail energy low → "drier than declared").
+- Confirm matches (e.g. CREAMY declared + bass 80Hz energy high → "Buttery floor confirmed").
+- Include flavor language in roast commentary.
+- Feed flavor language into the remix prompt automatically.
+` : '';
+
+  return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
 - Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
@@ -214,6 +270,7 @@ ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup 
 ${stageScoring}
 ${manicCtx}
 ${dynamicsBiasOverride}
+${flavorCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
@@ -689,14 +746,14 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         {intentLocked && stage !== 'declare' && (
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
             <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM</span>
-            <button onClick={() => setIntentLocked(false)} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
+            <button onClick={() => { setIntentLocked(false); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
           </div>
         )}
 
         <AnimatePresence mode="wait">
         {stage === 'declare' && !roastData && !isLoading && (
           <motion.div key="declare" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
-            <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} trackName={declaredIntent?.track_name || undefined} />
+            <DeclareWizard onSubmit={handleIntentSubmit} initialIntent={declaredIntent || undefined} />
           </motion.div>
         )}
 
