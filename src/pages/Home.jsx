@@ -565,9 +565,34 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIntentLocked(false);
   };
 
-  // New render against the SAME locked intent — clears only the current roast so a
-  // fresh Suno link / upload can be roasted against the identical declared_intent.
-  const handleNewRender = () => {
+  // New render against the SAME locked intent. Pull the full declared_intent block
+  // from the current roast record BEFORE clearing so the intent survives the roast
+  // reset — prefer the in-memory roast's declared_intent, fall back to the DB record
+  // by currentAnalysisId. Carries vaulted lyrics forward as pendingLyrics.
+  const handleNewRender = async () => {
+    let preservedIntent = roastData?.declared_intent || declaredIntent || null;
+    const currentId = sessionStorage.getItem('currentAnalysisId');
+    if (!preservedIntent && currentId) {
+      try {
+        const dbRec = await base44.entities.Analysis.get(currentId);
+        preservedIntent = dbRec?.declared_intent || null;
+      } catch (_) {}
+    }
+    // Old records created before the schema fix never persisted declared_intent on the
+    // Analysis entity — recover it from the SessionLibrary report_data snapshot.
+    if (!preservedIntent && currentId) {
+      try {
+        const sl = await base44.entities.SessionLibrary.filter({ analysis_id: currentId });
+        preservedIntent = sl?.[0]?.report_data?.declared_intent || null;
+      } catch (_) {}
+    }
+    if (preservedIntent) {
+      setDeclaredIntent(preservedIntent);
+      setIntentLocked(true);
+    }
+    if (roastData?.lyrics && !pendingLyricsRef.current) {
+      setPendingLyrics(roastData.lyrics);
+    }
     setRoastData(null);
     setUploadedFile(null);
     setError(null);
