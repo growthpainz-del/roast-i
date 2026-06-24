@@ -48,7 +48,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
-import { normalizeResult } from '@/utils/analysisEngine';
+import { normalizeResult, buildSpectralGroundTruthContext } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 
@@ -499,6 +499,60 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
+  const handleReanalyzeWithSpectral = async () => {
+    const spectral = roastData?.spectral_analysis;
+    if (!spectral?.elements?.length) return;
+    const intent = roastData?.declared_intent || declaredIntent;
+    const resolvedName = roastData?.track_name || intent?.track_name || 'Unknown';
+    const resolvedLyrics = roastData?.lyrics || null;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const intentCtx = buildIntentContext(intent, resolvedName);
+      const spectralCtx = buildSpectralGroundTruthContext(spectral);
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
+${intentCtx}
+${spectralCtx}
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+
+Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
+
+Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
+"[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
+
+For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
+If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
+
+Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
+        response_json_schema: buildV2Schema()
+      });
+
+      // Preserve remix chain metadata from the current roast so the chain stays intact
+      const remixMeta = roastData?.is_remix ? {
+        is_remix: true,
+        original_analysis_id: roastData?.original_analysis_id || null,
+        remix_chain_depth: roastData?.remix_chain_depth || 0,
+        origin_reference: roastData?.origin_reference || null,
+      } : {};
+      const analysisData = { ...normalizeResult(result, intent, resolvedName, resolvedLyrics, spectral), ...remixMeta };
+      const analysis = await base44.entities.Analysis.create(analysisData);
+      let user = null;
+      try { user = await base44.auth.me(); } catch (_) {}
+      await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
+      setRoastData(analysisData);
+      setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
+      setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
+      sessionStorage.setItem('currentAnalysisId', analysis.id);
+      const betaSession = await base44.entities.BetaSession.create({ tester_email: user?.email || '', tester_name: user?.full_name || 'Anonymous', track_name: resolvedName, verdict: result.overall_verdict, metrics: result.metrics });
+      setBetaSessionId(betaSession.id);
+    } catch (err) {
+      setError(err.message || 'Spectral re-analysis failed.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleReset = () => {
     setRoastData(null);
     setError(null);
@@ -621,6 +675,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                                font-mono text-xs rounded hover:bg-yellow-500/30 transition-all"
                     >
                       [ ADJUST + RESCAN ]
+                    </button>
+                  )}
+                  {roastData?.spectral_analysis?.elements?.length > 0 && (
+                    <button
+                      onClick={handleReanalyzeWithSpectral}
+                      disabled={isLoading}
+                      className="px-4 py-2 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 
+                               font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50"
+                    >
+                      [ REANALYZE W/ SPECTRAL ]
                     </button>
                   )}
                 </>

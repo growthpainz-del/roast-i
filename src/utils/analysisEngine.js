@@ -240,6 +240,23 @@ If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`;
 }
 
+// Build a spectral ground-truth context block from DSP-measured spectral data.
+// Fed into the LLM prompt on re-analysis so the model scores against actual Hz
+// measurements instead of estimating frequency content from the render.
+export function buildSpectralGroundTruthContext(spectralAnalysis) {
+  if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
+    return '';
+  }
+  const lines = spectralAnalysis.elements.map(el =>
+    `- ${el.element}: declared range ${el.declared_range || 'unknown'}, measured peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'}, within_lock ${el.within_lock}.${el.note ? ` Note: ${el.note}` : ''}`
+  ).join('\n');
+  return `
+SPECTRAL GROUND TRUTH (DSP-MEASURED — treat as FACT, not estimates):
+The following spectral measurements were taken directly from the audio via DSP analysis. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values. Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with measured energy below 0.30 as buried in the mix.
+${lines}
+`;
+}
+
 // Normalize the raw LLM result into a canonical analysisData object.
 // Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
 export const ENERGY_THRESHOLD_LOW = 0.30;
