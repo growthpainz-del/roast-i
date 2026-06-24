@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import UploadZone from '../components/upload/UploadZone';
 import LyricsInput from '../components/upload/LyricsInput';
 import SunoLinkInput from '../components/upload/SunoLinkInput';
+import SunoPromptGenerator from '../components/upload/SunoPromptGenerator';
 import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
@@ -806,6 +807,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               <div className="space-y-4">
                 <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={(cfg)=>{setRemixConfig(cfg); setOriginalData(null); setIsRemix(true);}} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
                 <SunoLinkInput onSunoTrack={handleSunoTrack} />
+                <SunoPromptGenerator declaredIntent={declaredIntent} />
                 <UploadZone onUpload={(file)=>handleUpload(file, pendingLyricsRef.current)} isLoading={isLoading} />
                 <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
                 {pendingLyrics && <div className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70">✓ Lyrics ready for analysis</div>}
