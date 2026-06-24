@@ -37,6 +37,8 @@ import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 import LiveSessionsWidget from '../components/home/LiveSessionsWidget';
 import DeclareWizard from '../components/intent/DeclareWizard';
+import TheWash from '../components/intent/TheWash';
+import IntentGate from '../components/intent/IntentGate';
 import DeltaScorePanel from '../components/roast/DeltaScorePanel';
 import VerdictRatingPanel from '../components/roast/VerdictRatingPanel';
 import AGTLTestQueuePanel from '../components/agtl/AGTLTestQueuePanel';
@@ -51,6 +53,9 @@ import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult, buildSpectralGroundTruthContext } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
+import PhoneticsTab from '@/components/analyze/PhoneticsTab';
+import LyricsTab from '@/components/analyze/LyricsTab';
+import DeltaTab from '@/components/analyze/DeltaTab';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -128,6 +133,8 @@ export default function Home() {
     return s || (hasRoast || hasIntent ? 'analyze' : 'declare');
   });
   const [analyzeTab, setAnalyzeTab] = useState('roast');
+  const [declareMode, setDeclareModeRaw] = useState(() => loadSession('home_declareMode') || 'gate'); // 'gate' | 'wizard' | 'wash'
+  const setDeclareMode = (v) => { saveSession('home_declareMode', v); setDeclareModeRaw(v); };
   const [canonicalLocked, setCanonicalLocked] = useState(false);
   const setStage = (v) => { saveSession('home_stage', v); setStageRaw(v); };
   const [remixConfig, setRemixConfigRaw] = useState(() => loadSession('home_remixConfig'));
@@ -631,6 +638,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setBetaSessionId(null);
     setDeclaredIntent(null);
     setIntentLocked(false);
+    setDeclareMode('gate');
     setStage('declare');
   };
 
@@ -683,6 +691,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
   const handleFreshScan = () => {
     // Hard clear — null out everything, no carryover
+    setDeclareModeRaw('gate'); saveSession('home_declareMode', 'gate');
     setRoastDataRaw(null); saveSession('home_roastData', null);
     setUploadedFileRaw(null); saveSession('home_uploadedFile', null);
     setOriginalDataRaw(null); saveSession('home_originalData', null);
@@ -711,11 +720,25 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   const handleIntentSubmit = (intent) => {
     setDeclaredIntent(intent);
     setIntentLocked(true);
+    setDeclareMode('gate');
     setStage('analyze');
-    // If the intent came from TheWash, it carries _lyrics — pipe them into pendingLyrics
     if (intent._lyrics) {
       setPendingLyrics(intent._lyrics);
     }
+  };
+
+  // IntentGate: load a prior intent (copies it, allows edit before scan)
+  const handleLoadPriorIntent = (intent) => {
+    setDeclaredIntent(intent);
+    setIntentLocked(false); // allow edit before scanning — open the wizard pre-filled
+    setDeclareMode('wizard');
+  };
+
+  // TheWash: proposed intent after blind scan — open wizard pre-filled so user confirms
+  const handleWashComplete = (proposedIntent) => {
+    setDeclaredIntent(proposedIntent);
+    setIntentLocked(false);
+    setDeclareMode('wizard');
   };
 
   const handleRemixUpload = () => {
@@ -753,13 +776,33 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         <AnimatePresence mode="wait">
         {stage === 'declare' && !roastData && !isLoading && (
           <motion.div key="declare" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
-            <DeclareWizard onSubmit={handleIntentSubmit} initialIntent={declaredIntent || undefined} />
+            {declareMode === 'gate' && (
+              <DeclareEntryGate
+                onWizard={() => setDeclareMode('wizard')}
+                onWash={() => setDeclareMode('wash')}
+              />
+            )}
+            {declareMode === 'wizard' && (
+              <DeclareWizard onSubmit={handleIntentSubmit} initialIntent={declaredIntent || undefined} />
+            )}
+            {declareMode === 'wash' && (
+              <TheWash onWashComplete={handleWashComplete} onBack={() => setDeclareMode('gate')} />
+            )}
           </motion.div>
         )}
 
         {stage === 'analyze' && (
           <motion.div key="analyze" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
-            {!roastData && !isLoading && (
+            {/* INTENT GATE — fires before scan if intent is incomplete */}
+            {!roastData && !isLoading && !intentLocked && (
+              <IntentGate
+                intent={declaredIntent}
+                trackName={declaredIntent?.track_name}
+                onLoad={handleLoadPriorIntent}
+                onFresh={() => { setStage('declare'); setDeclareMode('wizard'); }}
+              />
+            )}
+            {!roastData && !isLoading && intentLocked && (
               <div className="space-y-4">
                 <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={(cfg)=>{setRemixConfig(cfg); setOriginalData(null); setIsRemix(true);}} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
                 <SunoLinkInput onSunoTrack={handleSunoTrack} />
@@ -785,8 +828,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <BeatTimelineView lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
                   </div>
                 )}
-                {analyzeTab === 'delta' && (roastData?.delta || roastData?.detection) && (
-                  <DeltaScorePanel delta={roastData.delta} detection={roastData.detection} />
+                {analyzeTab === 'delta' && (
+                  <DeltaTab roastData={roastData} />
                 )}
                 {analyzeTab === 'spectral' && (
                   <div className="space-y-4">
@@ -795,11 +838,18 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
                   </div>
                 )}
+                {analyzeTab === 'phonetics' && (
+                  <PhoneticsTab
+                    lyrics={roastData?.lyrics || roastData?._lyrics || ''}
+                    bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||90}
+                  />
+                )}
                 {analyzeTab === 'lyrics' && (
-                  <div className="space-y-4">
-                    <LyricEditor commentary={roastData?.commentary||[]} lyrics={roastData?.lyrics||''} suggestions={suggestions} onLyricsSaved={(lyrics)=>setRoastData(prev=>({...prev, lyrics}))} />
-                    <TimingAuditPanel lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} feel={roastData?.declared_intent?.feel} onLyricsChange={(u)=>setRoastData(prev=>({...prev, lyrics:u}))} />
-                  </div>
+                  <LyricsTab
+                    roastData={roastData}
+                    suggestions={suggestions}
+                    onLyricsSaved={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
+                  />
                 )}
                 <button onClick={()=>setStage('act')} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">PROCEED TO ACT →</button>
               </div>
@@ -863,12 +913,33 @@ function StageStepper({ stage, setStage, intentLocked, hasRoast }) {
 }
 
 function AnalyzeTabBar({ tab, setTab }) {
-  const tabs = ['ROAST','METRICS','DELTA','SPECTRAL','LYRICS'];
+  const tabs = ['ROAST','METRICS','DELTA','SPECTRAL','PHONETICS','LYRICS'];
   return (
     <div className="flex gap-1 overflow-x-auto border-b border-[#00ff00]/20 pb-px">
       {tabs.map(t => (
         <button key={t} onClick={()=>setTab(t.toLowerCase())} className={`px-3 py-2 font-mono text-xs whitespace-nowrap transition-all ${tab===t.toLowerCase() ? 'text-[#00ff00] border-b-2 border-[#00ff00]' : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'}`}>{t}</button>
       ))}
+    </div>
+  );
+}
+
+function DeclareEntryGate({ onWizard, onWash }) {
+  return (
+    <div className="max-w-2xl mx-auto space-y-4 pt-4">
+      <div className="text-center mb-6">
+        <h2 className="font-mono text-xl font-bold text-white mb-1">DECLARE INTENT</h2>
+        <p className="font-mono text-xs text-[#00ff00]/50">Choose your entry mode before scanning</p>
+      </div>
+      <button onClick={onWizard}
+        className="w-full flex flex-col items-start px-6 py-5 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded hover:bg-[#00ff00]/20 transition-all text-left">
+        <span className="font-mono text-sm font-bold text-[#00ff00] mb-1">DECLARE INTENT →</span>
+        <span className="font-mono text-xs text-white/60">Guided 13-step wizard. One question per screen. Intent written to DB on confirm.</span>
+      </button>
+      <button onClick={onWash}
+        className="w-full flex flex-col items-start px-6 py-5 bg-black/40 border border-[#00ff00]/20 rounded hover:border-[#00ff00]/50 transition-all text-left">
+        <span className="font-mono text-sm font-bold text-white mb-1">RUN THE WASH →</span>
+        <span className="font-mono text-xs text-white/50">Blind scan. Paste style spec + lyrics. Zero target bias. Intent auto-proposed after scan.</span>
+      </button>
     </div>
   );
 }

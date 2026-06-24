@@ -1,264 +1,117 @@
+/**
+ * RUN THE WASH — blind scan mode.
+ * User pastes style spec + lyrics. Zero target bias.
+ * After scan, intent auto-proposed for confirmation.
+ */
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Waves, X, AlertTriangle, ChevronRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import IntentReviewScreen from './IntentReviewScreen';
+import { Loader2 } from 'lucide-react';
 
-const WASH_STORAGE_KEY = 'washDraftState';
-
-function saveDraft(state) {
-  try { localStorage.setItem(WASH_STORAGE_KEY, JSON.stringify(state)); } catch {}
-}
-
-function loadDraft() {
-  try {
-    const raw = localStorage.getItem(WASH_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
-export default function TheWash({ onComplete, onCancel }) {
-  const draft = loadDraft();
-  const [styleSpec, setStyleSpec] = useState(draft?.styleSpec || '');
-  const [lyrics, setLyrics] = useState(draft?.lyrics || '');
-  const [isScanning, setIsScanning] = useState(false);
-  const [washResult, setWashResult] = useState(draft?.washResult || null);
-  const [proposedIntent, setProposedIntent] = useState(draft?.proposedIntent || null);
-  const [warnings, setWarnings] = useState([]);
+export default function TheWash({ onWashComplete, onBack }) {
+  const [styleSpec, setStyleSpec] = useState('');
+  const [lyrics, setLyrics] = useState('');
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState(null);
 
-  const persist = (patch) => {
-    const next = { styleSpec, lyrics, washResult, proposedIntent, ...patch };
-    saveDraft(next);
-  };
+  const canRun = styleSpec.trim().length > 0 || lyrics.trim().length > 0;
 
-  const handleStyleSpec = (v) => { setStyleSpec(v); persist({ styleSpec: v }); };
-  const handleLyrics = (v) => { setLyrics(v); persist({ lyrics: v }); };
-
-  const handleRunWash = async () => {
-    if (!styleSpec.trim()) return;
-    setIsScanning(true);
+  const runWash = async () => {
+    if (!canRun || running) return;
+    setRunning(true);
     setError(null);
-    setWashResult(null);
-    setProposedIntent(null);
+    try {
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are a blind music analyst. Given ONLY a style spec and/or lyrics below — with ZERO bias toward what the artist intended — detect and propose the most likely:
+1. genre (primary)
+2. subgenre / vibe tag
+3. bpm (estimate from feel of lyrics)
+4. rhythmic feel (Half-time / Full-time / Swing / Triplet / Free)
+5. emotional_arc (top 3-4 stages from: Shocked, Frozen, Voyeuristic, Confrontational, Exposed, Euphoric, Melancholic, Tender, Dissociated, Resolved, Defiant, Numb)
+6. ending_type (Cold Stop / Fade Out / Loop / Unresolved / Build Drop)
+7. vocal_style (array of detected characteristics)
+8. arrangement_intent (one sentence describing what you think this track is doing)
 
-    const schema = {
-      type: 'object',
-      properties: {
-        detected_characteristics: {
+Style spec: ${styleSpec || '(none provided)'}
+Lyrics: ${lyrics || '(none provided)'}
+
+Respond with the proposed intent only. Be decisive — pick the strongest reading, don't hedge.`,
+        response_json_schema: {
           type: 'object',
           properties: {
-            bpm: { type: 'number' },
-            energy_type: { type: 'string' },
-            danceability: { type: 'string' },
-            valence: { type: 'string' },
-            instrumentation_summary: { type: 'string' },
-            vocal_delivery: { type: 'string' },
-            inferred_feel: { type: 'string' },
-          },
-        },
-        mud_flags: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              flag: { type: 'string' },
-              detail: { type: 'string' },
-              severity: { type: 'string', enum: ['P1', 'P2', 'P3'] },
-            },
-          },
-        },
-        recommended_intent: {
-          type: 'object',
-          properties: {
-            track_name: { type: 'string' },
             genre: { type: 'string' },
             subgenre: { type: 'string' },
             bpm: { type: 'number' },
             feel: { type: 'string' },
-            emotional_target: { type: 'string' },
-            emotional_stage: { type: 'number' },
-            energy_type: { type: 'string' },
-            vocal_style: { type: 'string' },
-            phonetic_system: { type: 'boolean' },
-            arrangement_intent: { type: 'string' },
+            emotional_arc: { type: 'array', items: { type: 'string' } },
             ending_type: { type: 'string' },
-            deviation_is_intentional: { type: 'boolean' },
-            style_spec: { type: 'string' },
+            vocal_style: { type: 'array', items: { type: 'string' } },
+            arrangement_intent: { type: 'string' },
           },
-        },
-        wash_verdict: { type: 'string' },
-      },
-      required: ['detected_characteristics', 'mud_flags', 'recommended_intent', 'wash_verdict'],
-    };
-
-    try {
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are running a COLD READ — THE WASH. You have ZERO prior knowledge of what this track is supposed to be. Analyze ONLY what is in front of you.
-
-Style Spec:
-${styleSpec}
-
-${lyrics ? `Lyrics:\n${lyrics}\n` : ''}
-
-Rules:
-1. Detect BPM, energy, feel, genre, danceability, valence, instrumentation, vocal delivery — inferred purely from the text above. No assumptions.
-2. Surface ALL mud flags: conflicting genre signals, energy fighting itself, phonetic inconsistency, ending mismatch with song's own trajectory.
-3. Propose a full declared_intent object filling all schema fields.
-4. Write a wash_verdict: one paragraph summarizing what this song ACTUALLY IS independent of any assumption.
-5. If lyrics contain apostrophe contractions or unusual spellings, flag phonetic_system = true in recommended_intent.
-6. Detect ending style from the style spec alone and propose ending_type.
-
-Be surgical. R'kZ voice. No academic language.`,
-        response_json_schema: schema,
+          required: ['genre', 'feel', 'emotional_arc', 'ending_type']
+        }
       });
 
-      const recommended = {
-        ...result.recommended_intent,
-        style_spec: result.recommended_intent.style_spec || styleSpec,
-        _lyrics: lyrics || '',
-        _washDelta: result.mud_flags?.length > 0
-          ? result.mud_flags.map(f => `[${f.severity}] ${f.flag}: ${f.detail}`).join(' | ')
-          : null,
+      const proposedIntent = {
+        track_name: '',
+        genre: result.genre || '',
+        subgenre: result.subgenre || '',
+        bpm: result.bpm || null,
+        feel: result.feel || '',
+        emotional_target: (result.emotional_arc || []).join(' → '),
+        emotional_arc: result.emotional_arc || [],
+        vocal_style: (result.vocal_style || []).join(', '),
+        vocal_style_tags: result.vocal_style || [],
+        arrangement_intent: result.arrangement_intent || '',
+        ending_type: result.ending_type || '',
+        style_spec: styleSpec,
+        lyrics,
+        _lyrics: lyrics,
+        flavor_tags: [],
+        flavor_free_text: '',
+        phonetic_system: false,
+        deviation_is_intentional: false,
+        energy_type: '',
+        _from_wash: true,
       };
 
-      // Build contradiction warnings from mud flags
-      const warns = (result.mud_flags || [])
-        .filter(f => f.severity === 'P1' || f.severity === 'P2')
-        .map(f => `[${f.severity}] ${f.flag} — ${f.detail}`);
-
-      setWashResult(result);
-      setProposedIntent(recommended);
-      setWarnings(warns);
-      persist({ washResult: result, proposedIntent: recommended });
-    } catch (err) {
-      setError(err.message || 'Wash scan failed.');
+      onWashComplete(proposedIntent);
+    } catch (e) {
+      setError(e.message || 'Wash failed. Try again.');
     } finally {
-      setIsScanning(false);
+      setRunning(false);
     }
   };
 
-  const handleConfirm = (finalIntent) => {
-    localStorage.removeItem(WASH_STORAGE_KEY);
-    onComplete(finalIntent);
-  };
-
-  const handleBack = () => {
-    setProposedIntent(null);
-    setWashResult(null);
-    setWarnings([]);
-  };
-
-  const fieldClass = "w-full bg-black border border-cyan-400/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-cyan-400/60 focus:outline-none transition-colors placeholder-[#00ff00]/20 resize-none";
-
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="border border-cyan-400/30 rounded-lg bg-black/90 overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-cyan-400/20 bg-cyan-400/5">
-        <div className="flex items-center gap-2">
-          <Waves className="w-4 h-4 text-cyan-400" />
-          <span className="font-mono text-xs text-cyan-400 font-bold tracking-widest">▸ THE WASH — BLIND SCAN MODE</span>
+    <div className="space-y-4 max-w-2xl mx-auto">
+      <div className="flex items-center gap-3 mb-2">
+        <button onClick={onBack} className="text-[#00ff00]/50 font-mono text-xs hover:text-[#00ff00]">← BACK</button>
+        <div className="font-mono text-lg font-bold text-white">RUN THE WASH</div>
+      </div>
+      <p className="font-mono text-xs text-[#00ff00]/50">Blind scan. Zero target bias. Paste what you have — intent auto-proposed after scan.</p>
+
+      <div className="space-y-3">
+        <div>
+          <label className="block font-mono text-xs text-[#00ff00]/50 mb-1 uppercase">Style Spec</label>
+          <textarea value={styleSpec} onChange={e => setStyleSpec(e.target.value)} rows={3}
+            placeholder="Paste your Suno style prompt here"
+            className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
         </div>
-        <button onClick={() => { localStorage.removeItem(WASH_STORAGE_KEY); onCancel(); }} className="text-cyan-400/40 hover:text-cyan-400">
-          <X className="w-4 h-4" />
-        </button>
+        <div>
+          <label className="block font-mono text-xs text-[#00ff00]/50 mb-1 uppercase">Lyrics</label>
+          <textarea value={lyrics} onChange={e => setLyrics(e.target.value)} rows={6}
+            autoCorrect="off" autoCapitalize="off" spellCheck={false}
+            placeholder="Paste lyrics here — phonetic spelling preserved as-is"
+            className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+        </div>
       </div>
 
-      <div className="p-5 space-y-4">
-        <AnimatePresence mode="wait">
-          {!proposedIntent ? (
-            <motion.div key="input" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
-              <p className="font-mono text-[10px] text-cyan-400/50 leading-relaxed">
-                Cold read only — no target bias. Paste style spec + lyrics. The system reads what's there, not what you intended.
-              </p>
+      {error && <div className="px-3 py-2 bg-red-500/10 border border-red-500/30 rounded font-mono text-xs text-red-400">{error}</div>}
 
-              <div>
-                <label className="font-mono text-[10px] text-cyan-400/60 uppercase tracking-widest mb-1 block">
-                  Suno Style Spec *
-                </label>
-                <textarea
-                  value={styleSpec}
-                  onChange={e => handleStyleSpec(e.target.value)}
-                  placeholder="Paste your complete Suno style prompt here..."
-                  rows={5}
-                  className={fieldClass}
-                  autoFocus
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                />
-              </div>
-
-              <div>
-                <label className="font-mono text-[10px] text-cyan-400/60 uppercase tracking-widest mb-1 block">
-                  Lyrics — exact text, no normalization
-                </label>
-                <textarea
-                  value={lyrics}
-                  onChange={e => handleLyrics(e.target.value)}
-                  placeholder="Paste your lyrics here. Apostrophes, unconventional spellings, and performance notation preserved exactly."
-                  rows={6}
-                  className={fieldClass}
-                  spellCheck={false}
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                />
-                <p className="font-mono text-[9px] text-cyan-400/30 mt-1">
-                  ↳ Exact text preserved. No autocorrect. No normalization.
-                </p>
-              </div>
-
-              {error && (
-                <p className="font-mono text-[10px] text-red-400 border border-red-400/30 rounded px-3 py-2 bg-red-400/5">
-                  ⚠ {error}
-                </p>
-              )}
-
-              <button
-                onClick={handleRunWash}
-                disabled={isScanning || !styleSpec.trim()}
-                className="w-full py-3 bg-cyan-400/10 border border-cyan-400/60 text-cyan-400 font-mono text-xs font-bold tracking-widest uppercase rounded hover:bg-cyan-400/20 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
-              >
-                {isScanning ? (
-                  <>
-                    <span className="animate-pulse">WASHING</span>
-                    <span className="animate-spin">◌</span>
-                  </>
-                ) : (
-                  <>▸ RUN THE WASH <ChevronRight className="w-3 h-3" /></>
-                )}
-              </button>
-
-              {/* Wash verdict preview */}
-              {washResult && !proposedIntent && (
-                <div className="border border-cyan-400/20 rounded p-3 space-y-2">
-                  <span className="font-mono text-[9px] text-cyan-400/50 uppercase tracking-widest">▸ Wash Verdict</span>
-                  <p className="font-mono text-[11px] text-[#00ff00]/70 leading-relaxed">{washResult.wash_verdict}</p>
-                </div>
-              )}
-            </motion.div>
-          ) : (
-            <motion.div key="review" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              {/* Wash verdict */}
-              {washResult?.wash_verdict && (
-                <div className="mb-4 border border-cyan-400/20 rounded p-3 space-y-1">
-                  <span className="font-mono text-[9px] text-cyan-400/60 uppercase tracking-widest">▸ WASH VERDICT</span>
-                  <p className="font-mono text-[11px] text-[#00ff00]/70 leading-relaxed">{washResult.wash_verdict}</p>
-                </div>
-              )}
-
-              <IntentReviewScreen
-                intent={proposedIntent}
-                warnings={warnings}
-                mode="wash"
-                onBack={handleBack}
-                onConfirm={handleConfirm}
-                onSwitchToWizard={() => { handleBack(); onCancel(); }}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.div>
+      <button onClick={runWash} disabled={!canRun || running}
+        className="w-full flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all disabled:opacity-40">
+        {running ? <><Loader2 className="w-4 h-4 animate-spin" /> RUNNING WASH…</> : 'RUN THE WASH →'}
+      </button>
+    </div>
   );
 }
