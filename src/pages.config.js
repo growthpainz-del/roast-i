@@ -56,6 +56,7 @@ import BetaAdmin from './pages/BetaAdmin';
 import CoListen from './pages/CoListen';
 import FrequencyGuide from './pages/FrequencyGuide';
 import Home from './pages/Home';
+import TrackList from './pages/TrackList';
 import SessionLibrary from './pages/SessionLibrary';
 import VaultViewer from './pages/VaultViewer';
 import SpectralIngest from './pages/SpectralIngest';
@@ -71,6 +72,7 @@ export const PAGES = {
     "CoListen": CoListen,
     "FrequencyGuide": FrequencyGuide,
     "Home": Home,
+    "TrackList": TrackList,
     "SessionLibrary": SessionLibrary,
     "VaultViewer": VaultViewer,
     "SpectralIngest": SpectralIngest,
@@ -78,7 +80,7 @@ export const PAGES = {
 }
 
 export const pagesConfig = {
-    mainPage: "Home",
+    mainPage: "TrackList",
     Pages: PAGES,
     Layout: __Layout,
 };

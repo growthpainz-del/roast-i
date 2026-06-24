@@ -119,6 +119,17 @@ export default function Home() {
   const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
+  // 3-stage pipeline state — persists across navigation so intent is never lost.
+  const [stage, setStageRaw] = useState(() => {
+    const hasRoast = !!loadSession('home_roastData');
+    const hasIntent = !!loadSession('home_declaredIntent');
+    const s = loadSession('home_stage');
+    if (s === 'act' && !hasRoast) return 'analyze';
+    return s || (hasRoast || hasIntent ? 'analyze' : 'declare');
+  });
+  const [analyzeTab, setAnalyzeTab] = useState('roast');
+  const [canonicalLocked, setCanonicalLocked] = useState(false);
+  const setStage = (v) => { saveSession('home_stage', v); setStageRaw(v); };
   const [remixConfig, setRemixConfigRaw] = useState(() => loadSession('home_remixConfig'));
   const setRemixConfig = (v) => { saveSession('home_remixConfig', v); setRemixConfigRaw(v); };
   const [sideEffectReport, setSideEffectReport] = useState(null);
@@ -563,6 +574,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setBetaSessionId(null);
     setDeclaredIntent(null);
     setIntentLocked(false);
+    setStage('declare');
   };
 
   // New render against the SAME locked intent. Pull the full declared_intent block
@@ -609,6 +621,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIsRemix(false);
     setRemixConfig(null);
     sessionStorage.removeItem('currentAnalysisId');
+    setStage('analyze');
   };
 
   const handleFreshScan = () => {
@@ -635,11 +648,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     sessionStorage.removeItem('currentAnalysisId');
     setFreshScanMsg('State cleared. Ready for fresh analysis.');
     setTimeout(() => setFreshScanMsg(null), 3000);
+    setStage('declare');
   };
 
   const handleIntentSubmit = (intent) => {
     setDeclaredIntent(intent);
     setIntentLocked(true);
+    setStage('analyze');
     // If the intent came from TheWash, it carries _lyrics — pipe them into pendingLyrics
     if (intent._lyrics) {
       setPendingLyrics(intent._lyrics);
@@ -653,519 +668,200 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setUploadedFile(null);
   };
 
+  // Freeze the current render as the canonical reference standard for this intent.
+  const handleCanonicalLock = () => {
+    setCanonicalLocked(true);
+    const id = sessionStorage.getItem('currentAnalysisId');
+    if (id) sessionStorage.setItem('canonicalAnalysisId', id);
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
-      {/* Background grid effect */}
-      <div 
-        className="fixed inset-0 opacity-5 pointer-events-none"
-        style={{
-          backgroundImage: `
-            linear-gradient(rgba(0, 255, 0, 0.1) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(0, 255, 0, 0.1) 1px, transparent 1px)
-          `,
-          backgroundSize: '50px 50px',
-        }}
-      />
-
-      <div className="relative z-10 container mx-auto px-4 py-8 md:py-12">
-        {/* Header */}
-        <motion.header
-          initial={{ opacity: 0, y: -30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-12 relative pt-12 md:pt-0"
-        >
-          <div className="absolute right-0 top-0 flex items-center gap-2">
-            <HelpDrawer />
-            <BibleLog
-              analyses={analyses}
-              onCompare={(a, b) => setCompareData({ a, b })}
-            />
-          </div>
-
-          <div className="absolute left-0 top-0 flex gap-2 flex-wrap">
-              <button
-                onClick={handleFreshScan}
-                className="px-4 py-2 bg-red-500/10 border border-red-500/50 text-red-400 
-                         font-mono text-xs rounded hover:bg-red-500/20 transition-all"
-              >
-                [ NEW SCAN ]
-              </button>
-              {(roastData || isLoading) && (
-                <>
-                  <button
-                    onClick={handleReset}
-                    className="px-4 py-2 bg-transparent border border-[#00ff00]/50 text-[#00ff00] 
-                             font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all"
-                  >
-                    [ MAIN MENU ]
-                  </button>
-                  {roastData && !originalData && (
-                    <button
-                      onClick={handleRemixUpload}
-                      className="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-400 
-                               font-mono text-xs rounded hover:bg-purple-500/30 transition-all"
-                    >
-                      [ UPLOAD REMIX ]
-                    </button>
-                  )}
-                  {roastData && (
-                    <button
-                      onClick={() => {
-                        setIntentLocked(false);
-                        setRoastData(null);
-                        setUploadedFile(null);
-                        setError(null);
-                      }}
-                      className="px-4 py-2 bg-yellow-500/20 border border-yellow-500/50 text-yellow-400 
-                               font-mono text-xs rounded hover:bg-yellow-500/30 transition-all"
-                    >
-                      [ ADJUST + RESCAN ]
-                    </button>
-                  )}
-                  {roastData && (
-                    <button
-                      onClick={handleNewRender}
-                      className="px-4 py-2 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00]
-                               font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all"
-                    >
-                      [ NEW RENDER — SAME INTENT ]
-                    </button>
-                  )}
-                  {roastData?.spectral_analysis?.elements?.length > 0 && (
-                    <button
-                      onClick={handleReanalyzeWithSpectral}
-                      disabled={isLoading}
-                      className="px-4 py-2 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 
-                               font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50"
-                    >
-                      [ REANALYZE W/ SPECTRAL ]
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Fresh scan confirmation message */}
-            <AnimatePresence>
-              {freshScanMsg && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className="absolute left-0 top-10 font-mono text-[10px] text-red-400/80 bg-red-500/10 border border-red-500/30 rounded px-3 py-1 whitespace-nowrap"
-                >
-                  ✓ {freshScanMsg}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          <div className="flex justify-center mb-4 relative">
-            {/* LED animation stays centered */}
-            <LEDBarGraph width={192} height={192} />
-            {/* Robot floats in left corner */}
-            <motion.div
-              animate={{ y: [0, -8, 0] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-              className="absolute left-0 top-0 z-20"
-            >
-              <Link to={createPageUrl('Architect')}>
-                <img 
-                  src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png" 
-                  alt="Archi Chat" 
-                  className="w-20 h-20 md:w-24 md:h-24 cursor-pointer hover:scale-105 transition-transform"
-                />
-              </Link>
-            </motion.div>
-          </div>
-
-          <h1 className="text-4xl md:text-6xl font-mono font-bold mb-3 tracking-wider">
-            <span className="text-[#00ff00]">AI</span>{' '}
-            <span className="text-white">ROASTER</span>
-          </h1>
-          
-          <p className="text-[#00ff00]/60 font-mono text-sm md:text-base max-w-lg mx-auto">
-            Harvesting the emotional gap between human delivery and AI vocal output — glitch by glitch.
-          </p>
-
-          {/* Decorative line */}
-          <motion.div
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-            className="h-px bg-gradient-to-r from-transparent via-[#00ff00]/50 to-transparent max-w-md mx-auto mt-6"
-          />
-        </motion.header>
-
-        {/* Main content */}
-        <div className="max-w-5xl mx-auto space-y-8">
-          <AnimatePresence mode="wait">
-            {!roastData && !isLoading && (
-              <motion.div
-                key="upload"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="space-y-4"
-              >
-                {/* Layer 1: Declared Intent */}
-                {!intentLocked ? (
-                  <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} trackName={declaredIntent?.track_name || undefined} />
-                ) : (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="flex items-center justify-between px-4 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs"
-                  >
-                    <span className="text-[#00ff00]">
-                      ✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM
-                    </span>
-                    <button
-                      onClick={() => setIntentLocked(false)}
-                      className="text-[#00ff00]/40 hover:text-[#00ff00] transition-colors ml-4"
-                    >
-                      [EDIT]
-                    </button>
-                  </motion.div>
-                )}
-
-                {/* Layer 2: Upload / Suno — only after intent locked */}
-                {intentLocked && (
-                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                   <RemixIntakePanel
-                     declaredIntent={declaredIntent}
-                     onRemixConfigured={(cfg) => { setRemixConfig(cfg); setOriginalData(null); setIsRemix(true); }}
-                     onClear={() => { setRemixConfig(null); setIsRemix(false); }}
-                   />
-                   <UploadZone onUpload={(file) => handleUpload(file, pendingLyricsRef.current)} isLoading={isLoading} />
-                    <SunoLinkInput onSunoTrack={handleSunoTrack} />
-                    <Link
-                      to={createPageUrl('Architect')}
-                      className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#00ff00]/20 text-[#00ff00]/50 font-mono text-xs rounded hover:bg-[#00ff00]/10 hover:text-[#00ff00] transition-all"
-                    >
-                      ⚡ OPEN ARCHI — COMMAND CENTER
-                    </Link>
-                    <Link
-                      to={createPageUrl('BulkAnalysis')}
-                      className="flex items-center justify-center gap-2 w-full py-2.5 bg-transparent border border-[#ccff00]/20 text-[#ccff00]/50 font-mono text-xs rounded hover:bg-[#ccff00]/10 hover:text-[#ccff00] transition-all"
-                    >
-                      ⬡ BULK ANALYSIS — BATCH INTENT ROAST
-                    </Link>
-                    <ImportArchitectureButton />
-                    <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
-                    {pendingLyrics && (
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70"
-                      >
-                        ✓ Lyrics ready for analysis
-                      </motion.div>
-                    )}
-                    <DataVault analysisData={null} />
-                    <LiveSessionsWidget />
-                    </motion.div>
-                )}
-
-                {/* Show upload zone even without intent if not locked yet (skip-able) */}
-                {!intentLocked && (
-                  <div className="text-center space-y-2">
-                    <button
-                      onClick={() => setIntentLocked(true)}
-                      className="font-mono text-[10px] text-[#00ff00]/30 hover:text-[#00ff00]/60 transition-colors underline decoration-dotted"
-                    >
-                      skip declared intent → go straight to upload (v1 mode)
-                    </button>
-                    <div>
-                      <Link
-                        to={createPageUrl('BulkAnalysis')}
-                        className="font-mono text-[10px] text-[#ccff00]/40 hover:text-[#ccff00] transition-colors underline decoration-dotted"
-                      >
-                        ⬡ or run a bulk intent batch analysis →
-                      </Link>
-                    </div>
-                  </div>
-                )}
-              </motion.div>
-            )}
-
-            {isLoading && (
-              <motion.div
-                key="loading"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <LoadingState />
-              </motion.div>
-            )}
-
-            {roastData && !isLoading && (
-              <motion.div
-                key="result"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="space-y-6"
-              >
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 w-full">
-                  <div className="col-span-1 lg:col-span-2 space-y-6 min-w-0">
-                    {uploadedFile?.url && (
-                      <AudioPlayer 
-                        fileUrl={uploadedFile.url} 
-                        fileName={uploadedFile.name}
-                        onTimeUpdate={setCurrentTime}
-                        onSeekReady={(seekFn) => setSeekFunction(() => seekFn)}
-                      />
-                    )}
-                    
-                    <div className="flex items-center gap-2">
-                      <SpectralBadge analysisData={roastData} size="md" />
-                    </div>
-                    <RoastDisplay data={roastData} currentTime={currentTime} />
-
-                    {(roastData?.delta || roastData?.detection) && (
-                      <DeltaScorePanel delta={roastData.delta} detection={roastData.detection} />
-                    )}
-
-                    <VerdictRatingPanel roastData={roastData} />
-
-                    <VersionHistoryPanel currentData={roastData} />
-
-                    <MudToMasterPanel />
-                    <EvolutionAuditPanel />
-                    <MarketextureHarvestPanel />
-                    <EEEMMPanel analysisData={roastData} />
-
-                    <CorrectionOverlay 
-                      data={roastData} 
-                      onCorrectionApplied={(prompt) => setRoastData(prev => ({ ...prev, remix_prompt: prompt }))}
-                    />
-
-                    <SuggestionEngine
-                      commentary={roastData?.commentary || []}
-                      remixPrompt={roastData?.remix_prompt}
-                      activeArchDna={activeArchDna}
-                      onApplyAll={(tags) => {
-                        setRoastData(prev => ({ ...prev, remix_prompt: `${prev.remix_prompt || ''} ${tags}`.trim() }));
-                        setSuggestions(parseSuggestionsForLyrics(roastData?.commentary || [], roastData?.lyrics));
-                      }}
-                      onLyricsChanged={(updatedLyrics) => setRoastData(prev => ({ ...prev, lyrics: updatedLyrics }))}
-                    />
-
-                    <LyricEditor 
-                      commentary={roastData?.commentary || []} 
-                      lyrics={roastData?.lyrics || ''}
-                      suggestions={suggestions}
-                      onLyricsSaved={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
-                    />
-
-                    <IntensityHeatmap
-                      lyrics={roastData?.lyrics || ''}
-                      bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
-                      densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap') ? 'rap' : 'standard'}
-                    />
-
-                    <BeatTimelineView
-                      lyrics={roastData?.lyrics || ''}
-                      bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
-                      densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap') ? 'rap' : 'standard'}
-                    />
-
-                    <TimingAuditPanel
-                      lyrics={roastData?.lyrics || ''}
-                      bpm={roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0}
-                      feel={roastData?.declared_intent?.feel}
-                      onLyricsChange={(updatedLyrics) => setRoastData(prev => ({ ...prev, lyrics: updatedLyrics }))}
-                    />
-
-                    <MasteryBreakdown
-                      scores={compareData ? compareData.a?.metrics && {
-                        vocal: Math.min(100, Math.round(norm01(compareData.a.metrics.energy) * 100)),
-                        pocket: Math.min(100, Math.round(norm01(compareData.a.metrics.danceability) * 100)),
-                        health: Math.min(100, Math.round(norm01(compareData.a.metrics.valence) * 100)),
-                        grit: Math.round((1 - (compareData.a.metrics.cringe_level ?? 50) / 100) * 100),
-                      } : roastData?.metrics && {
-                        vocal: Math.min(100, Math.round(norm01(roastData.metrics.energy) * 100)),
-                        pocket: Math.min(100, Math.round(norm01(roastData.metrics.danceability) * 100)),
-                        health: Math.min(100, Math.round(norm01(roastData.metrics.valence) * 100)),
-                        grit: Math.round((1 - (roastData.metrics.cringe_level ?? 50) / 100) * 100),
-                      }}
-                      compareScores={compareData ? {
-                        vocal: Math.min(100, Math.round(norm01(compareData.b?.metrics?.energy ?? 0.98) * 100)),
-                        pocket: Math.min(100, Math.round(norm01(compareData.b?.metrics?.danceability ?? 0.92) * 100)),
-                        health: Math.min(100, Math.round(norm01(compareData.b?.metrics?.valence ?? 0.85) * 100)),
-                        grit: Math.round((1 - (compareData.b?.metrics?.cringe_level ?? 0) / 100) * 100),
-                      } : null}
-                      label={compareData?.a?.track_name}
-                      compareLabel={compareData?.b?.track_name}
-                    />
-                    
-                    {roastData?.remix_prompt && !originalData && (
-                                      <RemixPrompt 
-                                        prompt={roastData.remix_prompt} 
-                                        analysisData={roastData}
-                                        onArchChange={(arch) => setActiveArchDna(arch?.dna || null)}
-                                      />
-                                    )}
-
-                    {sideEffectReport && (
-                      <SideEffectReport report={sideEffectReport} />
-                    )}
-
-                    {originalData && isRemix && roastData && (
-                      <>
-                        {revisionComparison && (
-                          <RevisionComparisonTable 
-                            comparison={revisionComparison.comparison}
-                            autoCheckBoxes={autoAuditChecks}
-                          />
-                        )}
-                        <ComparisonView original={originalData} remix={roastData} />
-                      </>
-                    )}
-                  </div>
-
-                  <div className="col-span-1 lg:col-span-1 space-y-4 min-w-0">
-                    <LyricArchitect 
-                      roasterData={roastData}
-                      analysisId={sessionStorage.getItem('currentAnalysisId')}
-                      onLyricsVaulted={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
-                      autoAuditChecks={autoAuditChecks}
-                    />
-
-                    <SongStructureVisualizer roastData={roastData} />
-
-                    <AnnotatedListenPanel
-                      commentary={roastData?.commentary || []}
-                      currentTime={Math.floor(currentTime)}
-                      onSeek={seekFunction}
-                      onAmendPrompt={(amendment) => setRoastData(prev => ({
-                        ...prev,
-                        remix_prompt: prev.remix_prompt
-                          ? `${prev.remix_prompt}\n\n${amendment}`
-                          : amendment
-                      }))}
-                    />
-                    
-                  </div>
-
-                  <div className="col-span-1 lg:col-span-1 space-y-4 min-w-0">
-                    <ExportButton 
-                      data={roastData} 
-                      filename={`${roastData.track_name}_analysis.json`}
-                      label="EXPORT ANALYSIS"
-                    />
-
-                    <DataVault analysisData={roastData} />
-
-                    <AGTLTestQueuePanel
-                      currentAnalysisId={sessionStorage.getItem('currentAnalysisId')}
-                      declaredIntent={declaredIntent}
-                      metrics={roastData?.metrics}
-                      commentary={roastData?.commentary}
-                      onGapsDetected={(gaps) => {
-                        if (gaps.length > 0) console.log(`[AGTL] ${gaps.length} gap(s) detected`);
-                      }}
-                    />
-
-                    <AGTLPatternReport />
-                    <AGTLProtocolLog />
-
-                    <button
-                      onClick={() => setShowCertificate(true)}
-                      className="w-full flex items-center justify-center gap-2 py-2 
-                                 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 
-                                 font-mono text-xs rounded hover:bg-cyan-500/20 transition-all"
-                    >
-                      🏆 MASTERY CERTIFICATE
-                    </button>
-
-                    <ShareButtons
-                      trackName={roastData.track_name}
-                      verdict={roastData.verdict}
-                    />
-
-                    {betaSessionId && (
-                      <button
-                        onClick={() => setShowBetaModal(true)}
-                        className="w-full flex items-center justify-center gap-2 py-2 
-                                   bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 
-                                   font-mono text-xs rounded hover:bg-yellow-500/20 transition-all"
-                      >
-                        📋 SUBMIT BETA REPORT
-                      </button>
-                    )}
-                  </div>
-                </div>
-                
-
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Error display */}
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-              >
-                <CRTEffect className="rounded-lg overflow-hidden">
-                  <div className="bg-black border-2 border-red-500/50 rounded-lg p-6 text-center">
-                    <p className="text-red-500 font-mono">⚠ ERROR: {error}</p>
-                    <button
-                      onClick={handleReset}
-                      className="mt-4 px-6 py-2 text-red-500 border border-red-500/50 rounded font-mono text-sm
-                               hover:bg-red-500/10 transition-all"
-                    >
-                      [ TRY AGAIN ]
-                    </button>
-                  </div>
-                </CRTEffect>
-              </motion.div>
-            )}
-          </AnimatePresence>
+      <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
+      <div className="relative z-10 container mx-auto px-4 py-6 md:py-10 max-w-5xl">
+        <div className="text-center mb-6">
+          <h1 className="text-3xl md:text-5xl font-mono font-bold tracking-wider"><span className="text-[#00ff00]">AI</span> <span className="text-white">ROASTER</span></h1>
+          <p className="text-[#00ff00]/50 font-mono text-xs md:text-sm mt-1">DECLARE → ANALYZE → ACT</p>
         </div>
 
-        {showCertificate && (
-          <MasteryCertificate data={roastData} onClose={() => setShowCertificate(false)} />
+        <StageStepper stage={stage} setStage={setStage} intentLocked={intentLocked} hasRoast={!!roastData} />
+
+        {intentLocked && stage !== 'declare' && (
+          <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
+            <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM</span>
+            <button onClick={() => setIntentLocked(false)} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
+          </div>
         )}
 
+        <AnimatePresence mode="wait">
+        {stage === 'declare' && !roastData && !isLoading && (
+          <motion.div key="declare" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+            <DeclaredIntentForm onSubmit={handleIntentSubmit} isLoading={isLoading} initialIntent={declaredIntent || undefined} trackName={declaredIntent?.track_name || undefined} />
+          </motion.div>
+        )}
+
+        {stage === 'analyze' && (
+          <motion.div key="analyze" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+            {!roastData && !isLoading && (
+              <div className="space-y-4">
+                <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={(cfg)=>{setRemixConfig(cfg); setOriginalData(null); setIsRemix(true);}} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
+                <SunoLinkInput onSunoTrack={handleSunoTrack} />
+                <UploadZone onUpload={(file)=>handleUpload(file, pendingLyricsRef.current)} isLoading={isLoading} />
+                <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
+                {pendingLyrics && <div className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70">✓ Lyrics ready for analysis</div>}
+              </div>
+            )}
+            {isLoading && <LoadingState />}
+            {roastData && !isLoading && (
+              <div className="space-y-4">
+                <AnalyzeTabBar tab={analyzeTab} setTab={setAnalyzeTab} />
+                {uploadedFile?.url && <AudioPlayer fileUrl={uploadedFile.url} fileName={uploadedFile.name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
+                {analyzeTab === 'roast' && (
+                  <div className="space-y-4">
+                    <RoastDisplay data={roastData} currentTime={currentTime} />
+                    <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
+                  </div>
+                )}
+                {analyzeTab === 'metrics' && (
+                  <div className="space-y-4">
+                    <MetricsGrid metrics={roastData?.metrics} declaredIntent={roastData?.declared_intent} />
+                    <BeatTimelineView lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
+                  </div>
+                )}
+                {analyzeTab === 'delta' && (roastData?.delta || roastData?.detection) && (
+                  <DeltaScorePanel delta={roastData.delta} detection={roastData.detection} />
+                )}
+                {analyzeTab === 'spectral' && (
+                  <div className="space-y-4">
+                    <SpectralBadge analysisData={roastData} size="md" />
+                    <SpectralChecklist spectral={roastData?.spectral_analysis} />
+                    <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
+                  </div>
+                )}
+                {analyzeTab === 'lyrics' && (
+                  <div className="space-y-4">
+                    <LyricEditor commentary={roastData?.commentary||[]} lyrics={roastData?.lyrics||''} suggestions={suggestions} onLyricsSaved={(lyrics)=>setRoastData(prev=>({...prev, lyrics}))} />
+                    <TimingAuditPanel lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} feel={roastData?.declared_intent?.feel} onLyricsChange={(u)=>setRoastData(prev=>({...prev, lyrics:u}))} />
+                  </div>
+                )}
+                <button onClick={()=>setStage('act')} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">PROCEED TO ACT →</button>
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {stage === 'act' && roastData && !isLoading && (
+          <motion.div key="act" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+            {roastData?.remix_prompt && !originalData && (
+              <RemixPrompt prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
+            )}
+            {canonicalLocked && (
+              <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/40 rounded font-mono text-xs text-cyan-400">🔒 CANONICAL LOCK ENGAGED — intent frozen as reference standard.</div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button onClick={handleNewRender} className="py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ NEW RENDER — SAME INTENT ]</button>
+              <button onClick={handleCanonicalLock} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all">[ CANONICAL LOCK ]</button>
+              <ExportButton data={roastData} filename={`${roastData.track_name}_analysis.json`} label="EXPORT JSON" />
+            </div>
+            <button onClick={()=>setStage('analyze')} className="w-full py-2 bg-transparent border border-[#00ff00]/30 text-[#00ff00]/60 font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all">← BACK TO ANALYZE</button>
+          </motion.div>
+        )}
+        </AnimatePresence>
+
         <AnimatePresence>
-          {showBetaModal && (
-            <BetaFeedbackModal
-              sessionId={betaSessionId}
-              trackName={roastData?.track_name}
-              onClose={() => setShowBetaModal(false)}
-            />
+          {error && (
+            <motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-20}}>
+              <CRTEffect className="rounded-lg overflow-hidden">
+                <div className="bg-black border-2 border-red-500/50 rounded-lg p-6 text-center">
+                  <p className="text-red-500 font-mono">⚠ ERROR: {error}</p>
+                  <button onClick={handleReset} className="mt-4 px-6 py-2 text-red-500 border border-red-500/50 rounded font-mono text-sm hover:bg-red-500/10 transition-all">[ TRY AGAIN ]</button>
+                </div>
+              </CRTEffect>
+            </motion.div>
           )}
         </AnimatePresence>
 
-        {betaSessionId && (
-          <ArchiBetaGuide
-            sessionContext={{
-              trackName: roastData?.track_name,
-              verdict: roastData?.verdict,
-              metrics: roastData?.metrics,
-              betaSessionId,
-            }}
-            onOpenFeedback={() => setShowBetaModal(true)}
-          />
-        )}
-
-        {/* Footer */}
-        <motion.footer
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.8 }}
-          className="mt-16 text-center"
-        >
-          <p className="text-[#00ff00]/30 font-mono text-xs">
-            [ NO FEELINGS WERE SPARED IN THE MAKING OF THIS ROAST ]
-          </p>
-        </motion.footer>
+        <p className="mt-10 text-center text-[#00ff00]/30 font-mono text-[10px]">[ NO FEELINGS WERE SPARED IN THE MAKING OF THIS ROAST ]</p>
       </div>
+    </div>
+  );
+}
+
+function StageStepper({ stage, setStage, intentLocked, hasRoast }) {
+  const steps = [
+    { key: 'declare', label: 'DECLARE', n: 1, enabled: true },
+    { key: 'analyze', label: 'ANALYZE', n: 2, enabled: intentLocked },
+    { key: 'act', label: 'ACT', n: 3, enabled: hasRoast },
+  ];
+  return (
+    <div className="flex items-center justify-center gap-2 mb-6 flex-wrap">
+      {steps.map((s, i) => (
+        <div key={s.key} className="flex items-center gap-2">
+          <button disabled={!s.enabled} onClick={() => s.enabled && setStage(s.key)} className={`px-3 py-1.5 rounded font-mono text-xs border transition-all ${stage === s.key ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : s.enabled ? 'border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10' : 'border-white/10 text-white/20 cursor-not-allowed'}`}>{s.n}. {s.label}</button>
+          {i < steps.length - 1 && <span className="text-[#00ff00]/30 font-mono">→</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AnalyzeTabBar({ tab, setTab }) {
+  const tabs = ['ROAST','METRICS','DELTA','SPECTRAL','LYRICS'];
+  return (
+    <div className="flex gap-1 overflow-x-auto border-b border-[#00ff00]/20 pb-px">
+      {tabs.map(t => (
+        <button key={t} onClick={()=>setTab(t.toLowerCase())} className={`px-3 py-2 font-mono text-xs whitespace-nowrap transition-all ${tab===t.toLowerCase() ? 'text-[#00ff00] border-b-2 border-[#00ff00]' : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'}`}>{t}</button>
+      ))}
+    </div>
+  );
+}
+
+function MetricsGrid({ metrics, declaredIntent }) {
+  if (!metrics) return <div className="text-[#00ff00]/40 font-mono text-xs">No metrics.</div>;
+  const rows = [
+    { label: 'BPM (declared)', value: declaredIntent?.bpm ?? metrics.declared_bpm ?? '—' },
+    { label: 'BPM (detected)', value: metrics.detected_bpm ?? '—' },
+    { label: 'Energy', value: `${Math.round(norm01(metrics.energy_level)*100)}%` },
+    { label: 'Danceability', value: `${Math.round(norm01(metrics.danceability)*100)}%` },
+    { label: 'Valence', value: `${Math.round(norm01(metrics.valence)*100)}%` },
+    { label: 'Loudness', value: metrics.loudness != null ? `${metrics.loudness} dB` : '—' },
+  ];
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {rows.map(r => (
+        <div key={r.label} className="px-3 py-3 bg-black/40 border border-[#00ff00]/20 rounded">
+          <div className="text-[#00ff00]/50 font-mono text-[10px] uppercase">{r.label}</div>
+          <div className="text-white font-mono text-lg">{r.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SpectralChecklist({ spectral }) {
+  if (!spectral?.elements?.length) {
+    return (
+      <div className="px-4 py-3 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs text-[#00ff00]/50">
+        No DSP spectral data yet. <Link to={createPageUrl('SpectralIngest')} className="text-[#00ff00] underline">Ingest a spectral sheet →</Link>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-4 gap-2 px-3 py-1 font-mono text-[10px] text-[#00ff00]/40 uppercase">
+        <span>Element</span><span>Declared</span><span>Measured</span><span>Status</span>
+      </div>
+      {spectral.elements.map((el, i) => {
+        const measured = el.measured_peak_hz != null;
+        return (
+          <div key={i} className="grid grid-cols-4 gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
+            <span className="text-white">{el.element}</span>
+            <span className="text-[#00ff00]/50">{el.declared_range ? `${el.declared_range[0]}–${el.declared_range[1]} Hz` : '—'}</span>
+            <span className="text-[#00ff00]/70">{measured ? `${el.measured_peak_hz} Hz` : '—'}</span>
+            <span className={measured ? 'text-[#00ff00]' : 'text-yellow-400/70'}>{measured ? 'MEASURED' : 'PENDING'}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

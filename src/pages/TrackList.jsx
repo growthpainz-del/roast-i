@@ -1,0 +1,61 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
+import { Plus } from 'lucide-react';
+
+export default function TrackList() {
+  const navigate = useNavigate();
+  const [tracks, setTracks] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const recs = await base44.entities.SessionLibrary.filter({ session_type: 'analysis' }, '-created_date', 30);
+        const clean = (recs || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
+        setTracks(clean);
+      } catch (_) {}
+      setLoading(false);
+    })();
+  }, []);
+
+  const startNew = () => {
+    sessionStorage.removeItem('home_roastData');
+    sessionStorage.removeItem('home_declaredIntent');
+    sessionStorage.removeItem('home_stage');
+    sessionStorage.removeItem('currentAnalysisId');
+    navigate('/Home');
+  };
+
+  const resume = (rec) => {
+    const data = rec.report_data || {};
+    if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
+    if (rec.report_data) sessionStorage.setItem('home_roastData', JSON.stringify(rec.report_data));
+    if (rec.analysis_id) sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
+    sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
+    navigate('/Home');
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      <h1 className="text-2xl md:text-3xl font-mono font-bold text-[#00ff00] mb-1">TRACK LIST</h1>
+      <p className="text-[#00ff00]/50 font-mono text-xs mb-6">Recent roasts · resume or start fresh</p>
+      <button onClick={startNew} className="w-full mb-6 flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">
+        <Plus className="w-4 h-4" /> START NEW SCAN
+      </button>
+      {loading && <div className="text-[#00ff00]/40 font-mono text-xs">Loading…</div>}
+      {!loading && tracks.length === 0 && <div className="text-[#00ff00]/40 font-mono text-xs">No roasts yet. Start a new scan.</div>}
+      <div className="space-y-2">
+        {tracks.map(t => (
+          <button key={t.id} onClick={() => resume(t)} className="w-full text-left flex items-center justify-between px-4 py-3 bg-black/40 border border-[#00ff00]/20 rounded hover:border-[#00ff00]/50 transition-all">
+            <div className="min-w-0">
+              <div className="text-white font-mono text-sm truncate">{t.track_name}</div>
+              <div className="text-[#00ff00]/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
+            </div>
+            <span className="text-[#00ff00]/50 font-mono text-[10px] ml-3 shrink-0">RESUME →</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
