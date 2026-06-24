@@ -80,21 +80,24 @@ function Tile({ active, onClick, children }) {
 
 export default function DeclareWizard({ onSubmit, initialIntent }) {
   const [idx, setIdx] = useState(() => {
-    const s = sessionStorage.getItem('wizard_step');
+    const s = localStorage.getItem('wizard_step');
     if (s) { const n = JSON.parse(s); return Math.min(Math.max(n, 0), STEPS.length - 1); }
     return 0;
   });
   const [draft, setDraft] = useState(() => {
-    const saved = sessionStorage.getItem('wizard_draft');
+    const saved = localStorage.getItem('wizard_draft');
     if (saved) { try { return { ...DEFAULT_DRAFT, ...JSON.parse(saved) }; } catch {} }
     return fromIntent(initialIntent);
   });
   const [confirming, setConfirming] = useState(false);
   const [expandedLyrics, setExpandedLyrics] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(() => {
+    try { return !!localStorage.getItem('wizard_draft'); } catch { return false; }
+  });
 
   useEffect(() => {
-    sessionStorage.setItem('wizard_step', JSON.stringify(idx));
-    sessionStorage.setItem('wizard_draft', JSON.stringify(draft));
+    localStorage.setItem('wizard_step', JSON.stringify(idx));
+    localStorage.setItem('wizard_draft', JSON.stringify(draft));
   }, [idx, draft]);
 
   const set = (patch) => setDraft(d => ({ ...d, ...patch }));
@@ -182,8 +185,9 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
       sessionStorage.setItem('currentIntentId', rec.id);
       intent._intent_id = rec.id;
     } catch (e) { /* DB write failed — session intent still proceeds */ }
-    sessionStorage.removeItem('wizard_step');
-    sessionStorage.removeItem('wizard_draft');
+    localStorage.removeItem('wizard_step');
+    localStorage.removeItem('wizard_draft');
+    setDraftRestored(false);
     onSubmit(intent);
   };
 
@@ -429,6 +433,13 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
 
   return (
     <div className="max-w-2xl mx-auto">
+      {draftRestored && (
+        <div className="flex items-center justify-between px-3 py-2 mb-3 bg-yellow-500/10 border border-yellow-500/30 rounded font-mono text-xs text-yellow-400/80">
+          <span>↻ Incomplete draft restored — step {idx + 1} of {STEPS.length}</span>
+          <button onClick={() => { localStorage.removeItem('wizard_step'); localStorage.removeItem('wizard_draft'); setDraftRestored(false); setIdx(0); setDraft(fromIntent(initialIntent)); }} className="text-yellow-400/60 hover:text-yellow-400 underline">discard</button>
+        </div>
+      )}
+
       {/* Progress header */}
       <div className="sticky top-12 z-20 bg-[#0a0a0a]/95 backdrop-blur-sm pt-3 pb-2 mb-4">
         <div className="flex items-center gap-3 mb-2">
