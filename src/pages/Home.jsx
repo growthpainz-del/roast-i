@@ -133,6 +133,23 @@ export default function Home() {
   const setBetaSessionId = (v) => { saveSession('home_betaSessionId', v); setBetaSessionIdRaw(v); };
   const setDeclaredIntent = (v) => { saveSession('home_declaredIntent', v); setDeclaredIntentRaw(v); };
 
+  // Refresh roastData from DB on mount if spectral analysis was ingested after the last analysis
+  useEffect(() => {
+    const currentId = sessionStorage.getItem('currentAnalysisId');
+    if (!currentId || !roastData) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const dbAnalysis = await base44.entities.Analysis.get(currentId);
+        if (cancelled || !dbAnalysis) return;
+        if (dbAnalysis.spectral_analysis && !roastData.spectral_analysis) {
+          setRoastData(dbAnalysis);
+        }
+      } catch (_) {}
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const buildIntentContext = (intent, trackName) => {
     if (!intent) return '';
     const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
