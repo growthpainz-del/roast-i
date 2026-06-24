@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
-import { ArrowLeft, Lock, RotateCcw, Shield } from 'lucide-react';
+import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 
 const GENRES = ['Trap', 'R&B', 'Electronic', 'Hip-Hop', 'Pop', 'Folk', 'Dark Pop', 'Hybrid'];
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
@@ -94,11 +94,100 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
   const [draftRestored, setDraftRestored] = useState(() => {
     try { return !!localStorage.getItem('wizard_draft'); } catch { return false; }
   });
+  const [draftId, setDraftId] = useState(null);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const [cloudSaved, setCloudSaved] = useState(false);
+  const skipCloud = useRef(true);
+  const saveTimer = useRef(null);
 
+  // Keep localStorage as an instant local cache
   useEffect(() => {
     localStorage.setItem('wizard_step', JSON.stringify(idx));
     localStorage.setItem('wizard_draft', JSON.stringify(draft));
   }, [idx, draft]);
+
+  // On mount: try to restore an incomplete draft from the database (cross-device)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const drafts = await base44.entities.DeclaredIntent.filter({ is_draft: true }, '-updated_date', 1);
+        const dbDraft = drafts && drafts[0];
+        if (cancelled || !dbDraft) return;
+        const restored = {
+          track_name: dbDraft.track_name || '',
+          genre: dbDraft.genre || '',
+          subgenre: dbDraft.subgenre || '',
+          bpm: dbDraft.bpm == null ? '' : dbDraft.bpm,
+          bpmSkipped: !!dbDraft.bpm_skipped,
+          feel: dbDraft.feel || '',
+          emotional_arc: dbDraft.emotional_arc || [],
+          flavor_tags: dbDraft.flavor_tags || [],
+          flavor_free_text: dbDraft.flavor_free_text || '',
+          vocal_style: dbDraft.vocal_style || [],
+          vocal_notes: '',
+          phonetic_system: !!dbDraft.phonetic_system,
+          arrangement_intent: dbDraft.arrangement_intent || '',
+          ending_type: dbDraft.ending_type || '',
+          style_spec: dbDraft.style_spec || '',
+          deviation_is_intentional: !!dbDraft.deviation_is_intentional,
+          lyrics: dbDraft.lyrics || '',
+        };
+        setDraftId(dbDraft.id);
+        setDraft({ ...DEFAULT_DRAFT, ...restored });
+        if (typeof dbDraft.draft_step === 'number') {
+          setIdx(Math.min(Math.max(dbDraft.draft_step, 0), STEPS.length - 1));
+        }
+        setDraftRestored(true);
+        skipCloud.current = true; // don't immediately re-save what we just loaded
+      } catch { /* offline / no draft — fall back to local cache */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Debounced auto-save of the draft to the database
+  useEffect(() => {
+    if (skipCloud.current) { skipCloud.current = false; return; }
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      // Don't save a truly empty draft
+      const hasContent = draft.track_name.trim() || draft.genre || draft.subgenre.trim() || draft.lyrics.trim() || draft.style_spec.trim();
+      if (!hasContent) return;
+      setCloudSaving(true); setCloudSaved(false);
+      const payload = {
+        track_name: draft.track_name.trim() || 'Untitled Draft',
+        genre: draft.genre || 'Trap',
+        subgenre: draft.subgenre.trim(),
+        bpm: draft.bpmSkipped ? null : (draft.bpm !== '' ? Number(draft.bpm) : null),
+        bpm_skipped: draft.bpmSkipped,
+        feel: draft.feel,
+        emotional_arc: draft.emotional_arc,
+        flavor_tags: draft.flavor_tags,
+        flavor_free_text: draft.flavor_free_text.trim(),
+        vocal_style: draft.vocal_style,
+        phonetic_system: draft.phonetic_system,
+        arrangement_intent: draft.arrangement_intent.trim(),
+        ending_type: draft.ending_type,
+        style_spec: draft.style_spec.trim(),
+        deviation_is_intentional: draft.deviation_is_intentional,
+        lyrics: draft.lyrics,
+        is_draft: true,
+        is_current: false,
+        draft_step: idx,
+      };
+      try {
+        if (draftId) {
+          await base44.entities.DeclaredIntent.update(draftId, payload);
+        } else {
+          const rec = await base44.entities.DeclaredIntent.create(payload);
+          if (rec && rec.id) setDraftId(rec.id);
+        }
+        setCloudSaved(true);
+      } catch { /* DB unavailable — local cache still holds the draft */ }
+      finally { setCloudSaving(false); }
+    }, 1200);
+    return () => clearTimeout(saveTimer.current);
+  }, [draft, idx, draftId]);
 
   const set = (patch) => setDraft(d => ({ ...d, ...patch }));
   const cur = STEPS[idx];
@@ -173,17 +262,26 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
     setConfirming(true);
     const intent = buildIntent();
     try {
-      const rec = await base44.entities.DeclaredIntent.create({
+      const payload = {
         track_name: intent.track_name, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
         emotional_arc: intent.emotional_arc, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
         vocal_style: intent.vocal_style_tags, phonetic_system: intent.phonetic_system,
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
-        lyrics: intent.lyrics, is_current: true,
-      });
-      sessionStorage.setItem('currentIntentId', rec.id);
-      intent._intent_id = rec.id;
+        lyrics: intent.lyrics, is_current: true, is_draft: false, draft_step: null,
+      };
+      let rec;
+      if (draftId) {
+        rec = await base44.entities.DeclaredIntent.update(draftId, payload);
+        rec = { id: draftId, ...rec };
+      } else {
+        rec = await base44.entities.DeclaredIntent.create(payload);
+      }
+      if (rec && rec.id) {
+        sessionStorage.setItem('currentIntentId', rec.id);
+        intent._intent_id = rec.id;
+      }
     } catch (e) { /* DB write failed — session intent still proceeds */ }
     localStorage.removeItem('wizard_step');
     localStorage.removeItem('wizard_draft');
@@ -436,9 +534,20 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
       {draftRestored && (
         <div className="flex items-center justify-between px-3 py-2 mb-3 bg-yellow-500/10 border border-yellow-500/30 rounded font-mono text-xs text-yellow-400/80">
           <span>↻ Incomplete draft restored — step {idx + 1} of {STEPS.length}</span>
-          <button onClick={() => { localStorage.removeItem('wizard_step'); localStorage.removeItem('wizard_draft'); setDraftRestored(false); setIdx(0); setDraft(fromIntent(initialIntent)); }} className="text-yellow-400/60 hover:text-yellow-400 underline">discard</button>
+          <button onClick={async () => {
+            if (draftId) { try { await base44.entities.DeclaredIntent.delete(draftId); } catch {} }
+            localStorage.removeItem('wizard_step'); localStorage.removeItem('wizard_draft');
+            setDraftId(null); setDraftRestored(false); setIdx(0); setDraft(fromIntent(initialIntent));
+          }} className="text-yellow-400/60 hover:text-yellow-400 underline">discard</button>
         </div>
       )}
+
+      {/* Cloud save status */}
+      <div className="flex items-center justify-end gap-1.5 mb-1 font-mono text-[10px] text-[#00ff00]/40">
+        {cloudSaving ? <><Cloud className="w-3 h-3 animate-pulse" /> saving draft…</>
+          : cloudSaved ? <><Cloud className="w-3 h-3" /> draft saved to cloud</>
+          : null}
+      </div>
 
       {/* Progress header */}
       <div className="sticky top-12 z-20 bg-[#0a0a0a]/95 backdrop-blur-sm pt-3 pb-2 mb-4">

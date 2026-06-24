@@ -82,6 +82,15 @@
       "type": "boolean",
       "default": false,
       "description": "Most recently locked intent"
+    },
+    "is_draft": {
+      "type": "boolean",
+      "default": false,
+      "description": "True while the intent is an incomplete wizard draft (auto-saved, not yet locked)"
+    },
+    "draft_step": {
+      "type": "number",
+      "description": "Wizard step index saved with the draft so resume lands on the right page"
     }
   },
   "required": [
