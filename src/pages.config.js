@@ -60,6 +60,7 @@ import TrackList from './pages/TrackList';
 import SessionLibrary from './pages/SessionLibrary';
 import VaultViewer from './pages/VaultViewer';
 import SpectralIngest from './pages/SpectralIngest';
+import TechnicalManual from './pages/TechnicalManual';
 import __Layout from './Layout.jsx';
 
 
@@ -76,6 +77,7 @@ export const PAGES = {
     "SessionLibrary": SessionLibrary,
     "VaultViewer": VaultViewer,
     "SpectralIngest": SpectralIngest,
+    "TechnicalManual": TechnicalManual,
     "Manual": Manual,
 }
 
