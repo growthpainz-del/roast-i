@@ -307,9 +307,12 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   }
 
   const mergedCommentary = [...suppressedCommentary, ...spectralFlags];
+  // SPECTRAL_ANCHOR_ACTIVE is forced true whenever DSP spectral data is present —
+  // the anchor is actively confirmed by measurement, regardless of the declared
+  // spectral_anchor flag. Matches the ingestSpectralAnalysis write-back semantic.
   const spectralDelta = normalized.delta
-    ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true }
-    : { spectral_flags: spectralFlags.length, has_spectral_data: true };
+    ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
+    : { spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
 
   return {
     ...normalized,

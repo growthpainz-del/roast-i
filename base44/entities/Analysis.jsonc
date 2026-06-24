@@ -39,13 +39,38 @@
       "type": "object",
       "description": "Audio metrics"
     },
+    "delta": {
+      "type": "object",
+      "description": "Delta analysis block: {delta_score, deviation_classification, delta_note, SPECTRAL_ANCHOR_ACTIVE, phonetic_protect, spectral_flags, has_spectral_data}. Persisted so SPECTRAL_ANCHOR_ACTIVE survives across ingest + reanalyze writes."
+    },
+    "detection": {
+      "type": "object",
+      "description": "Detection confidence block: {detection_confidence, detection_note}"
+    },
+    "declared_intent": {
+      "type": "object",
+      "description": "The declared intent object the track was scored against (genre, bpm, feel, emotional_target, style_spec, ending_type, spectral_anchor, etc.). Persisted so reanalyze can re-run against the original intent without relying on session state."
+    },
     "verdict": {
       "type": "string",
       "description": "Overall verdict"
     },
     "remix_prompt": {
       "type": "string",
-      "description": "AI-generated remix suggestions"
+      "description": "AI-generated remix suggestions (positive descriptors only)"
+    },
+    "remix_exclude": {
+      "type": "string",
+      "description": "Negative descriptors for the remix prompt (comma-separated, no 'avoid' prefix)"
+    },
+    "schema_version": {
+      "type": "string",
+      "description": "Analysis schema version (e.g. v2)"
+    },
+    "has_spectral_data": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when DSP-measured spectral_analysis is attached to this record"
     },
     "lyrics": {
       "type": "string",
