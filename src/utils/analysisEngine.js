@@ -423,25 +423,20 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     ? { ...declaredIntent, frequency_lock_map: frequencyLockMap }
     : declaredIntent;
 
-  // --- LOCK MAP SYNC (Directive: sync declared_intent.lock_map → top-level) ---
-  // Before the record is finalized, copy the declared lock_map to the top-level
-  // lock_map field, overwriting the style_spec-derived map — but ONLY when the
-  // declared map has sufficient spectral anchor coverage (>= 2 elements).
-  // Otherwise preserve the derived map and surface a LOCK_MAP_INCOMPLETE warning
-  // (warn, never block evaluation). This lets SPECTRAL_ANCHOR_ACTIVE evaluate
-  // against the full declared lock_map instead of defaulting to bass only.
-  const derivedLockMap = buildLockMapFromStyleSpec(declaredIntent?.style_spec);
-  const declaredLockMap = Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map : null;
-  const declaredLockMapValid = declaredLockMap && declaredLockMap.length >= 2;
-  const lock_map = declaredLockMapValid ? declaredLockMap : derivedLockMap;
-  const lock_map_warning = declaredLockMapValid
+  // --- DIRECTIVE: Roaster Export — Populate lock_map from declared_intent ---
+  // The top-level lock_map is populated EXCLUSIVELY from declared_intent.lock_map.
+  // No hardcoded defaults, no style_spec-derived fallback — that was letting a
+  // bass-only template win over the wizard's declared 5-element map. Empty/missing
+  // declared lock_map → empty array + LOCK_MAP_INCOMPLETE warning (warn, never block).
+  const lock_map = Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map : [];
+  const lock_map_warning = lock_map.length >= 2
     ? null
     : 'LOCK_MAP_INCOMPLETE — spectral anchor coverage insufficient';
 
   // Validation: after sync, a lock_map with >= 2 elements auto-activates the
   // spectral anchor so delta scoring has real teeth. Preserve an already-true
   // anchor (e.g. from declared spectral_anchor or DSP spectral data).
-  const spectralAnchorActive = !!(lock_map && lock_map.length >= 2);
+  const spectralAnchorActive = lock_map.length >= 2;
   const deltaWithAnchor = canonicalDelta
     ? { ...canonicalDelta, SPECTRAL_ANCHOR_ACTIVE: spectralAnchorActive || !!canonicalDelta.SPECTRAL_ANCHOR_ACTIVE }
     : canonicalDelta;

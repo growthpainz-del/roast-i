@@ -195,6 +195,8 @@ export default function Home() {
           phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
           arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
           style_spec: rec.style_spec || '', deviation_is_intentional: !!rec.deviation_is_intentional,
+          lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
+          spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
           lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
           _intent_id: rec.id,
         };
