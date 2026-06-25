@@ -125,6 +125,7 @@ export default function Home() {
   const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
+  const [lockMapWarning, setLockMapWarning] = useState(null);
   // 3-stage pipeline state — persists across navigation so intent is never lost.
   const [stage, setStageRaw] = useState(() => {
     const hasRoast = !!loadSession('home_roastData');
@@ -641,6 +642,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIntentLocked(false);
     setDeclareMode('gate');
     setStage('declare');
+    setLockMapWarning(null);
   };
 
   // New render against the SAME locked intent. Pull the full declared_intent block
@@ -701,6 +703,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setBetaSessionIdRaw(null); saveSession('home_betaSessionId', null);
     setDeclaredIntentRaw(null); saveSession('home_declaredIntent', null);
     setIntentLocked(false);
+    setLockMapWarning(null);
     setError(null);
     setCurrentTime(0);
     setSuggestions([]);
@@ -718,11 +721,28 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setStage('declare');
   };
 
+  // Directive: sync declared_intent.lock_map → top-level before Roaster evaluation.
+  // Fires at intent lock (wizard Step 13). Copies the declared lock_map onto the
+  // intent object that the roast will score against, auto-activates the spectral
+  // anchor when coverage is sufficient (>= 2 elements), and surfaces a
+  // LOCK_MAP_INCOMPLETE warning otherwise (warn, never block).
   const handleIntentSubmit = (intent) => {
-    setDeclaredIntent(intent);
+    const declaredLockMap = Array.isArray(intent?.lock_map) ? intent.lock_map : null;
+    const lockMapValid = declaredLockMap && declaredLockMap.length >= 2;
+    const syncedIntent = {
+      ...intent,
+      // Auto-activate the spectral anchor so buildIntentContext emits the
+      // SPECTRAL_ANCHOR CONFIRMED context during the LLM evaluation.
+      spectral_anchor: lockMapValid ? true : (intent.spectral_anchor ?? false),
+    };
+    setDeclaredIntent(syncedIntent);
     setIntentLocked(true);
     setDeclareMode('gate');
     setStage('analyze');
+    setLockMapWarning(lockMapValid ? null : 'LOCK_MAP_INCOMPLETE — spectral anchor coverage insufficient');
+    if (!lockMapValid) {
+      console.warn('[LOCK_MAP_INCOMPLETE] declared lock_map missing or < 2 elements — evaluation proceeds against style_spec-derived map only.');
+    }
     if (intent._lyrics) {
       setPendingLyrics(intent._lyrics);
     }
@@ -771,6 +791,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
             <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM</span>
             <button onClick={() => { setIntentLocked(false); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
+          </div>
+        )}
+
+        {intentLocked && lockMapWarning && stage !== 'declare' && (
+          <div className="flex items-center gap-2 px-4 py-2 mb-4 bg-yellow-500/10 border border-yellow-500/40 rounded font-mono text-xs text-yellow-300">
+            <span>⚠ {lockMapWarning} — spectral anchor will default to bass only. Edit the Lock Map for full coverage.</span>
+            <button onClick={() => setLockMapWarning(null)} className="text-yellow-300/50 hover:text-yellow-300 ml-auto">×</button>
           </div>
         )}
 

@@ -423,17 +423,41 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     ? { ...declaredIntent, frequency_lock_map: frequencyLockMap }
     : declaredIntent;
 
+  // --- LOCK MAP SYNC (Directive: sync declared_intent.lock_map → top-level) ---
+  // Before the record is finalized, copy the declared lock_map to the top-level
+  // lock_map field, overwriting the style_spec-derived map — but ONLY when the
+  // declared map has sufficient spectral anchor coverage (>= 2 elements).
+  // Otherwise preserve the derived map and surface a LOCK_MAP_INCOMPLETE warning
+  // (warn, never block evaluation). This lets SPECTRAL_ANCHOR_ACTIVE evaluate
+  // against the full declared lock_map instead of defaulting to bass only.
+  const derivedLockMap = buildLockMapFromStyleSpec(declaredIntent?.style_spec);
+  const declaredLockMap = Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map : null;
+  const declaredLockMapValid = declaredLockMap && declaredLockMap.length >= 2;
+  const lock_map = declaredLockMapValid ? declaredLockMap : derivedLockMap;
+  const lock_map_warning = declaredLockMapValid
+    ? null
+    : 'LOCK_MAP_INCOMPLETE — spectral anchor coverage insufficient';
+
+  // Validation: after sync, a lock_map with >= 2 elements auto-activates the
+  // spectral anchor so delta scoring has real teeth. Preserve an already-true
+  // anchor (e.g. from declared spectral_anchor or DSP spectral data).
+  const spectralAnchorActive = !!(lock_map && lock_map.length >= 2);
+  const deltaWithAnchor = canonicalDelta
+    ? { ...canonicalDelta, SPECTRAL_ANCHOR_ACTIVE: spectralAnchorActive || !!canonicalDelta.SPECTRAL_ANCHOR_ACTIVE }
+    : canonicalDelta;
+
   const normalized = {
     track_name: resolvedName,
     bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
-    lock_map: buildLockMapFromStyleSpec(declaredIntent?.style_spec),
+    lock_map,
+    lock_map_warning,
     commentary: suppressedCommentary,
     metrics: normMetrics,
     verdict: canonicalVerdict,
     remix_prompt: result.remix_prompt,
     remix_exclude: result.remix_exclude || '',
     lyrics: resolvedLyrics,
-    delta: canonicalDelta,
+    delta: deltaWithAnchor,
     detection: result.detection,
     declared_intent: declaredIntentWithLockMap,
     schema_version: 'v2',
