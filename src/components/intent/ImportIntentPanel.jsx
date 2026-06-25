@@ -1,0 +1,141 @@
+import React, { useState, useRef } from 'react';
+import { Upload, AlertTriangle, ShieldCheck, ArrowUp, X } from 'lucide-react';
+
+// Validate an imported intent object per the IMPORT INTENT directive.
+// Required: track_name, genre, lock_map (>= 2 elements), lyrics (string; empty allowed).
+// bpm: null is allowed but flagged for user confirmation. _intent_id and _lyrics are
+// stripped — a fresh DB id and _lyrics are generated on wizard confirm.
+export function validateImportIntent(obj) {
+  const errors = [];
+  const warnings = [];
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return { errors: ['Invalid JSON — expected an intent object.'], warnings, intent: null };
+  }
+  if (!obj.track_name || typeof obj.track_name !== 'string') errors.push('Missing required field: track_name');
+  if (!obj.genre || typeof obj.genre !== 'string') errors.push('Missing required field: genre');
+  if (!Array.isArray(obj.lock_map) || obj.lock_map.length < 2) errors.push('lock_map must be an array with >= 2 elements');
+  if (typeof obj.lyrics !== 'string') errors.push('Missing required field: lyrics (string — empty allowed)');
+  if (obj.bpm == null) warnings.push('BPM is null — the roaster will detect it. Confirm or set a BPM before submit.');
+  // Strip _intent_id and _lyrics — fresh on submit.
+  const intent = { ...obj };
+  delete intent._intent_id;
+  delete intent._lyrics;
+  return { errors, warnings, intent: errors.length ? null : intent };
+}
+
+export default function ImportIntentPanel({ onImport, onCancel }) {
+  const [raw, setRaw] = useState('');
+  const [errors, setErrors] = useState([]);
+  const [warnings, setWarnings] = useState([]);
+  const [intent, setIntent] = useState(null);
+  const [bpmConfirmed, setBpmConfirmed] = useState(false);
+  const [parseError, setParseError] = useState(null);
+  const fileRef = useRef(null);
+
+  const runParse = (text) => {
+    setRaw(text);
+    setParseError(null);
+    let obj = null;
+    try { obj = JSON.parse(text); }
+    catch (e) {
+      setErrors([]); setWarnings([]); setIntent(null); setBpmConfirmed(false);
+      setParseError('Invalid JSON: ' + e.message);
+      return;
+    }
+    const { errors, warnings, intent } = validateImportIntent(obj);
+    setErrors(errors);
+    setWarnings(warnings);
+    setIntent(intent);
+    setBpmConfirmed(false);
+  };
+
+  const onFile = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => runParse(String(reader.result || ''));
+    reader.readAsText(f);
+  };
+
+  const needsBpmConfirm = warnings.some(w => w.includes('BPM is null'));
+  const canImport = !!intent && (!needsBpmConfirm || bpmConfirmed);
+  const phoneticOn = !!(intent?.phonetic_system || intent?.phonetic_protect);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-mono text-sm font-bold text-[#00ff00]">IMPORT INTENT</h2>
+        {onCancel && (
+          <button onClick={onCancel} className="text-[#00ff00]/40 hover:text-[#00ff00]"><X className="w-4 h-4" /></button>
+        )}
+      </div>
+      <p className="font-mono text-[10px] text-[#00ff00]/50">
+        Paste an intent JSON or upload a .json file. Fields populate the wizard and skip to review. A fresh ID is generated on submit.
+      </p>
+
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => fileRef.current?.click()}
+          className="flex items-center gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/80 hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all"
+        >
+          <Upload className="w-3.5 h-3.5" /> UPLOAD .json
+        </button>
+        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
+      </div>
+
+      <textarea
+        value={raw}
+        onChange={e => runParse(e.target.value)}
+        rows={10}
+        placeholder={'{\n  "track_name": "...",\n  "genre": "...",\n  "lock_map": [...],\n  ...\n}'}
+        className="w-full px-3 py-2 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-xs text-white focus:border-[#00ff00] outline-none resize-y"
+      />
+
+      {parseError && (
+        <div className="px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">⚠ {parseError}</div>
+      )}
+
+      {errors.length > 0 && (
+        <div className="px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
+          <div className="font-bold mb-1">VALIDATION FAILED</div>
+          <ul className="space-y-0.5">{errors.map((e, i) => <li key={i}>• {e}</li>)}</ul>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="px-3 py-2 bg-yellow-500/10 border border-yellow-500/40 rounded font-mono text-xs text-yellow-300">
+          <div className="flex items-center gap-1 font-bold mb-1"><AlertTriangle className="w-3.5 h-3.5" /> WARNINGS</div>
+          <ul className="space-y-0.5">{warnings.map((w, i) => <li key={i}>• {w}</li>)}</ul>
+          {needsBpmConfirm && (
+            <label className="flex items-center gap-2 mt-2 cursor-pointer">
+              <input type="checkbox" checked={bpmConfirmed} onChange={e => setBpmConfirmed(e.target.checked)} className="accent-yellow-400" />
+              <span>I confirm — let the roaster detect BPM (or I'll set it on the review screen).</span>
+            </label>
+          )}
+        </div>
+      )}
+
+      {intent && (
+        <div className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs text-[#00ff00]">
+          <div className="flex items-center gap-1 font-bold mb-1"><ShieldCheck className="w-3.5 h-3.5" /> READY TO IMPORT</div>
+          <div className="text-[#00ff00]/80">
+            {intent.track_name} · {intent.genre} · lock_map: {intent.lock_map.length} elements · PHONETIC_PROTECT: {phoneticOn ? 'ON' : 'OFF'}
+          </div>
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        {onCancel && (
+          <button onClick={onCancel} className="px-4 py-2 rounded font-mono text-xs border border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10 transition-all">CANCEL</button>
+        )}
+        <button
+          onClick={() => canImport && onImport(intent)}
+          disabled={!canImport}
+          className={`flex-1 flex items-center justify-center gap-2 py-2 rounded font-mono text-xs border transition-all ${canImport ? 'bg-[#00ff00]/20 border-[#00ff00]/50 text-[#00ff00] hover:bg-[#00ff00]/30' : 'border-white/10 text-white/30 cursor-not-allowed'}`}
+        >
+          <ArrowUp className="w-3.5 h-3.5" /> IMPORT → REVIEW
+        </button>
+      </div>
+    </div>
+  );
+}

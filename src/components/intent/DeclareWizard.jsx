@@ -87,13 +87,18 @@ function Tile({ active, onClick, children }) {
   );
 }
 
-export default function DeclareWizard({ onSubmit, initialIntent }) {
+export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false }) {
+  const summaryIdx = STEPS.findIndex(s => s.key === 'summary');
   const [idx, setIdx] = useState(() => {
+    // IMPORT INTENT: jump straight to the review/submit step with the imported draft.
+    if (skipToReview) return summaryIdx;
     const s = localStorage.getItem('wizard_step');
     if (s) { const n = JSON.parse(s); return Math.min(Math.max(n, 0), STEPS.length - 1); }
     return 0;
   });
   const [draft, setDraft] = useState(() => {
+    // IMPORT INTENT: populate the draft from the imported intent, ignore any stale local draft.
+    if (skipToReview) return fromIntent(initialIntent);
     const saved = localStorage.getItem('wizard_draft');
     if (saved) { try { return { ...DEFAULT_DRAFT, ...JSON.parse(saved) }; } catch {} }
     return fromIntent(initialIntent);
@@ -109,14 +114,18 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
   const skipCloud = useRef(true);
   const saveTimer = useRef(null);
 
-  // Keep localStorage as an instant local cache
+  // Keep localStorage as an instant local cache (skipped in import-review mode —
+  // imported intents are for immediate confirm, not draft persistence)
   useEffect(() => {
+    if (skipToReview) return;
     localStorage.setItem('wizard_step', JSON.stringify(idx));
     localStorage.setItem('wizard_draft', JSON.stringify(draft));
-  }, [idx, draft]);
+  }, [idx, draft, skipToReview]);
 
-  // On mount: try to restore an incomplete draft from the database (cross-device)
+  // On mount: try to restore an incomplete draft from the database (cross-device).
+  // Skipped in import-review mode — the imported intent is the source of truth.
   useEffect(() => {
+    if (skipToReview) return;
     let cancelled = false;
     (async () => {
       try {
@@ -157,8 +166,10 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
     return () => { cancelled = true; };
   }, []);
 
-  // Debounced auto-save of the draft to the database
+  // Debounced auto-save of the draft to the database (skipped in import-review mode
+  // so the imported intent creates a FRESH record on confirm, never reusing a draft)
   useEffect(() => {
+    if (skipToReview) return;
     if (skipCloud.current) { skipCloud.current = false; return; }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {

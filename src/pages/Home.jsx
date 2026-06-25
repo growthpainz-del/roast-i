@@ -122,8 +122,10 @@ export default function Home() {
   const [activeArchDna, setActiveArchDna] = useState(null);
   const [betaSessionId, setBetaSessionIdRaw] = useState(() => loadSession('home_betaSessionId'));
   const [showBetaModal, setShowBetaModal] = useState(false);
-  const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_declaredIntent'));
+  const [declaredIntent, setDeclaredIntentRaw] = useState(() => loadSession('home_importIntent') || loadSession('home_declaredIntent'));
   const [intentLocked, setIntentLocked] = useState(!!loadSession('home_declaredIntent'));
+  // IMPORT INTENT: when an imported intent is staged, the wizard opens straight to review.
+  const [wizardSkipToReview, setWizardSkipToReview] = useState(() => !!loadSession('home_importIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
   const [lockMapWarning, setLockMapWarning] = useState(null);
   // 3-stage pipeline state — persists across navigation so intent is never lost.
@@ -641,6 +643,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setPendingLyrics(null);
     setBetaSessionId(null);
     setDeclaredIntent(null);
+    saveSession('home_importIntent', null);
+    setWizardSkipToReview(false);
     setIntentLocked(false);
     setDeclareMode('gate');
     setStage('declare');
@@ -704,6 +708,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setPendingLyricsRaw(null); saveSession('home_pendingLyrics', null);
     setBetaSessionIdRaw(null); saveSession('home_betaSessionId', null);
     setDeclaredIntentRaw(null); saveSession('home_declaredIntent', null);
+    saveSession('home_importIntent', null);
+    setWizardSkipToReview(false);
     setIntentLocked(false);
     setLockMapWarning(null);
     setError(null);
@@ -729,6 +735,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // anchor when coverage is sufficient (>= 2 elements), and surfaces a
   // LOCK_MAP_INCOMPLETE warning otherwise (warn, never block).
   const handleIntentSubmit = (intent) => {
+    // Import flow complete — drop the staged import intent and exit skip-to-review mode.
+    saveSession('home_importIntent', null);
+    setWizardSkipToReview(false);
     const declaredLockMap = Array.isArray(intent?.lock_map) ? intent.lock_map : null;
     const lockMapValid = declaredLockMap && declaredLockMap.length >= 2;
     const syncedIntent = {
@@ -813,7 +822,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               />
             )}
             {declareMode === 'wizard' && (
-              <DeclareWizard onSubmit={handleIntentSubmit} initialIntent={declaredIntent || undefined} />
+              <DeclareWizard onSubmit={handleIntentSubmit} initialIntent={declaredIntent || undefined} skipToReview={wizardSkipToReview} />
             )}
             {declareMode === 'wash' && (
               <TheWash onWashComplete={handleWashComplete} onBack={() => setDeclareMode('gate')} />

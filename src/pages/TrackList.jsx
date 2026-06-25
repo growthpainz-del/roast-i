@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
+import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 
 export default function TrackList() {
   const navigate = useNavigate();
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showImport, setShowImport] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -30,6 +32,26 @@ export default function TrackList() {
     navigate('/Home');
   };
 
+  // IMPORT INTENT: stage the imported intent for the wizard (strip already done in the
+  // panel). Clear all prior session state so the wizard opens fresh at the review step;
+  // a fresh DB id is generated on confirm.
+  const importIntent = (intent) => {
+    sessionStorage.removeItem('home_roastData');
+    sessionStorage.removeItem('home_uploadedFile');
+    sessionStorage.removeItem('home_originalData');
+    sessionStorage.removeItem('home_isRemix');
+    sessionStorage.removeItem('home_pendingLyrics');
+    sessionStorage.removeItem('home_betaSessionId');
+    sessionStorage.removeItem('home_declaredIntent');
+    sessionStorage.removeItem('currentAnalysisId');
+    sessionStorage.removeItem('wizard_step');
+    sessionStorage.removeItem('wizard_draft');
+    sessionStorage.setItem('home_importIntent', JSON.stringify(intent));
+    sessionStorage.setItem('home_declareMode', 'wizard');
+    sessionStorage.setItem('home_stage', 'declare');
+    navigate('/Home');
+  };
+
   const resume = (rec) => {
     const data = rec.report_data || {};
     if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
@@ -43,9 +65,19 @@ export default function TrackList() {
     <div className="max-w-3xl mx-auto px-4 py-8">
       <h1 className="text-2xl md:text-3xl font-mono font-bold text-[#00ff00] mb-1">TRACK LIST</h1>
       <p className="text-[#00ff00]/50 font-mono text-xs mb-6">Recent roasts · resume or start fresh</p>
-      <button onClick={startNew} className="w-full mb-6 flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">
-        <Plus className="w-4 h-4" /> START NEW SCAN
-      </button>
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <button onClick={startNew} className="flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">
+          <Plus className="w-4 h-4" /> START NEW SCAN
+        </button>
+        <button onClick={() => setShowImport(v => !v)} className="flex items-center justify-center gap-2 py-3 bg-black/40 border border-[#00ff00]/30 text-[#00ff00]/80 font-mono text-sm rounded hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all">
+          <Upload className="w-4 h-4" /> IMPORT INTENT
+        </button>
+      </div>
+      {showImport && (
+        <div className="mb-6 p-4 bg-black/60 border border-[#00ff00]/30 rounded">
+          <ImportIntentPanel onImport={importIntent} onCancel={() => setShowImport(false)} />
+        </div>
+      )}
       {loading && <div className="text-[#00ff00]/40 font-mono text-xs">Loading…</div>}
       {!loading && tracks.length === 0 && <div className="text-[#00ff00]/40 font-mono text-xs">No roasts yet. Start a new scan.</div>}
       <div className="space-y-2">
