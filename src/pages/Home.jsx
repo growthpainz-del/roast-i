@@ -900,7 +900,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         {stage === 'act' && roastData && !isLoading && (
           <motion.div key="act" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
             {roastData?.remix_prompt && !originalData && (
-              <RemixPrompt prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
+              <RemixPrompt key={roastData.id || roastData.track_name} prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
             )}
             {canonicalLocked && (
               <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/40 rounded font-mono text-xs text-cyan-400">🔒 CANONICAL LOCK ENGAGED — intent frozen as reference standard.</div>

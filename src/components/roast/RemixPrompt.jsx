@@ -7,6 +7,7 @@ import SyllableTrimsPanel from './SyllableTrimsPanel';
 import PromptHistory, { saveToHistory } from './PromptHistory';
 import TagSuggestionEngine from './TagSuggestionEngine';
 import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
+import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
 const PLATFORMS = [
   { id: 'suno', label: 'Suno', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20' },
@@ -61,6 +62,11 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [editedLyrics, setEditedLyrics] = React.useState('');
   const [appliedTrims, setAppliedTrims] = React.useState([]);
   const [excludeCopied, setExcludeCopied] = React.useState(false);
+
+  // REMIX INTENSITY MODE — SURGICAL vs FULL REBUILD, defaulted from delta_score.
+  const _deltaScore = getDeltaScore(analysisData);
+  const _defaultMode = defaultIntensityMode(_deltaScore);
+  const [intensityMode, setIntensityMode] = React.useState(_defaultMode);
 
   // Force sync roasterData.lyrics to displayLyrics on mount
   React.useEffect(() => {
@@ -168,8 +174,37 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
       const bpmLockTag = isRemixTrack ? buildBpmLockTag(analysisData) : null;
       const remixChainDirective = isRemixTrack ? `\n\n${CHAIN_BREAK_PREAMBLE}${bpmLockTag ? `\nBPM LOCK: The prompt MUST include "${bpmLockTag}" immediately after the genre tags. This is the original source BPM — do not drift from it across remix generations.` : ''}` : '';
 
+      // REMIX INTENSITY MODE — shape the prompt per SURGICAL vs FULL REBUILD directive.
+      const declared = analysisData?.declared_intent || {};
+      const deltaMismatchFlags = (analysisData?.commentary || [])
+        .filter(c => c.flag_type === 'delta_mismatch')
+        .map(c => `- ${c.message}`)
+        .join('\n');
+      const intensityBlock = intensityMode === 'full_rebuild'
+        ? `REMIX INTENSITY: FULL REBUILD
+- Rewrite the ENTIRE remix prompt from the declared intent below.
+- You may adjust BPM, arrangement, layering, and vocal treatment.
+- Significant unintentional deviation detected (delta_score ${_deltaScore}).
+DECLARED INTENT:
+- Genre: ${declared.genre || '—'}${declared.subgenre ? ' / ' + declared.subgenre : ''}
+- BPM: ${declared.bpm ?? 'detect'}
+- Feel: ${declared.feel || '—'}
+- Arrangement: ${declared.arrangement_intent || '—'}
+- Style Spec: ${declared.style_spec || '—'}
+- Vocal Style: ${declared.vocal_style || '—'}
+- Ending: ${declared.ending_type || '—'}`
+        : `REMIX INTENSITY: SURGICAL
+- Target ONLY the flagged delta_mismatch elements below. Everything else stays untouched.
+- Preserve the declared style_spec, feel, and arrangement intent VERBATIM.
+- Concise: 3–5 targeted fixes maximum.
+- BPM: NEVER change unless bpm_delta is flagged as UNINTENTIONAL.
+FLAGGED DELTA MISMATCHES:
+${deltaMismatchFlags || '— none —'}`;
+
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}
+
+${intensityBlock}
 
 TRACK: "${analysisData?.track_name || 'Unknown'}"
 METRICS: ${metricsInfo}
@@ -262,6 +297,15 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           </span>
         </div>
       )}
+
+      {/* Remix Intensity Mode — SURGICAL vs FULL REBUILD */}
+      <RemixIntensitySelector
+        value={intensityMode}
+        onChange={setIntensityMode}
+        deltaScore={_deltaScore}
+        defaultMode={_defaultMode}
+        classification={getDeviationClassification(analysisData)}
+      />
 
       {/* Platform selector */}
       <div className="flex gap-2">
@@ -494,7 +538,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
       <div className="flex gap-2">
         <button
           onClick={generatePrompt}
-          disabled={isGenerating}
+          disabled={isGenerating || !intensityMode}
           style={{
             background: '#CCFF00',
             color: '#000000',
