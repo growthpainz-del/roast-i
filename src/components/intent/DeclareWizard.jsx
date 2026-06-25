@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
+import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
 
 const GENRES = ['Trap', 'R&B', 'Electronic', 'Hip-Hop', 'Pop', 'Folk', 'Dark Pop', 'Hybrid'];
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
@@ -36,14 +37,19 @@ const STEPS = [
   { num: 4, key: 'bpm' }, { num: 5, key: 'feel' }, { num: 6, key: 'arc' },
   { num: 6.5, key: 'flavor' }, { num: 7, key: 'vocal' }, { num: 8, key: 'phonetic' },
   { num: 9, key: 'arrangement' }, { num: 10, key: 'ending' }, { num: 11, key: 'style' },
-  { num: 12, key: 'deviation' }, { num: 13, key: 'lyrics' }, { num: 'Review', key: 'summary' },
+  { num: 11.5, key: 'lockmap' }, { num: 12, key: 'deviation' }, { num: 13, key: 'lyrics' }, { num: 'Review', key: 'summary' },
 ];
+
+function freshLockMap() {
+  return DEFAULT_LOCK_MAP.map(e => ({ element: e.element, hz_range: [e.hz_range[0], e.hz_range[1]] }));
+}
 
 const DEFAULT_DRAFT = {
   track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
   phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
   deviation_is_intentional: false, lyrics: '',
+  lock_map: freshLockMap(),
 };
 
 function fromIntent(intent) {
@@ -66,6 +72,9 @@ function fromIntent(intent) {
     style_spec: intent.style_spec || '',
     deviation_is_intentional: !!intent.deviation_is_intentional,
     lyrics: intent.lyrics || intent._lyrics || '',
+    lock_map: Array.isArray(intent.lock_map) && intent.lock_map.length
+      ? intent.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
+      : freshLockMap(),
   };
 }
 
@@ -132,6 +141,9 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
           style_spec: dbDraft.style_spec || '',
           deviation_is_intentional: !!dbDraft.deviation_is_intentional,
           lyrics: dbDraft.lyrics || '',
+          lock_map: Array.isArray(dbDraft.lock_map) && dbDraft.lock_map.length
+            ? dbDraft.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
+            : freshLockMap(),
         };
         setDraftId(dbDraft.id);
         setDraft({ ...DEFAULT_DRAFT, ...restored });
@@ -171,6 +183,7 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
         style_spec: draft.style_spec.trim(),
         deviation_is_intentional: draft.deviation_is_intentional,
         lyrics: draft.lyrics,
+        lock_map: draft.lock_map,
         is_draft: true,
         is_current: false,
         draft_step: idx,
@@ -210,6 +223,7 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
       case 'arrangement': return draft.arrangement_intent.trim().length > 0;
       case 'ending': return !!draft.ending_type;
       case 'style': return draft.style_spec.trim().length > 0;
+      case 'lockmap': return Array.isArray(draft.lock_map) && draft.lock_map.length >= 2;
       case 'deviation': return true;
       case 'lyrics': return draft.lyrics.trim().length > 0;
       default: return true;
@@ -253,6 +267,7 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
       deviation_is_intentional: draft.deviation_is_intentional,
       lyrics: draft.lyrics,
       _lyrics: draft.lyrics,
+      lock_map: draft.lock_map,
       energy_type: '',
     };
   };
@@ -269,7 +284,7 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
         vocal_style: intent.vocal_style_tags, phonetic_system: intent.phonetic_system,
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
-        lyrics: intent.lyrics, is_current: true, is_draft: false, draft_step: null,
+        lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
       };
       let rec;
       if (draftId) {
@@ -468,6 +483,10 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
               className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
           </>
         );
+      case 'lockmap':
+        return (
+          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} />
+        );
       case 'deviation':
         return (
           <>
@@ -511,6 +530,7 @@ export default function DeclareWizard({ onSubmit, initialIntent }) {
             <SummaryRow label="Ending" value={draft.ending_type} onClick={() => goToKey('ending')} />
             <SummaryRow label="Deviation" value={draft.deviation_is_intentional ? 'Intentional' : 'Not intentional'} onClick={() => goToKey('deviation')} />
             <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
+            <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />
             <div className="px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
               <div className="text-[#00ff00]/50 uppercase text-[10px] mb-1">Lyrics {draft.lyrics ? '' : '—'}</div>
               {draft.lyrics && (

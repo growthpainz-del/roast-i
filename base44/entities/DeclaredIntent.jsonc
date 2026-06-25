@@ -69,6 +69,24 @@
       "type": "string",
       "description": "Suno style prompt / lock-map source"
     },
+    "lock_map": {
+      "type": "array",
+      "description": "Spectral lock map \u2014 frequency anchors for the Spectrogram Trainer: [{element, hz_range:[low_hz,high_hz]}]",
+      "items": {
+        "type": "object",
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "hz_range": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
     "deviation_is_intentional": {
       "type": "boolean",
       "default": false,
