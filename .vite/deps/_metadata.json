@@ -2,7 +2,24 @@
   "hash": "041cebfa",
   "configHash": "16a1459d",
   "lockfileHash": "e9c7fdc1",
-  "browserHash": "0d357fb8",
-  "optimized": {},
-  "chunks": {}
+  "browserHash": "43b0ffdd",
+  "optimized": {
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "71268389",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "0e5d6b1e",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-GFWMZNU4": {
+      "file": "chunk-GFWMZNU4.js"
+    }
+  }
 }
