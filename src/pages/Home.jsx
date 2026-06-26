@@ -57,6 +57,7 @@ import SpectralBadge from '@/components/spectral/SpectralBadge';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
+import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -787,6 +788,11 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     if (id) sessionStorage.setItem('canonicalAnalysisId', id);
   };
 
+  // Merge auto-pulled spectral data (from Drive Spectral/ folder) into the roast.
+  const handleSpectralMerged = (spectralData) => {
+    setRoastData(prev => prev ? { ...prev, spectral_analysis: spectralData, has_spectral_data: true } : prev);
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
@@ -902,6 +908,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             {roastData?.remix_prompt && !originalData && (
               <RemixPrompt key={roastData.id || roastData.track_name} prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
             )}
+            <DriveSyncPanel roastData={roastData} onSpectralMerged={handleSpectralMerged} />
             {canonicalLocked && (
               <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/40 rounded font-mono text-xs text-cyan-400">🔒 CANONICAL LOCK ENGAGED — intent frozen as reference standard.</div>
             )}
