@@ -19,7 +19,8 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
     base44.auth.me().then(u => setIsAdmin(u?.role === 'admin')).catch(() => {});
   }, []);
 
-  // Auto-pull spectral data for this track on mount / track change
+  // Auto-pull spectral STATUS for this track on mount / track change.
+  // Status-only — does NOT merge into the roast. Merging is an explicit user action.
   useEffect(() => {
     if (!isAdmin || !trackName) return;
     let cancelled = false;
@@ -27,9 +28,7 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
       try {
         const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: trackName });
         if (cancelled) return;
-        const d = res.data || res;
-        setSpectralStatus(d);
-        if (d.found && d.data && onSpectralMerged) onSpectralMerged(d.data);
+        setSpectralStatus(res.data || res);
       } catch (e) {
         setSpectralStatus({ found: false, warning: 'SPECTRAL_DATA_MISSING', error: e.message });
       }
@@ -74,7 +73,15 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
 
   const refreshPull = async () => {
     const d = await call('pull', { mode: 'pull_spectral', track_name: trackName });
-    if (d) { setSpectralStatus(d); if (d.found && d.data && onSpectralMerged) onSpectralMerged(d.data); }
+    if (d) setSpectralStatus(d);
+  };
+
+  // Explicit merge — only when the user chooses to inject the pulled spectral sheet.
+  const mergeSpectral = () => {
+    if (spectralStatus?.found && spectralStatus?.data && onSpectralMerged) {
+      onSpectralMerged(spectralStatus.data);
+      setMsg('✓ Spectral merged into roast');
+    }
   };
 
   const btn = (label, onClick, Icon, disabled) => (
@@ -120,9 +127,16 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
             <AlertTriangle className="w-3 h-3" /> {spectralStatus?.warning || 'SPECTRAL_DATA_MISSING'} — no spectral_{(trackName||'').toLowerCase().replace(/[^a-z0-9]+/g,'_')}.json in Spectral/
           </span>
         )}
-        <button onClick={refreshPull} disabled={busy === 'pull'} className="ml-auto px-2 py-0.5 rounded font-mono text-[10px] border border-[#CCFF00]/30 text-[#CCFF00]/70 hover:bg-[#CCFF00]/10 disabled:opacity-50 flex items-center gap-1">
-          <RefreshCw className={`w-3 h-3 ${busy === 'pull' ? 'animate-spin' : ''}`} /> RE-PULL
-        </button>
+        <div className="ml-auto flex items-center gap-1.5">
+          {spectralStatus?.found && (
+            <button onClick={mergeSpectral} className="px-2 py-0.5 rounded font-mono text-[10px] border border-[#00ff00]/50 text-[#00ff00] hover:bg-[#00ff00]/10 flex items-center gap-1">
+              <Check className="w-3 h-3" /> MERGE
+            </button>
+          )}
+          <button onClick={refreshPull} disabled={busy === 'pull'} className="px-2 py-0.5 rounded font-mono text-[10px] border border-[#CCFF00]/30 text-[#CCFF00]/70 hover:bg-[#CCFF00]/10 disabled:opacity-50 flex items-center gap-1">
+            <RefreshCw className={`w-3 h-3 ${busy === 'pull' ? 'animate-spin' : ''}`} /> RE-PULL
+          </button>
+        </div>
       </div>
 
       {/* Save actions */}
