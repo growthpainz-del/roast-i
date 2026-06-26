@@ -19,22 +19,9 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
     base44.auth.me().then(u => setIsAdmin(u?.role === 'admin')).catch(() => {});
   }, []);
 
-  // Auto-pull spectral STATUS for this track on mount / track change.
-  // Status-only — does NOT merge into the roast. Merging is an explicit user action.
-  useEffect(() => {
-    if (!isAdmin || !trackName) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: trackName });
-        if (cancelled) return;
-        setSpectralStatus(res.data || res);
-      } catch (e) {
-        setSpectralStatus({ found: false, warning: 'SPECTRAL_DATA_MISSING', error: e.message });
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [isAdmin, trackName]);
+  // Spectral pull is fully manual — no auto-pull on mount. The user explicitly
+  // taps [PULL SPECTRAL] in the ACT stage so clean roasts never get polluted
+  // with SPECTRAL_DATA_MISSING warnings for tracks that have no sheet yet.
 
   if (!isAdmin) return null;
 
@@ -71,7 +58,7 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
     if (d?.status === 'ok') setMsg(`✓ Saved ${d.fileName}`);
   };
 
-  const refreshPull = async () => {
+  const pullSpectral = async () => {
     const d = await call('pull', { mode: 'pull_spectral', track_name: trackName });
     if (d) setSpectralStatus(d);
   };
@@ -116,16 +103,18 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
         ))}
       </div>
 
-      {/* Spectral auto-pull status */}
+      {/* Spectral pull — manual only. No status shown until the user pulls. */}
       <div className="px-3 py-2 rounded flex items-center gap-2" style={{ background: 'rgba(204,255,0,0.04)', border: '1px solid rgba(204,255,0,0.15)' }}>
         {spectralStatus?.found ? (
           <span className="font-mono text-[10px] text-[#00ff00] flex items-center gap-1.5">
             <Check className="w-3 h-3" /> SPECTRAL PULLED: {spectralStatus.fileName}
           </span>
-        ) : (
+        ) : spectralStatus ? (
           <span className="font-mono text-[10px] text-yellow-300 flex items-center gap-1.5">
-            <AlertTriangle className="w-3 h-3" /> {spectralStatus?.warning || 'SPECTRAL_DATA_MISSING'} — no spectral_{(trackName||'').toLowerCase().replace(/[^a-z0-9]+/g,'_')}.json in Spectral/
+            <AlertTriangle className="w-3 h-3" /> No spectral sheet found for this track
           </span>
+        ) : (
+          <span className="font-mono text-[10px] text-[#CCFF00]/50">Spectral pull is manual — tap to check Drive.</span>
         )}
         <div className="ml-auto flex items-center gap-1.5">
           {spectralStatus?.found && (
@@ -133,8 +122,8 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
               <Check className="w-3 h-3" /> MERGE
             </button>
           )}
-          <button onClick={refreshPull} disabled={busy === 'pull'} className="px-2 py-0.5 rounded font-mono text-[10px] border border-[#CCFF00]/30 text-[#CCFF00]/70 hover:bg-[#CCFF00]/10 disabled:opacity-50 flex items-center gap-1">
-            <RefreshCw className={`w-3 h-3 ${busy === 'pull' ? 'animate-spin' : ''}`} /> RE-PULL
+          <button onClick={pullSpectral} disabled={busy === 'pull'} className="px-2 py-0.5 rounded font-mono text-[10px] border border-[#CCFF00]/40 text-[#CCFF00] hover:bg-[#CCFF00]/10 disabled:opacity-50 flex items-center gap-1">
+            <RefreshCw className={`w-3 h-3 ${busy === 'pull' ? 'animate-spin' : ''}`} /> PULL SPECTRAL
           </button>
         </div>
       </div>
