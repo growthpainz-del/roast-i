@@ -393,6 +393,18 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
     required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt","remix_exclude"]
   });
 
+  // SPECTRAL PRE-PULL: pull the DSP spectral sheet from Drive BEFORE the roast runs
+  // so the LLM scores against measured Hz/energy values — not vibes-based guesses
+  // bolted on after the fact. Returns the spectral object if found, null otherwise.
+  const pullSpectralForRoast = async (trackName) => {
+    try {
+      const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: trackName });
+      const d = res.data || res;
+      if (d?.found && d?.data) return d.data;
+      return null;
+    } catch (_) { return null; }
+  };
+
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
     setError(null);
@@ -414,10 +426,26 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
           origin_reference: origin.originReference,
         };
       }
+      // SPECTRAL BLOCK: when the spectral anchor is active, the DSP sheet MUST be
+      // present and fed into the roast prompt BEFORE generation — never bolted on
+      // after. Block the roast if the sheet is missing so the commentary can't
+      // fall back to vibes-based frequency guessing against a declared anchor.
+      const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
+      let spectralForRoast = null;
+      if (anchorActive) {
+        spectralForRoast = await pullSpectralForRoast(resolvedName);
+        if (!spectralForRoast) {
+          setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
+          setIsLoading(false);
+          return;
+        }
+      }
+      const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
+${spectralCtx}
 Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
 
 Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
@@ -432,7 +460,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics), ...remixMeta };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -493,10 +521,26 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           origin_reference: origin.originReference,
         };
       }
+      // SPECTRAL BLOCK: when the spectral anchor is active, the DSP sheet MUST be
+      // present and fed into the roast prompt BEFORE generation — never bolted on
+      // after. Block the roast if the sheet is missing so the commentary can't
+      // fall back to vibes-based frequency guessing against a declared anchor.
+      const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
+      let spectralForRoast = null;
+      if (anchorActive) {
+        spectralForRoast = await pullSpectralForRoast(resolvedName);
+        if (!spectralForRoast) {
+          setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
+          setIsLoading(false);
+          return;
+        }
+      }
+      const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
+${spectralCtx}
 Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
@@ -513,7 +557,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics), ...remixMeta };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
