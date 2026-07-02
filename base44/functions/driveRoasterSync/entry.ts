@@ -33,12 +33,19 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Admin only' }, { status: 403 });
+    const body = await req.json().catch(() => ({}));
+    const mode = body.mode;
+
+    // Read-only modes (pull_spectral, list) are available to any authenticated user
+    // — the pre-roast spectral pull needs to work for all users, not just admins.
+    // Write modes (save, ensure_folders) remain admin-only.
+    const isReadOnly = mode === 'pull_spectral' || mode === 'list';
+    if (!isReadOnly && user.role !== 'admin') {
+      return Response.json({ error: 'Admin only' }, { status: 403 });
+    }
 
     const { accessToken } = await base44.asServiceRole.connectors.getConnection('googledrive');
     const auth = { Authorization: `Bearer ${accessToken}` };
-    const body = await req.json().catch(() => ({}));
-    const mode = body.mode;
 
     const findFolder = async (name, parentId) => {
       const q = parentId

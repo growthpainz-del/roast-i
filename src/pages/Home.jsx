@@ -402,7 +402,10 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
       const d = res.data || res;
       if (d?.found && d?.data) return d.data;
       return null;
-    } catch (_) { return null; }
+    } catch (e) {
+      console.error('[pullSpectralForRoast] Drive pull failed:', e?.message || e);
+      return null;
+    }
   };
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
