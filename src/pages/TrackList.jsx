@@ -11,14 +11,19 @@ export default function TrackList() {
   const [showImport, setShowImport] = useState(false);
 
   useEffect(() => {
-    (async () => {
+    const load = async () => {
       try {
         const recs = await base44.entities.SessionLibrary.filter({ session_type: 'analysis' }, '-created_date', 30);
         const clean = (recs || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
         setTracks(clean);
       } catch (_) {}
       setLoading(false);
-    })();
+    };
+    load();
+    // Refresh when the window regains focus — covers navigating back from
+    // the scan page, browser back button, and tab switching.
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
   }, []);
 
   const startNew = () => {
