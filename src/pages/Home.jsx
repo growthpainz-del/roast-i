@@ -58,6 +58,7 @@ import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
 import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
+import SpectralPullDialog from '@/components/roast/SpectralPullDialog';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -147,6 +148,10 @@ export default function Home() {
   const [sideEffectReport, setSideEffectReport] = useState(null);
   const [coldStopFailures, setColdStopFailuresRaw] = useState(() => { try { return parseInt(sessionStorage.getItem('rkz_coldstop_failures') || '0'); } catch { return 0; } });
   const setColdStopFailures = (n) => { sessionStorage.setItem('rkz_coldstop_failures', String(n)); setColdStopFailuresRaw(n); };
+
+  // SPECTRAL PRE-PULL GATE: holds the pull result between the dialog and the roast handlers.
+  const spectralForRoastRef = React.useRef(null);
+  const [spectralGate, setSpectralGate] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -408,6 +413,39 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
     }
   };
 
+  // GATE: ask the user to pull the spectral sheet from Drive before roasting.
+  // Resolves the sheet into spectralForRoastRef, then dispatches to the handler.
+  const gateRoast = (resolvedName, runHandler) => {
+    const anchorActive = declaredIntent?.spectral_anchor || (declaredIntent?.lock_map?.length || 0) >= 2;
+    setSpectralGate({
+      trackName: resolvedName,
+      anchorActive,
+      onPull: async () => {
+        const spectral = await pullSpectralForRoast(resolvedName);
+        if (!spectral) throw new Error('Spectral sheet not found in Drive for "' + resolvedName + '". Ingest it first via the Spectral tab.');
+        spectralForRoastRef.current = spectral;
+        setSpectralGate(null);
+        runHandler();
+      },
+      onSkip: () => {
+        spectralForRoastRef.current = null;
+        setSpectralGate(null);
+        runHandler();
+      },
+      onCancel: () => setSpectralGate(null),
+    });
+  };
+
+  const gateSunoRoast = (payload) => {
+    const resolvedName = declaredIntent?.track_name || payload.trackName;
+    gateRoast(resolvedName, () => handleSunoTrack(payload));
+  };
+
+  const gateUploadRoast = (file) => {
+    const resolvedName = declaredIntent?.track_name || file.name;
+    gateRoast(resolvedName, () => handleUpload(file, pendingLyricsRef.current));
+  };
+
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
     setError(null);
@@ -429,19 +467,14 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
           origin_reference: origin.originReference,
         };
       }
-      // SPECTRAL BLOCK: when the spectral anchor is active, the DSP sheet MUST be
-      // present and fed into the roast prompt BEFORE generation — never bolted on
-      // after. Block the roast if the sheet is missing so the commentary can't
-      // fall back to vibes-based frequency guessing against a declared anchor.
+      // SPECTRAL: read the sheet the pre-pull dialog already resolved (or null if skipped).
       const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
-      let spectralForRoast = null;
-      if (anchorActive) {
-        spectralForRoast = await pullSpectralForRoast(resolvedName);
-        if (!spectralForRoast) {
-          setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
-          setIsLoading(false);
-          return;
-        }
+      const spectralForRoast = spectralForRoastRef.current;
+      spectralForRoastRef.current = null;
+      if (anchorActive && !spectralForRoast) {
+        setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
+        setIsLoading(false);
+        return;
       }
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
@@ -524,19 +557,14 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           origin_reference: origin.originReference,
         };
       }
-      // SPECTRAL BLOCK: when the spectral anchor is active, the DSP sheet MUST be
-      // present and fed into the roast prompt BEFORE generation — never bolted on
-      // after. Block the roast if the sheet is missing so the commentary can't
-      // fall back to vibes-based frequency guessing against a declared anchor.
+      // SPECTRAL: read the sheet the pre-pull dialog already resolved (or null if skipped).
       const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
-      let spectralForRoast = null;
-      if (anchorActive) {
-        spectralForRoast = await pullSpectralForRoast(resolvedName);
-        if (!spectralForRoast) {
-          setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
-          setIsLoading(false);
-          return;
-        }
+      const spectralForRoast = spectralForRoastRef.current;
+      spectralForRoastRef.current = null;
+      if (anchorActive && !spectralForRoast) {
+        setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
+        setIsLoading(false);
+        return;
       }
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
@@ -897,9 +925,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             {!roastData && !isLoading && intentLocked && (
               <div className="space-y-4">
                 <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={(cfg)=>{setRemixConfig(cfg); setOriginalData(null); setIsRemix(true);}} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
-                <SunoLinkInput onSunoTrack={handleSunoTrack} />
+                <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 <SunoPromptGenerator declaredIntent={declaredIntent} />
-                <UploadZone onUpload={(file)=>handleUpload(file, pendingLyricsRef.current)} isLoading={isLoading} />
+                <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
                 <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
                 {pendingLyrics && <div className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70">✓ Lyrics ready for analysis</div>}
               </div>
@@ -984,6 +1012,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
         <p className="mt-10 text-center text-[#00ff00]/30 font-mono text-[10px]">[ NO FEELINGS WERE SPARED IN THE MAKING OF THIS ROAST ]</p>
       </div>
+
+      {spectralGate && (
+        <SpectralPullDialog
+          trackName={spectralGate.trackName}
+          anchorActive={spectralGate.anchorActive}
+          onPull={spectralGate.onPull}
+          onSkip={spectralGate.onSkip}
+          onCancel={spectralGate.onCancel}
+        />
+      )}
     </div>
   );
 }
