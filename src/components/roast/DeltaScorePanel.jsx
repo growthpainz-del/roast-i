@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { GitCompare, AlertTriangle, CheckCircle, Info } from 'lucide-react';
+import { GitCompare, AlertTriangle, CheckCircle, Info, CloudLightning } from 'lucide-react';
 
 function getDeltaLabel(score, classification) {
   if (score === 0) {
@@ -23,13 +23,15 @@ function getConfidenceColor(confidence) {
   return map[confidence] || 'text-[#00ff00]/50';
 }
 
-export default function DeltaScorePanel({ delta, detection }) {
+export default function DeltaScorePanel({ delta, detection, phoneticHandoffs }) {
   if (!delta) return null;
 
   const rawScore = delta.delta_score ?? 0;
   const deltaScore = Math.max(0, rawScore);
   const floorApplied = rawScore < 0;
   const { label: deltaLabel, color: deltaColor } = getDeltaLabel(deltaScore, delta.deviation_classification);
+  const isMoody = delta.moody === true || delta.variance_flag === 'MOODY';
+  const handoffCount = phoneticHandoffs?.length || 0;
 
   return (
     <motion.div
@@ -49,6 +51,18 @@ export default function DeltaScorePanel({ delta, detection }) {
           </span>
         )}
       </div>
+
+      {/* MOODY variance flag */}
+      {isMoody && (
+        <div className="flex items-start gap-2 bg-orange-500/10 border border-orange-500/40 rounded p-2">
+          <AlertTriangle className="w-4 h-4 text-orange-400 flex-shrink-0 mt-0.5" />
+          <div className="font-mono text-[10px] text-orange-300 leading-relaxed">
+            <span className="font-bold">MOODY — VARIANCE DETECTED.</span> Two passes on this render diverged by{' '}
+            {delta.divergence ? `${delta.divergence} ` : '>1.0 '}delta score with stable hard numbers.
+            The earlier artist-ruled pass stands. Verdict layer is flagged unreliable.
+          </div>
+        </div>
+      )}
 
       {/* Delta Score Bar */}
       <div className="space-y-1">
@@ -77,6 +91,11 @@ export default function DeltaScorePanel({ delta, detection }) {
           <div className="flex items-center gap-2 pt-1 border-t border-purple-500/20">
             <span className="font-mono text-[10px] text-purple-400/60 uppercase">CLASSIFICATION:</span>
             <span className="font-mono text-[10px] text-purple-300 font-bold">{delta.deviation_classification}</span>
+            {delta.variance_flag && (
+              <span className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${isMoody ? 'bg-orange-500/20 text-orange-400 border border-orange-400/40' : 'bg-green-500/10 text-green-400/70 border border-green-400/20'}`}>
+                {delta.variance_flag}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -86,6 +105,16 @@ export default function DeltaScorePanel({ delta, detection }) {
         <p className="font-mono text-xs text-[#00ff00]/50 border-t border-[#00ff00]/10 pt-2 leading-relaxed">
           {floorApplied ? 'Architecture sits close to declared intent — low deviation detected.' : delta.delta_note}
         </p>
+      )}
+
+      {/* Phonetic Handoff notice */}
+      {handoffCount > 0 && (
+        <div className="flex items-start gap-2 bg-cyan-500/5 border border-cyan-500/30 rounded p-2">
+          <CloudLightning className="w-3 h-3 text-cyan-400 flex-shrink-0 mt-0.5" />
+          <span className="font-mono text-[10px] text-cyan-300 leading-relaxed">
+            {handoffCount} phonetic handoff{handoffCount > 1 ? 's' : ''} deferred to Phonetic Super Agent — Roaster does not judge phonetics.
+          </span>
+        </div>
       )}
 
       {/* Forge Signals */}

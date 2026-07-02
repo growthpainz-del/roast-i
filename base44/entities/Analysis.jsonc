@@ -35,13 +35,20 @@
         "type": "object"
       }
     },
+    "phonetic_handoffs": {
+      "type": "array",
+      "description": "Commentary items tagged [PHONETIC_HANDOFF] \u2014 deferred to the Phonetic Super Agent for ruling. The Roaster does not judge phonetics.",
+      "items": {
+        "type": "object"
+      }
+    },
     "metrics": {
       "type": "object",
-      "description": "Audio metrics"
+      "description": "Audio metrics. phonetic_integrity is READ-ONLY \u2014 set by Phonetic Super Agent, never by the Roaster."
     },
     "delta": {
       "type": "object",
-      "description": "Delta analysis block: {delta_score, deviation_classification, delta_note, SPECTRAL_ANCHOR_ACTIVE, phonetic_protect, spectral_flags, has_spectral_data}. Persisted so SPECTRAL_ANCHOR_ACTIVE survives across ingest + reanalyze writes."
+      "description": "Delta analysis block: {delta_score, deviation_classification, delta_note, SPECTRAL_ANCHOR_ACTIVE, phonetic_protect, spectral_flags, has_spectral_data, moody, variance_flag}. Persisted so SPECTRAL_ANCHOR_ACTIVE survives across ingest + reanalyze writes."
     },
     "detection": {
       "type": "object",
@@ -66,6 +73,11 @@
     "schema_version": {
       "type": "string",
       "description": "Analysis schema version (e.g. v2)"
+    },
+    "role_boundary_enforced": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the Roaster v2 Role Boundaries Addendum was enforced on this analysis (phonetics out of scope, deviation pins to measured deltas, artist has final classification ruling)"
     },
     "has_spectral_data": {
       "type": "boolean",

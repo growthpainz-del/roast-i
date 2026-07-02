@@ -12,6 +12,21 @@ export function norm01(v) {
   return v > 1 ? Math.min(v / 10, 1) : v;
 }
 
+// Role Boundaries Addendum text — injected into every LLM prompt so the Roaster
+// respects the v2 role boundary spec: vibe commentary is free, but deviation_classification
+// pins to MEASURED DELTAS ONLY; phonetics are out of scope; artist has final classification ruling.
+export function buildRoleBoundaryAddendum() {
+  return `
+ROLE BOUNDARY ADDENDUM (Roaster v2 — Role Boundaries):
+ROASTER ROLE: Your voice is funny satire — free rein on vibe commentary, colorful editorial, roast-tone jabs. Go wild on the vibe.
+BUT your authority on the measurable is absolute: frequencies, lock-map compliance, energy levels, BPM detection, loudness, lyric-to-grid timing. Verdicts and INTENTIONAL/UNINTENTIONAL classification pin to MEASURED DELTAS ONLY.
+- Editorial/vibe commentary can NEVER flip deviation_classification — it is flavor text only. A funny roast about the vibe does NOT change the classification. Only measured delta evidence (BPM drift, frequency miss, energy mismatch, lock-map violation) can set UNINTENTIONAL.
+- PHONETICS ARE OUT OF SCOPE — you do not judge, gloss, correct, or score phonetic respellings. You just don't get it. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches, respelling integrity, homophone intent), set phonetic_handoff: true on that item and prepend [PHONETIC_HANDOFF] to the message. The Phonetic Super Agent rules on it — not you.
+- phonetic_integrity is READ-ONLY — never set or populate it. It comes from the Phonetic Super Agent, not the Roaster.
+ARTIST ROLE: The artist has final ruling on all INTENTIONAL/UNINTENTIONAL classifications. Restraint-as-design overrides any flag. If the track is deliberately restrained, quiet, or sparse by declared intent, that is INTENTIONAL architecture — not a production failure. Never override an artist-confirmed INTENTIONAL classification with vibe commentary.
+VARIANCE RULE: If you are unsure whether a delta reflects a real production issue or a mood swing in your own scoring, set deviation_classification to UNCLEAR rather than guessing. Two passes on the same render that diverge by more than 1.0 delta score with stable hard numbers will be flagged MOODY — the earlier artist-ruled pass stands.`;
+}
+
 // v2.0 DELTA-AWARE analysis JSON schema — enforced on every InvokeLLM call
 export function buildV2Schema() {
   return {
@@ -26,7 +41,8 @@ export function buildV2Schema() {
             message: { type: "string" },
             type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] },
             against_declared_intent: { type: "boolean" },
-            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] }
+            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] },
+            phonetic_handoff: { type: "boolean", description: "True when this commentary item touches phonetic delivery and is deferred to the Phonetic Super Agent" }
           },
           required: ["timestamp","message","type","against_declared_intent","flag_type"]
         }
@@ -65,7 +81,9 @@ export function buildV2Schema() {
           delta_score: { type: "number" },
           delta_note: { type: "string" },
           SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
-          phonetic_protect: { type: "boolean" }
+          phonetic_protect: { type: "boolean" },
+          moody: { type: "boolean", description: "True when delta score diverges >1.0 from a prior pass on the same render with stable hard numbers" },
+          variance_flag: { type: "string", enum: ["STABLE","MOODY","PENDING"], description: "Variance detection flag from prior-pass comparison" }
         },
         required: ["delta_score","deviation_classification","delta_note"]
       },
@@ -219,6 +237,7 @@ SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude outpu
 
 REMIX_PROMPT TARGET SHAPE: "<genre>, <subgenre>, <groove/rhythm>, <kick/bass>, <vocal matching intent>, <one atmosphere cue>, [tags]"
 REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-separated, no "avoid" prefix)
+${buildRoleBoundaryAddendum()}
 `;
 }
 
@@ -227,9 +246,9 @@ export function buildAnalysisPrompt(trackName, intentCtx, isSuno = false) {
   const trackLabel = isSuno ? 'Suno track' : 'track';
   return `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a ${trackLabel} called "${trackName}".
 ${intentCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches, respelling integrity), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message.
 
-Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
+Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
@@ -376,6 +395,8 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
   const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system;
   const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
+  // ROLE BOUNDARY: phonetic_integrity is READ-ONLY — the Roaster must never set it.
+  // It comes from the Phonetic Super Agent. Strip any value the LLM tried to set.
   const normMetrics = {
     ...result.metrics,
     delta_score: canonicalDeltaScore,
@@ -383,7 +404,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     valence: norm01(result.metrics?.valence),
     declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
     energy_type: declaredIntent?.energy_type,
-    phonetic_integrity: phoneticProtect ? 'PROTECTED' : 'STANDARD',
+    phonetic_integrity: null, // READ-ONLY — set by Phonetic Super Agent, never Roaster
   };
   const canonicalDelta = result.delta ? {
     ...result.delta,
@@ -420,6 +441,20 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     });
   }
 
+  // ROLE BOUNDARY: detect [PHONETIC_HANDOFF] tags and mark commentary items.
+  // Collect handoff items so the Phonetic Super Agent can rule on them later.
+  // Also strip any phonetic_integrity the LLM tried to sneak into commentary.
+  suppressedCommentary = suppressedCommentary.map(c => {
+    const msg = c.message || '';
+    const isHandoff = c.phonetic_handoff === true || /\[PHONETIC_HANDOFF\]/i.test(msg);
+    return {
+      ...c,
+      phonetic_handoff: isHandoff,
+      message: isHandoff && !msg.includes('[PHONETIC_HANDOFF]') ? `[PHONETIC_HANDOFF] ${msg}` : msg,
+    };
+  });
+  const phoneticHandoffs = suppressedCommentary.filter(c => c.phonetic_handoff);
+
   // Step 3: attach frequency_lock_map to declared intent if not already present
   const frequencyLockMap = declaredIntent?.frequency_lock_map || getFrequencyLockMap(declaredIntent?.track_name || resolvedName);
   const declaredIntentWithLockMap = frequencyLockMap && !declaredIntent?.frequency_lock_map
@@ -444,23 +479,74 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     ? { ...canonicalDelta, SPECTRAL_ANCHOR_ACTIVE: spectralAnchorActive || !!canonicalDelta.SPECTRAL_ANCHOR_ACTIVE }
     : canonicalDelta;
 
+  const deltaWithBoundary = {
+    ...deltaWithAnchor,
+    moody: false,
+    variance_flag: 'PENDING',
+  };
+
   const normalized = {
     track_name: resolvedName,
     bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
     lock_map,
     lock_map_warning,
     commentary: suppressedCommentary,
+    phonetic_handoffs: phoneticHandoffs,
     metrics: normMetrics,
     verdict: canonicalVerdict,
     remix_prompt: result.remix_prompt,
     remix_exclude: result.remix_exclude || '',
     lyrics: resolvedLyrics,
-    delta: deltaWithAnchor,
+    delta: deltaWithBoundary,
     detection: result.detection,
     declared_intent: declaredIntentWithLockMap,
+    role_boundary_enforced: true,
     schema_version: 'v2',
   };
   return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
+}
+
+// VARIANCE DETECTION — Role Boundaries Addendum variance rule.
+// If two passes on the same render diverge by more than 1.0 delta score with stable
+// hard numbers (BPM, energy, loudness), the verdict layer is flagged MOODY and the
+// earlier artist-ruled pass stands. Call this before persisting a new analysis.
+export async function detectVariance(trackName, newDeltaScore, newMetrics) {
+  try {
+    const prior = await base44.entities.Analysis.filter(
+      { track_name: trackName },
+      '-created_date',
+      10
+    );
+    if (!prior || prior.length === 0) {
+      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: null };
+    }
+    const priorAnalysis = prior.find(a => a.delta?.delta_score != null);
+    if (!priorAnalysis) {
+      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: null };
+    }
+    const priorDelta = priorAnalysis.delta.delta_score;
+    const divergence = Math.abs(newDeltaScore - priorDelta);
+    if (divergence <= 1.0) {
+      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: priorAnalysis.id };
+    }
+    // Check if hard numbers are stable (BPM within 2, energy within 1, loudness within 2)
+    const pm = priorAnalysis.metrics || {};
+    const bpmStable = Math.abs((newMetrics.detected_bpm || 0) - (pm.detected_bpm || 0)) <= 2;
+    const energyStable = Math.abs((newMetrics.energy_level || 0) - (pm.energy_level || 0)) <= 1;
+    const loudnessStable = Math.abs((newMetrics.loudness || 0) - (pm.loudness || 0)) <= 2;
+    if (bpmStable && energyStable && loudnessStable) {
+      return {
+        moody: true,
+        variance_flag: 'MOODY',
+        prior_analysis_id: priorAnalysis.id,
+        prior_delta_score: priorDelta,
+        divergence: parseFloat(divergence.toFixed(2)),
+      };
+    }
+    return { moody: false, variance_flag: 'STABLE', prior_analysis_id: priorAnalysis.id };
+  } catch (_) {
+    return { moody: false, variance_flag: 'PENDING', prior_analysis_id: null };
+  }
 }
 
 // Save the analysis to Analysis + SessionLibrary + BetaSession entities.

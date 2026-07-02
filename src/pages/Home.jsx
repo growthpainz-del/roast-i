@@ -51,7 +51,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
-import { normalizeResult, buildSpectralGroundTruthContext } from '@/utils/analysisEngine';
+import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
@@ -333,6 +333,7 @@ SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude outpu
 
 REMIX_PROMPT TARGET SHAPE: "<genre>, <subgenre>, <groove/rhythm>, <kick/bass>, <vocal matching intent>, <one atmosphere cue>, [tags]"
 REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-separated, no "avoid" prefix)
+${buildRoleBoundaryAddendum()}
 `;
   };
 
@@ -348,7 +349,8 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
             message: { type: "string" },
             type: { type: "string", enum: ["analysis","roast","praise","technical","vibe_check"] },
             against_declared_intent: { type: "boolean" },
-            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] }
+            flag_type: { type: "string", enum: ["production_issue","delta_mismatch","intentional","praise"] },
+            phonetic_handoff: { type: "boolean" }
           },
           required: ["timestamp","message","type","against_declared_intent","flag_type"]
         }
@@ -387,7 +389,9 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
           delta_score: { type: "number" },
           delta_note: { type: "string" },
           SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
-          phonetic_protect: { type: "boolean" }
+          phonetic_protect: { type: "boolean" },
+          moody: { type: "boolean" },
+          variance_flag: { type: "string", enum: ["STABLE","MOODY","PENDING"] }
         },
         required: ["delta_score","deviation_classification","delta_note"]
       },
@@ -482,7 +486,7 @@ REMIX_EXCLUDE TARGET SHAPE: "<negative term 1>, <negative term 2>, ..." (comma-s
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
@@ -497,6 +501,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
+      const variance = await detectVariance(resolvedName, analysisData.delta?.delta_score ?? 0, analysisData.metrics || {});
+      if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -572,7 +578,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
 
@@ -589,6 +595,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
+      const variance = await detectVariance(resolvedName, analysisData.delta?.delta_score ?? 0, analysisData.metrics || {});
+      if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
@@ -671,7 +679,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above.
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
 
