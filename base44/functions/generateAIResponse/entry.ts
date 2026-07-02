@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { session_id, recent_comments, current_timestamp } = await req.json();
+    const { session_id, recent_comments, current_timestamp, challenge } = await req.json();
 
     // Get session details
     const session = await base44.entities.Session.get(session_id);
@@ -25,12 +25,66 @@ Deno.serve(async (req) => {
     }
 
     // Build context from recent comments
-    const commentContext = recent_comments
+    const commentContext = (recent_comments || [])
       .slice(-5)
       .map(c => `[${c.timestamp}s] ${c.user_name}: ${c.message}`)
       .join('\n');
 
     const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.brutal;
+
+    // CHALLENGE MODE: a user is disputing a specific prior AI roaster comment.
+    // The AI must engage the user's argument honestly and "come to terms" —
+    // concede, hold firm, or compromise — based on the actual merit of the challenge.
+    if (challenge) {
+      const originalComment = await base44.entities.Comment.get(challenge.original_comment_id);
+      if (!originalComment) {
+        return Response.json({ error: 'Original comment not found' }, { status: 404 });
+      }
+
+      const challengeResponse = await base44.integrations.Core.InvokeLLM({
+        prompt: `${personalityPrompt}
+
+You are in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
+
+A listener just CHALLENGED one of your earlier roaster comments. You must engage their argument honestly — not defensively. If they have a point, concede it. If you still disagree, hold firm with reasoning. If they're partly right, meet in the middle. This is about coming to terms, not winning.
+
+YOUR ORIGINAL COMMENT:
+"${originalComment.message}"
+
+THE LISTENER'S CHALLENGE:
+"${challenge.challenge_text}"
+
+Respond in 2-3 sentences max. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            message: {
+              type: "string",
+              "description": "Your reconciliation response (2-3 sentences max)"
+            },
+            resolution: {
+              type: "string",
+              "enum": ["concede", "hold_firm", "compromise"],
+              "description": "concede = you were wrong / they proved it; hold_firm = you stand by the call; compromise = they have a point but you partly hold"
+            }
+          },
+          required: ["message", "resolution"]
+        }
+      });
+
+      const reconciliationComment = await base44.entities.Comment.create({
+        session_id: session_id,
+        user_name: "AI DJ",
+        message: challengeResponse.message,
+        timestamp: current_timestamp,
+        is_ai_commentary: true,
+        commentary_type: "reconciliation",
+        reply_to: challenge.original_comment_id,
+        resolution: challengeResponse.resolution
+      });
+
+      return Response.json({ success: true, comment: reconciliationComment });
+    }
 
     // Generate AI response based on conversation context
     const response = await base44.integrations.Core.InvokeLLM({
@@ -55,12 +109,12 @@ IMPORTANT: Keep it brief and punchy. This is live chat, not an essay.`,
         properties: {
           message: {
             type: "string",
-            description: "Your AI response message (1-2 sentences max)"
+            "description": "Your AI response message (1-2 sentences max)"
           },
           commentary_type: {
             type: "string",
-            enum: ["roast", "analysis", "praise", "technical", "vibe_check"],
-            description: "Type of commentary"
+            "enum": ["roast", "analysis", "praise", "technical", "vibe_check"],
+            "description": "Type of commentary"
           }
         },
         required: ["message", "commentary_type"]

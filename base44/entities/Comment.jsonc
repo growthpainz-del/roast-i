@@ -47,9 +47,29 @@
         "roast",
         "praise",
         "technical",
-        "vibe_check"
+        "vibe_check",
+        "challenge",
+        "reconciliation"
       ],
       "description": "Type of AI commentary"
+    },
+    "reply_to": {
+      "type": "string",
+      "description": "ID of the comment this replies to (for challenge threads)"
+    },
+    "is_challenge": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when this is a user challenge to an AI roaster comment"
+    },
+    "resolution": {
+      "type": "string",
+      "enum": [
+        "concede",
+        "hold_firm",
+        "compromise"
+      ],
+      "description": "How the AI resolved a challenge \u2014 conceded, held firm, or met in the middle"
     }
   },
   "required": [

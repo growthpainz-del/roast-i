@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Flame, Heart, Zap, Music2, TrendingDown, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import ChallengeThread from './ChallengeThread';
 
 const reactionIcons = {
   fire: { icon: Flame, label: '🔥 Fire', color: 'text-orange-500' },
@@ -30,9 +31,15 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
     const unsubscribe = base44.entities.Comment.subscribe((event) => {
       if (event.data?.session_id === sessionId) {
         if (event.type === 'create') {
-          setComments(prev => [...prev, event.data]);
+          setComments(prev => {
+            // Skip duplicates that might arrive from optimistic + realtime
+            if (prev.some(c => c.id === event.data.id)) return prev;
+            return [...prev, event.data];
+          });
         } else if (event.type === 'delete') {
           setComments(prev => prev.filter(c => c.id !== event.id));
+        } else if (event.type === 'update') {
+          setComments(prev => prev.map(c => c.id === event.data.id ? event.data : c));
         }
       }
     });
@@ -248,6 +255,17 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
                     [{comment.commentary_type.replace('_', ' ')}]
                   </span>
                 </div>
+              )}
+              {/* Challenge thread — only on AI commentary comments */}
+              {comment.is_ai_commentary && !comment._optimistic && (
+                <ChallengeThread
+                  comment={comment}
+                  sessionId={sessionId}
+                  currentTime={currentTime}
+                  userName={userName}
+                  replies={comments}
+                  allComments={comments}
+                />
               )}
             </motion.div>
           ))}
