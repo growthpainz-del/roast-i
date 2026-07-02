@@ -390,6 +390,7 @@ ${buildRoleBoundaryAddendum()}
           delta_note: { type: "string" },
           SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
           phonetic_protect: { type: "boolean" },
+          spectral_flags: { type: "number" },
           moody: { type: "boolean" },
           variance_flag: { type: "string", enum: ["STABLE","MOODY","PENDING"] }
         },
@@ -501,8 +502,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
-      const variance = await detectVariance(resolvedName, analysisData.delta?.delta_score ?? 0, analysisData.metrics || {});
+      const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
+      if (variance.final_patch) {
+        analysisData.has_spectral_data = variance.final_patch.has_spectral_data;
+        analysisData.delta.phonetic_protect = variance.final_patch.delta.phonetic_protect;
+        analysisData.delta.spectral_flags = variance.final_patch.delta.spectral_flags;
+        analysisData.verdict = variance.final_patch.verdict;
+        analysisData.moody_verdict_discarded = true;
+        analysisData.pass_history = variance.final_patch.pass_history;
+      }
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -595,8 +604,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
-      const variance = await detectVariance(resolvedName, analysisData.delta?.delta_score ?? 0, analysisData.metrics || {});
+      const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
+      if (variance.final_patch) {
+        analysisData.has_spectral_data = variance.final_patch.has_spectral_data;
+        analysisData.delta.phonetic_protect = variance.final_patch.delta.phonetic_protect;
+        analysisData.delta.spectral_flags = variance.final_patch.delta.spectral_flags;
+        analysisData.verdict = variance.final_patch.verdict;
+        analysisData.moody_verdict_discarded = true;
+        analysisData.pass_history = variance.final_patch.pass_history;
+      }
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;

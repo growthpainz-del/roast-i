@@ -82,6 +82,7 @@ export function buildV2Schema() {
           delta_note: { type: "string" },
           SPECTRAL_ANCHOR_ACTIVE: { type: "boolean" },
           phonetic_protect: { type: "boolean" },
+          spectral_flags: { type: "number", description: "Count of spectral/frequency flags raised against the declared lock map (0 = clean)" },
           moody: { type: "boolean", description: "True when delta score diverges >1.0 from a prior pass on the same render with stable hard numbers" },
           variance_flag: { type: "string", enum: ["STABLE","MOODY","PENDING"], description: "Variance detection flag from prior-pass comparison" }
         },
@@ -481,6 +482,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
 
   const deltaWithBoundary = {
     ...deltaWithAnchor,
+    spectral_flags: deltaWithAnchor?.spectral_flags ?? 0,
     moody: false,
     variance_flag: 'PENDING',
   };
@@ -510,43 +512,94 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
 // If two passes on the same render diverge by more than 1.0 delta score with stable
 // hard numbers (BPM, energy, loudness), the verdict layer is flagged MOODY and the
 // earlier artist-ruled pass stands. Call this before persisting a new analysis.
-export async function detectVariance(trackName, newDeltaScore, newMetrics) {
+// Pass the FULL new analysis data so stable confirmations (has_spectral_data,
+// phonetic_protect, spectral_flags) can be folded into the FINAL reconciliation
+// and a pass_history log can be built.
+export async function detectVariance(trackName, newAnalysisData) {
+  const newDeltaScore = newAnalysisData.delta?.delta_score ?? 0;
+  const newMetrics = newAnalysisData.metrics || {};
+  const noop = { moody: false, variance_flag: 'STABLE', prior_analysis_id: null, final_patch: null };
   try {
     const prior = await base44.entities.Analysis.filter(
       { track_name: trackName },
       '-created_date',
       10
     );
-    if (!prior || prior.length === 0) {
-      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: null };
-    }
+    if (!prior || prior.length === 0) return noop;
     const priorAnalysis = prior.find(a => a.delta?.delta_score != null);
-    if (!priorAnalysis) {
-      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: null };
-    }
+    if (!priorAnalysis) return noop;
     const priorDelta = priorAnalysis.delta.delta_score;
     const divergence = Math.abs(newDeltaScore - priorDelta);
     if (divergence <= 1.0) {
-      return { moody: false, variance_flag: 'STABLE', prior_analysis_id: priorAnalysis.id };
+      return { ...noop, prior_analysis_id: priorAnalysis.id };
     }
     // Check if hard numbers are stable (BPM within 2, energy within 1, loudness within 2)
     const pm = priorAnalysis.metrics || {};
     const bpmStable = Math.abs((newMetrics.detected_bpm || 0) - (pm.detected_bpm || 0)) <= 2;
     const energyStable = Math.abs((newMetrics.energy_level || 0) - (pm.energy_level || 0)) <= 1;
     const loudnessStable = Math.abs((newMetrics.loudness || 0) - (pm.loudness || 0)) <= 2;
-    if (bpmStable && energyStable && loudnessStable) {
-      return {
+    if (!(bpmStable && energyStable && loudnessStable)) {
+      return { ...noop, prior_analysis_id: priorAnalysis.id };
+    }
+    // MOODY — build the FINAL reconciliation patch.
+    // Fold in pass-3's useful confirmations (stable hard facts), discard the moody
+    // verdict (prior artist-ruled verdict stands), and log the pass_history.
+    const pass_history = buildPassHistory(prior, newAnalysisData, priorAnalysis, divergence);
+    const final_patch = {
+      has_spectral_data: newAnalysisData.has_spectral_data ?? priorAnalysis.has_spectral_data ?? false,
+      delta: {
+        phonetic_protect: newAnalysisData.delta?.phonetic_protect ?? true,
+        spectral_flags: newAnalysisData.delta?.spectral_flags ?? 0,
         moody: true,
         variance_flag: 'MOODY',
-        prior_analysis_id: priorAnalysis.id,
-        prior_delta_score: priorDelta,
-        divergence: parseFloat(divergence.toFixed(2)),
-      };
-    }
-    return { moody: false, variance_flag: 'STABLE', prior_analysis_id: priorAnalysis.id };
+      },
+      // Moody verdict discarded — prior artist-ruled verdict stands
+      verdict: priorAnalysis.verdict || newAnalysisData.verdict,
+      moody_verdict_discarded: true,
+      pass_history,
+    };
+    return {
+      moody: true,
+      variance_flag: 'MOODY',
+      prior_analysis_id: priorAnalysis.id,
+      prior_delta_score: priorDelta,
+      divergence: parseFloat(divergence.toFixed(2)),
+      final_patch,
+    };
   } catch (_) {
-    return { moody: false, variance_flag: 'PENDING', prior_analysis_id: null };
+    return { moody: false, variance_flag: 'PENDING', prior_analysis_id: null, final_patch: null };
   }
+}
+
+// Build a chronological pass_history log from prior analyses + the new (unsaved) pass.
+function buildPassHistory(priorAnalyses, newAnalysisData, artistRuledPass, divergence) {
+  // prior is newest-first; reverse to chronological (oldest = pass 1).
+  const scored = priorAnalyses
+    .filter(a => a.delta?.delta_score != null)
+    .slice()
+    .reverse();
+  const history = scored.map((a, i) => ({
+    pass_number: i + 1,
+    analysis_id: a.id,
+    delta_score: a.delta?.delta_score,
+    verdict: a.verdict,
+    moody: a.delta?.moody ?? false,
+    variance_flag: a.delta?.variance_flag ?? 'STABLE',
+    timestamp: a.created_date,
+  }));
+  // The new pass is the latest. Mark it as the discarded moody pass.
+  history.push({
+    pass_number: history.length + 1,
+    analysis_id: null,
+    delta_score: newAnalysisData.delta?.delta_score,
+    verdict: '[DISCARDED — MOODY]',
+    moody: true,
+    variance_flag: 'MOODY',
+    divergence_from_prior: parseFloat(divergence.toFixed(2)),
+    timestamp: new Date().toISOString(),
+    artist_ruling_pass: artistRuledPass.id,
+  });
+  return history;
 }
 
 // Save the analysis to Analysis + SessionLibrary + BetaSession entities.

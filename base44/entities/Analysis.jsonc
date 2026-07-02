@@ -84,6 +84,18 @@
       "default": false,
       "description": "True when DSP-measured spectral_analysis is attached to this record"
     },
+    "moody_verdict_discarded": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when this pass was flagged MOODY and its verdict was discarded \u2014 the prior artist-ruled pass verdict was carried forward instead. Stable confirmations (has_spectral_data, phonetic_protect, spectral_flags) from this pass were still folded in."
+    },
+    "pass_history": {
+      "type": "array",
+      "description": "Chronological log of all analysis passes on this render: [{pass_number, analysis_id, delta_score, verdict, moody, variance_flag, divergence_from_prior, timestamp}]. Present when variance detection compared multiple passes.",
+      "items": {
+        "type": "object"
+      }
+    },
     "lyrics": {
       "type": "string",
       "description": "Vaulted lyrics for the track"

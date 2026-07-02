@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { GitCompare, AlertTriangle, CheckCircle, Info, CloudLightning } from 'lucide-react';
+import { GitCompare, AlertTriangle, CheckCircle, Info, CloudLightning, History } from 'lucide-react';
 
 function getDeltaLabel(score, classification) {
   if (score === 0) {
@@ -23,7 +23,8 @@ function getConfidenceColor(confidence) {
   return map[confidence] || 'text-[#00ff00]/50';
 }
 
-export default function DeltaScorePanel({ delta, detection, phoneticHandoffs }) {
+export default function DeltaScorePanel({ delta, detection, phoneticHandoffs, passHistory, moodyVerdictDiscarded }) {
+  const [showHistory, setShowHistory] = useState(false);
   if (!delta) return null;
 
   const rawScore = delta.delta_score ?? 0;
@@ -59,7 +60,8 @@ export default function DeltaScorePanel({ delta, detection, phoneticHandoffs }) 
           <div className="font-mono text-[10px] text-orange-300 leading-relaxed">
             <span className="font-bold">MOODY — VARIANCE DETECTED.</span> Two passes on this render diverged by{' '}
             {delta.divergence ? `${delta.divergence} ` : '>1.0 '}delta score with stable hard numbers.
-            The earlier artist-ruled pass stands. Verdict layer is flagged unreliable.
+            The earlier artist-ruled pass stands.{' '}
+            {moodyVerdictDiscarded && <span className="text-orange-400 font-bold">Moody verdict discarded — stable confirmations folded into FINAL.</span>}
           </div>
         </div>
       )}
@@ -129,6 +131,31 @@ export default function DeltaScorePanel({ delta, detection, phoneticHandoffs }) 
             <span className="font-mono text-[10px] text-cyan-400 border border-cyan-400/30 px-2 py-0.5 rounded">
               🛡 PHONETIC_PROTECT
             </span>
+          )}
+        </div>
+      )}
+
+      {/* Pass History log */}
+      {passHistory?.length > 0 && (
+        <div className="space-y-1 pt-1 border-t border-orange-500/20">
+          <button
+            onClick={() => setShowHistory(!showHistory)}
+            className="flex items-center gap-1.5 font-mono text-[10px] text-orange-400/70 uppercase tracking-widest hover:text-orange-300"
+          >
+            <History className="w-3 h-3" />
+            PASS HISTORY ({passHistory.length})
+          </button>
+          {showHistory && (
+            <div className="space-y-1">
+              {passHistory.map((p, i) => (
+                <div key={i} className={`flex items-center gap-2 px-2 py-1 rounded font-mono text-[9px] ${p.moody ? 'bg-orange-500/10 border border-orange-500/30' : 'bg-[#00ff00]/5 border border-[#00ff00]/15'}`}>
+                  <span className={p.moody ? 'text-orange-400' : 'text-[#00ff00]/60'}>P{p.pass_number}</span>
+                  <span className="text-white/50">Δ{p.delta_score ?? '?'}</span>
+                  <span className={`truncate flex-1 ${p.moody ? 'text-orange-300' : 'text-[#00ff00]/50'}`}>{p.verdict}</span>
+                  {p.divergence_from_prior != null && <span className="text-orange-400/60">↔{p.divergence_from_prior}</span>}
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
