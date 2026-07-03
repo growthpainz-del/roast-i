@@ -27,12 +27,22 @@ export default function TrackList() {
   }, []);
 
   const startNew = () => {
+    // Clear ALL session state so the wizard opens fresh at step 0.
+    // home_importIntent + home_declareMode are critical — if left stale,
+    // the wizard can reopen at the review step or skip the gate entirely,
+    // which appears as a freeze.
     sessionStorage.removeItem('home_roastData');
     sessionStorage.removeItem('home_declaredIntent');
+    sessionStorage.removeItem('home_importIntent');
     sessionStorage.removeItem('home_stage');
+    sessionStorage.removeItem('home_declareMode');
     sessionStorage.removeItem('currentAnalysisId');
     sessionStorage.removeItem('wizard_step');
     sessionStorage.removeItem('wizard_draft');
+    // The wizard persists its draft in localStorage (not sessionStorage),
+    // so clear that too — otherwise it restores a stale draft on mount.
+    localStorage.removeItem('wizard_step');
+    localStorage.removeItem('wizard_draft');
     sessionStorage.setItem('home_forceFresh', '1');
     navigate('/Home');
   };
@@ -59,6 +69,7 @@ export default function TrackList() {
 
   const resume = (rec) => {
     const data = rec.report_data || {};
+    sessionStorage.removeItem('home_importIntent');
     if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
     if (rec.report_data) sessionStorage.setItem('home_roastData', JSON.stringify(rec.report_data));
     if (rec.analysis_id) sessionStorage.setItem('currentAnalysisId', rec.analysis_id);

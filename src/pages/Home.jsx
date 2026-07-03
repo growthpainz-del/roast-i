@@ -745,6 +745,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setBetaSessionId(null);
     setDeclaredIntent(null);
     saveSession('home_importIntent', null);
+    localStorage.removeItem('wizard_step');
+    localStorage.removeItem('wizard_draft');
     setWizardSkipToReview(false);
     setIntentLocked(false);
     setDeclareMode('gate');
@@ -801,6 +803,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
   const handleFreshScan = () => {
     // Hard clear — null out everything, no carryover
+    saveSession('home_importIntent', null);
+    localStorage.removeItem('wizard_step');
+    localStorage.removeItem('wizard_draft');
     setDeclareModeRaw('gate'); saveSession('home_declareMode', 'gate');
     setRoastDataRaw(null); saveSession('home_roastData', null);
     setUploadedFileRaw(null); saveSession('home_uploadedFile', null);
