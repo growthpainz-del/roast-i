@@ -39,14 +39,51 @@
       "description": "Run AGTL gap detection, validate test results, ratify amendments"
     }
   ],
-  "context_files": [],
+  "context_files": [
+    {
+      "asset_id": "6a4804dd4bbc8278e432da8f",
+      "file_name": "LyricManual_entry_ShrineAshesTender.json",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/7ec0f67d9_LyricManual_entry_ShrineAshesTender.json",
+      "file_type": "json"
+    },
+    {
+      "asset_id": "6a4804de54170d574d74cfc1",
+      "file_name": "cmudict_lexicon.json",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/8f2ba87fa_cmudict_lexicon.json",
+      "file_type": "json"
+    },
+    {
+      "asset_id": "6a4804e073253ed8af7e4a43",
+      "file_name": "roaster_spec_copy_ready_lyrics.pdf",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/c4792384e_roaster_spec_copy_ready_lyrics.pdf",
+      "file_type": "pdf"
+    },
+    {
+      "asset_id": "6a4804e1416ffa3bb77852d6",
+      "file_name": "roaster_spec_intent_gate.pdf",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/0797b2f50_roaster_spec_intent_gate.pdf",
+      "file_type": "pdf"
+    },
+    {
+      "asset_id": "6a4804e597675af64f588c27",
+      "file_name": "MasterPhonetics_patch_ShrineAshesTender.json",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/2b18d82b7_MasterPhonetics_patch_ShrineAshesTender.json",
+      "file_type": "json"
+    },
+    {
+      "asset_id": "6a4804e66852299a34d1f056",
+      "file_name": "roaster_spec_A_pacing.pdf",
+      "file_url": "https://media.base44.com/files/public/6982f546fc359e9b5f79911f/402ecc85f_roaster_spec_A_pacing.pdf",
+      "file_type": "pdf"
+    }
+  ],
   "app_user_connector_configs": [],
   "selected_skill_names": [],
   "selected_workspace_skill_ids": [],
-  "model": "automatic",
-  "whatsapp_greeting": null,
-  "telegram_greeting": null,
-  "line_greeting": null,
+  "model": "claude-sonnet-5",
+  "whatsapp_greeting": "",
+  "telegram_greeting": "",
+  "line_greeting": "",
   "memory_config": {
     "enabled": true,
     "scope": "both",
