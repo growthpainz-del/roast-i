@@ -6,6 +6,13 @@
       "type": "string",
       "description": "Name of the analyzed track"
     },
+    "previous_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Chronological list of prior track names. Whenever a file is updated with a new track name, the old name is automatically moved here."
+    },
     "bpm": {
       "type": "number",
       "description": "Centralized BPM \u2014 copied from metrics.detected_bpm on every roast ingest so root-level bpm is never null"

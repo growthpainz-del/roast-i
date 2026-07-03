@@ -49,7 +49,7 @@ export default function DeltaTab({ roastData }) {
 
   return (
     <div className="space-y-4">
-      <DeltaScorePanel delta={delta} detection={detection} phoneticHandoffs={roastData?.phonetic_handoffs} passHistory={roastData?.pass_history} moodyVerdictDiscarded={roastData?.moody_verdict_discarded} />
+      <DeltaScorePanel delta={delta} detection={detection} phoneticHandoffs={roastData?.phonetic_handoffs} passHistory={roastData?.pass_history} moodyVerdictDiscarded={roastData?.moody_verdict_discarded} previousNames={roastData?.previous_names} trackName={roastData?.track_name} />
 
       {/* Delta breakdown */}
       <div className="space-y-2">

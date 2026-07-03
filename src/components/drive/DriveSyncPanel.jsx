@@ -43,19 +43,19 @@ export default function DriveSyncPanel({ roastData, onSpectralMerged }) {
 
   const saveSpectral = async () => {
     if (!roastData?.spectral_analysis) { setMsg('✗ No spectral_analysis on this roast to save'); return; }
-    const d = await call('spectral', { mode: 'save', kind: 'spectral', track_name: trackName, data: roastData.spectral_analysis });
-    if (d?.status === 'ok') setMsg(`✓ Saved ${d.fileName}`);
+    const d = await call('spectral', { mode: 'save', kind: 'spectral', track_name: trackName, data: { ...roastData.spectral_analysis, track_name: trackName }, previous_names: roastData?.previous_names || [] });
+    if (d?.status === 'ok') setMsg(`✓ Saved ${d.fileName}${d.renamed ? ' (renamed)' : ''}`);
   };
 
   const saveIntent = async (force) => {
-    const d = await call('intent', { mode: 'save', kind: 'intent', track_name: trackName, data: roastData?.declared_intent || {}, force });
+    const d = await call('intent', { mode: 'save', kind: 'intent', track_name: trackName, data: { ...roastData?.declared_intent, previous_names: roastData?.previous_names || [] }, force });
     if (d?.blocked) { setArchetypeBlocked(d); setMsg('⚠ Archetype exists — confirm to overwrite'); return; }
-    if (d?.status === 'ok') { setArchetypeBlocked(null); setMsg(`✓ Saved ${d.fileName}${d.overwritten ? ' (overwritten)' : ''}`); }
+    if (d?.status === 'ok') { setArchetypeBlocked(null); setMsg(`✓ Saved ${d.fileName}${d.overwritten ? ' (overwritten)' : ''}${d.renamed ? ' (renamed)' : ''}`); }
   };
 
   const saveSession = async () => {
-    const d = await call('session', { mode: 'save', kind: 'session', track_name: trackName, data: roastData });
-    if (d?.status === 'ok') setMsg(`✓ Saved ${d.fileName}`);
+    const d = await call('session', { mode: 'save', kind: 'session', track_name: trackName, data: roastData, previous_names: roastData?.previous_names || [] });
+    if (d?.status === 'ok') setMsg(`✓ Saved ${d.fileName}${d.renamed ? ' (renamed)' : ''}`);
   };
 
   const pullSpectral = async () => {

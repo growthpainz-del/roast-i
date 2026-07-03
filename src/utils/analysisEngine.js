@@ -602,6 +602,41 @@ function buildPassHistory(priorAnalyses, newAnalysisData, artistRuledPass, diver
   return history;
 }
 
+// PREVIOUS NAMES TRACKING — when a file is updated with a new track name,
+// the old name is automatically moved into a previous_names list on the
+// Analysis record. Searches existing analyses by declared intent ID,
+// spectral track_id, remix chain origin, and reverse previous_names lookup.
+// Returns a deduplicated array of old names (excluding the current name).
+export async function resolvePreviousNames(trackName, { intent, remixMeta, spectral } = {}) {
+  if (!trackName) return [];
+  const intentId = intent?._intent_id;
+  const spectralTrackId = spectral?.track_id;
+  const originId = remixMeta?.original_analysis_id;
+  if (!intentId && !spectralTrackId && !originId) return [];
+
+  const previousNames = new Set();
+  try {
+    const recent = await base44.entities.Analysis.filter({}, '-created_date', 50);
+    for (const a of recent || []) {
+      let isMatch = false;
+      if (originId && a.id === originId) isMatch = true;
+      if (intentId && a.declared_intent?._intent_id === intentId) isMatch = true;
+      if (spectralTrackId && a.spectral_analysis?.track_id === spectralTrackId) isMatch = true;
+      if (Array.isArray(a.previous_names) && a.previous_names.includes(trackName)) isMatch = true;
+
+      if (!isMatch) continue;
+      const oldName = a.track_name;
+      if (oldName && oldName !== trackName) previousNames.add(oldName);
+      if (Array.isArray(a.previous_names)) {
+        for (const pn of a.previous_names) {
+          if (pn && pn !== trackName) previousNames.add(pn);
+        }
+      }
+    }
+  } catch (_) {}
+  return [...previousNames];
+}
+
 // Save the analysis to Analysis + SessionLibrary + BetaSession entities.
 // Handles cold-stop failure tracking internally.
 // Returns { analysis, betaSession, user, newColdStopCount }.

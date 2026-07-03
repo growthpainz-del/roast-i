@@ -51,7 +51,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
-import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance } from '@/utils/analysisEngine';
+import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
@@ -517,6 +517,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         analysisData.moody_verdict_discarded = true;
         analysisData.pass_history = variance.final_patch.pass_history;
       }
+      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -619,6 +620,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         analysisData.moody_verdict_discarded = true;
         analysisData.pass_history = variance.final_patch.pass_history;
       }
+      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
 
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
@@ -723,6 +725,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         origin_reference: roastData?.origin_reference || null,
       } : {};
       const analysisData = { ...normalizeResult(result, intent, resolvedName, resolvedLyrics, spectral), ...remixMeta };
+      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent, remixMeta, spectral });
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}

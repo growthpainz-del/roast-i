@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { GitCompare, AlertTriangle, CheckCircle, Info, CloudLightning, History } from 'lucide-react';
+import { GitCompare, AlertTriangle, CheckCircle, Info, CloudLightning, History, Tag } from 'lucide-react';
 
 function getDeltaLabel(score, classification) {
   if (score === 0) {
@@ -23,9 +23,11 @@ function getConfidenceColor(confidence) {
   return map[confidence] || 'text-[#00ff00]/50';
 }
 
-export default function DeltaScorePanel({ delta, detection, phoneticHandoffs, passHistory, moodyVerdictDiscarded }) {
+export default function DeltaScorePanel({ delta, detection, phoneticHandoffs, passHistory, moodyVerdictDiscarded, previousNames, trackName }) {
   const [showHistory, setShowHistory] = useState(false);
   if (!delta) return null;
+
+  const hasPreviousNames = Array.isArray(previousNames) && previousNames.length > 0;
 
   const rawScore = delta.delta_score ?? 0;
   const deltaScore = Math.max(0, rawScore);
@@ -52,6 +54,17 @@ export default function DeltaScorePanel({ delta, detection, phoneticHandoffs, pa
           </span>
         )}
       </div>
+
+      {/* Previous Names — old track names automatically tracked when a file is renamed */}
+      {hasPreviousNames && (
+        <div className="flex items-start gap-2 bg-[#00ff00]/5 border border-[#00ff00]/20 rounded p-2">
+          <Tag className="w-3 h-3 text-[#00ff00]/60 flex-shrink-0 mt-0.5" />
+          <div className="font-mono text-[10px] leading-relaxed">
+            <span className="text-[#00ff00]/60 uppercase tracking-widest">PREVIOUS NAMES: </span>
+            <span className="text-[#00ff00]/80">{previousNames.join(' · ')}</span>
+          </div>
+        </div>
+      )}
 
       {/* MOODY variance flag */}
       {isMoody && (
