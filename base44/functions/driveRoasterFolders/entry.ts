@@ -4,7 +4,7 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const ROOT_NAME = 'GrowthpAInz';
 const ROASTER_NAME = 'Roaster';
-const SUBFOLDERS = { spectral: 'Spectral', archetypes: 'Archetypes', sessions: 'Sessions' };
+const SUBFOLDERS = { spectral: 'Spectral', intent: 'Archetypes', roast: 'Sessions' };
 const API_VERSION = '1.0.0';
 
 function snake(name) {
@@ -17,15 +17,8 @@ function fileNameFor(kind, trackName) {
   const s = snake(trackName);
   if (kind === 'spectral') return `spectral_${s}.json`;
   if (kind === 'intent') return `intent_${s}.json`;
-  if (kind === 'session') return `roast_${s}_${Date.now()}.json`;
+  if (kind === 'roast') return `roast_${s}_${Date.now()}.json`;
   return `${s}.json`;
-}
-
-function folderNameFor(kind) {
-  if (kind === 'spectral') return SUBFOLDERS.spectral;
-  if (kind === 'intent') return SUBFOLDERS.archetypes;
-  if (kind === 'session') return SUBFOLDERS.sessions;
-  return null;
 }
 
 const corsHeaders = {
@@ -46,10 +39,10 @@ Deno.serve(async (req) => {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    // api_status discovery — no auth required
     const url = new URL(req.url);
     const actionParam = url.searchParams.get('action');
 
+    // api_status discovery — no auth required
     if (req.method === 'GET' && actionParam === 'api_status') {
       return corsResponse({
         status: 'live',
@@ -57,38 +50,37 @@ Deno.serve(async (req) => {
         endpoint: 'driveRoasterFolders',
         version: API_VERSION,
         methods: ['GET', 'POST', 'OPTIONS'],
-        actions: ['pull_spectral', 'list', 'save', 'ensure_folders', 'api_status'],
+        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral'],
         auth: 'Base44 session token in Authorization header (Bearer <token>)',
         cors: true,
       });
     }
 
-    // Authenticate — works for both internal SDK calls and external Bearer token
+    // Authenticate
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return corsResponse({ error: 'Unauthorized — provide a Base44 session token in the Authorization header' }, 401);
 
-    // Determine mode/action from GET query or POST body
-    let mode = null;
+    // Parse action + params from GET query or POST body
+    let action = null;
     let body = {};
 
     if (req.method === 'GET') {
-      mode = actionParam;
-      // pass-through query params as body fields
+      action = actionParam;
       for (const [k, v] of url.searchParams.entries()) {
         if (k !== 'action') body[k] = v;
       }
     } else if (req.method === 'POST') {
       body = await req.json().catch(() => ({}));
-      mode = body.mode || actionParam;
+      action = body.action || actionParam;
     } else {
       return corsResponse({ error: 'Method not allowed' }, 405);
     }
 
-    if (!mode) return corsResponse({ error: 'Missing action/mode. Use ?action=api_status for discovery.' }, 400);
+    if (!action) return corsResponse({ error: 'Missing action. Use ?action=api_status for discovery.' }, 400);
 
-    // Read-only modes available to any authenticated user; write modes admin-only
-    const isReadOnly = mode === 'pull_spectral' || mode === 'list' || mode === 'api_status';
+    // Read-only: api_status, pull_spectral, list_spectral. Write: setup_folders, save_*. 
+    const isReadOnly = action === 'pull_spectral' || action === 'list_spectral';
     if (!isReadOnly && user.role !== 'admin') {
       return corsResponse({ error: 'Admin only for write operations' }, 403);
     }
@@ -199,25 +191,54 @@ Deno.serve(async (req) => {
       return null;
     };
 
-    // --- ensure_folders ---
-    if (mode === 'ensure_folders') {
+    // Resolve the spectral folder (lazy-create the tree).
+    const getSpectralFolder = async () => {
+      const root = await findOrCreateFolder(ROOT_NAME, null);
+      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
+      return await findOrCreateFolder(SUBFOLDERS.spectral, roaster.id);
+    };
+    const getIntentFolder = async () => {
+      const root = await findOrCreateFolder(ROOT_NAME, null);
+      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
+      return await findOrCreateFolder(SUBFOLDERS.intent, roaster.id);
+    };
+    const getRoastFolder = async () => {
+      const root = await findOrCreateFolder(ROOT_NAME, null);
+      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
+      return await findOrCreateFolder(SUBFOLDERS.roast, roaster.id);
+    };
+
+    // --- api_status ---
+    if (action === 'api_status') {
+      return corsResponse({
+        status: 'live',
+        api: 'Roaster API',
+        endpoint: 'driveRoasterFolders',
+        version: API_VERSION,
+        methods: ['GET', 'POST', 'OPTIONS'],
+        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral'],
+        auth: 'Base44 session token in Authorization header (Bearer <token>)',
+        cors: true,
+      });
+    }
+
+    // --- setup_folders ---
+    if (action === 'setup_folders') {
       const root = await findOrCreateFolder(ROOT_NAME, null);
       const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
       const spectral = await findOrCreateFolder(SUBFOLDERS.spectral, roaster.id);
-      const archetypes = await findOrCreateFolder(SUBFOLDERS.archetypes, roaster.id);
-      const sessions = await findOrCreateFolder(SUBFOLDERS.sessions, roaster.id);
-      return corsResponse({ status: 'ok', folders: { root, roaster, spectral, archetypes, sessions } });
+      const intent = await findOrCreateFolder(SUBFOLDERS.intent, roaster.id);
+      const roast = await findOrCreateFolder(SUBFOLDERS.roast, roaster.id);
+      return corsResponse({ status: 'ok', folders: { root, roaster, spectral, intent, roast } });
     }
 
-    // --- save ---
-    if (mode === 'save') {
-      const { kind, track_name, data, force } = body;
-      if (!folderNameFor(kind)) return corsResponse({ error: 'Invalid kind (spectral|intent|session)' }, 400);
-      if (!track_name) return corsResponse({ error: 'track_name required' }, 400);
-      const root = await findOrCreateFolder(ROOT_NAME, null);
-      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
-      const folder = await findOrCreateFolder(folderNameFor(kind), roaster.id);
-      const fileName = fileNameFor(kind, track_name);
+    // --- save_spectral ---
+    if (action === 'save_spectral') {
+      const { track_name, spectral_data } = body;
+      if (!track_name) return corsResponse({ status: 'error', error: 'track_name required' }, 400);
+      if (!spectral_data) return corsResponse({ status: 'error', error: 'spectral_data required' }, 400);
+      const folder = await getSpectralFolder();
+      const fileName = fileNameFor('spectral', track_name);
 
       let existing = await findFile(fileName, folder.id);
       let previousNames = Array.isArray(body.previous_names) ? [...body.previous_names] : [];
@@ -228,81 +249,113 @@ Deno.serve(async (req) => {
         if (found) {
           existing = found.file;
           foundByContent = true;
-          const oldContent = found.content || {};
-          const oldName = oldContent.track_name || oldContent.track_id;
-          if (oldName && oldName !== track_name && !previousNames.includes(oldName)) {
-            previousNames.push(oldName);
-          }
-          if (Array.isArray(oldContent.previous_names)) {
-            for (const pn of oldContent.previous_names) {
-              if (!previousNames.includes(pn)) previousNames.push(pn);
-            }
+          const oldName = found.content?.track_name || found.content?.track_id;
+          if (oldName && oldName !== track_name && !previousNames.includes(oldName)) previousNames.push(oldName);
+          if (Array.isArray(found.content?.previous_names)) {
+            for (const pn of found.content.previous_names) { if (!previousNames.includes(pn)) previousNames.push(pn); }
           }
         }
       } else {
         try {
-          const raw = await downloadFile(existing.id);
-          const parsed = JSON.parse(raw);
+          const parsed = JSON.parse(await downloadFile(existing.id));
           if (Array.isArray(parsed.previous_names)) {
-            for (const pn of parsed.previous_names) {
-              if (!previousNames.includes(pn)) previousNames.push(pn);
-            }
+            for (const pn of parsed.previous_names) { if (!previousNames.includes(pn)) previousNames.push(pn); }
           }
         } catch { /* ignore */ }
       }
 
-      if (kind === 'intent' && existing && !force) {
-        const msg = foundByContent
-          ? 'Archetype already exists (under a previous name). Confirm to overwrite.'
-          : 'Archetype already exists in Archetypes/. Confirm to overwrite.';
-        return corsResponse({ blocked: true, existing, message: msg, previous_names: previousNames });
-      }
-
-      if (foundByContent) {
-        await renameFile(existing.id, fileName);
-      }
-
-      const dataToSave = { ...data, track_name, previous_names: previousNames };
+      if (foundByContent) await renameFile(existing.id, fileName);
+      const dataToSave = { ...spectral_data, track_name, previous_names: previousNames };
       const saved = await uploadFile(fileName, folder.id, dataToSave, existing ? existing.id : null);
       return corsResponse({ status: 'ok', file: saved, overwritten: !!existing, renamed: foundByContent, previous_names: previousNames, fileName });
     }
 
-    // --- pull_spectral (GET or POST) ---
-    if (mode === 'pull_spectral') {
+    // --- pull_spectral ---
+    if (action === 'pull_spectral') {
       const { track_name } = body;
-      if (!track_name) return corsResponse({ error: 'track_name required' }, 400);
-      const root = await findOrCreateFolder(ROOT_NAME, null);
-      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
-      const folder = await findOrCreateFolder(SUBFOLDERS.spectral, roaster.id);
+      if (!track_name) return corsResponse({ status: 'error', error: 'track_name required' }, 400);
+      const folder = await getSpectralFolder();
       const fileName = fileNameFor('spectral', track_name);
       let existing = await findFile(fileName, folder.id);
       if (!existing) {
         const found = await findByContent(folder.id, track_name);
         if (found) existing = found.file;
       }
-      if (!existing) return corsResponse({ found: false, warning: 'SPECTRAL_DATA_MISSING', fileName });
+      if (!existing) return corsResponse({ status: 'SPECTRAL_DATA_MISSING', searched: fileName });
       const raw = await downloadFile(existing.id);
       let parsed;
       try { parsed = JSON.parse(raw); } catch { parsed = raw; }
-      return corsResponse({ found: true, file: existing, data: parsed, fileName });
+      return corsResponse({ status: 'ok', spectral: parsed, fileName });
     }
 
-    // --- list ---
-    if (mode === 'list') {
-      const { kind } = body;
-      if (!folderNameFor(kind)) return corsResponse({ error: 'Invalid kind' }, 400);
-      const root = await findOrCreateFolder(ROOT_NAME, null);
-      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
-      const folder = await findOrCreateFolder(folderNameFor(kind), roaster.id);
+    // --- save_intent ---
+    if (action === 'save_intent') {
+      const { track_name, intent_data, confirm_overwrite } = body;
+      if (!track_name) return corsResponse({ status: 'error', error: 'track_name required' }, 400);
+      if (!intent_data) return corsResponse({ status: 'error', error: 'intent_data required' }, 400);
+      const folder = await getIntentFolder();
+      const fileName = fileNameFor('intent', track_name);
+
+      let existing = await findFile(fileName, folder.id);
+      let previousNames = Array.isArray(body.previous_names) ? [...body.previous_names] : [];
+      let foundByContent = false;
+
+      if (!existing) {
+        const found = await findByContent(folder.id, track_name);
+        if (found) {
+          existing = found.file;
+          foundByContent = true;
+          const oldName = found.content?.track_name || found.content?.track_id;
+          if (oldName && oldName !== track_name && !previousNames.includes(oldName)) previousNames.push(oldName);
+          if (Array.isArray(found.content?.previous_names)) {
+            for (const pn of found.content.previous_names) { if (!previousNames.includes(pn)) previousNames.push(pn); }
+          }
+        }
+      } else {
+        try {
+          const parsed = JSON.parse(await downloadFile(existing.id));
+          if (Array.isArray(parsed.previous_names)) {
+            for (const pn of parsed.previous_names) { if (!previousNames.includes(pn)) previousNames.push(pn); }
+          }
+        } catch { /* ignore */ }
+      }
+
+      // Archetype protection
+      if (existing && !confirm_overwrite) {
+        return corsResponse({ status: 'ARCHETYPE_EXISTS_REQUIRES_CONFIRM', existing, previous_names: previousNames, fileName });
+      }
+
+      if (foundByContent) await renameFile(existing.id, fileName);
+      const dataToSave = { ...intent_data, track_name, previous_names: previousNames };
+      const saved = await uploadFile(fileName, folder.id, dataToSave, existing ? existing.id : null);
+      return corsResponse({ status: 'ok', file: saved, overwritten: !!existing, renamed: foundByContent, previous_names: previousNames, fileName });
+    }
+
+    // --- save_roast ---
+    if (action === 'save_roast') {
+      const { track_name, roast_data } = body;
+      if (!track_name) return corsResponse({ status: 'error', error: 'track_name required' }, 400);
+      if (!roast_data) return corsResponse({ status: 'error', error: 'roast_data required' }, 400);
+      const folder = await getRoastFolder();
+      const fileName = fileNameFor('roast', track_name);
+      // Roast files are timestamped — no overwrite protection needed.
+      const dataToSave = { ...roast_data, track_name, previous_names: Array.isArray(body.previous_names) ? body.previous_names : [] };
+      const saved = await uploadFile(fileName, folder.id, dataToSave, null);
+      return corsResponse({ status: 'ok', file: saved, fileName });
+    }
+
+    // --- list_spectral ---
+    if (action === 'list_spectral') {
+      const folder = await getSpectralFolder();
       const q = `trashed=false and '${folder.id}' in parents`;
-      const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&pageSize=100`;
-      const res = await fetch(url, { headers: auth });
+      const listUrl = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&pageSize=100`;
+      const res = await fetch(listUrl, { headers: auth });
       const data = await res.json();
       return corsResponse({ status: 'ok', files: data.files || [] });
     }
 
     return corsResponse({ error: 'Unknown action. Use ?action=api_status for discovery.' }, 400);
   } catch (error) {
-    return corsResponse({ error: error.message }, 500);
+    return corsResponse({ status: 'error', error: error.message }, 500);
   }
 });
