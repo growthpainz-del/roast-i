@@ -121,6 +121,41 @@ Deno.serve(async (req) => {
       return await res.json();
     };
 
+    // Rename a Drive file (metadata PATCH — content is untouched).
+    const renameFile = async (id, newName) => {
+      const res = await fetch(`${DRIVE_API}/files/${id}?fields=id,name`, {
+        method: 'PATCH',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName }),
+      });
+      if (!res.ok) return { error: await res.text() };
+      return await res.json();
+    };
+
+    // Search all files in a folder for one whose stored content matches `name`
+    // via track_name, track_id, or previous_names. Lets us find a file that
+    // was saved under a different name and later renamed.
+    const findByContent = async (folderId, name) => {
+      const q = `trashed=false and '${folderId}' in parents`;
+      const url = `${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name,modifiedTime)&pageSize=100`;
+      const res = await fetch(url, { headers: auth });
+      const data = await res.json();
+      const files = data.files || [];
+      for (const f of files) {
+        try {
+          const raw = await downloadFile(f.id);
+          const parsed = JSON.parse(raw);
+          const names = [
+            parsed.track_name,
+            parsed.track_id,
+            ...(Array.isArray(parsed.previous_names) ? parsed.previous_names : []),
+          ].filter(Boolean);
+          if (names.includes(name)) return { file: f, content: parsed };
+        } catch { /* skip non-JSON */ }
+      }
+      return null;
+    };
+
     if (mode === 'ensure_folders') {
       const root = await findOrCreateFolder(ROOT_NAME, null);
       const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
@@ -138,13 +173,60 @@ Deno.serve(async (req) => {
       const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
       const folder = await findOrCreateFolder(folderNameFor(kind), roaster.id);
       const fileName = fileNameFor(kind, track_name);
-      const existing = await findFile(fileName, folder.id);
+
+      // 1. Check for an existing file under the current name.
+      let existing = await findFile(fileName, folder.id);
+      let previousNames = Array.isArray(body.previous_names) ? [...body.previous_names] : [];
+      let foundByContent = false;
+
+      if (!existing) {
+        // 2. No exact filename match — search file contents for a track whose
+        //    stored track_name / track_id / previous_names matches the new name.
+        const found = await findByContent(folder.id, track_name);
+        if (found) {
+          existing = found.file;
+          foundByContent = true;
+          const oldContent = found.content || {};
+          const oldName = oldContent.track_name || oldContent.track_id;
+          if (oldName && oldName !== track_name && !previousNames.includes(oldName)) {
+            previousNames.push(oldName);
+          }
+          if (Array.isArray(oldContent.previous_names)) {
+            for (const pn of oldContent.previous_names) {
+              if (!previousNames.includes(pn)) previousNames.push(pn);
+            }
+          }
+        }
+      } else {
+        // File exists under current name — merge previous_names from stored content.
+        try {
+          const raw = await downloadFile(existing.id);
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.previous_names)) {
+            for (const pn of parsed.previous_names) {
+              if (!previousNames.includes(pn)) previousNames.push(pn);
+            }
+          }
+        } catch { /* ignore */ }
+      }
+
       // Archetype protection: block overwrite of intent files unless explicitly forced
       if (kind === 'intent' && existing && !force) {
-        return Response.json({ blocked: true, existing, message: 'Archetype already exists in Archetypes/. Confirm to overwrite.' });
+        const msg = foundByContent
+          ? 'Archetype already exists (under a previous name). Confirm to overwrite.'
+          : 'Archetype already exists in Archetypes/. Confirm to overwrite.';
+        return Response.json({ blocked: true, existing, message: msg, previous_names: previousNames });
       }
-      const saved = await uploadFile(fileName, folder.id, data, existing ? existing.id : null);
-      return Response.json({ status: 'ok', file: saved, overwritten: !!existing, fileName });
+
+      // Rename the Drive file so the filename always reflects the current track name.
+      if (foundByContent) {
+        await renameFile(existing.id, fileName);
+      }
+
+      // Always persist track_name + previous_names in file content.
+      const dataToSave = { ...data, track_name, previous_names: previousNames };
+      const saved = await uploadFile(fileName, folder.id, dataToSave, existing ? existing.id : null);
+      return Response.json({ status: 'ok', file: saved, overwritten: !!existing, renamed: foundByContent, previous_names: previousNames, fileName });
     }
 
     if (mode === 'pull_spectral') {
@@ -154,7 +236,13 @@ Deno.serve(async (req) => {
       const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
       const folder = await findOrCreateFolder(SUBFOLDERS.spectral, roaster.id);
       const fileName = fileNameFor('spectral', track_name);
-      const existing = await findFile(fileName, folder.id);
+      let existing = await findFile(fileName, folder.id);
+      // If no exact filename match, search file contents for a track whose
+      // stored track_name / track_id / previous_names matches.
+      if (!existing) {
+        const found = await findByContent(folder.id, track_name);
+        if (found) existing = found.file;
+      }
       if (!existing) return Response.json({ found: false, warning: 'SPECTRAL_DATA_MISSING', fileName });
       const raw = await downloadFile(existing.id);
       let parsed;
