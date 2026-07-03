@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -10,6 +10,7 @@ const TABS = [
   { key: 'spectral', label: 'SPECTRAL', icon: Waves, path: '/SpectralIngest' },
   { key: 'library', label: 'LIBRARY', icon: Library, path: '/SessionLibrary' },
   { key: 'vault', label: 'VAULT', icon: Database, path: '/VaultViewer' },
+  { key: 'archi', label: 'ARCHI', icon: Bot, path: '/ArchiSuper' },
 ];
 
 export default function Layout({ children }) {
