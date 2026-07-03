@@ -441,13 +441,18 @@ ${buildRoleBoundaryAddendum()}
     });
   };
 
+  // Strip common audio extensions so the file name matches spectral sheets
+  // named without the extension (e.g. "Shark.mp3" → "Shark").
+  const stripAudioExt = (name) =>
+    String(name || '').replace(/\.(mp3|wav|m4a|flac|ogg|webm|mp4|aac|wma|aif|aiff)$/i, '');
+
   const gateSunoRoast = (payload) => {
-    const resolvedName = declaredIntent?.track_name || payload.trackName;
+    const resolvedName = payload.trackName || declaredIntent?.track_name;
     gateRoast(resolvedName, () => handleSunoTrack(payload));
   };
 
   const gateUploadRoast = (file) => {
-    const resolvedName = declaredIntent?.track_name || file.name;
+    const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     gateRoast(resolvedName, () => handleUpload(file, pendingLyricsRef.current));
   };
 
@@ -455,7 +460,7 @@ ${buildRoleBoundaryAddendum()}
     setIsLoading(true);
     setError(null);
     setRoastData(null);
-    const resolvedName = declaredIntent?.track_name || trackName;
+    const resolvedName = trackName || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: audioUrl });
 
     try {
@@ -552,7 +557,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIsLoading(true);
     setError(null);
     setRoastData(null);
-    const resolvedName = declaredIntent?.track_name || file.name;
+    const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: null });
 
     try {
