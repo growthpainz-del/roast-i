@@ -8,6 +8,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import PhoneticRoaster from './pages/PhoneticRoaster';
+import ArchiSuper from './pages/ArchiSuper';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -62,6 +63,11 @@ const AuthenticatedApp = () => {
       <Route path="/PhoneticRoaster" element={
         <LayoutWrapper currentPageName="PhoneticRoaster">
           <PhoneticRoaster />
+        </LayoutWrapper>
+      } />
+      <Route path="/ArchiSuper" element={
+        <LayoutWrapper currentPageName="ArchiSuper">
+          <ArchiSuper />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
