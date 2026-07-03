@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
-import { Activity, CheckCircle2, AlertCircle, Loader2, Link2 } from 'lucide-react';
+import { Activity, CheckCircle2, AlertCircle, Loader2, Link2, HardDrive } from 'lucide-react';
 
 export default function SpectralIngest() {
   const [loading, setLoading] = useState(false);
@@ -103,6 +103,18 @@ export default function SpectralIngest() {
                 <div>
                   <span className="text-white/40">FREQUENCY MISS FLAGS:</span>{' '}
                   <span className="text-red-400">{result.frequency_miss_flags}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-white/40">DRIVE SYNC:</span>{' '}
+                  {result.drive_synced ? (
+                    <span className="text-[#00ff88] inline-flex items-center gap-1">
+                      <HardDrive className="w-3 h-3" /> Saved as {result.drive_result?.fileName}
+                    </span>
+                  ) : result.drive_result?.error ? (
+                    <span className="text-red-400">{result.drive_result.error}</span>
+                  ) : (
+                    <span className="text-white/30">Skipped</span>
+                  )}
                 </div>
               </div>
             </motion.div>

@@ -3,24 +3,26 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, FileJson, AlertCircle, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 
 const SAMPLE = `{
-  "source": "Spectrogram Trainer",
+  "source": "spectrogram_trainer",
   "track_id": "Taste",
   "suno_link": "https://suno.com/song/abc123",
   "elements": [
     {
       "element": "Deep Sub-Bass",
-      "declared_range": "20-80Hz",
+      "declared_range": [20, 80],
       "measured_peak_hz": 45,
       "measured_energy": 0.72,
       "within_lock": true,
+      "sample_timestamp": 12.4,
       "note": "Solid sub presence"
     },
     {
       "element": "Female Vocal Intimacy",
-      "declared_range": "2kHz-5kHz",
+      "declared_range": [2000, 5000],
       "measured_peak_hz": 3200,
       "measured_energy": 0.18,
       "within_lock": true,
+      "sample_timestamp": 45.2,
       "note": "Vocal buried under synth"
     }
   ]
@@ -31,6 +33,7 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
+  const [saveToDrive, setSaveToDrive] = useState(true);
 
   const validate = (parsed) => {
     if (!parsed || typeof parsed !== 'object') return 'Invalid JSON: expected an object';
@@ -39,6 +42,8 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
     for (const el of parsed.elements) {
       if (!el.element) return `Element missing "element" field: ${JSON.stringify(el).slice(0, 80)}`;
       if (!el.declared_range) return `Element "${el.element}" missing "declared_range" field`;
+      if (typeof el.measured_peak_hz !== 'number') return `Element "${el.element}" missing or invalid "measured_peak_hz" (must be number)`;
+      if (typeof el.measured_energy !== 'number') return `Element "${el.element}" missing or invalid "measured_energy" (must be number)`;
       if (typeof el.within_lock !== 'boolean') return `Element "${el.element}" missing or invalid "within_lock" (must be boolean)`;
     }
     return null;
@@ -50,7 +55,7 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
       const parsed = JSON.parse(text);
       const err = validate(parsed);
       if (err) { setError(err); return; }
-      onIngest(parsed);
+      onIngest({ ...parsed, save_to_drive: saveToDrive });
     } catch (e) {
       setError(`JSON parse error: ${e.message}`);
     }
@@ -133,6 +138,17 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
                   <p className="font-mono text-[10px] text-red-400/80">{error}</p>
                 </div>
               )}
+
+              {/* Save to Drive toggle */}
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveToDrive}
+                  onChange={(e) => setSaveToDrive(e.target.checked)}
+                  className="w-3.5 h-3.5 accent-[#00ff88]"
+                />
+                <span className="font-mono text-[10px] text-white/50">Also save to Drive (spectral_{`<track>`}.json)</span>
+              </label>
 
               {/* Actions */}
               <div className="flex gap-2">

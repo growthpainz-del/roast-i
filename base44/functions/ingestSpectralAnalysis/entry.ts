@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { source, track_id, suno_link, elements } = body;
+    const { source, track_id, suno_link, elements, save_to_drive } = body;
 
     // Validate shape
     if (!track_id) return Response.json({ error: 'track_id is required' }, { status: 400 });
@@ -23,11 +23,21 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Normalize declared_range: accept "20-80Hz" string or [20, 80] array → always [low, high] array
+    const normalizedElements = elements.map(el => {
+      let range = el.declared_range;
+      if (typeof range === 'string') {
+        const nums = range.match(/\d+(?:\.\d+)?/g);
+        range = nums && nums.length >= 2 ? [parseFloat(nums[0]), parseFloat(nums[1])] : [0, 0];
+      }
+      return { ...el, declared_range: range };
+    });
+
     const spectralAnalysis = {
-      source: source || 'Spectrogram Trainer',
+      source: source || 'spectrogram_trainer',
       track_id,
       suno_link: suno_link || null,
-      elements,
+      elements: normalizedElements,
       ingested_at: new Date().toISOString(),
     };
 
@@ -51,7 +61,7 @@ Deno.serve(async (req) => {
     // Suppress LLM frequency commentary for zones with real spectral data
     const suppressedCommentary = (analysis.commentary || []).filter(c => {
       const text = ((c.message || '') + ' ' + (c.text || '')).toLowerCase();
-      return !elements.some(e => {
+      return !normalizedElements.some(e => {
         const elemName = (e.element || '').toLowerCase();
         return elemName.length > 2 && text.includes(elemName);
       });
@@ -59,12 +69,12 @@ Deno.serve(async (req) => {
 
     // Generate spectral delta flags from DSP measurements
     const spectralFlags = [];
-    for (const el of elements) {
+    for (const el of normalizedElements) {
       if (el.within_lock === false) {
         // Real frequency miss — element measured outside declared lock range
         spectralFlags.push({
           timestamp: null,
-          message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz. ${el.note || ''}`.trim(),
+          message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range [${el.declared_range[0]}-${el.declared_range[1]}Hz]. Peak: ${el.measured_peak_hz}Hz. ${el.note || ''}`.trim(),
           flag_type: 'production_issue',
           against_declared_intent: true,
           source: 'spectral_analysis',
@@ -98,6 +108,22 @@ Deno.serve(async (req) => {
       delta: updatedDelta,
     });
 
+    // Optionally push spectral data to Drive via driveRoasterFolders
+    let driveResult = null;
+    if (save_to_drive) {
+      try {
+        const driveRes = await base44.asServiceRole.functions.invoke('driveRoasterFolders', {
+          action: 'save_spectral',
+          track_name: analysis.track_name,
+          spectral_data: spectralAnalysis,
+          previous_names: analysis.previous_names || [],
+        });
+        driveResult = driveRes.data || driveRes;
+      } catch (driveErr) {
+        driveResult = { error: driveErr.message };
+      }
+    }
+
     return Response.json({
       success: true,
       analysis_id: analysis.id,
@@ -106,6 +132,8 @@ Deno.serve(async (req) => {
       commentary_suppressed: (analysis.commentary || []).length - suppressedCommentary.length,
       buried_vocal_flags: spectralFlags.filter(f => f.buried_vocal).length,
       frequency_miss_flags: spectralFlags.filter(f => !f.buried_vocal).length,
+      drive_synced: save_to_drive && driveResult && !driveResult.error,
+      drive_result: driveResult,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
