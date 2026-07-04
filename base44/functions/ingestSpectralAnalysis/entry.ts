@@ -117,6 +117,7 @@ Deno.serve(async (req) => {
       spectral_analysis: spectralAnalysis,
       commentary: mergedCommentary,
       delta: updatedDelta,
+      has_spectral_data: true,
     });
 
     // Optionally save spectral data to Drive directly (bypasses driveRoasterFolders admin gate)
