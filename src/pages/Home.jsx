@@ -407,6 +407,18 @@ ${buildRoleBoundaryAddendum()}
   // so the LLM scores against measured Hz/energy values — not vibes-based guesses
   // bolted on after the fact. Returns the spectral object if found, null otherwise.
   const pullSpectralForRoast = async (trackName) => {
+    // 1. Check the Analysis entity first — roasterAnalysis saves spectral data
+    //    directly to the Analysis record during Spectral tab ingestion.
+    try {
+      const matches = await base44.entities.Analysis.filter({ track_name: trackName }, '-created_date', 1);
+      const a = matches?.[0];
+      if (a?.has_spectral_data && a?.spectral_analysis?.elements?.length > 0) {
+        return a.spectral_analysis;
+      }
+    } catch (e) {
+      console.error('[pullSpectralForRoast] Analysis entity check failed:', e?.message || e);
+    }
+    // 2. Fall back to Drive — in case spectral was saved there but not to an Analysis record.
     try {
       const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: trackName });
       const d = res.data || res;
