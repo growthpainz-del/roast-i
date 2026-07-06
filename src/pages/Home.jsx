@@ -438,8 +438,12 @@ ${buildRoleBoundaryAddendum()}
       trackName: resolvedName,
       anchorActive,
       onPull: async () => {
-        const spectral = await pullSpectralForRoast(resolvedName);
-        if (!spectral) throw new Error('Spectral sheet not found in Drive for "' + resolvedName + '". Ingest it first via the Spectral tab.');
+        let spectral = await pullSpectralForRoast(resolvedName);
+        // Fallback: try the declared intent track name if the resolved name didn't match.
+        if (!spectral && declaredIntent?.track_name && declaredIntent.track_name !== resolvedName) {
+          spectral = await pullSpectralForRoast(declaredIntent.track_name);
+        }
+        if (!spectral) throw new Error('No spectral data found for "' + resolvedName + '" — roast without it or ingest via the Spectral tab first.');
         spectralForRoastRef.current = spectral;
         setSpectralGate(null);
         runHandler();
@@ -459,7 +463,9 @@ ${buildRoleBoundaryAddendum()}
     String(name || '').replace(/\.(mp3|wav|m4a|flac|ogg|webm|mp4|aac|wma|aif|aiff)$/i, '');
 
   const gateSunoRoast = (payload) => {
-    const resolvedName = payload.trackName || declaredIntent?.track_name;
+    // Prefer the declared intent track name — Suno IDs like "suno_60fa5920"
+    // will never match a spectral sheet saved under the real track name.
+    const resolvedName = declaredIntent?.track_name || payload.trackName;
     gateRoast(resolvedName, () => handleSunoTrack(payload));
   };
 

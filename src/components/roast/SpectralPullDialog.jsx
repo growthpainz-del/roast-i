@@ -29,7 +29,7 @@ export default function SpectralPullDialog({ trackName, anchorActive, onPull, on
         </div>
         <p className="font-mono text-xs text-white/70 mb-1">Track: <span className="text-[#00ff00]">{trackName}</span></p>
         {anchorActive ? (
-          <p className="font-mono text-xs text-yellow-300 mb-4">⚠ SPECTRAL_ANCHOR active — DSP sheet is required before roasting. Pull from Drive to proceed.</p>
+          <p className="font-mono text-xs text-yellow-300 mb-4">⚠ SPECTRAL_ANCHOR active — pull the DSP sheet for ground-truth data. You can roast without it, but commentary won't cite measured Hz/energy.</p>
         ) : (
           <p className="font-mono text-xs text-white/60 mb-4">Pull the DSP spectral sheet from Drive before roasting so commentary cites measured Hz/energy values. Skip to roast without ground-truth data.</p>
         )}
@@ -38,11 +38,9 @@ export default function SpectralPullDialog({ trackName, anchorActive, onPull, on
           <button onClick={handlePull} disabled={pulling} className="w-full py-2.5 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 disabled:opacity-50 transition-all">
             {pulling ? '⏳ PULLING FROM DRIVE...' : '⬡ PULL & ROAST'}
           </button>
-          {!anchorActive && (
-            <button onClick={onSkip} disabled={pulling} className="w-full py-2.5 bg-transparent border border-white/20 text-white/60 font-mono text-xs rounded hover:bg-white/10 disabled:opacity-50 transition-all">
-              SKIP & ROAST (NO SPECTRAL)
-            </button>
-          )}
+          <button onClick={onSkip} disabled={pulling} className="w-full py-2.5 bg-transparent border border-white/20 text-white/60 font-mono text-xs rounded hover:bg-white/10 disabled:opacity-50 transition-all">
+            {anchorActive ? 'ROAST WITHOUT SPECTRAL' : 'SKIP & ROAST (NO SPECTRAL)'}
+          </button>
           <button onClick={onCancel} disabled={pulling} className="w-full py-2.5 bg-transparent border border-white/10 text-white/40 font-mono text-xs rounded hover:bg-white/5 transition-all">
             CANCEL
           </button>
