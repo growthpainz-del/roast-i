@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload } from 'lucide-react';
+import { Plus, Upload, Download } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 
 export default function TrackList() {
@@ -67,6 +67,19 @@ export default function TrackList() {
     navigate('/Home');
   };
 
+  const downloadSpectral = (rec, e) => {
+    e.stopPropagation();
+    const spectral = rec.report_data?.spectral_analysis;
+    if (!spectral) return;
+    const blob = new Blob([JSON.stringify(spectral, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `spectral_${rec.track_name || 'untitled'}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const resume = (rec) => {
     const data = rec.report_data || {};
     sessionStorage.removeItem('home_importIntent');
@@ -103,7 +116,18 @@ export default function TrackList() {
               <div className="text-white font-mono text-sm truncate">{t.track_name}</div>
               <div className="text-[#00ff00]/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
             </div>
-            <span className="text-[#00ff00]/50 font-mono text-[10px] ml-3 shrink-0">RESUME →</span>
+            <div className="flex items-center gap-2 ml-3 shrink-0">
+              {t.report_data?.has_spectral_data && t.report_data?.spectral_analysis && (
+                <span
+                  onClick={(e) => downloadSpectral(t, e)}
+                  className="text-[#00ff00]/50 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                  title="Download spectral data"
+                >
+                  <Download className="w-3.5 h-3.5" /> SPECTRAL
+                </span>
+              )}
+              <span className="text-[#00ff00]/50 font-mono text-[10px]">RESUME →</span>
+            </div>
           </button>
         ))}
       </div>
