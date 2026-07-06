@@ -407,27 +407,43 @@ ${buildRoleBoundaryAddendum()}
   // so the LLM scores against measured Hz/energy values — not vibes-based guesses
   // bolted on after the fact. Returns the spectral object if found, null otherwise.
   const pullSpectralForRoast = async (trackName) => {
-    // 1. Check the Analysis entity first — roasterAnalysis saves spectral data
+    const stripped = stripAudioExt(trackName);
+    // Names to try, in order: exact, stripped extension, and each previous_names
+    // entry found on the Analysis entity (handles renames).
+    const candidates = [trackName];
+    if (stripped && stripped !== trackName) candidates.push(stripped);
+
+    // 1. Check the Analysis entity — roasterAnalysis saves spectral data
     //    directly to the Analysis record during Spectral tab ingestion.
-    try {
-      const matches = await base44.entities.Analysis.filter({ track_name: trackName }, '-created_date', 1);
-      const a = matches?.[0];
-      if (a?.has_spectral_data && a?.spectral_analysis?.elements?.length > 0) {
-        return a.spectral_analysis;
+    for (const name of candidates) {
+      try {
+        const matches = await base44.entities.Analysis.filter({ track_name: name }, '-created_date', 1);
+        const a = matches?.[0];
+        if (a?.has_spectral_data && a?.spectral_analysis?.elements?.length > 0) {
+          return a.spectral_analysis;
+        }
+        // Also try previous_names on the Analysis record.
+        if (a?.previous_names?.length > 0) {
+          for (const prev of a.previous_names) {
+            if (!candidates.includes(prev)) candidates.push(prev);
+          }
+        }
+      } catch (e) {
+        console.error('[pullSpectralForRoast] Analysis check failed for "' + name + '":', e?.message || e);
       }
-    } catch (e) {
-      console.error('[pullSpectralForRoast] Analysis entity check failed:', e?.message || e);
     }
-    // 2. Fall back to Drive — in case spectral was saved there but not to an Analysis record.
-    try {
-      const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: trackName });
-      const d = res.data || res;
-      if (d?.found && d?.data) return d.data;
-      return null;
-    } catch (e) {
-      console.error('[pullSpectralForRoast] Drive pull failed:', e?.message || e);
-      return null;
+
+    // 2. Fall back to Drive — try each candidate name.
+    for (const name of candidates) {
+      try {
+        const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: name });
+        const d = res.data || res;
+        if (d?.found && d?.data) return d.data;
+      } catch (e) {
+        console.error('[pullSpectralForRoast] Drive pull failed for "' + name + '":', e?.message || e);
+      }
     }
+    return null;
   };
 
   // GATE: ask the user to pull the spectral sheet from Drive before roasting.
@@ -1154,6 +1170,16 @@ function MetricsGrid({ metrics, declaredIntent }) {
   );
 }
 
+function fmtRange(range) {
+  if (Array.isArray(range) && range.length >= 2) return `${range[0]}–${range[1]} Hz`;
+  if (typeof range === 'string') {
+    const nums = range.match(/\d+(?:\.\d+)?/g);
+    if (nums && nums.length >= 2) return `${nums[0]}–${nums[1]} Hz`;
+    return range;
+  }
+  return '—';
+}
+
 function SpectralChecklist({ spectral }) {
   if (!spectral?.elements?.length) {
     return (
@@ -1164,17 +1190,24 @@ function SpectralChecklist({ spectral }) {
   }
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-4 gap-2 px-3 py-1 font-mono text-[10px] text-[#00ff00]/40 uppercase">
-        <span>Element</span><span>Declared</span><span>Measured</span><span>Status</span>
+      <div className="grid grid-cols-5 gap-2 px-3 py-1 font-mono text-[10px] text-[#00ff00]/40 uppercase">
+        <span>Element</span><span>Declared</span><span>Measured</span><span>Energy</span><span>Status</span>
       </div>
       {spectral.elements.map((el, i) => {
         const measured = el.measured_peak_hz != null;
+        const energy = typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '—';
+        let status, statusColor;
+        if (!measured) { status = 'PENDING'; statusColor = 'text-yellow-400/70'; }
+        else if (el.within_lock === false) { status = 'OUT OF LOCK'; statusColor = 'text-red-400'; }
+        else if (typeof el.measured_energy === 'number' && el.measured_energy < 0.30) { status = 'BURIED'; statusColor = 'text-orange-400'; }
+        else { status = 'IN LOCK'; statusColor = 'text-[#00ff00]'; }
         return (
-          <div key={i} className="grid grid-cols-4 gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
+          <div key={i} className="grid grid-cols-5 gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
             <span className="text-white">{el.element}</span>
-            <span className="text-[#00ff00]/50">{el.declared_range ? `${el.declared_range[0]}–${el.declared_range[1]} Hz` : '—'}</span>
+            <span className="text-[#00ff00]/50">{fmtRange(el.declared_range)}</span>
             <span className="text-[#00ff00]/70">{measured ? `${el.measured_peak_hz} Hz` : '—'}</span>
-            <span className={measured ? 'text-[#00ff00]' : 'text-yellow-400/70'}>{measured ? 'MEASURED' : 'PENDING'}</span>
+            <span className="text-[#00ff00]/50">{energy}</span>
+            <span className={statusColor}>{status}</span>
           </div>
         );
       })}

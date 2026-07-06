@@ -84,14 +84,24 @@ function clusterCollisions(flags, gapThreshold = 1.0) {
   return clusters;
 }
 
+function normalizeRange(range) {
+  if (Array.isArray(range) && range.length >= 2) return [Number(range[0]), Number(range[1])];
+  if (typeof range === 'string') {
+    const nums = range.match(/\d+(?:\.\d+)?/g);
+    if (nums && nums.length >= 2) return [parseFloat(nums[0]), parseFloat(nums[1])];
+  }
+  return [0, 0];
+}
+
 function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, collisionCount, sunoLink) {
   return {
     source: 'spectrogram_trainer',
     track_id: trackName,
+    track_name: trackName,
     suno_link: sunoLink || null,
     elements: autoSampleResults.map(r => ({
       element: r.element,
-      declared_range: r.declared_range,
+      declared_range: normalizeRange(r.declared_range),
       measured_peak_hz: r.measured_peak_hz,
       measured_energy: parseFloat((r.measured_energy || 0).toFixed(3)),
       within_lock: r.within_lock !== false,
