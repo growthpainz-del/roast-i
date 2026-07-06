@@ -16,7 +16,10 @@
         "vowel_spell",
         "staccato_lock",
         "custom",
-        "soul_harvest"
+        "soul_harvest",
+        "master",
+        "dna",
+        "lock"
       ],
       "description": "How this entry was created"
     },
@@ -43,6 +46,14 @@
     "project_name": {
       "type": "string",
       "description": "Project name this was added from"
+    },
+    "persona_alignment": {
+      "type": "string",
+      "description": "The persona / architecture this phonetic aligns to"
+    },
+    "rev_history": {
+      "type": "string",
+      "description": "Revision / version tag from the source DNA file"
     }
   },
   "required": [
