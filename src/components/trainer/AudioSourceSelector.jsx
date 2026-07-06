@@ -137,7 +137,7 @@ export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
         <label className="block">
           <input
             type="file"
-            accept="audio/*"
+            accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
             className="hidden"
             onChange={e => { const f = e.target.files[0]; if (f) handleUpload(f); }}
           />
