@@ -10,6 +10,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import PhoneticRoaster from './pages/PhoneticRoaster';
 import ArchiSuper from './pages/ArchiSuper';
 import PhoneticExtractionReview from './components/vault/PhoneticExtractionReview';
+import PhoneticCoverage from './pages/PhoneticCoverage';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -74,6 +75,11 @@ const AuthenticatedApp = () => {
       <Route path="/PhoneticExtraction" element={
         <LayoutWrapper currentPageName="PhoneticExtraction">
           <PhoneticExtractionReview />
+        </LayoutWrapper>
+      } />
+      <Route path="/PhoneticCoverage" element={
+        <LayoutWrapper currentPageName="PhoneticCoverage">
+          <PhoneticCoverage />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Search, ChevronDown, ChevronUp, Mic } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, Mic, BarChart3 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import EnergyCurvaturePlayer from '@/components/vault/EnergyCurvaturePlayer';
@@ -142,6 +142,22 @@ export default function VaultViewer() {
         {/* Master Phonetic Document */}
         <div className="mb-8">
           <MasterPhoneticViewer />
+        </div>
+
+        {/* Phonetic Coverage Dashboard Link */}
+        <div className="mb-4">
+          <Link to="/PhoneticCoverage"
+            className="flex items-center justify-between gap-3 bg-black border border-[#00ff00]/30 rounded-xl p-4 hover:border-[#00ff00]/60 transition-all group"
+          >
+            <div className="flex items-center gap-3">
+              <BarChart3 className="w-5 h-5 text-[#00ff00]/60 group-hover:text-[#00ff00] transition-colors" />
+              <div>
+                <p className="text-[#00ff00] font-mono text-sm font-bold">Phonetic Coverage Dashboard</p>
+                <p className="text-[#00ff00]/40 font-mono text-xs mt-0.5">Library count vs 700 target · subgenre gap breakdown</p>
+              </div>
+            </div>
+            <ChevronDown className="w-4 h-4 text-[#00ff00]/40 -rotate-90" />
+          </Link>
         </div>
 
         {/* Phonetic Extraction Link */}
