@@ -4,7 +4,7 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const ROOT_NAME = 'GrowthpAInz';
 const ROASTER_NAME = 'Roaster';
-const SUBFOLDERS = { spectral: 'Spectral', intent: 'Archetypes', roast: 'Sessions' };
+const SUBFOLDERS = { spectral: 'Spectral', intent: 'Archetypes', roast: 'Sessions', phonetics: 'Phonetics' };
 const API_VERSION = '1.0.0';
 
 function snake(name) {
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
         endpoint: 'driveRoasterFolders',
         version: API_VERSION,
         methods: ['GET', 'POST', 'OPTIONS'],
-        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral'],
+        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral', 'save_phonetics', 'pull_phonetics'],
         auth: 'Base44 session token in Authorization header (Bearer <token>)',
         cors: true,
       });
@@ -207,6 +207,11 @@ Deno.serve(async (req) => {
       const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
       return await findOrCreateFolder(SUBFOLDERS.roast, roaster.id);
     };
+    const getPhoneticsFolder = async () => {
+      const root = await findOrCreateFolder(ROOT_NAME, null);
+      const roaster = await findOrCreateFolder(ROASTER_NAME, root.id);
+      return await findOrCreateFolder(SUBFOLDERS.phonetics, roaster.id);
+    };
 
     // --- api_status ---
     if (action === 'api_status') {
@@ -216,7 +221,7 @@ Deno.serve(async (req) => {
         endpoint: 'driveRoasterFolders',
         version: API_VERSION,
         methods: ['GET', 'POST', 'OPTIONS'],
-        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral'],
+        actions: ['api_status', 'setup_folders', 'save_spectral', 'pull_spectral', 'save_intent', 'save_roast', 'list_spectral', 'save_phonetics', 'pull_phonetics'],
         auth: 'Base44 session token in Authorization header (Bearer <token>)',
         cors: true,
       });
@@ -229,7 +234,8 @@ Deno.serve(async (req) => {
       const spectral = await findOrCreateFolder(SUBFOLDERS.spectral, roaster.id);
       const intent = await findOrCreateFolder(SUBFOLDERS.intent, roaster.id);
       const roast = await findOrCreateFolder(SUBFOLDERS.roast, roaster.id);
-      return corsResponse({ status: 'ok', folders: { root, roaster, spectral, intent, roast } });
+      const phonetics = await findOrCreateFolder(SUBFOLDERS.phonetics, roaster.id);
+      return corsResponse({ status: 'ok', folders: { root, roaster, spectral, intent, roast, phonetics } });
     }
 
     // --- save_spectral ---
@@ -352,6 +358,36 @@ Deno.serve(async (req) => {
       const res = await fetch(listUrl, { headers: auth });
       const data = await res.json();
       return corsResponse({ status: 'ok', files: data.files || [] });
+    }
+
+    // --- save_phonetics ---
+    if (action === 'save_phonetics') {
+      const { phonetics_data } = body;
+      if (!phonetics_data) return corsResponse({ status: 'error', error: 'phonetics_data required' }, 400);
+      const folder = await getPhoneticsFolder();
+      const fileName = 'master_phonetics.json';
+      const existing = await findFile(fileName, folder.id);
+      const payload = {
+        generated_at: new Date().toISOString(),
+        proprietary_asset_id: 'PHONO-MASTER-ALL',
+        project_owner: 'Growth pAInz',
+        total_entries: Array.isArray(phonetics_data.entries) ? phonetics_data.entries.length : 0,
+        entries: phonetics_data.entries || [],
+      };
+      const saved = await uploadFile(fileName, folder.id, payload, existing ? existing.id : null);
+      return corsResponse({ status: 'ok', file: saved, overwritten: !!existing, fileName, total_entries: payload.total_entries });
+    }
+
+    // --- pull_phonetics ---
+    if (action === 'pull_phonetics') {
+      const folder = await getPhoneticsFolder();
+      const fileName = 'master_phonetics.json';
+      const existing = await findFile(fileName, folder.id);
+      if (!existing) return corsResponse({ status: 'PHONETICS_DATA_MISSING', searched: fileName });
+      const raw = await downloadFile(existing.id);
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch { parsed = raw; }
+      return corsResponse({ status: 'ok', phonetics: parsed, fileName });
     }
 
     return corsResponse({ error: 'Unknown action. Use ?action=api_status for discovery.' }, 400);
