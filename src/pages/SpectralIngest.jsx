@@ -1,186 +1,210 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
-import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
-import SpectralBadge from '@/components/spectral/SpectralBadge';
-import { Activity, CheckCircle2, AlertCircle, Loader2, Link2, HardDrive } from 'lucide-react';
+import { autoSample, detectCollisions, clusterCollisions } from '@/lib/spectralAnalysis';
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
+import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
+import TrainerHeader from '@/components/trainer/TrainerHeader';
+import StatusCards from '@/components/trainer/StatusCards';
+import DawgiTimeline from '@/components/trainer/DawgiTimeline';
+import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
+import TargetElementModal from '@/components/trainer/TargetElementModal';
+import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
+import { MessageSquare } from 'lucide-react';
 
 export default function SpectralIngest() {
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
+  const [audioBuffer, setAudioBuffer] = useState(null);
+  const [audioUrl, setAudioUrl] = useState(null);
+  const [trackName, setTrackName] = useState('');
+  const [lockMap, setLockMap] = useState([]);
+  const [intentMeta, setIntentMeta] = useState(null);
+  const [sampling, setSampling] = useState(false);
+  const [autoSampleResults, setAutoSampleResults] = useState([]);
+  const [collisions, setCollisions] = useState([]);
+  const [duration, setDuration] = useState(0);
+  const [playhead, setPlayhead] = useState(0);
+  const [driveResult, setDriveResult] = useState(null);
+  const [llmCommentary, setLlmCommentary] = useState(null);
   const [error, setError] = useState('');
-  const [recent, setRecent] = useState([]);
-  const [loadingRecent, setLoadingRecent] = useState(true);
+  const [showTargetModal, setShowTargetModal] = useState(false);
+  const [backendProcessing, setBackendProcessing] = useState(false);
 
-  useEffect(() => {
-    loadRecent();
-  }, []);
-
-  const loadRecent = async () => {
-    setLoadingRecent(true);
+  // ─── Resolve lock map from DeclaredIntent / Analysis / freq data ───────────
+  const resolveLockMap = async (name) => {
+    // 1. DeclaredIntent matching track name
     try {
-      const all = await base44.entities.Analysis.list('-updated_date', 30);
-      setRecent(all.filter(a => a.spectral_analysis?.elements?.length > 0));
-    } catch (e) {
-      // silent
-    } finally {
-      setLoadingRecent(false);
-    }
+      const intents = await base44.entities.DeclaredIntent.filter({ track_name: name }, '-created_date', 1);
+      if (intents && intents.length > 0) {
+        const intent = intents[0];
+        setIntentMeta(intent);
+        if (Array.isArray(intent.lock_map) && intent.lock_map.length > 0) {
+          return intent.lock_map;
+        }
+        // Fall back to style_spec-derived map
+        const derived = buildLockMapFromStyleSpec(intent.style_spec);
+        if (derived.length > 0) return derived;
+      }
+    } catch (_) {}
+
+    // 2. Analysis entity lock_map
+    try {
+      const analyses = await base44.entities.Analysis.filter({ track_name: name }, '-created_date', 1);
+      if (analyses && analyses.length > 0) {
+        const a = analyses[0];
+        if (Array.isArray(a.lock_map) && a.lock_map.length > 0) return a.lock_map;
+        if (a.declared_intent) setIntentMeta(a.declared_intent);
+      }
+    } catch (_) {}
+
+    // 3. Hardcoded TRACK_MAPS
+    const freqMap = getFrequencyLockMap(name);
+    if (freqMap && freqMap.length > 0) return freqMap;
+
+    return [];
   };
 
-  const handleIngest = async (data) => {
-    setLoading(true);
+  // ─── Audio ready → load lock map → auto-sample → backend ───────────────────
+  const handleAudioReady = useCallback(async (buffer, url) => {
+    setAudioBuffer(buffer);
+    setAudioUrl(url);
+    setDuration(buffer.duration);
     setError('');
-    setResult(null);
-    try {
-      const res = await base44.functions.invoke('ingestSpectralAnalysis', data);
-      setResult(res.data);
-      loadRecent();
-    } catch (e) {
-      setError(e.response?.data?.error || e.message || 'Ingest failed');
-    } finally {
-      setLoading(false);
+
+    // Resolve lock map
+    const lm = await resolveLockMap(trackName);
+    if (lm.length === 0) {
+      setError(`No lock map found for "${trackName}". Create a DeclaredIntent with a lock_map first.`);
+      return;
     }
+    setLockMap(lm);
+
+    // Run browser DSP
+    setSampling(true);
+    try {
+      const results = await autoSample(buffer, lm);
+      setAutoSampleResults(results);
+
+      // Frontend collision detection (for immediate display)
+      const flags = detectCollisions(results);
+      const clusters = clusterCollisions(flags);
+      setCollisions(flags);
+
+      // Send to backend for clustering + LLM commentary + Drive sync
+      setBackendProcessing(true);
+      const res = await base44.functions.invoke('roasterAnalysis', {
+        track_name: trackName,
+        suno_link: url,
+        lock_map: lm,
+        auto_sample_results: results,
+        intent_metadata: intentMeta,
+        save_to_analysis: true,
+        save_to_drive: true,
+      });
+
+      if (res.data?.drive_result) {
+        setDriveResult(res.data.drive_result);
+      }
+      if (res.data?.llm_commentary) {
+        setLlmCommentary(res.data.llm_commentary);
+      }
+    } catch (e) {
+      setError(e.response?.data?.error || e.message || 'Analysis failed');
+    } finally {
+      setSampling(false);
+      setBackendProcessing(false);
+    }
+  }, [trackName, intentMeta]);
+
+  const handleRefresh = () => {
+    setAudioBuffer(null);
+    setAutoSampleResults([]);
+    setCollisions([]);
+    setLockMap([]);
+    setDriveResult(null);
+    setLlmCommentary(null);
+    setError('');
+    setPlayhead(0);
   };
+
+  const hasResults = autoSampleResults.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
-      <div className="container mx-auto px-4 py-8 max-w-4xl">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
-          <div className="flex items-center gap-3 mb-2">
-            <Activity className="w-6 h-6 text-[#00ff88]" />
-            <h1 className="font-mono text-xl font-bold text-[#00ff88] tracking-widest">SPECTRAL INGEST</h1>
-          </div>
-          <p className="font-mono text-[11px] text-white/40 leading-relaxed max-w-2xl">
-            Import DSP-measured spectral analysis from the Spectrogram Trainer. Matched to existing tracks by
-            track_id, attached as ground-truth spectral_analysis. Buried vocals and frequency misses are flagged
-            automatically — LLM frequency guesses for measured zones are suppressed.
-          </p>
-        </motion.div>
+    <div className="min-h-screen bg-[#0a0a0c] text-white">
+      <TrainerHeader onRefresh={handleRefresh} />
 
-        {/* Ingest input */}
-        <SpectralIngestInput onIngest={handleIngest} isLoading={loading} />
+      {/* Audio source — shown when no audio loaded yet */}
+      {!audioBuffer && (
+        <AudioSourceSelector onAudioReady={handleAudioReady} onTrackName={setTrackName} />
+      )}
 
-        {/* Result */}
-        <AnimatePresence>
-          {result && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="mt-4 p-4 bg-[#00ff88]/10 border border-[#00ff88]/40 rounded-lg space-y-3"
-            >
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-[#00ff88]" />
-                <span className="font-mono text-sm font-bold text-[#00ff88]">INGEST SUCCESSFUL</span>
+      {/* Error */}
+      {error && (
+        <div className="mx-4 mb-2 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs font-mono">
+          {error}
+        </div>
+      )}
+
+      {/* Status cards */}
+      {audioBuffer && (
+        <StatusCards
+          lockMap={lockMap}
+          autoSampleDone={hasResults}
+          collisionCount={collisions.length}
+          sampling={sampling}
+          trackName={trackName}
+        />
+      )}
+
+      {/* Drive sync notification */}
+      {driveResult && (
+        <DriveSyncNotification result={driveResult} onClose={() => setDriveResult(null)} />
+      )}
+
+      {/* LLM commentary (clusters with verdicts) */}
+      {llmCommentary?.cluster_verdicts && (
+        <div className="mx-4 mb-2 space-y-1">
+          {llmCommentary.cluster_verdicts.map((cv, i) => {
+            const cluster = cv.cluster_index != null ? null : null;
+            const color = cv.verdict === 'intended_climax' ? 'text-emerald-400'
+              : cv.verdict === 'unplanned_crowding' ? 'text-red-400'
+              : 'text-amber-400';
+            return (
+              <div key={i} className="bg-[#151921] rounded-lg px-3 py-2">
+                <span className={`text-xs font-mono font-bold ${color}`}>
+                  {cv.verdict.replace(/_/g, ' ').toUpperCase()}
+                </span>
+                <p className="text-white/60 text-xs mt-0.5">{cv.commentary}</p>
               </div>
-              <div className="grid grid-cols-2 gap-3 font-mono text-[10px]">
-                <div>
-                  <span className="text-white/40">TRACK:</span>{' '}
-                  <span className="text-white/80">{result.track_name}</span>
-                </div>
-                <div>
-                  <span className="text-white/40">ANALYSIS ID:</span>{' '}
-                  <span className="text-white/80 truncate">{result.analysis_id}</span>
-                </div>
-                <div>
-                  <span className="text-white/40">SPECTRAL FLAGS:</span>{' '}
-                  <span className="text-[#00ff88]">{result.spectral_flags_generated}</span>
-                </div>
-                <div>
-                  <span className="text-white/40">COMMENTARY SUPPRESSED:</span>{' '}
-                  <span className="text-[#ffaa00]">{result.commentary_suppressed}</span>
-                </div>
-                <div>
-                  <span className="text-white/40">BURIED VOCAL FLAGS:</span>{' '}
-                  <span className="text-red-400">{result.buried_vocal_flags}</span>
-                </div>
-                <div>
-                  <span className="text-white/40">FREQUENCY MISS FLAGS:</span>{' '}
-                  <span className="text-red-400">{result.frequency_miss_flags}</span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-white/40">DRIVE SYNC:</span>{' '}
-                  {result.drive_synced ? (
-                    <span className="text-[#00ff88] inline-flex items-center gap-1">
-                      <HardDrive className="w-3 h-3" /> Saved as {result.drive_result?.fileName}
-                    </span>
-                  ) : result.drive_result?.error ? (
-                    <span className="text-red-400">{result.drive_result.error}</span>
-                  ) : (
-                    <span className="text-white/30">Skipped</span>
-                  )}
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Error */}
-        <AnimatePresence>
-          {error && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="mt-4 flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg"
-            >
-              <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-              <p className="font-mono text-[11px] text-red-400/80">{error}</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Recent spectral ingests */}
-        <div className="mt-8">
-          <h2 className="font-mono text-xs font-bold text-[#00ff88]/60 tracking-widest mb-3">
-            TRACKS WITH SPECTRAL DATA
-          </h2>
-          {loadingRecent ? (
-            <div className="flex items-center gap-2 text-white/30 font-mono text-[10px]">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading...
-            </div>
-          ) : recent.length === 0 ? (
-            <p className="font-mono text-[10px] text-white/30">No tracks have spectral data yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {recent.map((a) => {
-                const els = a.spectral_analysis?.elements || [];
-                const buried = els.filter(e => e.within_lock === true && typeof e.measured_energy === 'number' && e.measured_energy < 0.30).length;
-                const misses = els.filter(e => e.within_lock === false).length;
-                return (
-                  <div
-                    key={a.id}
-                    className="flex items-center gap-3 px-3 py-2.5 bg-black/40 border border-[#00ff88]/20 rounded"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-mono text-xs font-bold text-white/80 truncate">{a.track_name}</h3>
-                        <SpectralBadge analysisData={a} />
-                      </div>
-                      <p className="font-mono text-[9px] text-white/30 mt-0.5">
-                        {els.length} elements measured
-                        {buried > 0 && <span className="text-red-400"> · {buried} buried</span>}
-                        {misses > 0 && <span className="text-red-400"> · {misses} misses</span>}
-                        {a.spectral_analysis?.suno_link && (
-                          <a href={a.spectral_analysis.suno_link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 ml-2 text-[#00ccff]/50 hover:text-[#00ccff]">
-                            <Link2 className="w-2.5 h-2.5" /> suno
-                          </a>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
+            );
+          })}
+          {llmCommentary.overall_assessment && (
+            <div className="bg-[#151921] rounded-lg px-3 py-2">
+              <span className="text-indigo-400 text-xs font-mono font-bold">ASSESSMENT</span>
+              <p className="text-white/60 text-xs mt-0.5">{llmCommentary.overall_assessment}</p>
             </div>
           )}
         </div>
-      </div>
+      )}
+
+      {/* DAWGI Timeline */}
+      {hasResults && (
+        <DawgiTimeline
+          elements={autoSampleResults}
+          collisions={collisions}
+          duration={duration}
+          playhead={playhead}
+          onSeek={setPlayhead}
+        />
+      )}
+
+      {/* Chat to Edit — floating button */}
+      {hasResults && (
+        <div className="fixed bottom-20 right-4 z-40">
+          <button className="flex items-center gap-2 px-4 py-2.5 bg-black border-2 border-white rounded-full text-white text-sm font-medium hover:bg-white/10 transition-colors">
+            <MessageSquare className="w-4 h-4" />
+            Chat to Edit
+          </button>
+        </div>
+      )}
     </div>
   );
 }
