@@ -9,7 +9,8 @@ import DawgiTimeline from '@/components/trainer/DawgiTimeline';
 import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
 import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
-import { MessageSquare } from 'lucide-react';
+import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
+import { MessageSquare, FileJson } from 'lucide-react';
 
 export default function SpectralIngest() {
   const [audioBuffer, setAudioBuffer] = useState(null);
@@ -27,6 +28,7 @@ export default function SpectralIngest() {
   const [error, setError] = useState('');
   const [showTargetModal, setShowTargetModal] = useState(false);
   const [backendProcessing, setBackendProcessing] = useState(false);
+  const [intentLoaded, setIntentLoaded] = useState(false);
 
   // ─── Resolve lock map from DeclaredIntent / Analysis / freq data ───────────
   const resolveLockMap = async (name) => {
@@ -69,13 +71,13 @@ export default function SpectralIngest() {
     setDuration(buffer.duration);
     setError('');
 
-    // Resolve lock map
-    const lm = await resolveLockMap(trackName);
+    // Use uploaded lock map if present, otherwise resolve from DeclaredIntent / Analysis / freq data
+    const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(trackName);
     if (lm.length === 0) {
-      setError(`No lock map found for "${trackName}". Create a DeclaredIntent with a lock_map first.`);
+      setError(`No lock map found for "${trackName}". Upload a DeclaredIntent or create one with a lock_map first.`);
       return;
     }
-    setLockMap(lm);
+    if (!intentLoaded) setLockMap(lm);
 
     // Run browser DSP
     setSampling(true);
@@ -123,7 +125,17 @@ export default function SpectralIngest() {
     setLlmCommentary(null);
     setError('');
     setPlayhead(0);
+    setIntentLoaded(false);
   };
+
+  // ─── Intent uploaded directly → set track name, lock map, intent meta ──────
+  const handleIntentLoaded = useCallback(({ trackName: name, lockMap: lm, intentMeta: meta }) => {
+    setTrackName(name);
+    setLockMap(lm);
+    setIntentMeta(meta);
+    setIntentLoaded(true);
+    setError('');
+  }, []);
 
   const hasResults = autoSampleResults.length > 0;
 
@@ -131,9 +143,41 @@ export default function SpectralIngest() {
     <div className="min-h-screen bg-[#0a0a0c] text-white">
       <TrainerHeader onRefresh={handleRefresh} />
 
-      {/* Audio source — shown when no audio loaded yet */}
+      {/* Audio source + Intent upload — shown when no audio loaded yet */}
       {!audioBuffer && (
-        <AudioSourceSelector onAudioReady={handleAudioReady} onTrackName={setTrackName} />
+        <>
+          <AudioSourceSelector onAudioReady={handleAudioReady} onTrackName={setTrackName} />
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 px-4 py-2">
+            <div className="flex-1 h-px bg-white/5" />
+            <span className="text-white/20 text-[10px] font-mono">OR</span>
+            <div className="flex-1 h-px bg-white/5" />
+          </div>
+
+          {/* Intent upload */}
+          <div className="bg-[#0b0e14] border-t border-white/5">
+            {intentLoaded ? (
+              <div className="px-4 py-3 flex items-center gap-2">
+                <FileJson className="w-4 h-4 text-indigo-400" />
+                <div className="flex-1 min-w-0">
+                  <span className="text-indigo-300 text-xs font-mono font-bold">INTENT LOADED</span>
+                  <p className="text-white/50 text-xs font-mono truncate">
+                    {trackName} · {lockMap.length} elements
+                  </p>
+                </div>
+                <button
+                  onClick={() => { setIntentLoaded(false); setLockMap([]); setTrackName(''); }}
+                  className="text-white/30 hover:text-white/60"
+                >
+                  <span className="text-xs font-mono px-2 py-1 border border-white/10 rounded">REPLACE</span>
+                </button>
+              </div>
+            ) : (
+              <IntentUploadPanel onIntentLoaded={handleIntentLoaded} />
+            )}
+          </div>
+        </>
       )}
 
       {/* Error */}
