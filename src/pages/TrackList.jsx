@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Plus, Upload, Download } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
+import RoastTrendsChart from '@/components/roast/RoastTrendsChart';
 
 export default function TrackList() {
   const navigate = useNavigate();
@@ -109,6 +110,7 @@ export default function TrackList() {
       )}
       {loading && <div className="text-[#00ff00]/40 font-mono text-xs">Loading…</div>}
       {!loading && tracks.length === 0 && <div className="text-[#00ff00]/40 font-mono text-xs">No roasts yet. Start a new scan.</div>}
+      {!loading && tracks.length > 0 && <RoastTrendsChart tracks={tracks} />}
       <div className="space-y-2">
         {tracks.map(t => (
           <button key={t.id} onClick={() => resume(t)} className="w-full text-left flex items-center justify-between px-4 py-3 bg-black/40 border border-[#00ff00]/20 rounded hover:border-[#00ff00]/50 transition-all">
