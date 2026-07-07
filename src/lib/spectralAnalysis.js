@@ -54,7 +54,81 @@ function windowEnergy(pcmData, sampleRate, windowSec = WINDOW_SECONDS) {
   return Array.from(energy);
 }
 
-// Sample a single element: bandpass → window energy → peak detection.
+// Extract mono PCM samples for a given sample range from an AudioBuffer.
+function getMonoWindow(audioBuffer, startSample, length) {
+  const out = new Float32Array(length);
+  const numCh = audioBuffer.numberOfChannels;
+  for (let ch = 0; ch < numCh; ch++) {
+    const data = audioBuffer.getChannelData(ch);
+    const end = Math.min(startSample + length, data.length);
+    for (let i = 0; i < end - startSample; i++) {
+      out[i] += data[startSample + i] / numCh;
+    }
+  }
+  return out;
+}
+
+// In-place radix-2 Cooley–Tukey FFT. re/im must be same length (power of 2).
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len;
+    const wRe = Math.cos(ang), wIm = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1, curIm = 0;
+      const half = len >> 1;
+      for (let j = 0; j < half; j++) {
+        const uRe = re[i + j], uIm = im[i + j];
+        const vRe = re[i + j + half] * curRe - im[i + j + half] * curIm;
+        const vIm = re[i + j + half] * curIm + im[i + j + half] * curRe;
+        re[i + j] = uRe + vRe;
+        im[i + j] = uIm + vIm;
+        re[i + j + half] = uRe - vRe;
+        im[i + j + half] = uIm - vIm;
+        const newRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = newRe;
+      }
+    }
+  }
+}
+
+// Find the dominant frequency within [lowHz, highHz] from a mono PCM window.
+// Applies a Hann window, zero-pads to next power of 2, runs FFT, returns the
+// frequency bin with the highest magnitude inside the declared range.
+function measurePeakFrequency(pcmWindow, sampleRate, lowHz, highHz) {
+  const n = pcmWindow.length;
+  if (n < 4) return Math.round((lowHz + highHz) / 2);
+  const paddedLen = 1 << Math.ceil(Math.log2(n));
+  const re = new Float32Array(paddedLen);
+  const im = new Float32Array(paddedLen);
+  for (let i = 0; i < n; i++) {
+    const hann = 0.5 * (1 - Math.cos(2 * Math.PI * i / Math.max(n - 1, 1)));
+    re[i] = pcmWindow[i] * hann;
+  }
+  fft(re, im);
+  const numBins = paddedLen >> 1;
+  const binWidth = sampleRate / paddedLen;
+  const lowBin = Math.max(Math.floor(lowHz / binWidth), 1);
+  const highBin = Math.min(Math.ceil(highHz / binWidth), numBins - 1);
+  let maxMag = 0, peakBin = lowBin;
+  for (let b = lowBin; b <= highBin; b++) {
+    const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]);
+    if (mag > maxMag) { maxMag = mag; peakBin = b; }
+  }
+  return Math.round(peakBin * binWidth);
+}
+
+// Sample a single element: bandpass → window energy → peak detection → FFT peak Hz.
 export async function autoSampleElement(audioBuffer, element, hzRange) {
   const [lowHz, highHz] = hzRange;
   const centerFreq = Math.max((lowHz + highHz) / 2, 1);
@@ -68,12 +142,21 @@ export async function autoSampleElement(audioBuffer, element, hzRange) {
   const peakIdx = timeSeries.indexOf(peak);
   const peakTimestamp = peakIdx * WINDOW_SECONDS;
 
+  // Measure the actual dominant frequency at the peak-energy window via FFT
+  // on the original mono signal (not the bandpass output, which is biased
+  // toward the filter center). This gives a real spectral measurement that
+  // varies with audio content.
+  const windowSamples = Math.floor(audioBuffer.sampleRate * WINDOW_SECONDS);
+  const peakStartSample = peakIdx * windowSamples;
+  const peakPcm = getMonoWindow(audioBuffer, peakStartSample, windowSamples);
+  const measuredPeakHz = measurePeakFrequency(peakPcm, audioBuffer.sampleRate, lowHz, highHz);
+
   return {
     element,
     time_series: timeSeries,
     peak_timestamp: parseFloat(peakTimestamp.toFixed(2)),
     declared_range: [lowHz, highHz],
-    measured_peak_hz: Math.round(centerFreq),
+    measured_peak_hz: measuredPeakHz,
     measured_energy: parseFloat(peak.toFixed(3)),
     within_lock: true,
   };
