@@ -175,6 +175,54 @@ export const CMU = {
   "burn": { syllables: ["BURN"], stress: 0 },
 };
 
+// Global phonetic rules — syllable-level and phrase-level.
+// These define the write-time intentions that the Vocal Delivery Speed Curve
+// validates against measured rendered audio (see src/lib/vocalDeliveryCurve.js).
+export const GLOBAL_RULES = {
+  apostrophe_slur: {
+    definition: "Contracts syllables for fast, slurred delivery",
+    measured_by: "syllables_per_second (high expected)",
+    validated: true,
+  },
+  hyphen: {
+    definition: "Explicit syllable break for staccato articulation",
+    measured_by: "syllables_per_second (mid-range) + energy dip at break",
+    validated: true,
+  },
+  capitalization: {
+    definition: "Marks stressed syllable for emphasis",
+    measured_by: "energy peak at capitalized syllable",
+    validated: true,
+  },
+  spaced_ellipsis: {
+    definition: "Marks deliberate slow, held delivery with trailing space",
+    measured_by: "syllables_per_second (low) + boundary_gap (large)",
+    validated: true,
+  },
+  trailing_consonant: {
+    definition: "Hard consonant stop at phrase end for percussive close",
+    measured_by: "energy drop-off rate at phrase boundary",
+    validated: true,
+  },
+  lowercase_override: {
+    definition: "Forces soft, understated delivery",
+    measured_by: "energy_volatility (low)",
+    validated: true,
+  },
+  homophone_intent: {
+    definition: "Intentional word substitution for phonetic alignment",
+    measured_by: "lyric-to-audio text match (future)",
+    validated: false,
+  },
+  phrase_handoff_stagger: {
+    definition: "Controls the runway/boundary-gap timing before the next phrase lands, independent of the phrase's own internal pacing markers",
+    mechanism: "Extending a phrase's syllable count or weight (e.g., 'Both-Yoh'oreers' vs 'your ears') shifts the arrival timing of the following phrase without altering that following phrase's own spelling",
+    measured_by: "boundary_gap metric in Vocal Delivery Speed Curve tool",
+    validated: false,
+    note: "Currently a felt/intentional technique confirmed by artist ear (Diamonds or Dirt session). Not yet empirically measured against BPM grid — first candidate for validation once this feature ships.",
+  },
+};
+
 // Pacing rungs — fastest to slowest, with syllable separator.
 export const PACING_RUNGS = [
   { key: "NORMAL", label: "NORMAL", sep: "·", desc: "standard syllable dot" },

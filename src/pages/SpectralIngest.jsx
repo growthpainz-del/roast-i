@@ -6,6 +6,7 @@ import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
 import TrainerHeader from '@/components/trainer/TrainerHeader';
 import StatusCards from '@/components/trainer/StatusCards';
 import DawgiTimeline from '@/components/trainer/DawgiTimeline';
+import VocalDeliveryCurve from '@/components/trainer/VocalDeliveryCurve';
 import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
 import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
@@ -237,6 +238,17 @@ export default function SpectralIngest() {
           duration={duration}
           playhead={playhead}
           onSeek={setPlayhead}
+        />
+      )}
+
+      {/* Vocal Delivery Speed Curve */}
+      {hasResults && (
+        <VocalDeliveryCurve
+          autoSampleResults={autoSampleResults}
+          duration={duration}
+          playhead={playhead}
+          onSeek={setPlayhead}
+          intentMeta={intentMeta}
         />
       )}
 
