@@ -133,8 +133,14 @@ export default function TrackList() {
           <h1 className="text-5xl md:text-7xl font-mono font-black tracking-tight">
             <span className="text-[#00ff00]">ROAST</span><span className="text-white">-I</span>
           </h1>
-          <p className="text-white/50 font-mono text-sm mt-4 max-w-md mx-auto leading-relaxed">
-            Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent — not vibes, not guesses.
+          <p className="text-white/50 font-mono text-sm mt-4 max-w-lg mx-auto leading-relaxed">
+            ROAST-I builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet.
+          </p>
+          <p className="text-white/40 font-mono text-xs mt-3 max-w-lg mx-auto leading-relaxed">
+            Every render is declared with intent, scanned with browser-side DSP spectral analysis, scored against measured frequency ground truth, and guided by an AGTL protocol that learns from every pass. The logic isn't AI guessing — it's grounded in thousands of hours of human-trained ear musicianship, translated into sonically measurable impact.
+          </p>
+          <p className="text-[#00ff00]/60 font-mono text-xs mt-3 max-w-lg mx-auto leading-relaxed tracking-wide">
+            Rooted in real human-trained ears, turned into clear results.
           </p>
         </div>
 
