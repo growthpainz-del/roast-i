@@ -80,9 +80,9 @@ export default function IntentUploadPanel({ onIntentLoaded }) {
       }
       setSavedOk(true);
       onIntentLoaded({
-        trackName: savedIntent.track_name,
-        lockMap: savedIntent.lock_map || [],
-        intentMeta: savedIntent,
+        trackName: savedIntent.track_name || intent.track_name,
+        lockMap: intent.lock_map || savedIntent.lock_map || [],
+        intentMeta: { ...savedIntent, lock_map: intent.lock_map || savedIntent.lock_map || [] },
       });
     } finally {
       setSaving(false);
