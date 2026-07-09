@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2 } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 
 export default function TrackList() {
@@ -37,6 +37,23 @@ export default function TrackList() {
     localStorage.removeItem('wizard_step');
     localStorage.removeItem('wizard_draft');
     sessionStorage.setItem('home_forceFresh', '1');
+    navigate('/Home');
+  };
+
+  const openWizard = () => {
+    sessionStorage.removeItem('home_roastData');
+    sessionStorage.removeItem('home_declaredIntent');
+    sessionStorage.removeItem('home_importIntent');
+    sessionStorage.removeItem('home_stage');
+    sessionStorage.removeItem('home_declareMode');
+    sessionStorage.removeItem('currentAnalysisId');
+    sessionStorage.removeItem('wizard_step');
+    sessionStorage.removeItem('wizard_draft');
+    localStorage.removeItem('wizard_step');
+    localStorage.removeItem('wizard_draft');
+    sessionStorage.setItem('home_forceFresh', '1');
+    sessionStorage.setItem('home_declareMode', 'wizard');
+    sessionStorage.setItem('home_stage', 'declare');
     navigate('/Home');
   };
 
@@ -129,6 +146,13 @@ export default function TrackList() {
             className="w-full py-4 bg-[#00ff00] text-black font-mono font-bold text-base rounded-xl hover:bg-white transition-all active:scale-[0.98]"
           >
             ▶ ENTER THE ROAST
+          </button>
+
+          <button
+            onClick={openWizard}
+            className="w-full py-3 mt-3 bg-[#00ff00]/10 border border-[#00ff00]/50 text-[#00ff00] font-mono font-bold text-sm rounded-xl hover:bg-[#00ff00]/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+          >
+            <Wand2 className="w-4 h-4" /> INTENT WIZARD
           </button>
 
           <div className="grid grid-cols-2 gap-3 mt-3">
