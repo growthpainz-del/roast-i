@@ -9,6 +9,7 @@ import TagSuggestionEngine from './TagSuggestionEngine';
 import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { buildETPDirective } from '@/utils/etpProtocol';
+import ETPStatusPanel from './ETPStatusPanel';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
 const PLATFORMS = [
@@ -333,22 +334,8 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         </div>
       )}
 
-      {/* ETP-v2.0 Badge — shows when spectral data activates the protocol */}
-      {(() => {
-        const etp = buildETPDirective(analysisData);
-        if (!etp) return null;
-        const targets = etp.match(/WEAKEST ELEMENTS.*?\n([\s\S]*?)(?=\n(?:CONSTRUCTION|Emotional|$))/);
-        return (
-          <div className="px-3 py-2 rounded flex items-start gap-2" style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.3)' }}>
-            <span className="font-mono text-[10px] uppercase tracking-widest mt-0.5 shrink-0" style={{ color: '#00c8ff' }}>
-              ⚡ ETP-v2.0
-            </span>
-            <span className="font-mono text-[10px] leading-relaxed" style={{ color: 'rgba(0,200,255,0.7)' }}>
-              {targets ? 'Leading with weakest: ' + targets[1].split('\n').map(l => l.replace(/^- /,'').split('(')[0].trim()).filter(Boolean).join(' · ') : 'Spectral targeting active'}
-            </span>
-          </div>
-        );
-      })()}
+      {/* ETP-v1.0 Status Panel — real-time Rule 1/3 enforcement on the current prompt */}
+      <ETPStatusPanel analysisData={analysisData} promptText={prompt} />
 
       {/* Remix Intensity Mode — SURGICAL vs FULL REBUILD */}
       <RemixIntensitySelector
