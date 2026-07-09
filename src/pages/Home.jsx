@@ -975,6 +975,21 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           <p className="text-white/40 font-mono text-[10px] md:text-xs mt-3 max-w-2xl mx-auto leading-relaxed">
             Frenzy Productions builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet. Every render is declared with intent, scanned with browser-side DSP spectral analysis, scored against measured frequency ground truth, and guided by an AGTL protocol that learns from every pass. The logic isn't AI guessing — it's grounded in thousands of hours of human-trained ear musicianship, translated into sonically measurable impact. Rooted in real human-trained ears, turned into clear results. For producers who want control without the hassle. Ready to shape your next beat? Start here.
           </p>
+          <motion.a
+            href="https://frenzyproductions.gumroad.com/l/founders-club"
+            target="_blank"
+            rel="noopener noreferrer"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="inline-flex flex-col items-center gap-1 mt-4 px-6 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm rounded-lg hover:bg-white transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <span className="text-[#ff0040] animate-pulse text-[10px]">●</span>
+              LIMITED — 5 SPOTS ONLY
+            </span>
+            <span className="text-[10px] font-normal opacity-80">Founders Club All-Access — $20</span>
+          </motion.a>
         </div>
 
         <StageStepper stage={stage} setStage={setStage} intentLocked={intentLocked} hasRoast={!!roastData} />
