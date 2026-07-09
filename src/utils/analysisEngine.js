@@ -12,6 +12,19 @@ export function norm01(v) {
   return v > 1 ? Math.min(v / 10, 1) : v;
 }
 
+// Detect phonetic respelling in lyrics so phonetic_protect auto-activates even
+// when the import flow didn't explicitly set phonetic_system. Looks for the
+// distinctive markers of phonetic notation: multi-apostrophe tokens
+// (Ghost'Ov'good), apostrophe-to-capital joins (t'Ov), and hyphenated syllable
+// chains (inn-ten-shunz). These are extremely rare in standard English lyrics.
+export function detectPhoneticRespelling(lyrics) {
+  if (!lyrics || typeof lyrics !== 'string') return false;
+  const multiApos = (lyrics.match(/\w+'\w+'\w+/g) || []).length;
+  const aposCapJoin = (lyrics.match(/[a-zA-Z]'[A-Z]/g) || []).length;
+  const syllableChains = (lyrics.match(/\w+(?:-\w+){2,}/g) || []).length;
+  return (multiApos + aposCapJoin + syllableChains) >= 1;
+}
+
 // Role Boundaries Addendum text — injected into every LLM prompt so the Roaster
 // respects the v2 role boundary spec: vibe commentary is free, but deviation_classification
 // pins to MEASURED DELTAS ONLY; phonetics are out of scope; artist has final classification ruling.
@@ -126,7 +139,7 @@ export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
   if (!intent) return '';
   // Step 2: first-class evaluation modifier flags
   const spectralAnchor = intent.spectral_anchor ?? false;
-  const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system;
+  const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system ?? detectPhoneticRespelling(intent.lyrics);
   const textureTags = Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []);
   // Step 3: track-specific frequency lock map (from freqData TRACK_MAPS or intent)
   const frequencyLockMap = getLockMapForIntent(intent, trackName);
@@ -333,28 +346,49 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   // Spectrogram Trainer timeline uses for its bar heights).
   const maxEnergy = Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001);
 
+  // TEXTURE DIRECTIVE AWARENESS — the DSP override layer must agree with the LLM
+  // narrative layer on declared textures. If a spectral element matches a declared
+  // texture_tag (e.g. "vocals" ↔ "bone-dry vocals", "reverb_tail" ↔ "no reverb"),
+  // its burial or lock-miss is INTENTIONAL architecture, not a production_issue.
+  // Without this, the [SPECTRAL] override contradicts the LLM commentary right
+  // above it on the same data point (verdict-string bug class).
+  const declaredIntent = normalized.declared_intent || {};
+  const textureTags = Array.isArray(declaredIntent.texture_tags)
+    ? declaredIntent.texture_tags.map(t => String(t).toLowerCase())
+    : (declaredIntent.texture_tags ? String(declaredIntent.texture_tags).split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : []);
+
+  const elementMatchesTexture = (el) => {
+    const elemName = (el.element || '').toLowerCase();
+    if (!elemName || textureTags.length === 0) return false;
+    const aliases = STANDARD_LOCK_MAP[elemName]?.aliases || [elemName];
+    return textureTags.some(tag => aliases.some(a => tag.includes(a) || tag.includes(elemName)));
+  };
+
   const spectralFlags = [];
   for (const el of elements) {
+    const isDeclaredTexture = elementMatchesTexture(el);
     if (el.within_lock === false) {
       spectralFlags.push({
         timestamp: null,
-        message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz. ${el.note || ''}`.trim(),
-        flag_type: 'production_issue',
-        against_declared_intent: true,
+        message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz.${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — matches declared texture tag; classified intentional.' : ''} ${el.note || ''}`.trim(),
+        flag_type: isDeclaredTexture ? 'intentional' : 'production_issue',
+        against_declared_intent: !isDeclaredTexture,
         source: 'spectral_analysis',
         spectral_element: el.element,
+        texture_directive: isDeclaredTexture,
       });
     } else if (el.within_lock === true && typeof el.measured_energy === 'number') {
       const relEnergy = el.measured_energy / maxEnergy;
       if (relEnergy < ENERGY_THRESHOLD_LOW) {
         spectralFlags.push({
           timestamp: null,
-          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${ENERGY_THRESHOLD_LOW}). Buried in the mix. ${el.note || ''}`.trim(),
-          flag_type: 'production_issue',
-          against_declared_intent: true,
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${ENERGY_THRESHOLD_LOW}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ' Buried in the mix.'} ${el.note || ''}`.trim(),
+          flag_type: isDeclaredTexture ? 'intentional' : 'production_issue',
+          against_declared_intent: !isDeclaredTexture,
           source: 'spectral_analysis',
           spectral_element: el.element,
           buried_vocal: true,
+          texture_directive: isDeclaredTexture,
         });
       }
     }
@@ -364,9 +398,12 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   // SPECTRAL_ANCHOR_ACTIVE is forced true whenever DSP spectral data is present —
   // the anchor is actively confirmed by measurement, regardless of the declared
   // spectral_anchor flag. Matches the ingestSpectralAnalysis write-back semantic.
+  // spectral_flags counts only genuine production-issue flags against the lock
+  // map — intentional texture-directive matches are architecture, not flags.
+  const genuineSpectralFlagCount = spectralFlags.filter(f => f.flag_type === 'production_issue').length;
   const spectralDelta = normalized.delta
-    ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
-    : { spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
+    ? { ...normalized.delta, spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
+    : { spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
 
   const actualProdFlagCount = mergedCommentary.filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
   const canonicalScore = spectralDelta?.delta_score ?? normalized.delta?.delta_score ?? 0;
@@ -430,7 +467,7 @@ export function buildLockMapFromStyleSpec(styleSpec) {
 export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
   // Step 2: read first-class evaluation modifier flags
   const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
-  const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system;
+  const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system ?? detectPhoneticRespelling(declaredIntent?.lyrics);
   const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
   // ROLE BOUNDARY: phonetic_integrity is READ-ONLY — the Roaster must never set it.
   // It comes from the Phonetic Super Agent. Strip any value the LLM tried to set.

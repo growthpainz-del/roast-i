@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
+import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 
 const GENRES = ['Trap', 'R&B', 'Electronic', 'Hip-Hop', 'Pop', 'Folk', 'Dark Pop', 'Hybrid'];
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
@@ -67,7 +68,7 @@ function fromIntent(intent) {
     flavor_free_text: intent.flavor_free_text || '',
     vocal_style: intent.vocal_style_tags || (intent.vocal_style ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean) : []),
     texture_tags: Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
-    phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect),
+    phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect) || detectPhoneticRespelling(intent.lyrics || intent._lyrics || ''),
     arrangement_intent: intent.arrangement_intent || '',
     ending_type: intent.ending_type || '',
     style_spec: intent.style_spec || '',
