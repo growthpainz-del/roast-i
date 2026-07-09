@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Mic, ChevronRight, CheckCircle, AlertTriangle, XCircle, Minus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Mic, ChevronRight, CheckCircle, AlertTriangle, XCircle, Minus, Maximize2 } from 'lucide-react';
 import { extractVocalEnergySeries, buildConfidenceTable } from '@/lib/vocalDeliveryCurve';
 import VocalEnergyCurve from './VocalEnergyCurve';
 
@@ -23,10 +24,16 @@ export default function VocalDeliveryCurve({
   onSeek,
   intentMeta,
 }) {
+  const navigate = useNavigate();
   const [lyrics, setLyrics] = useState(() => intentMeta?.lyrics || '');
   const [phrases, setPhrases] = useState([]);
   const [activeIdx, setActiveIdx] = useState(null);
   const [showPanel, setShowPanel] = useState(false);
+
+  const openDashboard = () => {
+    const payload = { autoSampleResults, duration, intentMeta, phrases, lyrics, trackName: intentMeta?.track_name };
+    navigate('/VocalDeliveryDashboard', { state: payload });
+  };
 
   const vocalSeries = useMemo(() => extractVocalEnergySeries(autoSampleResults), [autoSampleResults]);
   const effectiveBpm = intentMeta?.bpm || 120;
@@ -83,6 +90,9 @@ export default function VocalDeliveryCurve({
         </div>
         <div className="flex items-center gap-2">
           <span className="text-white/30 font-mono text-[10px]">{effectiveBpm} BPM</span>
+          <button onClick={openDashboard} title="Open dashboard" className="text-indigo-400/60 hover:text-indigo-400">
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
           <button onClick={() => setShowPanel(false)} className="text-white/30 hover:text-white/60 text-xs font-mono">CLOSE</button>
         </div>
       </div>

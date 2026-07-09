@@ -134,6 +134,47 @@ function assessProtocolAdherence(markers, metrics, boundaryGap) {
   return { status: 'N/A', note: 'Capitalization/spacing markers present — no rate expectation' };
 }
 
+// Derive the PLANNED syllables/second from intended pacing markers.
+// This is the "planned phonetic pacing" the dashboard plots against measured speed.
+export function getPlannedRate(markers) {
+  if (!markers || markers.length === 0) return 3.0; // baseline conversational
+  if (markers.includes('spaced_ellipsis')) return 1.5; // slow, held
+  if (markers.includes('apostrophe_slur')) return 4.5; // fast, slurred
+  if (markers.includes('hyphen')) return 3.0; // staccato mid
+  if (markers.includes('trailing_consonant')) return 2.5; // percussive close
+  if (markers.includes('capitalization')) return 3.5; // emphatic
+  return 3.0;
+}
+
+// Aggregate summary across the confidence table for dashboard header cards.
+export function buildSummary(confidenceTable) {
+  if (!confidenceTable || confidenceTable.length === 0) {
+    return { total: 0, pass: 0, warn: 0, fail: 0, na: 0, avgGapBeats: 0, avgVolatility: 0, avgDeltaRate: 0 };
+  }
+  const counts = { pass: 0, warn: 0, fail: 0, na: 0 };
+  let gapSum = 0, gapN = 0, volSum = 0, deltaSum = 0;
+  for (const row of confidenceTable) {
+    const s = row.adherence?.status || 'N/A';
+    const key = s.toLowerCase().replace('/', 'a');
+    if (counts[key] != null) counts[key]++;
+    else counts.na++;
+    if (row.boundaryGap?.gapBeats > 0) { gapSum += row.boundaryGap.gapBeats; gapN++; }
+    volSum += row.energyVolatility || 0;
+    const planned = getPlannedRate(row.markers);
+    deltaSum += Math.abs((row.syllablesPerSecond || 0) - planned);
+  }
+  return {
+    total: confidenceTable.length,
+    pass: counts.pass,
+    warn: counts.warn,
+    fail: counts.fail,
+    na: counts.na,
+    avgGapBeats: gapN ? parseFloat((gapSum / gapN).toFixed(2)) : 0,
+    avgVolatility: parseFloat((volSum / confidenceTable.length).toFixed(4)),
+    avgDeltaRate: parseFloat((deltaSum / confidenceTable.length).toFixed(2)),
+  };
+}
+
 // Build the full confidence table: per-phrase metrics + boundary gap + adherence.
 export function buildConfidenceTable(phrases, vocalSeries, bpm) {
   if (!vocalSeries || phrases.length === 0) return [];
