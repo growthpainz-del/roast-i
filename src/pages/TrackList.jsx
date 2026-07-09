@@ -142,6 +142,14 @@ export default function TrackList() {
           <p className="text-[#00ff00]/60 font-mono text-xs mt-3 max-w-lg mx-auto leading-relaxed tracking-wide">
             Rooted in real human-trained ears, turned into clear results.
           </p>
+          <a
+            href="https://www.frenzylovers.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 mt-5 px-4 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded-full text-[#00ff00] font-mono text-xs font-bold tracking-wider hover:bg-[#00ff00]/20 transition-all"
+          >
+            ♪ LISTEN AT FRENZYLOVERS.COM →
+          </a>
         </div>
 
         {/* === ROAST TOOL — FRONT & CENTER === */}
