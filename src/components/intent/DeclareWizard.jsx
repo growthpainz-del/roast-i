@@ -4,8 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
-
-const GENRES = ['Trap', 'R&B', 'Electronic', 'Hip-Hop', 'Pop', 'Folk', 'Dark Pop', 'Hybrid'];
+import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
 const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
 const FLAVORS = [
@@ -345,8 +344,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         return (
           <>
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">What genre is this?</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-              {GENRES.map(g => <Tile key={g} active={draft.genre === g} onClick={() => set({ genre: g })}>{g}</Tile>)}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
+              {GENRE_FAMILIES.map(g => <Tile key={g} active={draft.genre === g} onClick={() => set({ genre: g })}>{g}</Tile>)}
             </div>
             <input value={draft.genre} onChange={e => set({ genre: e.target.value })} placeholder="Or type a custom genre"
               className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
@@ -356,7 +355,12 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         return (
           <>
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">Give it a vibe tag — what's the sonic world?</h2>
-            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">e.g. Nocturnal Club / Ethereal Trap</p>
+            <p className="text-[#00ff00]/50 font-mono text-xs mb-3">{draft.genre ? `Tap a ${draft.genre} sub-genre or write your own.` : 'e.g. Nocturnal Club / Ethereal Trap'}</p>
+            {draft.genre && subsForFamily(draft.genre).length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                {subsForFamily(draft.genre).map(s => <Tile key={s} active={draft.subgenre === s} onClick={() => set({ subgenre: s })}>{s}</Tile>)}
+              </div>
+            )}
             <input autoFocus value={draft.subgenre} onChange={e => set({ subgenre: e.target.value })}
               placeholder="Vibe tag" className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none" />
           </>

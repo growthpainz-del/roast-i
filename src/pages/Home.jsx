@@ -972,6 +972,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         <div className="text-center mb-6">
           <h1 className="text-3xl md:text-5xl font-mono font-bold tracking-wider"><span className="text-[#00ff00]">AI</span> <span className="text-white">ROASTER</span></h1>
           <p className="text-[#00ff00]/50 font-mono text-xs md:text-sm mt-1">DECLARE → ANALYZE → ACT</p>
+          <p className="text-white/40 font-mono text-[10px] md:text-xs mt-3 max-w-2xl mx-auto leading-relaxed">
+            Frenzy Productions builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet. Every render is declared with intent, scored against measured spectral ground truth, and roasted by an AI that doesn't spare feelings. Declare what the track should be. Scan what it actually is. Act on the delta. This is not a vibe check. This is a frequency audit with teeth.
+          </p>
         </div>
 
         <StageStepper stage={stage} setStage={setStage} intentLocked={intentLocked} hasRoast={!!roastData} />
