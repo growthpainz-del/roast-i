@@ -47,7 +47,7 @@ function freshLockMap() {
 const DEFAULT_DRAFT = {
   track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
-  phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
+  texture_tags: [], phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
   deviation_is_intentional: false, lyrics: '',
   lock_map: freshLockMap(),
 };
@@ -66,6 +66,7 @@ function fromIntent(intent) {
     flavor_tags: intent.flavor_tags || [],
     flavor_free_text: intent.flavor_free_text || '',
     vocal_style: intent.vocal_style_tags || (intent.vocal_style ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean) : []),
+    texture_tags: Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
     phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect),
     arrangement_intent: intent.arrangement_intent || '',
     ending_type: intent.ending_type || '',
@@ -144,6 +145,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           flavor_free_text: dbDraft.flavor_free_text || '',
           vocal_style: dbDraft.vocal_style || [],
           vocal_notes: '',
+          texture_tags: dbDraft.texture_tags || [],
           phonetic_system: !!dbDraft.phonetic_system,
           arrangement_intent: dbDraft.arrangement_intent || '',
           ending_type: dbDraft.ending_type || '',
@@ -188,6 +190,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         flavor_tags: draft.flavor_tags,
         flavor_free_text: draft.flavor_free_text.trim(),
         vocal_style: draft.vocal_style,
+        texture_tags: draft.texture_tags || [],
         phonetic_system: draft.phonetic_system,
         arrangement_intent: draft.arrangement_intent.trim(),
         ending_type: draft.ending_type,
@@ -270,6 +273,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       flavor_free_text: draft.flavor_free_text.trim(),
       vocal_style: vocalArr.join(', '),
       vocal_style_tags: vocalArr,
+      texture_tags: draft.texture_tags || [],
       phonetic_system: draft.phonetic_system,
       phonetic_protect: draft.phonetic_system,
       arrangement_intent: draft.arrangement_intent.trim(),
@@ -292,7 +296,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         track_name: intent.track_name, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
         emotional_arc: intent.emotional_arc, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
-        vocal_style: intent.vocal_style_tags, phonetic_system: intent.phonetic_system,
+        vocal_style: intent.vocal_style_tags, texture_tags: intent.texture_tags,
+        phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
@@ -492,6 +497,13 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <p className="text-[#00ff00]/50 font-mono text-xs mb-3">This becomes the source for your lock map. Include all genre tags, production descriptors, and any system tags like [PHONETIC_PROTECT].</p>
             <textarea autoFocus value={draft.style_spec} onChange={e => set({ style_spec: e.target.value })} rows={5}
               className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+            <div className="mt-4">
+              <label className="block font-mono text-xs text-[#00ff00]/50 mb-1 uppercase">Texture Tags (optional)</label>
+              <p className="text-[#00ff00]/40 font-mono text-[10px] mb-2">Sonic texture descriptors the roaster must respect — e.g. "bone-dry vocals, no reverb, gated percussion". Comma-separated.</p>
+              <input value={(draft.texture_tags || []).join(', ')} onChange={e => set({ texture_tags: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                placeholder="bone-dry vocals, no reverb, gated percussion"
+                className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+            </div>
           </>
         );
       case 'lockmap':
@@ -540,6 +552,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Arrangement" value={draft.arrangement_intent} onClick={() => goToKey('arrangement')} />
             <SummaryRow label="Ending" value={draft.ending_type} onClick={() => goToKey('ending')} />
             <SummaryRow label="Deviation" value={draft.deviation_is_intentional ? 'Intentional' : 'Not intentional'} onClick={() => goToKey('deviation')} />
+            <SummaryRow label="Texture Tags" value={(draft.texture_tags || []).join(', ') || '—'} onClick={() => goToKey('style')} />
             <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
             <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />
             <div className="px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">

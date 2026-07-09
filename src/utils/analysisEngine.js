@@ -127,6 +127,7 @@ export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
   // Step 2: first-class evaluation modifier flags
   const spectralAnchor = intent.spectral_anchor ?? false;
   const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system;
+  const textureTags = Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []);
   // Step 3: track-specific frequency lock map (from freqData TRACK_MAPS or intent)
   const frequencyLockMap = getLockMapForIntent(intent, trackName);
   const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
@@ -182,6 +183,7 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 - Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
 - Energy Type: ${intent.energy_type}
 - Vocal Style: ${intent.vocal_style || 'not declared'}
+${textureTags.length ? `- Texture Tags: ${textureTags.join(', ')}\n- TEXTURE DIRECTIVE: These are declared sonic textures. Do NOT flag them as production issues. Bone-dry vocals, no reverb, gated percussion, etc. are intentional architecture.` : ''}
 - Phonetic System: ${intent.phonetic_system ? 'YES' : 'NO'}${phoneticProtect ? ' — [PHONETIC_PROTECT] active' : ''}
 - Spectral Anchor: ${spectralAnchor ? 'CONFIRMED — declared overlap zones are intentional' : 'NOT CONFIRMED — evaluate normally'}
 - Arrangement Intent: ${intent.arrangement_intent || 'not declared'}

@@ -52,10 +52,22 @@
       },
       "description": "Vocal character tags"
     },
+    "texture_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Sonic texture / production descriptor tags (e.g. bone-dry vocals, no reverb, gated percussion). Persisted so the roaster LLM receives full production context \u2014 without this field the context silently vanishes on import."
+    },
     "phonetic_system": {
       "type": "boolean",
       "default": false,
       "description": "True if a custom phonetic spelling system is in use (PHONETIC_PROTECT)"
+    },
+    "phonetic_protect": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when phonetic overrides are protected from roaster correction. Mirrors phonetic_system but persisted as a separate field so analysis records and LLM context resolve it without relying on session state."
     },
     "arrangement_intent": {
       "type": "string",
