@@ -970,6 +970,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 {uploadedFile?.url && <AudioPlayer fileUrl={uploadedFile.url} fileName={uploadedFile.name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
+                    <SpectralBadge analysisData={roastData} size="sm" />
                     <RoastDisplay data={roastData} currentTime={currentTime} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
                   </div>
