@@ -973,7 +973,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           <h1 className="text-3xl md:text-5xl font-mono font-bold tracking-wider"><span className="text-[#00ff00]">AI</span> <span className="text-white">ROASTER</span></h1>
           <p className="text-[#00ff00]/50 font-mono text-xs md:text-sm mt-1">DECLARE → ANALYZE → ACT</p>
           <p className="text-white/40 font-mono text-[10px] md:text-xs mt-3 max-w-2xl mx-auto leading-relaxed">
-            Frenzy Productions builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet. Every render is declared with intent, scanned with browser-side DSP spectral analysis, scored against measured frequency ground truth, and guided by an AGTL protocol that learns from every pass. The logic isn't AI guessing — it's rooted in real human-trained ears, turned into clear results. For producers who want control without the hassle. Ready to shape your next beat? Start here.
+            Frenzy Productions builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet. Every render is declared with intent, scanned with browser-side DSP spectral analysis, scored against measured frequency ground truth, and guided by an AGTL protocol that learns from every pass. The logic isn't AI guessing — it's grounded in thousands of hours of human-trained ear musicianship, translated into sonically measurable impact. Rooted in real human-trained ears, turned into clear results. For producers who want control without the hassle. Ready to shape your next beat? Start here.
           </p>
         </div>
 
