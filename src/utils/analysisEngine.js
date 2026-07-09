@@ -267,15 +267,17 @@ export function buildSpectralGroundTruthContext(spectralAnalysis) {
   if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
     return '';
   }
-  const lines = spectralAnalysis.elements.map(el =>
-    `- ${el.element}: declared range ${el.declared_range || 'unknown'}, measured peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'}, within_lock ${el.within_lock}.${el.note ? ` Note: ${el.note}` : ''}`
-  ).join('\n');
+  const maxEnergy = Math.max(...spectralAnalysis.elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001);
+  const lines = spectralAnalysis.elements.map(el => {
+    const relPct = typeof el.measured_energy === 'number' ? Math.round((el.measured_energy / maxEnergy) * 100) : '?';
+    return `- ${el.element}: declared range ${el.declared_range || 'unknown'}, measured peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'} (${relPct}% of track max), within_lock ${el.within_lock}.${el.note ? ` Note: ${el.note}` : ''}`;
+  }).join('\n');
   return `
 SPECTRAL GROUND TRUTH (DSP-MEASURED — treat as FACT, not estimates):
 The following spectral measurements were taken directly from the audio via DSP analysis. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values.
 MANDATORY CITATION RULE: Every commentary item that references a measured spectral element MUST cite the actual measured_peak_hz and measured_energy values from the list below inline in the message text. Do NOT write "the kick is clear" — write "kick peaks at 85Hz (energy 1.00, within lock)". Vague frequency language without the measured numbers is FORBIDDEN whenever a measurement exists for that element. If you discuss kick, bass, vocals, hi-hats, reverb, or air, you MUST pull the corresponding measured_peak_hz and measured_energy from this list and state them in the commentary message.
 CONSISTENCY RULE: The delta.deviation_classification and overall_verdict MUST agree. If all measured elements are within_lock: true, the deviation is INTENTIONAL by design — do NOT output UNINTENTIONAL in the same breath. A contradictory verdict (e.g. "intentional by design" + "UNINTENTIONAL" in the same record) is a failure.
-Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with measured energy below 0.30 as buried in the mix.
+Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below 30% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.
 ${lines}
 `;
 }
@@ -348,8 +350,24 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
     : { spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
 
+  // Patch the verdict string to reflect corrected spectral flags.
+  // The LLM may have generated stale flag counts and delta scores using absolute
+  // energy thresholds. Replace them with values derived from the corrected
+  // spectral analysis so the verdict stays consistent with the delta block.
+  let patchedVerdict = normalized.verdict || '';
+  const actualProdFlagCount = mergedCommentary.filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
+  const canonicalScore = spectralDelta?.delta_score ?? normalized.delta?.delta_score ?? 0;
+  // Replace "[X] production flags" → "[actualCount] production flags"
+  patchedVerdict = patchedVerdict.replace(/^(\d+)\s+production\s+flags/i, `${actualProdFlagCount} production flags`);
+  // Replace any stale "Delta score: [Z]" (normalizeResult may have already done this,
+  // but re-apply in case the LLM used a different format the first regex missed)
+  patchedVerdict = patchedVerdict.replace(/delta\s*score:?\s*-?\d+(\.\d+)?/i, `Delta score: ${canonicalScore}`);
+  // Strip stale absolute "under 0.30" references — replace with relative language
+  patchedVerdict = patchedVerdict.replace(/under\s+0\.30/gi, 'below 30% of track max');
+
   return {
     ...normalized,
+    verdict: patchedVerdict,
     commentary: mergedCommentary,
     delta: spectralDelta,
     has_spectral_data: true,
