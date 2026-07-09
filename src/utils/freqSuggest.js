@@ -45,8 +45,11 @@ export function suggestFromStatic(input) {
     const wordLower = entry.word.toLowerCase();
     const wordTokens = tokenize(wordLower);
     const score = overlapScore(inputTokens, wordTokens);
-    const substring = inputLower.includes(wordLower) || wordLower.includes(inputLower);
-    const total = score + (substring ? 0.3 : 0);
+    // Asymmetric: user typed the full phrase (+0.3) vs table contains a fragment of input (+0.15).
+    // The fragment direction is weak — "shimmer" is in "shimmering" but could also mean reverb shimmer.
+    const inputHasPhrase = inputLower.includes(wordLower);
+    const phraseHasInput = wordLower.includes(inputLower) && inputLower.length >= 3;
+    const total = score + (inputHasPhrase ? 0.3 : (phraseHasInput ? 0.15 : 0));
     if (total > bestScore && total >= MIN_MATCH_SCORE) {
       const range = parseHzRange(entry.target);
       if (range) {
@@ -59,8 +62,8 @@ export function suggestFromStatic(input) {
   for (const zone of FREQ_ZONES) {
     const zoneTokens = tokenize((zone.elements + ' ' + zone.prompt + ' ' + zone.name).toLowerCase());
     const score = overlapScore(inputTokens, zoneTokens);
-    const substring = inputLower.includes(zone.name.toLowerCase());
-    const total = score + (substring ? 0.2 : 0);
+    const inputHasZoneName = inputLower.includes(zone.name.toLowerCase());
+    const total = score + (inputHasZoneName ? 0.2 : 0);
     if (total > bestScore && total >= MIN_MATCH_SCORE) {
       const range = parseHzRange(zone.range);
       if (range) {
