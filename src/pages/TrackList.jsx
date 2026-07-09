@@ -134,7 +134,7 @@ export default function TrackList() {
             <span className="text-[#00ff00]">ROAST</span><span className="text-white">-I</span>
           </h1>
           <p className="text-white/50 font-mono text-sm mt-4 max-w-md mx-auto leading-relaxed">
-            Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent.
+            Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent — not vibes, not guesses.
           </p>
         </div>
 
