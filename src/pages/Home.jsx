@@ -1149,6 +1149,7 @@ function SpectralChecklist({ spectral }) {
       </div>
     );
   }
+  const spectralMaxEnergy = Math.max(...spectral.elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001);
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-5 gap-2 px-3 py-1 font-mono text-[10px] text-[#00ff00]/40 uppercase">
@@ -1157,10 +1158,11 @@ function SpectralChecklist({ spectral }) {
       {spectral.elements.map((el, i) => {
         const measured = el.measured_peak_hz != null;
         const energy = typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '—';
+        const relEnergy = typeof el.measured_energy === 'number' ? el.measured_energy / spectralMaxEnergy : 0;
         let status, statusColor;
         if (!measured) { status = 'PENDING'; statusColor = 'text-yellow-400/70'; }
         else if (el.within_lock === false) { status = 'OUT OF LOCK'; statusColor = 'text-red-400'; }
-        else if (typeof el.measured_energy === 'number' && el.measured_energy < 0.30) { status = 'BURIED'; statusColor = 'text-orange-400'; }
+        else if (relEnergy < 0.30) { status = 'BURIED'; statusColor = 'text-orange-400'; }
         else { status = 'IN LOCK'; statusColor = 'text-[#00ff00]'; }
         return (
           <div key={i} className="grid grid-cols-5 gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">

@@ -304,7 +304,15 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     });
   });
 
-  // Generate spectral delta flags from DSP measurements
+  // Generate spectral delta flags from DSP measurements.
+  // Energy normalization: the raw measured_energy is the absolute peak RMS of the
+  // bandpass-filtered signal, which is typically 0.01–0.30 regardless of how loud
+  // the element actually is in the mix (bandpass removes most signal energy).
+  // To make the BURIED threshold meaningful, normalize each element's energy
+  // relative to the loudest element in the track (same approach the standalone
+  // Spectrogram Trainer timeline uses for its bar heights).
+  const maxEnergy = Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001);
+
   const spectralFlags = [];
   for (const el of elements) {
     if (el.within_lock === false) {
@@ -316,16 +324,19 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
         source: 'spectral_analysis',
         spectral_element: el.element,
       });
-    } else if (el.within_lock === true && typeof el.measured_energy === 'number' && el.measured_energy < ENERGY_THRESHOLD_LOW) {
-      spectralFlags.push({
-        timestamp: null,
-        message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}) is below threshold (${ENERGY_THRESHOLD_LOW}). Buried in the mix. ${el.note || ''}`.trim(),
-        flag_type: 'production_issue',
-        against_declared_intent: true,
-        source: 'spectral_analysis',
-        spectral_element: el.element,
-        buried_vocal: true,
-      });
+    } else if (el.within_lock === true && typeof el.measured_energy === 'number') {
+      const relEnergy = el.measured_energy / maxEnergy;
+      if (relEnergy < ENERGY_THRESHOLD_LOW) {
+        spectralFlags.push({
+          timestamp: null,
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${ENERGY_THRESHOLD_LOW}). Buried in the mix. ${el.note || ''}`.trim(),
+          flag_type: 'production_issue',
+          against_declared_intent: true,
+          source: 'spectral_analysis',
+          spectral_element: el.element,
+          buried_vocal: true,
+        });
+      }
     }
   }
 
