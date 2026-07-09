@@ -123,7 +123,7 @@ export default function TrackList() {
         {/* === HERO === */}
         <div className="text-center mb-10">
           <h1 className="text-5xl md:text-7xl font-mono font-black tracking-tight">
-            <span className="text-[#00ff00]">Roast</span><span className="text-white">-I</span>
+            <span className="text-[#00ff00]">ROAST</span><span className="text-white">-I</span>
           </h1>
           <p className="text-white/50 font-mono text-sm mt-4 max-w-md mx-auto leading-relaxed">
             Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent.
