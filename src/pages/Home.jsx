@@ -436,7 +436,13 @@ ${buildRoleBoundaryAddendum()}
         })),
       };
     } catch (e) {
-      console.error('[runLocalSpectralScan] DSP scan failed:', e?.message || e);
+      const code = e?.code || (e?.message?.startsWith('AUDIO_FETCH_') ? 'NETWORK/CORS' : 'UNKNOWN');
+      const reason = e?.message || String(e);
+      console.error(`[runLocalSpectralScan] DSP scan failed [${code}]:`, reason);
+      // Surface the classified failure reason to the user so it's not a silent
+      // "no spectral data" bailout. Lets the artist distinguish a Suno-link fetch
+      // failure (CORS/404) from a genuine decode error without opening the console.
+      setFreshScanMsg(`Spectral scan skipped — ${code === 'NETWORK/CORS' ? 'Suno audio fetch blocked (CORS or unreachable)' : code.startsWith('HTTP_') ? `Suno returned ${code.replace('HTTP_', 'HTTP ')}` : code === 'DECODE' ? 'audio fetched but not decodable' : 'scan error'}. Roast will run without measured spectral data. Try uploading the mp3 directly to get DSP measurements.`);
       spectralForRoastRef.current = null;
     } finally {
       setSpectralScanning(null);
@@ -957,6 +963,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
         {stage === 'analyze' && (
           <motion.div key="analyze" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+            {freshScanMsg && (
+              <div className="flex items-start gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/40 rounded font-mono text-xs text-amber-300">
+                <span className="flex-1">{freshScanMsg}</span>
+                <button onClick={() => setFreshScanMsg(null)} className="text-amber-300/50 hover:text-amber-300">×</button>
+              </div>
+            )}
             {/* INTENT GATE — fires before scan if intent is incomplete */}
             {!roastData && !isLoading && !intentLocked && (
               <IntentGate

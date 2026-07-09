@@ -174,14 +174,44 @@ export async function autoSample(audioBuffer, lockMap) {
 }
 
 // Decode an audio file URL into an AudioBuffer.
+// Throws classified errors so the caller can distinguish failure modes:
+// - 'NETWORK/CORS' — fetch itself threw (CORS block, DNS, timeout, offline).
+// - 'HTTP_<status>' — server responded with an error status (404, 403, etc.).
+//   Previously a 404 returned an HTML body that failed at decodeAudioData,
+//   disguising the real cause as a generic decode error.
+// - 'DECODE' — fetch + status OK, but the bytes aren't decodable audio.
 export async function decodeAudioFromUrl(url) {
-  const response = await fetch(url);
+  let response;
+  try {
+    response = await fetch(url);
+  } catch (networkErr) {
+    // fetch() throws on network failure / CORS block / DNS / timeout — no response at all.
+    const msg = networkErr?.message || String(networkErr);
+    const corsHint = /fetch|network|cors|failed to fetch/i.test(msg) ? ' (likely CORS block or unreachable host)' : '';
+    const err = new Error(`AUDIO_FETCH_NETWORK: ${msg}${corsHint} — url=${String(url).slice(0, 120)}`);
+    err.code = 'NETWORK/CORS';
+    err.cause = networkErr;
+    throw err;
+  }
+  if (!response.ok) {
+    const err = new Error(`AUDIO_FETCH_HTTP_${response.status}: ${response.statusText || 'error'} — url=${String(url).slice(0, 120)}`);
+    err.code = `HTTP_${response.status}`;
+    throw err;
+  }
   const arrayBuffer = await response.arrayBuffer();
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const ctx = new AudioCtx();
-  const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-  ctx.close();
-  return audioBuffer;
+  try {
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    return audioBuffer;
+  } catch (decodeErr) {
+    const err = new Error(`AUDIO_DECODE_FAILED: ${decodeErr?.message || decodeErr} — url=${String(url).slice(0, 120)} (${arrayBuffer.byteLength} bytes received, likely not raw audio)`);
+    err.code = 'DECODE';
+    err.cause = decodeErr;
+    throw err;
+  } finally {
+    ctx.close();
+  }
 }
 
 // ─── Pure logic (shared with backend function) ────────────────────────────────
