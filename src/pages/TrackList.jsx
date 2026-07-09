@@ -130,9 +130,7 @@ export default function TrackList() {
       <div className="max-w-2xl mx-auto px-4 py-10 md:py-16">
         {/* === HERO === */}
         <div className="text-center mb-10">
-          <h1 className="text-5xl md:text-7xl font-mono font-black tracking-tight">
-            <span className="text-[#00ff00]">RO</span><span className="text-white">A</span><span className="text-[#00ff00]">ST</span><span className="text-white">-I</span>
-          </h1>
+          <img src="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/e49c6196a_IMG_3409.jpeg" alt="ROAST-I" className="w-48 md:w-64 mx-auto rounded-lg" />
           <p className="text-white/50 font-mono text-sm mt-4 max-w-lg mx-auto leading-relaxed">
             ROAST-I builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet.
           </p>

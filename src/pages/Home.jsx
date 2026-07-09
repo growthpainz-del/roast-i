@@ -972,9 +972,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       <div className="relative z-10 container mx-auto px-4 py-6 md:py-10 max-w-5xl">
         <div className="text-center mb-8 pt-4 md:pt-8">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-            <h1 className="text-4xl md:text-6xl font-mono font-black tracking-tight">
-              <span className="text-[#00ff00]">ROAST</span><span className="text-white">-I</span>
-            </h1>
+            <img src="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/e49c6196a_IMG_3409.jpeg" alt="ROAST-I" className="w-40 md:w-56 mx-auto rounded-lg" />
             <p className="text-[#00ff00]/60 font-mono text-xs md:text-sm mt-2 tracking-widest">DECLARE → ANALYZE → ACT</p>
             <p className="text-white/50 font-mono text-xs md:text-sm mt-4 max-w-lg mx-auto leading-relaxed">
               Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent — not vibes, not guesses.

@@ -38,7 +38,7 @@ export default function Layout({ children }) {
               </button>
             ) : <div className="w-[44px]" />}
             <div className="flex items-center gap-2" style={{ userSelect: 'none' }}>
-              <img src="https://qtrypzzcjebvfcihiynt.supabase.co/storage/v1/object/public/base44-prod/public/6982f546fc359e9b5f79911f/ad86a1a6a_B02EB5A8-7AF2-486C-B40B-2ED123EF9E8B.png" alt="AI Roaster" className="w-8 h-8 rounded" />
+              <img src="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/e49c6196a_IMG_3409.jpeg" alt="ROAST-I" className="w-8 h-8 rounded object-cover" />
               <span className="text-[#00ff00] font-mono font-bold text-base sm:text-lg">Roast-i</span>
             </div>
             <div className="w-[44px]" />
