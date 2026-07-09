@@ -47,12 +47,44 @@ export function getFrequencyLockMap(trackName) {
   return LOCK_MAP_BY_TITLE[trackName.toLowerCase().trim()] || null;
 }
 
+// Normalize a declared lock_map from the intent wizard format
+// ([{element, hz_range: [low, high]}]) into the shape buildLockMapPrompt expects
+// ([{element, hz_range: "low–highHz", overlap_intentional, listen_for}]).
+export function normalizeDeclaredLockMap(declaredLockMap) {
+  if (!Array.isArray(declaredLockMap) || declaredLockMap.length === 0) return null;
+  const parsed = declaredLockMap.map(e => {
+    const range = Array.isArray(e.hz_range) ? e.hz_range : parseHzRange(e.hz_range);
+    return {
+      element: e.element,
+      hz_range: range ? `${range[0]}–${range[1]}Hz` : String(e.hz_range || 'unknown'),
+      _parsed: range,
+      listen_for: e.listen_for || e.listen || null,
+    };
+  });
+  return parsed.map(r => ({
+    element: r.element,
+    hz_range: r.hz_range,
+    overlap_intentional: r._parsed
+      ? parsed.some(o => o !== r && o._parsed && rangesOverlap(r._parsed, o._parsed))
+      : false,
+    listen_for: r.listen_for,
+  }));
+}
+
+// Resolve the lock map for an intent: declared lock_map first (live data),
+// static TRACK_MAPS as fallback only when no declared map exists.
+export function getLockMapForIntent(intent, trackName) {
+  const declared = normalizeDeclaredLockMap(intent?.lock_map);
+  if (declared) return declared;
+  return getFrequencyLockMap(intent?.track_name || trackName);
+}
+
 // Build a prompt block for the LLM from a frequency_lock_map.
 // Returns empty string when no lock map is available (generic zone table applies).
 export function buildLockMapPrompt(lockMap) {
   if (!lockMap || lockMap.length === 0) return '';
   const lines = lockMap.map(e =>
-    `  - ${e.element} -> ${e.hz_range}${e.overlap_intentional ? ' [OVERLAP INTENTIONAL]' : ''} -- listen for: ${e.listen_for}`
+    `  - ${e.element} -> ${e.hz_range}${e.overlap_intentional ? ' [OVERLAP INTENTIONAL]' : ''}${e.listen_for ? ` -- listen for: ${e.listen_for}` : ''}`
   ).join('\n');
   return `
 TRACK FREQUENCY LOCK MAP (evaluate against these track-specific Hz targets, NOT the generic zone table):

@@ -53,6 +53,7 @@ import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
+import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
@@ -271,7 +272,10 @@ ROASTER FLAVOR RULES:
 - Feed flavor language into the remix prompt automatically.
 ` : '';
 
-  return `
+ const lockMap = getLockMapForIntent(intent, trackName);
+ const lockMapPrompt = buildLockMapPrompt(lockMap);
+
+ return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
 - Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
@@ -290,6 +294,7 @@ ${stageScoring}
 ${manicCtx}
 ${dynamicsBiasOverride}
 ${flavorCtx}
+${lockMapPrompt}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:

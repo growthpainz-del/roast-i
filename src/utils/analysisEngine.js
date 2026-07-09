@@ -4,7 +4,7 @@
 
 import { base44 } from '@/api/base44Client';
 import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
-import { getFrequencyLockMap, buildLockMapPrompt } from '@/utils/freqLockMap';
+import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -128,7 +128,7 @@ export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
   const spectralAnchor = intent.spectral_anchor ?? false;
   const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system;
   // Step 3: track-specific frequency lock map (from freqData TRACK_MAPS or intent)
-  const frequencyLockMap = intent.frequency_lock_map || getFrequencyLockMap(intent.track_name || trackName);
+  const frequencyLockMap = getLockMapForIntent(intent, trackName);
   const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
   const stage = intent.emotional_stage;
   const hasStage = stage !== null && stage !== undefined;
@@ -457,7 +457,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   const phoneticHandoffs = suppressedCommentary.filter(c => c.phonetic_handoff);
 
   // Step 3: attach frequency_lock_map to declared intent if not already present
-  const frequencyLockMap = declaredIntent?.frequency_lock_map || getFrequencyLockMap(declaredIntent?.track_name || resolvedName);
+  const frequencyLockMap = getLockMapForIntent(declaredIntent, resolvedName);
   const declaredIntentWithLockMap = frequencyLockMap && !declaredIntent?.frequency_lock_map
     ? { ...declaredIntent, frequency_lock_map: frequencyLockMap }
     : declaredIntent;
