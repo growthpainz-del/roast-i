@@ -8,6 +8,7 @@ import PromptHistory, { saveToHistory } from './PromptHistory';
 import TagSuggestionEngine from './TagSuggestionEngine';
 import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
+import { buildETPDirective } from '@/utils/etpProtocol';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
 const PLATFORMS = [
@@ -213,8 +214,14 @@ ${deltaMismatchFlags || '— none —'}`;
 ${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these are INTENTIONAL architecture. NEVER suggest their opposites in remix_prompt. If a texture implies absence (no reverb, bone-dry, gated), the conflicting term MUST go in remix_exclude.\n` : ''}${phoneticProtect ? `- PHONETIC_PROTECT active — do NOT suggest changing vocal treatment, spelling, or delivery style.\n` : ''}`
         : '';
 
+      // ETP-v2.0 — Element-Targeted Prompting Protocol. Activates automatically
+      // when spectral data is present. Identifies the weakest measured_energy
+      // elements and forces the LLM to name them with positional treatment language.
+      const etpDirective = buildETPDirective(analysisData);
+      const etpBlock = etpDirective ? `\n\n${etpDirective}` : '';
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}
 
 ${intensityBlock}
 
@@ -325,6 +332,23 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           </span>
         </div>
       )}
+
+      {/* ETP-v2.0 Badge — shows when spectral data activates the protocol */}
+      {(() => {
+        const etp = buildETPDirective(analysisData);
+        if (!etp) return null;
+        const targets = etp.match(/WEAKEST ELEMENTS.*?\n([\s\S]*?)(?=\n(?:CONSTRUCTION|Emotional|$))/);
+        return (
+          <div className="px-3 py-2 rounded flex items-start gap-2" style={{ background: 'rgba(0,200,255,0.06)', border: '1px solid rgba(0,200,255,0.3)' }}>
+            <span className="font-mono text-[10px] uppercase tracking-widest mt-0.5 shrink-0" style={{ color: '#00c8ff' }}>
+              ⚡ ETP-v2.0
+            </span>
+            <span className="font-mono text-[10px] leading-relaxed" style={{ color: 'rgba(0,200,255,0.7)' }}>
+              {targets ? 'Leading with weakest: ' + targets[1].split('\n').map(l => l.replace(/^- /,'').split('(')[0].trim()).filter(Boolean).join(' · ') : 'Spectral targeting active'}
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Remix Intensity Mode — SURGICAL vs FULL REBUILD */}
       <RemixIntensitySelector
