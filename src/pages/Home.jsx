@@ -25,6 +25,7 @@ import HelpDrawer from '../components/roast/HelpDrawer';
 import MasteryCertificate from '../components/roast/MasteryCertificate';
 import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
+import ConvergenceBanner from '../components/roast/ConvergenceBanner';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
 import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
@@ -985,6 +986,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <SpectralBadge analysisData={roastData} size="sm" />
                     <RoastDisplay data={roastData} currentTime={currentTime} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
+                    <ConvergenceBanner roastData={roastData} />
                     <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
                   </div>
                 )}
