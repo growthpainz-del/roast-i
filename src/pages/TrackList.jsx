@@ -114,7 +114,29 @@ export default function TrackList() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl md:text-3xl font-mono font-bold text-[#00ff00] mb-1">TRACK LIST</h1>
+      {/* Hero / Landing */}
+      <div className="text-center mb-8 pt-4">
+        <h1 className="text-4xl md:text-6xl font-mono font-black tracking-tight">
+          <span className="text-[#00ff00]">sAvIj</span> <span className="text-white">Roast</span>
+        </h1>
+        <p className="text-[#00ff00]/60 font-mono text-xs md:text-sm mt-2 tracking-widest">DECLARE → ANALYZE → ACT</p>
+        <p className="text-white/50 font-mono text-xs md:text-sm mt-4 max-w-lg mx-auto leading-relaxed">
+          Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent — not vibes, not guesses.
+        </p>
+        <button onClick={startNew} className="mt-6 px-8 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm md:text-base rounded-lg hover:bg-white transition-colors">
+          ▶ ENTER THE ROAST
+        </button>
+        <div className="mt-6 inline-block">
+          <a href="https://growthpainz.gumroad.com/l/sznxwe" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-2.5 border border-[#00ff00]/30 rounded-lg hover:border-[#00ff00] transition-colors group">
+            <span className="text-[#ff0040] animate-pulse text-[8px]">●</span>
+            <span className="font-mono text-xs text-white/70 group-hover:text-white transition-colors">
+              Founders Club · <span className="text-[#00ff00] font-bold">$20</span> · 5 spots left
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <h2 className="text-xl md:text-2xl font-mono font-bold text-[#00ff00] mb-1 mt-8">TRACK LIST</h2>
       <p className="text-[#00ff00]/50 font-mono text-xs mb-6">Recent roasts · resume or start fresh</p>
       <div className="grid grid-cols-2 gap-3 mb-6">
         <button onClick={startNew} className="flex items-center justify-center gap-2 py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">
