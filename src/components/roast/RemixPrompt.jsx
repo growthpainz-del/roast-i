@@ -7,6 +7,7 @@ import SyllableTrimsPanel from './SyllableTrimsPanel';
 import PromptHistory, { saveToHistory } from './PromptHistory';
 import TagSuggestionEngine from './TagSuggestionEngine';
 import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
+import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
 const PLATFORMS = [
@@ -44,7 +45,7 @@ const NEGATIVE_PROMPTS = [
 
 const GHOST_KEY = 'prompt_ghosting_enabled';
 
-export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate, onArchChange }) {
+export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate, onExcludeUpdate, onArchChange }) {
   const [prompt, setPrompt] = React.useState(initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
   const [ghostMode, setGhostMode] = React.useState(() => localStorage.getItem(GHOST_KEY) === 'true');
@@ -62,6 +63,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [editedLyrics, setEditedLyrics] = React.useState('');
   const [appliedTrims, setAppliedTrims] = React.useState([]);
   const [excludeCopied, setExcludeCopied] = React.useState(false);
+  const [regeneratedExclude, setRegeneratedExclude] = React.useState(null);
 
   // REMIX INTENSITY MODE — SURGICAL vs FULL REBUILD, defaulted from delta_score.
   const _deltaScore = getDeltaScore(analysisData);
@@ -119,6 +121,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
 
   const handleRestoreHistory = (entry) => {
     setPrompt(entry.prompt);
+    setRegeneratedExclude(entry.remix_exclude || null);
     setPlatform(entry.platform || 'suno');
     setToneFix(entry.toneFix || 'none');
     setUserNotes(entry.userNotes || '');
@@ -176,6 +179,8 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
 
       // REMIX INTENSITY MODE — shape the prompt per SURGICAL vs FULL REBUILD directive.
       const declared = analysisData?.declared_intent || {};
+      const textureTags = Array.isArray(declared.texture_tags) ? declared.texture_tags : (declared.texture_tags ? String(declared.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []);
+      const phoneticProtect = declared.phonetic_protect ?? !!declared.phonetic_system ?? detectPhoneticRespelling(declared.lyrics);
       const deltaMismatchFlags = (analysisData?.commentary || [])
         .filter(c => c.flag_type === 'delta_mismatch')
         .map(c => `- ${c.message}`)
@@ -192,7 +197,9 @@ DECLARED INTENT:
 - Arrangement: ${declared.arrangement_intent || '—'}
 - Style Spec: ${declared.style_spec || '—'}
 - Vocal Style: ${declared.vocal_style || '—'}
-- Ending: ${declared.ending_type || '—'}`
+- Ending: ${declared.ending_type || '—'}
+- Texture Tags: ${textureTags.length ? textureTags.join(', ') : 'none'}
+- Phonetic Protect: ${phoneticProtect ? 'YES' : 'NO'}`
         : `REMIX INTENSITY: SURGICAL
 - Target ONLY the flagged delta_mismatch elements below. Everything else stays untouched.
 - Preserve the declared style_spec, feel, and arrangement intent VERBATIM.
@@ -201,8 +208,13 @@ DECLARED INTENT:
 FLAGGED DELTA MISMATCHES:
 ${deltaMismatchFlags || '— none —'}`;
 
+      const textureDirective = textureTags.length || phoneticProtect
+        ? `\n\nTEXTURE & PHONETIC DIRECTIVE (MANDATORY — do NOT contradict these in either field):
+${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these are INTENTIONAL architecture. NEVER suggest their opposites in remix_prompt. If a texture implies absence (no reverb, bone-dry, gated), the conflicting term MUST go in remix_exclude.\n` : ''}${phoneticProtect ? `- PHONETIC_PROTECT active — do NOT suggest changing vocal treatment, spelling, or delivery style.\n` : ''}`
+        : '';
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}
 
 ${intensityBlock}
 
@@ -221,19 +233,35 @@ Rules:
 - Reference SPECIFIC issues from the commentary above (e.g. if the kick was weak, say "punchy 808 kick with sidechain compression")
 - Name specific genres, instruments, production techniques that would FIX the problems
 - Be surgical and detailed — not vague like "better production"
-- Keep it under 3 sentences / 80 words
+- remix_prompt: ONLY positive descriptors, comma-separated. Keep under 80 words.
+- remix_exclude: comma-separated negative terms to avoid. MUST include any terms that contradict declared textures. No "avoid" prefix.
+- BOTH fields must be texture-aware: never put a term in remix_prompt that contradicts a declared texture_tag — put it in remix_exclude instead.
 
-Return ONLY the prompt text. No preamble, no explanation.`,
+Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
+        response_json_schema: {
+          type: "object",
+          properties: {
+            remix_prompt: { type: "string", description: "Positive style descriptors only — comma-separated tags" },
+            remix_exclude: { type: "string", description: "Comma-separated negative terms to avoid, no 'avoid' prefix" }
+          },
+          required: ["remix_prompt", "remix_exclude"]
+        },
       });
 
-      setPrompt(result);
-      if (onPromptUpdate) onPromptUpdate(result);
+      const newPrompt = typeof result === 'string' ? result : (result?.remix_prompt || '');
+      const newExclude = typeof result === 'string' ? '' : (result?.remix_exclude || '');
+
+      setPrompt(newPrompt);
+      setRegeneratedExclude(newExclude);
+      if (onPromptUpdate) onPromptUpdate(newPrompt);
+      if (onExcludeUpdate) onExcludeUpdate(newExclude);
       setShowNotes(false);
 
       // Save to history
       const arch = ARCHITECTURES.find(a => a.id === architecture);
       saveToHistory({
-        prompt: result,
+        prompt: newPrompt,
+        remix_exclude: newExclude,
         platform,
         architecture,
         architectureLabel: arch?.label || architecture,
@@ -494,7 +522,8 @@ Return ONLY the prompt text. No preamble, no explanation.`,
 
       {/* Negative Prompt Section */}
       {(() => {
-        const aiExclude = analysisData?.remix_exclude;
+        const aiExclude = regeneratedExclude ?? analysisData?.remix_exclude;
+        const isRegenerated = !!regeneratedExclude;
         const excludeTerms = aiExclude
           ? aiExclude.split(',').map(s => s.trim()).filter(Boolean)
           : NEGATIVE_PROMPTS;
@@ -503,7 +532,7 @@ Return ONLY the prompt text. No preamble, no explanation.`,
           <div className="space-y-2 px-3 py-2 rounded" style={{ background: 'rgba(255,100,100,0.05)', border: '1px solid rgba(255,100,100,0.2)' }}>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs tracking-widest uppercase" style={{ color: 'rgba(255,100,100,0.8)' }}>
-                EXCLUDE STYLES {isAiGenerated && <span style={{ color: 'rgba(255,100,100,0.5)', fontSize: 9 }}> — AI GENERATED</span>}
+                EXCLUDE STYLES {isAiGenerated && <span style={{ color: 'rgba(255,100,100,0.5)', fontSize: 9 }}> — {isRegenerated ? 'REGENERATED' : 'AI GENERATED'}</span>}
               </span>
               {isAiGenerated && (
                 <button
