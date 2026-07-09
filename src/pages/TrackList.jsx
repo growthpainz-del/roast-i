@@ -14,7 +14,11 @@ export default function TrackList() {
   useEffect(() => {
     const load = async () => {
       try {
-        const recs = await base44.entities.SessionLibrary.filter({ session_type: 'analysis' }, '-created_date', 30);
+        let user = null;
+        try { user = await base44.auth.me(); } catch (_) {}
+        const query = { session_type: 'analysis' };
+        if (user?.id) query.created_by_id = user.id;
+        const recs = await base44.entities.SessionLibrary.filter(query, '-created_date', 30);
         const clean = (recs || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
         setTracks(clean);
       } catch (_) {}
@@ -77,7 +81,11 @@ export default function TrackList() {
   const downloadAll = async () => {
     setDownloadingAll(true);
     try {
-      const all = await base44.entities.SessionLibrary.filter({ session_type: 'analysis' }, 'created_date', 10000);
+      let user = null;
+      try { user = await base44.auth.me(); } catch (_) {}
+      const query = { session_type: 'analysis' };
+      if (user?.id) query.created_by_id = user.id;
+      const all = await base44.entities.SessionLibrary.filter(query, 'created_date', 10000);
       const clean = (all || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
       const blob = new Blob([JSON.stringify({
         exported_at: new Date().toISOString(),
