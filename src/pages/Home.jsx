@@ -969,30 +969,49 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
       <div className="relative z-10 container mx-auto px-4 py-6 md:py-10 max-w-5xl">
-        <div className="text-center mb-6">
-          <h1 className="text-3xl md:text-5xl font-mono font-bold tracking-wider"><span className="text-[#00ff00]">AI</span> <span className="text-white">ROASTER</span></h1>
-          <p className="text-[#00ff00]/50 font-mono text-xs md:text-sm mt-1">DECLARE → ANALYZE → ACT</p>
-          <p className="text-white/40 font-mono text-[10px] md:text-xs mt-3 max-w-2xl mx-auto leading-relaxed">
-            Frenzy Productions builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet. Every render is declared with intent, scanned with browser-side DSP spectral analysis, scored against measured frequency ground truth, and guided by an AGTL protocol that learns from every pass. The logic isn't AI guessing — it's grounded in thousands of hours of human-trained ear musicianship, translated into sonically measurable impact. Rooted in real human-trained ears, turned into clear results. For producers who want control without the hassle. Ready to shape your next beat? Start here.
-          </p>
-          <motion.a
-            href="https://frenzyproductions.gumroad.com/l/founders-club"
-            target="_blank"
-            rel="noopener noreferrer"
-            initial={{ opacity: 0, y: 8 }}
+        <div className="text-center mb-8 pt-4 md:pt-8">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+            <h1 className="text-4xl md:text-6xl font-mono font-black tracking-tight">
+              <span className="text-[#00ff00]">sAvIj</span> <span className="text-white">Roast</span>
+            </h1>
+            <p className="text-[#00ff00]/60 font-mono text-xs md:text-sm mt-2 tracking-widest">DECLARE → ANALYZE → ACT</p>
+            <p className="text-white/50 font-mono text-xs md:text-sm mt-4 max-w-lg mx-auto leading-relaxed">
+              Upload your track. Get a brutally honest, DSP-measured roast scored against your declared intent — not vibes, not guesses.
+            </p>
+          </motion.div>
+
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.4 }} className="mt-6">
+            <button
+              onClick={() => { setStage('declare'); setDeclareMode('gate'); document.getElementById('roast-entry')?.scrollIntoView({ behavior: 'smooth' }); }}
+              className="px-8 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm md:text-base rounded-lg hover:bg-white transition-colors"
+            >
+              ▶ ENTER THE ROAST
+            </button>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="inline-flex flex-col items-center gap-1 mt-4 px-6 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm rounded-lg hover:bg-white transition-colors"
+            transition={{ delay: 0.4, duration: 0.4 }}
+            className="mt-6 inline-block"
           >
-            <span className="flex items-center gap-2">
-              <span className="text-[#ff0040] animate-pulse text-[10px]">●</span>
-              LIMITED — 5 SPOTS ONLY
-            </span>
-            <span className="text-[10px] font-normal opacity-80">Founders Club All-Access — $20</span>
-          </motion.a>
+            <a
+              href="https://frenzyproductions.gumroad.com/l/founders-club"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 px-5 py-2.5 border border-[#00ff00]/30 rounded-lg hover:border-[#00ff00] transition-colors group"
+            >
+              <span className="text-[#ff0040] animate-pulse text-[8px]">●</span>
+              <span className="font-mono text-xs text-white/70 group-hover:text-white transition-colors">
+                Founders Club · <span className="text-[#00ff00] font-bold">$20</span> · 5 spots left
+              </span>
+            </a>
+          </motion.div>
         </div>
 
-        <StageStepper stage={stage} setStage={setStage} intentLocked={intentLocked} hasRoast={!!roastData} />
+        <div id="roast-entry">
+          <StageStepper stage={stage} setStage={setStage} intentLocked={intentLocked} hasRoast={!!roastData} />
+        </div>
 
         {intentLocked && stage !== 'declare' && (
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
