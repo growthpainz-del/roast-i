@@ -131,7 +131,7 @@ export default function TrackList() {
         {/* === HERO === */}
         <div className="text-center mb-10">
           <h1 className="text-5xl md:text-7xl font-mono font-black tracking-tight">
-            <span className="text-[#00ff00]">ROAST</span><span className="text-white">-I</span>
+            <span className="text-[#00ff00]">RO</span><span className="text-white">A</span><span className="text-[#00ff00]">ST</span><span className="text-white">-I</span>
           </h1>
           <p className="text-white/50 font-mono text-sm mt-4 max-w-lg mx-auto leading-relaxed">
             ROAST-I builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet.
