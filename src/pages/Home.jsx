@@ -930,6 +930,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         track_name: trackName,
         style_spec: di.style_spec || roastData.remix_prompt || '',
         texture_tags: Array.isArray(di.texture_tags) ? di.texture_tags : (di.texture_tags ? String(di.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
+        vocal_style: Array.isArray(di.vocal_style) ? di.vocal_style : (di.vocal_style ? String(di.vocal_style).split(',').map(s => s.trim()).filter(Boolean) : []),
         lyrics: roastData.lyrics || di.lyrics || '',
         lock_map: roastData.lock_map || di.lock_map || [],
         is_current: true,
