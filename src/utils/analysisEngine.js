@@ -403,6 +403,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     delta_score: canonicalDeltaScore,
     danceability: norm01(result.metrics?.danceability),
     valence: norm01(result.metrics?.valence),
+    energy_level: norm01(result.metrics?.energy_level),
     declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
     energy_type: declaredIntent?.energy_type,
     phonetic_integrity: null, // READ-ONLY — set by Phonetic Super Agent, never Roaster
