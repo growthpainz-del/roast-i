@@ -53,13 +53,13 @@ import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
-import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
+import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
+import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
 import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
-import SpectralPullDialog from '@/components/roast/SpectralPullDialog';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -150,9 +150,9 @@ export default function Home() {
   const [coldStopFailures, setColdStopFailuresRaw] = useState(() => { try { return parseInt(sessionStorage.getItem('rkz_coldstop_failures') || '0'); } catch { return 0; } });
   const setColdStopFailures = (n) => { sessionStorage.setItem('rkz_coldstop_failures', String(n)); setColdStopFailuresRaw(n); };
 
-  // SPECTRAL PRE-PULL GATE: holds the pull result between the dialog and the roast handlers.
+  // SPECTRAL SCAN: holds the local DSP scan result between the scan and the roast handlers.
   const spectralForRoastRef = React.useRef(null);
-  const [spectralGate, setSpectralGate] = useState(null);
+  const [spectralScanning, setSpectralScanning] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -408,74 +408,39 @@ ${buildRoleBoundaryAddendum()}
     required: ["commentary","metrics","detection","delta","overall_verdict","remix_prompt","remix_exclude"]
   });
 
-  // SPECTRAL PRE-PULL: pull the DSP spectral sheet from Drive BEFORE the roast runs
-  // so the LLM scores against measured Hz/energy values — not vibes-based guesses
-  // bolted on after the fact. Returns the spectral object if found, null otherwise.
-  const pullSpectralForRoast = async (trackName) => {
-    const stripped = stripAudioExt(trackName);
-    // Names to try, in order: exact, stripped extension, and each previous_names
-    // entry found on the Analysis entity (handles renames).
-    const candidates = [trackName];
-    if (stripped && stripped !== trackName) candidates.push(stripped);
-
-    // 1. Check the Analysis entity — roasterAnalysis saves spectral data
-    //    directly to the Analysis record during Spectral tab ingestion.
-    for (const name of candidates) {
-      try {
-        const matches = await base44.entities.Analysis.filter({ track_name: name }, '-created_date', 1);
-        const a = matches?.[0];
-        if (a?.has_spectral_data && a?.spectral_analysis?.elements?.length > 0) {
-          return a.spectral_analysis;
-        }
-        // Also try previous_names on the Analysis record.
-        if (a?.previous_names?.length > 0) {
-          for (const prev of a.previous_names) {
-            if (!candidates.includes(prev)) candidates.push(prev);
-          }
-        }
-      } catch (e) {
-        console.error('[pullSpectralForRoast] Analysis check failed for "' + name + '":', e?.message || e);
-      }
+  // LOCAL DSP SCAN: run the in-browser spectral analyzer on the audio BEFORE the
+  // roast so the LLM scores against measured Hz/energy values — no Drive pull needed.
+  // Uses the declared lock map to know which elements to scan. If no lock map or
+  // decode fails, proceeds without spectral data (graceful degradation).
+  const runLocalSpectralScan = async (audioSource, resolvedName, runHandler) => {
+    const lockMap = getRawLockMapForIntent(declaredIntent, resolvedName);
+    if (!lockMap || lockMap.length === 0) {
+      spectralForRoastRef.current = null;
+      runHandler();
+      return;
     }
-
-    // 2. Fall back to Drive — try each candidate name.
-    for (const name of candidates) {
-      try {
-        const res = await base44.functions.invoke('driveRoasterSync', { mode: 'pull_spectral', track_name: name });
-        const d = res.data || res;
-        if (d?.found && d?.data) return d.data;
-      } catch (e) {
-        console.error('[pullSpectralForRoast] Drive pull failed for "' + name + '":', e?.message || e);
-      }
+    setSpectralScanning({ trackName: resolvedName, status: 'Decoding audio...' });
+    try {
+      const audioBuffer = await decodeAudioFromUrl(audioSource);
+      setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
+      const sampled = await autoSample(audioBuffer, lockMap);
+      spectralForRoastRef.current = {
+        source: 'local_dsp',
+        track_id: resolvedName,
+        elements: sampled.map(e => ({
+          ...e,
+          declared_range: Array.isArray(e.declared_range)
+            ? `${e.declared_range[0]}–${e.declared_range[1]}Hz`
+            : e.declared_range,
+        })),
+      };
+    } catch (e) {
+      console.error('[runLocalSpectralScan] DSP scan failed:', e?.message || e);
+      spectralForRoastRef.current = null;
+    } finally {
+      setSpectralScanning(null);
+      runHandler();
     }
-    return null;
-  };
-
-  // GATE: ask the user to pull the spectral sheet from Drive before roasting.
-  // Resolves the sheet into spectralForRoastRef, then dispatches to the handler.
-  const gateRoast = (resolvedName, runHandler) => {
-    const anchorActive = declaredIntent?.spectral_anchor || (declaredIntent?.lock_map?.length || 0) >= 2;
-    setSpectralGate({
-      trackName: resolvedName,
-      anchorActive,
-      onPull: async () => {
-        let spectral = await pullSpectralForRoast(resolvedName);
-        // Fallback: try the declared intent track name if the resolved name didn't match.
-        if (!spectral && declaredIntent?.track_name && declaredIntent.track_name !== resolvedName) {
-          spectral = await pullSpectralForRoast(declaredIntent.track_name);
-        }
-        if (!spectral) throw new Error('No spectral data found for "' + resolvedName + '" — roast without it or ingest via the Spectral tab first.');
-        spectralForRoastRef.current = spectral;
-        setSpectralGate(null);
-        runHandler();
-      },
-      onSkip: () => {
-        spectralForRoastRef.current = null;
-        setSpectralGate(null);
-        runHandler();
-      },
-      onCancel: () => setSpectralGate(null),
-    });
   };
 
   // Strip common audio extensions so the file name matches spectral sheets
@@ -484,15 +449,14 @@ ${buildRoleBoundaryAddendum()}
     String(name || '').replace(/\.(mp3|wav|m4a|flac|ogg|webm|mp4|aac|wma|aif|aiff)$/i, '');
 
   const gateSunoRoast = (payload) => {
-    // Prefer the declared intent track name — Suno IDs like "suno_60fa5920"
-    // will never match a spectral sheet saved under the real track name.
     const resolvedName = declaredIntent?.track_name || payload.trackName;
-    gateRoast(resolvedName, () => handleSunoTrack(payload));
+    runLocalSpectralScan(payload.audioUrl, resolvedName, () => handleSunoTrack(payload));
   };
 
   const gateUploadRoast = (file) => {
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
-    gateRoast(resolvedName, () => handleUpload(file, pendingLyricsRef.current));
+    const audioSource = URL.createObjectURL(file);
+    runLocalSpectralScan(audioSource, resolvedName, () => handleUpload(file, pendingLyricsRef.current));
   };
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
@@ -516,15 +480,10 @@ ${buildRoleBoundaryAddendum()}
           origin_reference: origin.originReference,
         };
       }
-      // SPECTRAL: read the sheet the pre-pull dialog already resolved (or null if skipped).
-      const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
+      // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
-      if (anchorActive && !spectralForRoast) {
-        setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
-        setIsLoading(false);
-        return;
-      }
+      if (spectralForRoast) console.log('[handleSunoTrack] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
@@ -617,15 +576,10 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           origin_reference: origin.originReference,
         };
       }
-      // SPECTRAL: read the sheet the pre-pull dialog already resolved (or null if skipped).
-      const anchorActive = activeIntent?.spectral_anchor || (activeIntent?.lock_map?.length || 0) >= 2;
+      // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
-      if (anchorActive && !spectralForRoast) {
-        setError('SPECTRAL_ANCHOR_ACTIVE — spectral sheet required but not found in Drive for "' + resolvedName + '". Ingest spectral data first (Spectral tab) or edit the intent to remove the spectral anchor before roasting.');
-        setIsLoading(false);
-        return;
-      }
+      if (spectralForRoast) console.log('[handleUpload] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
       const intentCtx = buildIntentContext(activeIntent, resolvedName);
       const result = await base44.integrations.Core.InvokeLLM({
@@ -1090,14 +1044,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         <p className="mt-10 text-center text-[#00ff00]/30 font-mono text-[10px]">[ NO FEELINGS WERE SPARED IN THE MAKING OF THIS ROAST ]</p>
       </div>
 
-      {spectralGate && (
-        <SpectralPullDialog
-          trackName={spectralGate.trackName}
-          anchorActive={spectralGate.anchorActive}
-          onPull={spectralGate.onPull}
-          onSkip={spectralGate.onSkip}
-          onCancel={spectralGate.onCancel}
-        />
+      {spectralScanning && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-[#0a0a0a] border border-[#00ff00]/40 rounded-lg p-6 text-center">
+            <div className="w-8 h-8 mx-auto mb-3 border-2 border-[#00ff00]/30 border-t-[#00ff00] rounded-full animate-spin" />
+            <h3 className="font-mono text-sm font-bold text-[#00ff00] mb-1">LOCAL DSP SCAN</h3>
+            <p className="font-mono text-xs text-white/60">{spectralScanning.trackName}</p>
+            <p className="font-mono text-xs text-[#00ff00]/70 mt-2">{spectralScanning.status}</p>
+          </div>
+        </div>
       )}
     </div>
   );

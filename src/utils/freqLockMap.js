@@ -79,6 +79,20 @@ export function getLockMapForIntent(intent, trackName) {
   return getFrequencyLockMap(intent?.track_name || trackName);
 }
 
+// Resolve the lock map in RAW array format ([{element, hz_range: [low, high]}])
+// for the browser DSP autoSample function. Declared lock_map first (already arrays),
+// TRACK_MAPS fallback parsed from strings.
+export function getRawLockMapForIntent(intent, trackName) {
+  if (Array.isArray(intent?.lock_map) && intent.lock_map.length > 0) {
+    const valid = intent.lock_map.filter(e => Array.isArray(e.hz_range) && e.hz_range.length === 2);
+    if (valid.length > 0) return valid.map(e => ({ element: e.element, hz_range: e.hz_range }));
+  }
+  const lockMap = getFrequencyLockMap(intent?.track_name || trackName);
+  if (!lockMap) return null;
+  const parsed = lockMap.map(e => ({ element: e.element, hz_range: parseHzRange(e.hz_range) })).filter(e => e.hz_range);
+  return parsed.length > 0 ? parsed : null;
+}
+
 // Build a prompt block for the LLM from a frequency_lock_map.
 // Returns empty string when no lock map is available (generic zone table applies).
 export function buildLockMapPrompt(lockMap) {
