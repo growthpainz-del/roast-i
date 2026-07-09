@@ -10,6 +10,7 @@ export default function TrackList() {
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
+  const [downloadingAll, setDownloadingAll] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -68,6 +69,26 @@ export default function TrackList() {
     navigate('/Home');
   };
 
+  const downloadAll = async () => {
+    setDownloadingAll(true);
+    try {
+      const all = await base44.entities.SessionLibrary.filter({ session_type: 'analysis' }, 'created_date', 10000);
+      const clean = (all || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
+      const blob = new Blob([JSON.stringify({
+        exported_at: new Date().toISOString(),
+        count: clean.length,
+        sessions: clean,
+      }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `roast_library_${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (_) {}
+    setDownloadingAll(false);
+  };
+
   const downloadSpectral = (rec, e) => {
     e.stopPropagation();
     const spectral = rec.report_data?.spectral_analysis;
@@ -103,6 +124,9 @@ export default function TrackList() {
           <Upload className="w-4 h-4" /> IMPORT INTENT
         </button>
       </div>
+      <button onClick={downloadAll} disabled={downloadingAll || loading || tracks.length === 0} className="w-full flex items-center justify-center gap-2 py-2 mb-6 bg-[#00ff00]/10 border border-[#00ff00]/30 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/20 transition-all disabled:opacity-40">
+        <Download className="w-3.5 h-3.5" /> {downloadingAll ? 'PACKING…' : 'DOWNLOAD ENTIRE LIBRARY'}
+      </button>
       {showImport && (
         <div className="mb-6 p-4 bg-black/60 border border-[#00ff00]/30 rounded">
           <ImportIntentPanel onImport={importIntent} onCancel={() => setShowImport(false)} />
