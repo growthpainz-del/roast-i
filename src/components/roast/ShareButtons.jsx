@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Link, Twitter, Facebook, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-export default function ShareButtons({ trackName, verdict }) {
+export default function ShareButtons({ trackName, verdict, analysisId }) {
   const [copied, setCopied] = useState(false);
 
   const shareText = `🤖 AI just roasted my track "${trackName}" — ${verdict?.slice(0, 100)}... #AIRoaster #MusicRoast`;
-  const shareUrl = window.location.href;
+  const shareUrl = analysisId
+    ? `${window.location.origin}/roast/${analysisId}`
+    : window.location.href;
 
   const handleTwitter = () => {
     window.open(
