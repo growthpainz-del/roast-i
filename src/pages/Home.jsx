@@ -996,7 +996,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             className="mt-6 inline-block"
           >
             <a
-              href="https://frenzyproductions.gumroad.com/l/founders-club"
+              href="https://growthpainz.gumroad.com/l/sznxwe"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-3 px-5 py-2.5 border border-[#00ff00]/30 rounded-lg hover:border-[#00ff00] transition-colors group"
