@@ -8,6 +8,7 @@ import SpectralBadge from '@/components/spectral/SpectralBadge';
 import ConvergenceBanner from '@/components/roast/ConvergenceBanner';
 import ShareButtons from '@/components/roast/ShareButtons';
 import DeltaScorePanel from '@/components/roast/DeltaScorePanel';
+import RoastFeedbackForm from '@/components/roast/RoastFeedbackForm';
 
 export default function SharedRoast() {
   const { id } = useParams();
@@ -103,6 +104,9 @@ export default function SharedRoast() {
               <p className="font-mono text-xs text-white/80 leading-relaxed whitespace-pre-wrap">{roast.remix_prompt}</p>
             </div>
           )}
+
+          {/* Feedback */}
+          <RoastFeedbackForm analysisId={id} trackName={roast.track_name} />
 
           {/* Share */}
           <ShareButtons trackName={roast.track_name} verdict={roast.verdict} analysisId={id} />

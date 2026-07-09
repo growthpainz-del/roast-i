@@ -1,0 +1,30 @@
+{
+  "name": "RoastFeedback",
+  "type": "object",
+  "properties": {
+    "analysis_id": {
+      "type": "string",
+      "description": "ID of the Analysis/roast this feedback refers to"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Track name for quick display"
+    },
+    "rating": {
+      "type": "number",
+      "description": "1-5 star rating"
+    },
+    "comment": {
+      "type": "string",
+      "description": "Optional feedback comment"
+    },
+    "reviewer_name": {
+      "type": "string",
+      "description": "Optional name of the person giving feedback"
+    }
+  },
+  "required": [
+    "analysis_id",
+    "rating"
+  ]
+}

@@ -19,6 +19,7 @@ import TribalChromeAudit from '../components/roast/TribalChromeAudit';
 import ExportButton from '../components/export/ExportButton';
 import DataVault from '../components/export/DataVault';
 import ShareButtons from '../components/roast/ShareButtons';
+import RoastFeedbackForm from '../components/roast/RoastFeedbackForm';
 import MasteryBreakdown from '../components/roast/MasteryBreakdown';
 import BibleLog from '../components/roast/BibleLog';
 import HelpDrawer from '../components/roast/HelpDrawer';
@@ -1138,6 +1139,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               <button onClick={handleCanonicalLock} disabled={canonicalLocking} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50 disabled:cursor-wait">{canonicalLocking ? '[ LOCKING... ]' : '[ CANONICAL LOCK ]'}</button>
               <ExportButton data={roastData} filename={`${roastData.track_name}_analysis.json`} label="EXPORT JSON" />
             </div>
+            {roastData?.id && <RoastFeedbackForm analysisId={roastData.id} trackName={roastData.track_name} />}
             <button onClick={()=>setStage('analyze')} className="w-full py-2 bg-transparent border border-[#00ff00]/30 text-[#00ff00]/60 font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all">← BACK TO ANALYZE</button>
           </motion.div>
         )}
