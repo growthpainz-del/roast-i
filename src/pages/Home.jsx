@@ -144,6 +144,7 @@ export default function Home() {
   const [declareMode, setDeclareModeRaw] = useState(() => loadSession('home_declareMode') || 'gate'); // 'gate' | 'wizard' | 'wash'
   const setDeclareMode = (v) => { saveSession('home_declareMode', v); setDeclareModeRaw(v); };
   const [canonicalLocked, setCanonicalLocked] = useState(false);
+  const [canonicalLocking, setCanonicalLocking] = useState(false);
   const setStage = (v) => { saveSession('home_stage', v); setStageRaw(v); };
   const [remixConfig, setRemixConfigRaw] = useState(() => loadSession('home_remixConfig'));
   const setRemixConfig = (v) => { saveSession('home_remixConfig', v); setRemixConfigRaw(v); };
@@ -907,10 +908,55 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   };
 
   // Freeze the current render as the canonical reference standard for this intent.
-  const handleCanonicalLock = () => {
-    setCanonicalLocked(true);
-    const id = sessionStorage.getItem('currentAnalysisId');
-    if (id) sessionStorage.setItem('canonicalAnalysisId', id);
+  // Versioned snapshot: retires prior is_current intents for this track, creates a
+  // new DeclaredIntent record with the render's actual data (style_spec, texture_tags,
+  // lyrics, lock_map) so buildIntentContext() reads it on future renders.
+  const handleCanonicalLock = async () => {
+    if (!roastData) return;
+    const analysisId = sessionStorage.getItem('currentAnalysisId');
+    const trackName = roastData.track_name || roastData.declared_intent?.track_name;
+    if (!trackName) { setError('Cannot canonical-lock: no track name on current render'); return; }
+
+    setCanonicalLocking(true);
+    try {
+      const di = roastData.declared_intent || {};
+      // Source from the render's declared_intent snapshot, overriding with the
+      // render's actual lyrics and lock_map (may have been refined during spectral
+      // analysis). For style_spec: prefer the declared value, fall back to
+      // remix_prompt (the generated prompt the user likely pasted into Suno) —
+      // closes the empty-style_spec gap identified this session.
+      const snapshot = {
+        ...di,
+        track_name: trackName,
+        style_spec: di.style_spec || roastData.remix_prompt || '',
+        texture_tags: Array.isArray(di.texture_tags) ? di.texture_tags : (di.texture_tags ? String(di.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
+        lyrics: roastData.lyrics || di.lyrics || '',
+        lock_map: roastData.lock_map || di.lock_map || [],
+        is_current: true,
+        is_draft: false,
+      };
+
+      // Version: retire existing current intents for this track (preserves history)
+      await base44.entities.DeclaredIntent.updateMany(
+        { track_name: trackName, is_current: true },
+        { $set: { is_current: false } }
+      );
+
+      // Persist the canonical snapshot
+      await base44.entities.DeclaredIntent.create(snapshot);
+
+      // Update local state + roastData so NEW RENDER — SAME INTENT picks up the
+      // canonical version instead of reverting to the pre-lock snapshot.
+      setDeclaredIntent(snapshot);
+      setRoastData(prev => prev ? { ...prev, declared_intent: snapshot } : prev);
+
+      setCanonicalLocked(true);
+      if (analysisId) sessionStorage.setItem('canonicalAnalysisId', analysisId);
+    } catch (err) {
+      setError(`Canonical lock failed: ${err.message}`);
+    } finally {
+      setCanonicalLocking(false);
+    }
   };
 
   // Merge auto-pulled spectral data (from Drive Spectral/ folder) into the roast.
@@ -1044,11 +1090,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             )}
             <DriveSyncPanel roastData={roastData} onSpectralMerged={handleSpectralMerged} />
             {canonicalLocked && (
-              <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/40 rounded font-mono text-xs text-cyan-400">🔒 CANONICAL LOCK ENGAGED — intent frozen as reference standard.</div>
+              <div className="px-4 py-2 bg-cyan-500/10 border border-cyan-500/40 rounded font-mono text-xs text-cyan-400">
+                🔒 CANONICAL LOCK ENGAGED — intent snapshot persisted to DB (style_spec, texture_tags, lyrics, lock_map). Prior versions archived. This render is now the reference standard for future scans.
+              </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button onClick={handleNewRender} className="py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ NEW RENDER — SAME INTENT ]</button>
-              <button onClick={handleCanonicalLock} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all">[ CANONICAL LOCK ]</button>
+              <button onClick={handleCanonicalLock} disabled={canonicalLocking} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50 disabled:cursor-wait">{canonicalLocking ? '[ LOCKING... ]' : '[ CANONICAL LOCK ]'}</button>
               <ExportButton data={roastData} filename={`${roastData.track_name}_analysis.json`} label="EXPORT JSON" />
             </div>
             <button onClick={()=>setStage('analyze')} className="w-full py-2 bg-transparent border border-[#00ff00]/30 text-[#00ff00]/60 font-mono text-xs rounded hover:bg-[#00ff00]/10 transition-all">← BACK TO ANALYZE</button>
