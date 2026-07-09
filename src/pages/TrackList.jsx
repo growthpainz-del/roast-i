@@ -227,23 +227,23 @@ export default function TrackList() {
                 <button
                   key={t.id}
                   onClick={() => resume(t)}
-                  className="w-full text-left flex items-center justify-between px-4 py-3 bg-black/40 border border-[#00ff00]/20 rounded-lg hover:border-[#00ff00]/50 transition-all"
+                  className="w-full text-left flex items-center justify-between px-4 py-4 bg-white border border-black/10 rounded-lg hover:border-[#00ff00]/50 hover:shadow-md transition-all"
                 >
                   <div className="min-w-0">
-                    <div className="text-white font-mono text-sm truncate">{t.track_name}</div>
-                    <div className="text-[#00ff00]/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
+                    <div className="text-black font-mono text-sm font-bold uppercase tracking-wide truncate">{t.track_name}</div>
+                    <div className="text-black/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
                   </div>
                   <div className="flex items-center gap-2 ml-3 shrink-0">
                     {t.report_data?.has_spectral_data && t.report_data?.spectral_analysis && (
                       <span
                         onClick={(e) => downloadSpectral(t, e)}
-                        className="text-[#00ff00]/50 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
                         title="Download spectral data"
                       >
                         <Download className="w-3.5 h-3.5" /> SPECTRAL
                       </span>
                     )}
-                    <span className="text-[#00ff00]/50 font-mono text-[10px]">RESUME →</span>
+                    <span className="text-black/40 hover:text-[#00ff00] font-mono text-[10px]">RESUME →</span>
                   </div>
                 </button>
               ))}
