@@ -972,7 +972,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         <div className="text-center mb-8 pt-4 md:pt-8">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <h1 className="text-4xl md:text-6xl font-mono font-black tracking-tight">
-              <span className="text-[#00ff00]">sAvIj</span> <span className="text-white">Roast</span>
+              <span className="text-[#00ff00]">Roast</span><span className="text-white">-I</span>
             </h1>
             <p className="text-[#00ff00]/60 font-mono text-xs md:text-sm mt-2 tracking-widest">DECLARE → ANALYZE → ACT</p>
             <p className="text-white/50 font-mono text-xs md:text-sm mt-4 max-w-lg mx-auto leading-relaxed">
