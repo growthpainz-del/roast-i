@@ -286,6 +286,22 @@ ${lines}
 // Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
 export const ENERGY_THRESHOLD_LOW = 0.30;
 
+// Patch the verdict string so it stays consistent with the corrected delta block.
+// The LLM generates "[X] production flags... Delta score: [Z]" using its own
+// (possibly stale) counts. After spectral overrides or variance reconciliation
+// correct the structured data, call this to sync the human-readable verdict.
+export function patchVerdictString(verdict, prodFlagCount, deltaScore) {
+  if (!verdict) return verdict;
+  let patched = verdict;
+  // Handle both "[X] production flags" and "X production flags" formats
+  patched = patched.replace(/\[?(\d+)\]?\s+production\s+flags/i, `${prodFlagCount} production flags`);
+  // Replace stale delta score in any common format
+  patched = patched.replace(/delta\s*score:?\s*-?\d+(\.\d+)?/i, `Delta score: ${deltaScore}`);
+  // Replace stale absolute "under 0.30" references with relative language
+  patched = patched.replace(/under\s+0\.30/gi, 'below 30% of track max');
+  return patched;
+}
+
 // Apply DSP-measured spectral analysis overrides to a normalized result.
 // - within_lock: false → frequency miss flag (production issue)
 // - within_lock: true + measured_energy < threshold → buried-vocal flag
@@ -350,20 +366,9 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     ? { ...normalized.delta, spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
     : { spectral_flags: spectralFlags.length, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
 
-  // Patch the verdict string to reflect corrected spectral flags.
-  // The LLM may have generated stale flag counts and delta scores using absolute
-  // energy thresholds. Replace them with values derived from the corrected
-  // spectral analysis so the verdict stays consistent with the delta block.
-  let patchedVerdict = normalized.verdict || '';
   const actualProdFlagCount = mergedCommentary.filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
   const canonicalScore = spectralDelta?.delta_score ?? normalized.delta?.delta_score ?? 0;
-  // Replace "[X] production flags" → "[actualCount] production flags"
-  patchedVerdict = patchedVerdict.replace(/^(\d+)\s+production\s+flags/i, `${actualProdFlagCount} production flags`);
-  // Replace any stale "Delta score: [Z]" (normalizeResult may have already done this,
-  // but re-apply in case the LLM used a different format the first regex missed)
-  patchedVerdict = patchedVerdict.replace(/delta\s*score:?\s*-?\d+(\.\d+)?/i, `Delta score: ${canonicalScore}`);
-  // Strip stale absolute "under 0.30" references — replace with relative language
-  patchedVerdict = patchedVerdict.replace(/under\s+0\.30/gi, 'below 30% of track max');
+  const patchedVerdict = patchVerdictString(normalized.verdict || '', actualProdFlagCount, canonicalScore);
 
   return {
     ...normalized,

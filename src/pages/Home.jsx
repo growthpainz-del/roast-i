@@ -51,7 +51,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
-import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames } from '@/utils/analysisEngine';
+import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames, patchVerdictString } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
@@ -515,6 +515,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         analysisData.moody_verdict_discarded = true;
         analysisData.pass_history = variance.final_patch.pass_history;
       }
+      // Re-patch verdict string after variance override — the prior verdict carried
+      // forward by the MOODY rule may have stale flag counts / delta scores.
+      {
+        const prodFlags = (analysisData.commentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
+        analysisData.verdict = patchVerdictString(analysisData.verdict || '', prodFlags, analysisData.delta?.delta_score ?? 0);
+      }
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
@@ -612,6 +618,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         analysisData.verdict = variance.final_patch.verdict;
         analysisData.moody_verdict_discarded = true;
         analysisData.pass_history = variance.final_patch.pass_history;
+      }
+      // Re-patch verdict string after variance override — the prior verdict carried
+      // forward by the MOODY rule may have stale flag counts / delta scores.
+      {
+        const prodFlags = (analysisData.commentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
+        analysisData.verdict = patchVerdictString(analysisData.verdict || '', prodFlags, analysisData.delta?.delta_score ?? 0);
       }
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
 

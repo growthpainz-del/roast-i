@@ -121,6 +121,9 @@ export default function MudToMasterPanel() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <span className="font-mono text-[9px] px-2 py-0.5 rounded border border-white/20 text-white/40">
+            REFERENCE EXAMPLE
+          </span>
           <span className="font-mono text-[9px] px-2 py-0.5 rounded border border-[#ccff00]/30 text-[#ccff00]/70">
             VERIFIED ✓
           </span>

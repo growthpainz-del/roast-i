@@ -1,60 +1,89 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 
-function parseSuggestions(commentary = []) {
-  const suggestions = [];
-  const seen = new Set();
+const SUGGESTION_COLORS = {
+  TONE_FIX: '#ff4444',
+  ARCHITECTURE_FIX: '#ff8800',
+  RHYTHM_FIX: '#cc44ff',
+  ENERGY_FIX: '#ffaa00',
+  STRUCTURE_FIX: '#44aaff',
+};
 
-  commentary.forEach(item => {
-    const msg = item.message?.toLowerCase() || '';
+// Generate data-driven fix suggestions via LLM, grounded in real spectral
+// measurements + production flags + metrics. Follows the LiveAuditPanel pattern:
+// collect real data → InvokeLLM with structured schema → specific suggestions
+// that cite actual measured values (Hz, energy %, BPM).
+async function generateSuggestions({ commentary = [], spectralAnalysis = null, metrics = null }) {
+  const elements = spectralAnalysis?.elements;
+  const maxEnergy = elements?.length
+    ? Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001)
+    : 0.001;
 
-    if ((msg.includes('hz') || msg.includes('mud') || msg.includes('boomy') || msg.includes('frequency')) && !seen.has('TONE_FIX')) {
-      seen.add('TONE_FIX');
-      suggestions.push({
-        id: 'TONE_FIX',
-        type: 'TONE_FIX',
-        label: 'MUD CLEANER',
-        action: 'Apply -5dB cut at 300Hz + high-pass at 80Hz',
-        tag: '[MUD_CLEAN]',
-        color: '#ff4444',
-        fixedColor: '#CCFF00',
-        trigger: item.message,
-      });
+  const spectralLines = elements?.length
+    ? elements.map(el => {
+        const relPct = typeof el.measured_energy === 'number' ? Math.round((el.measured_energy / maxEnergy) * 100) : '?';
+        return `- ${el.element}: peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'} (${relPct}% of track max), within_lock ${el.within_lock}, declared ${el.declared_range || '?'}`;
+      }).join('\n')
+    : 'No spectral data available.';
+
+  const flagItems = (commentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent);
+  const flagLines = flagItems.length
+    ? flagItems.map(c => `- ${c.message}`).join('\n')
+    : 'No production flags raised.';
+
+  const metricsLine = metrics
+    ? `BPM detected: ${metrics.detected_bpm ?? '?'}, Energy: ${metrics.energy_level ?? '?'}, Loudness: ${metrics.loudness ?? '?'} dB`
+    : 'No metrics available.';
+
+  const result = await base44.integrations.Core.InvokeLLM({
+    prompt: `You are a mix engineer suggesting SPECIFIC, DATA-DRIVEN fixes for a music track. Use ONLY the real measured data below — do NOT invent generic advice.
+
+SPECTRAL DATA (DSP-measured ground truth):
+${spectralLines}
+
+PRODUCTION FLAGS RAISED BY THE ROASTER:
+${flagLines}
+
+METRICS:
+${metricsLine}
+
+For each genuine issue found in the data above, suggest a specific fix. Rules:
+- Each suggestion MUST cite the actual measured values (Hz, energy %, BPM) from the data above.
+- Do NOT suggest "-5dB at 300Hz" unless the spectral data actually shows a problem at or near 300Hz.
+- Do NOT suggest a BPM shift unless there's a real BPM mismatch between declared and detected.
+- Do NOT suggest fixes for elements that are within_lock and have healthy relative energy.
+- If the data shows no real issues, return an empty suggestions array.
+
+Return 0-4 suggestions. Each suggestion needs a short uppercase label, a specific action sentence citing the measured data, a Suno-style [TAG], and the trigger message that prompted it.`,
+    response_json_schema: {
+      type: 'object',
+      properties: {
+        suggestions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              type: { type: 'string', enum: ['TONE_FIX', 'ARCHITECTURE_FIX', 'RHYTHM_FIX', 'ENERGY_FIX', 'STRUCTURE_FIX'] },
+              label: { type: 'string' },
+              action: { type: 'string' },
+              tag: { type: 'string' },
+              trigger: { type: 'string' }
+            },
+            required: ['id', 'type', 'label', 'action', 'tag', 'trigger']
+          }
+        }
+      },
+      required: ['suggestions']
     }
-
-    if ((msg.includes('bpm') || msg.includes('tempo') || msg.includes('dragging') || msg.includes('slow') || msg.includes('speed')) && !seen.has('TEMPO_FIX')) {
-      seen.add('TEMPO_FIX');
-      suggestions.push({
-        id: 'TEMPO_FIX',
-        type: 'ARCHITECTURE_FIX',
-        label: 'TEMPO SYNC',
-        action: 'Shift to 143 BPM (Tribal-Chrome Standard)',
-        tag: '[143BPM_LOCK]',
-        color: '#ff8800',
-        fixedColor: '#CCFF00',
-        trigger: item.message,
-      });
-    }
-
-    if ((msg.includes('kick') || msg.includes('snare') || msg.includes('drum') || msg.includes('loop') || msg.includes('generic')) && !seen.has('RHYTHM_FIX')) {
-      seen.add('RHYTHM_FIX');
-      suggestions.push({
-        id: 'RHYTHM_FIX',
-        type: 'RHYTHM_FIX',
-        label: 'RHYTHM INJECT',
-        action: 'Inject [STACCATO] energy tags + tighter kick sidechain',
-        tag: '[STACCATO_ENERGY]',
-        color: '#cc44ff',
-        fixedColor: '#CCFF00',
-        trigger: item.message,
-      });
-    }
-
-
   });
 
-  return suggestions;
+  return (result.suggestions || []).map(s => ({
+    ...s,
+    color: SUGGESTION_COLORS[s.type] || '#ff4444',
+    fixedColor: '#CCFF00',
+  }));
 }
 
 // Count syllables in a line (simple heuristic)
@@ -252,16 +281,37 @@ Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0
   );
 }
 
-export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, onLyricsChanged, activeArchDna = null }) {
-  const suggestions = useMemo(() => parseSuggestions(commentary), [commentary]);
+export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, onLyricsChanged, activeArchDna = null, spectralAnalysis = null, metrics = null }) {
+  const [suggestions, setSuggestions] = useState([]);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [fixed, setFixed] = useState({});
   const [expanded, setExpanded] = useState(null);
 
-  // Reset fixed state whenever commentary changes (new analysis loaded)
-  React.useEffect(() => { setFixed({}); }, [commentary]);
+  // Generate data-driven suggestions via LLM when commentary / spectral data changes
+  useEffect(() => {
+    if (!commentary || commentary.length === 0) { setSuggestions([]); return; }
+    let cancelled = false;
+    setIsLoadingSuggestions(true);
+    generateSuggestions({ commentary, spectralAnalysis, metrics })
+      .then(sugs => { if (!cancelled) { setSuggestions(sugs); setFixed({}); } })
+      .catch(() => { if (!cancelled) setSuggestions([]); })
+      .finally(() => { if (!cancelled) setIsLoadingSuggestions(false); });
+    return () => { cancelled = true; };
+  }, [commentary, spectralAnalysis, metrics]);
 
   const syllableTrims = activeArchDna?.syllableTrims || [];
   const archApplyAllTag = activeArchDna?.applyAllTags || '';
+
+  if (isLoadingSuggestions && suggestions.length === 0 && syllableTrims.length === 0) {
+    return (
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
+        <div className="flex items-center gap-2 px-3 py-2 bg-black/40 border border-[#CCFF00]/20 rounded">
+          <div className="w-3 h-3 border-2 border-[#CCFF00]/30 border-t-[#CCFF00] rounded-full animate-spin" />
+          <span className="font-mono text-[10px] text-[#CCFF00]/50 tracking-widest uppercase">GENERATING DATA-DRIVEN FIXES...</span>
+        </div>
+      </motion.div>
+    );
+  }
 
   if (suggestions.length === 0 && syllableTrims.length === 0) return null;
 
