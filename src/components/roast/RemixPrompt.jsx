@@ -18,6 +18,7 @@ import {
   capPrecisionDescriptors,
   fetchDriftHistory,
   extractRecastExclusions,
+  separateGluedMixTags,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
@@ -307,6 +308,15 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       if (recastExcludes.length > 0) {
         newExclude = newExclude ? `${newExclude}, ${recastExcludes.join(', ')}` : recastExcludes.join(', ');
         corrections.push(`R5: Added ${recastExcludes.length} recast exclusion(s): ${recastExcludes.join(', ')}`);
+      }
+
+      // R6: Glued-tag separation — split mix-wide tags off element directives
+      if (lockMapElements.length > 0) {
+        const glueResult = separateGluedMixTags(newPrompt);
+        if (glueResult.corrections.length > 0) {
+          newPrompt = glueResult.prompt;
+          glueResult.corrections.forEach(c => corrections.push(`R6: ${c}`));
+        }
       }
 
       setPreserveCorrections(corrections);

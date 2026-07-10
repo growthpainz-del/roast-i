@@ -166,6 +166,75 @@ export function extractRecastExclusions(driftedElements) {
   return [...new Set(exclusions)];
 }
 
+// ─── R6: Glued-tag separation (post-processing safety net) ─────────────────
+
+// Mix-wide / global texture tags that should NEVER be glued onto an element
+// directive. If the LLM attaches one to an element ("stomp_kick clinical silence"),
+// it reads as "silence the kick." These must be broken out into their own
+// comma-separated entries.
+const GLOBAL_MIX_TAGS = [
+  'bone-dry mix', 'bone dry mix', 'close room ambience', 'clinical silence',
+  'brooding restraint', 'sparse arrangement', 'lo-fi americana grit',
+  'call-and-response', 'triplet rhythm', 'vocal-bass air trading',
+  'cold silence', 'dry mix', 'raw mix', 'wet mix',
+  'tight arrangement', 'dense arrangement', 'open arrangement',
+];
+
+// Detect and split glued global mix tags off element directives in the remix block.
+// Returns { prompt: string, corrections: string[] }
+export function separateGluedMixTags(remixPrompt) {
+  if (!remixPrompt) return { prompt: remixPrompt, corrections: [] };
+
+  const sepIdx = remixPrompt.indexOf('//');
+  if (sepIdx === -1) return { prompt: remixPrompt, corrections: [] };
+
+  const preservePart = remixPrompt.slice(0, sepIdx);
+  const remixPart = remixPrompt.slice(sepIdx + 2);
+
+  const entries = remixPart.split(',').map(s => s.trim()).filter(Boolean);
+  const corrections = [];
+  const separated = [];
+  const extractedGlobals = [];
+
+  for (const entry of entries) {
+    let matched = false;
+    for (const tag of GLOBAL_MIX_TAGS) {
+      // Skip if the entry IS the tag (already standalone — correct)
+      if (entry.toLowerCase() === tag.toLowerCase()) {
+        matched = false;
+        break;
+      }
+      // Check if the tag is glued onto an element directive (entry is longer than the tag
+      // AND contains the tag as a suffix or mid-string after a space, not a comma)
+      const entryLower = entry.toLowerCase();
+      const tagIdx = entryLower.indexOf(tag.toLowerCase());
+      if (tagIdx !== -1 && tagIdx > 0) {
+        // Extract the element directive (everything before the tag)
+        let elementPart = entry.slice(0, tagIdx).trim();
+        // Clean trailing connector words
+        elementPart = elementPart.replace(/^(with|and)\s+/i, '').trim();
+        const remainder = entry.slice(tagIdx + tag.length).trim();
+
+        if (elementPart && !GLOBAL_MIX_TAGS.includes(elementPart.toLowerCase())) {
+          separated.push(elementPart);
+          extractedGlobals.push(tag);
+          if (remainder) separated.push(remainder);
+          corrections.push(`Split glued tag "${tag}" off element directive "${elementPart}"`);
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (!matched) separated.push(entry);
+  }
+
+  // Reassemble: element directives first, then extracted globals
+  separated.push(...extractedGlobals);
+
+  const correctedPrompt = `${preservePart}// ${separated.join(', ')}`;
+  return { prompt: correctedPrompt, corrections };
+}
+
 // ─── LLM directive construction ────────────────────────────────────────────
 
 // Build the preserve-first directive block for injection into the LLM prompt.
@@ -198,8 +267,11 @@ PRESERVE BLOCK (FIRST — always leads the prompt):
 - Example: harmonica_bends present throughout / tambourine texture present throughout / woody_acoustic_snare //
 
 REMIX BLOCK (after the // separator):
-- Elements being adjusted with their fix directive, plus mix/texture/rhythm tags
-- Example: stomp_kick punchy front, punchy_mid_bass driving, bone-dry mix, close room ambience...
+- ASSEMBLY ORDER IS FIXED: element directives first, then global texture/mix/rhythm tags as their own comma-separated tail.
+- Each element directive is ONE comma entry: [element_name] [fix descriptors]. NEVER glue a mix-wide tag onto an element directive — it will be read as an instruction to silence or suppress that element.
+- Global texture/mix tags (bone-dry mix, close room ambience, clinical silence, brooding restraint, sparse arrangement, etc.) are SEPARATE comma entries AFTER all element directives.
+- CORRECT: stomp_kick punchy upfront, punchy_mid_bass driving, acoustic_kick_chug_guitar precise rhythmic separation, clinical silence, close room ambience, brooding restraint, bone-dry mix
+- WRONG (glued — do NOT do this): stomp_kick punchy upfront clinical silence, punchy_mid_bass driving close room ambience
 
 ALL LOCK_MAP ELEMENTS (every one MUST appear — in preserve block OR remix block, no omissions):
 ${elementList}
@@ -209,7 +281,7 @@ ${driftedList}
 
 RULES:
 R1: Every element above MUST appear in the prompt — no omissions. A post-generation diff will verify and auto-append any missing.
-R2: Preserve block always precedes remix block. Assembly order is fixed.
+R2: Preserve block always precedes remix block. Assembly order is fixed. Within the remix block: element directives first, global texture/mix tags last, all comma-separated.
 R3: Drifted elements get "present throughout" suffix in preserve block.
 R4: Max 2 precision-family descriptors (surgical/clinical/precise/exact) when grit/lo-fi/raw texture_tags are declared. Excess steers percussion toward brushed-kit defaults.
 R5: If an element was previously recast (e.g. tambourine → brushes), the recast texture goes in remix_exclude.
