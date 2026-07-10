@@ -10,6 +10,15 @@ import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { buildETPDirective } from '@/utils/etpProtocol';
 import ETPStatusPanel from './ETPStatusPanel';
+import PreserveFirstDisplay from './PreserveFirstDisplay';
+import {
+  getLockMapElements,
+  buildPreserveFirstDirective,
+  validateFullCoverage,
+  capPrecisionDescriptors,
+  fetchDriftHistory,
+  extractRecastExclusions,
+} from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 
 const PLATFORMS = [
@@ -66,6 +75,18 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [appliedTrims, setAppliedTrims] = React.useState([]);
   const [excludeCopied, setExcludeCopied] = React.useState(false);
   const [regeneratedExclude, setRegeneratedExclude] = React.useState(null);
+  const [driftIssues, setDriftIssues] = React.useState([]);
+  const [preserveCorrections, setPreserveCorrections] = React.useState([]);
+
+  // PRESERVE-FIRST PROTOCOL — fetch drift history (R3/R5) from convergence tracker
+  React.useEffect(() => {
+    if (!analysisData?.spectral_analysis?.elements?.length) return;
+    let cancelled = false;
+    fetchDriftHistory(analysisData).then(({ driftedElements }) => {
+      if (!cancelled) setDriftIssues(driftedElements);
+    });
+    return () => { cancelled = true; };
+  }, [analysisData?.id, analysisData?.track_name]);
 
   // REMIX INTENSITY MODE — SURGICAL vs FULL REBUILD, defaulted from delta_score.
   const _deltaScore = getDeltaScore(analysisData);
@@ -221,8 +242,13 @@ ${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these
       const etpDirective = buildETPDirective(analysisData);
       const etpBlock = etpDirective ? `\n\n${etpDirective}` : '';
 
+      // PRESERVE-FIRST PROTOCOL v1.0 — inject lock_map element list + drift history
+      const lockMapElements = getLockMapElements(analysisData);
+      const preserveDirective = buildPreserveFirstDirective(analysisData, driftIssues);
+      const preserveBlock = preserveDirective ? `\n\n${preserveDirective}` : '';
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}
 
 ${intensityBlock}
 
@@ -256,9 +282,34 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         },
       });
 
-      const newPrompt = typeof result === 'string' ? result : (result?.remix_prompt || '');
-      const newExclude = typeof result === 'string' ? '' : (result?.remix_exclude || '');
+      let newPrompt = typeof result === 'string' ? result : (result?.remix_prompt || '');
+      let newExclude = typeof result === 'string' ? '' : (result?.remix_exclude || '');
+      const corrections = [];
 
+      // R1: Full coverage — every lock_map element MUST appear in the prompt
+      if (lockMapElements.length > 0) {
+        const coverage = validateFullCoverage(newPrompt, lockMapElements);
+        if (!coverage.complete) {
+          newPrompt = coverage.correctedPrompt;
+          corrections.push(`R1: Appended ${coverage.missing.length} missing element(s) to preserve block: ${coverage.missing.join(', ')}`);
+        }
+      }
+
+      // R4: Precision cluster guard — cap precision tokens when grit textures declared
+      const precResult = capPrecisionDescriptors(newPrompt, textureTags);
+      if (precResult.substitutions.length > 0) {
+        newPrompt = precResult.prompt;
+        corrections.push(`R4: Capped ${precResult.substitutions.length} precision descriptor(s) to neutral qualifiers (grit texture guard)`);
+      }
+
+      // R5: Recast exclusion — add recast textures for drifted elements
+      const recastExcludes = extractRecastExclusions(driftIssues);
+      if (recastExcludes.length > 0) {
+        newExclude = newExclude ? `${newExclude}, ${recastExcludes.join(', ')}` : recastExcludes.join(', ');
+        corrections.push(`R5: Added ${recastExcludes.length} recast exclusion(s): ${recastExcludes.join(', ')}`);
+      }
+
+      setPreserveCorrections(corrections);
       setPrompt(newPrompt);
       setRegeneratedExclude(newExclude);
       if (onPromptUpdate) onPromptUpdate(newPrompt);
@@ -361,11 +412,21 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         ))}
       </div>
 
-      {/* Prompt display */}
+      {/* Preserve-first corrections log (R1/R4/R5 enforcement) */}
+      {preserveCorrections.length > 0 && (
+        <div className="px-3 py-2 rounded space-y-1" style={{ background: 'rgba(255,180,0,0.06)', border: '1px solid rgba(255,180,0,0.3)' }}>
+          <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#ffb400' }}>
+            ⚠ PRESERVE-FIRST ENFORCEMENT
+          </span>
+          {preserveCorrections.map((c, i) => (
+            <p key={i} className="font-mono text-[10px] pl-2" style={{ color: 'rgba(255,180,0,0.7)' }}>• {c}</p>
+          ))}
+        </div>
+      )}
+
+      {/* Prompt display — preserve-first two-block format with locked chips */}
       {!ghostMode ? (
-        <p className="font-mono text-sm leading-relaxed min-h-[3rem]" style={{ color: 'rgba(204,255,0,0.9)' }}>
-          {prompt || <span className="text-[#444]">Generate a prompt to get started...</span>}
-        </p>
+        <PreserveFirstDisplay prompt={prompt} />
       ) : (
         <div className="min-h-[3rem] flex items-center gap-3 px-3 py-2 rounded"
           style={{ background: 'rgba(255,100,0,0.06)', border: '1px solid rgba(255,100,0,0.2)' }}>
