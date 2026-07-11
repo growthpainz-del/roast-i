@@ -109,18 +109,18 @@ Extract ALL phonetic mutations from the lyrics above. Return as a JSON object wi
 
   // ─── Dedup against existing MPL ─────────────────────────────────────────
   const existingMpl = await db.entities.MasterPhoneticLibrary.list();
-  const existingOverrides = new Set(
-    existingMpl.map(e => (e.phonetic_override || '').toLowerCase().trim())
+  const existingKeys = new Set(
+    existingMpl.map(e => `${(e.input_word || '').toLowerCase().trim()}::${(e.phonetic_override || '').toLowerCase().trim()}`)
   );
 
   const seen = new Set();
   const newEntries = candidates
     .filter(c => c.phonetic_override && c.phonetic_override.trim())
     .filter(c => {
-      const key = c.phonetic_override.toLowerCase().trim();
+      const key = `${(c.input_word || '').toLowerCase().trim()}::${c.phonetic_override.toLowerCase().trim()}`;
       if (seen.has(key)) return false;
       seen.add(key);
-      return !existingOverrides.has(key);
+      return !existingKeys.has(key);
     })
     .map(c => ({
       input_word: c.input_word || '(unknown)',

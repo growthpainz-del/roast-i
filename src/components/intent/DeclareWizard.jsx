@@ -334,6 +334,14 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           }
         }
       } catch { /* DB unavailable — default to 1.0 */ }
+      // Demote any existing is_current intents for this track — only one current version at a time.
+      // Without this, locking 1.1 leaves 1.0 still is_current=true → double-harvest + ambiguous canonical.
+      try {
+        await base44.entities.DeclaredIntent.updateMany(
+          { track_name: intent.track_name, is_current: true, is_draft: false },
+          { $set: { is_current: false } }
+        );
+      } catch { /* DB unavailable — continue */ }
       const payload = {
         track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
