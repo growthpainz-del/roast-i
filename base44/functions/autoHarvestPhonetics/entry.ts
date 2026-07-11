@@ -15,15 +15,13 @@ Deno.serve(async (req) => {
 
   const body = await req.json();
   const intent = body.data;
-  const oldData = body.old_data;
 
-  // Only fire when the intent is being locked (is_current flips to true)
-  // or when a non-draft intent with lyrics is created/updated
-  const justLocked = intent?.is_current === true && oldData?.is_current !== true;
-  const isLockedNonDraft = intent?.is_current === true && intent?.is_draft !== true;
-
-  if (!justLocked && !isLockedNonDraft) {
-    return Response.json({ status: 'SKIPPED', reason: 'Intent not locked in' });
+  // Fire whenever a non-draft intent is current (locked in)
+  if (intent?.is_current !== true) {
+    return Response.json({ status: 'SKIPPED', reason: 'Intent not current' });
+  }
+  if (intent?.is_draft === true) {
+    return Response.json({ status: 'SKIPPED', reason: 'Intent is a draft' });
   }
 
   // Pull lyrics from the intent directly
