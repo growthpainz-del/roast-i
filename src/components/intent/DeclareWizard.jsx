@@ -258,6 +258,29 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     set({ [field]: arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val] });
   };
 
+  const [versionPreview, setVersionPreview] = useState('1.0');
+
+  // Preview the next version number for the current track name
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const existing = await base44.entities.DeclaredIntent.filter(
+          { track_name: draft.track_name.trim(), is_draft: false },
+          '-created_date', 50
+        );
+        if (cancelled || !existing || existing.length === 0) { setVersionPreview('1.0'); return; }
+        const versions = existing.map(r => parseFloat(r.version)).filter(v => !isNaN(v));
+        if (versions.length === 0) { setVersionPreview('1.0'); return; }
+        const max = Math.max(...versions);
+        const major = Math.floor(max);
+        const minor = Math.round((max - major) * 10) + 1;
+        setVersionPreview(`${major}.${minor}`);
+      } catch { setVersionPreview('1.0'); }
+    })();
+    return () => { cancelled = true; };
+  }, [draft.track_name]);
+
   const buildIntent = () => {
     const vocalArr = [...draft.vocal_style];
     if (draft.vocal_notes.trim()) vocalArr.push(draft.vocal_notes.trim());
@@ -292,8 +315,27 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     setConfirming(true);
     const intent = buildIntent();
     try {
+      // Auto-increment version: find existing locked intents for this track, bump minor
+      let version = '1.0';
+      try {
+        const existing = await base44.entities.DeclaredIntent.filter(
+          { track_name: intent.track_name, is_draft: false },
+          '-created_date', 50
+        );
+        if (existing && existing.length > 0) {
+          const versions = existing
+            .map(r => parseFloat(r.version))
+            .filter(v => !isNaN(v));
+          if (versions.length > 0) {
+            const max = Math.max(...versions);
+            const major = Math.floor(max);
+            const minor = Math.round((max - major) * 10) + 1;
+            version = `${major}.${minor}`;
+          }
+        }
+      } catch { /* DB unavailable — default to 1.0 */ }
       const payload = {
-        track_name: intent.track_name, genre: intent.genre, subgenre: intent.subgenre,
+        track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
         emotional_arc: intent.emotional_arc, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
         vocal_style: intent.vocal_style_tags, texture_tags: intent.texture_tags,
@@ -312,6 +354,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       if (rec && rec.id) {
         sessionStorage.setItem('currentIntentId', rec.id);
         intent._intent_id = rec.id;
+        intent.version = version;
       }
     } catch (e) { /* DB write failed — session intent still proceeds */ }
     localStorage.removeItem('wizard_step');
@@ -548,6 +591,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           <div className="space-y-2">
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">Intent Summary</h2>
             <SummaryRow label="Track" value={`${draft.track_name} · ${draft.genre} · ${draft.subgenre}`} onClick={() => goToKey('track')} />
+            <SummaryRow label="Version" value={versionPreview} onClick={() => goToKey('track')} />
             <SummaryRow label="BPM + Feel" value={`${draft.bpmSkipped ? 'detect' : draft.bpm} BPM · ${draft.feel}`} onClick={() => goToKey('bpm')} />
             <SummaryRow label="Emotional Arc" value={draft.emotional_arc.join(' → ') || '—'} onClick={() => goToKey('arc')} />
             <SummaryRow label="Flavor" value={draft.flavor_tags.length ? `FLAVOR: ${draft.flavor_tags.join(' · ')}` : '—'} onClick={() => goToKey('flavor')} />
