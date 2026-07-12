@@ -21,6 +21,10 @@ export const GENRE_TAXONOMY = [
     subs: ['Alternative Hip-Hop', 'Abstract Hip-Hop', 'Conscious Trap', 'Experimental Hip-Hop', 'Cloud Rap', 'Horrorcore', 'Spoken-Word Hip-Hop'],
   },
   {
+    family: 'EDM Pop',
+    subs: ['Festival EDM Pop', 'Tropical House Pop', 'Future Bass Pop', 'Progressive House Pop', 'Electro Pop', 'Big Room Pop', 'Melodic Dubstep Pop', 'Chainsmoker Pop'],
+  },
+  {
     family: 'Pop',
     subs: ['Dark Pop', 'Industrial Pop', 'Cold Pop', 'Art Pop', 'Dream Pop', 'Anti-Pop', 'Hyperpop', 'Chamber Pop'],
   },
