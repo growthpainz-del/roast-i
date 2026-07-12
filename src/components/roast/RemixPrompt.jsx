@@ -20,6 +20,7 @@ import {
   extractRecastExclusions,
   separateGluedMixTags,
   deduplicateElementDirectives,
+  stripUnevidencedCorrections,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
@@ -313,6 +314,24 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         if (!coverage.complete) {
           newPrompt = coverage.correctedPrompt;
           corrections.push(`R1: Appended ${coverage.missing.length} missing element(s) to preserve block: ${coverage.missing.join(', ')}`);
+        }
+      }
+
+      // P6: OUTPUT GATE — strip corrective phrases the LLM invented without
+      // measured collision evidence. Input gating prevents sanctioned content
+      // from reaching the LLM context, but the model can still parrot corrective
+      // vocabulary from its training data. This gate catches those inventions on
+      // the output side — same post-generation pattern as R1/R4/R6/R7.
+      if (lockMapElements.length > 0 && spectralVerification?.hasSpectralData) {
+        const p6 = stripUnevidencedCorrections(
+          newPrompt,
+          spectralVerification,
+          lockMapElements,
+          driftIssues
+        );
+        if (p6.corrections.length > 0) {
+          newPrompt = p6.prompt;
+          p6.corrections.forEach(c => corrections.push(c));
         }
       }
 

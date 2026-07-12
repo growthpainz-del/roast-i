@@ -284,11 +284,10 @@ export function deduplicateElementDirectives(remixPrompt) {
 
     if (elementPortion) {
       const isDup = seenEntries.some(prev =>
-        elementMatches(prev.elementPortion, elementPortion) &&
-        sharesCorrectiveAction(prev.fullEntry, entry)
+        elementMatches(prev.elementPortion, elementPortion)
       );
       if (isDup) {
-        corrections.push(`R7: Collapsed duplicate directive "${entry}" — same instrument + action as earlier entry`);
+        corrections.push(`R7: Collapsed duplicate directive "${entry}" — same instrument as earlier entry`);
         continue;
       }
       seenEntries.push({ elementPortion, fullEntry: entry });
@@ -298,6 +297,160 @@ export function deduplicateElementDirectives(remixPrompt) {
 
   const correctedPrompt = `${preservePart}// ${deduped.join(', ')}`;
   return { prompt: correctedPrompt, corrections };
+}
+
+// ─── P6: Output gate — strip unevidenced corrective phrases ─────────────────
+//
+// ORIGIN: Input gating (filterSanctionedCommentary, ETP sanction exemption,
+// deterministic Part 6) prevents sanctioned/measured evidence from reaching
+// the LLM context. But the LLM can still INVENT corrective phrases from its
+// training-data instincts about what remix prompts "should" look like —
+// e.g. "bass given room in low-end pulled back from vocal mid-range" on a
+// track that measured zero burial, or "punchy driving" adjectives on elements
+// that should be preserved neutrally.
+//
+// This gate runs AFTER the LLM produces its output (same post-generation
+// pattern as R1/R4/R5/R6/R7) and strips any corrective-family phrase that
+// lacks a matching measured collision. The acceptance bar: preserve block
+// with neutral element names + "present throughout", floor line, nothing else.
+
+const CORRECTIVE_INDICATORS = [
+  'given room', 'pulled back', 'kept clear', 'high-passed', 'tucked clear',
+  'room to breathe', 'vocal mid-range', 'vocal mid range', 'vocal presence',
+  'vocal core', 'carved to separate', 'sparse intro', 'thin the',
+  'in the pocket',
+];
+
+function extractEvidencedElements(verificationResult) {
+  if (!verificationResult) return [];
+  const { crowdReports, chairEscapes, vocalBurial } = verificationResult;
+  const elements = [];
+  if (vocalBurial?.confirmed) {
+    if (vocalBurial.dominant_masker) elements.push(vocalBurial.dominant_masker);
+    if (vocalBurial.vocal_element) elements.push(vocalBurial.vocal_element);
+  }
+  for (const escape of (chairEscapes || [])) {
+    if (escape.element) elements.push(escape.element);
+    if (escape.victim_element) elements.push(escape.victim_element);
+  }
+  for (const report of (crowdReports || [])) {
+    for (const window of (report.crowdWindows || [])) {
+      for (const el of (window.elements || [])) elements.push(el);
+    }
+  }
+  return [...new Set(elements)];
+}
+
+function findMatchingElement(entry, lockMapElements) {
+  if (!entry || !lockMapElements?.length) return null;
+  const entryLower = entry.toLowerCase();
+  for (const el of lockMapElements) {
+    const keywords = extractElementKeywords(el);
+    if (keywords.some(kw => entryLower.includes(kw.toLowerCase()))) {
+      return el;
+    }
+  }
+  return null;
+}
+
+export function stripUnevidencedCorrections(
+  remixPrompt,
+  spectralVerification,
+  lockMapElements,
+  driftedElements
+) {
+  if (!remixPrompt) return { prompt: remixPrompt, corrections: [] };
+  const sepIdx = remixPrompt.indexOf('//');
+  if (sepIdx === -1) return { prompt: remixPrompt, corrections: [] };
+
+  const preservePart = remixPrompt.slice(0, sepIdx);
+  const remixPart = remixPrompt.slice(sepIdx + 2);
+
+  const evidenced = extractEvidencedElements(spectralVerification);
+  const driftSet = new Set(driftedElements || []);
+  const corrections = [];
+
+  const hasEvidence = (elName) =>
+    evidenced.length > 0 && evidenced.some(e =>
+      elementMatches(elName, e) || elementMatches(e, elName)
+    );
+
+  // --- Preserve block: neutralize unevidenced adjectives ---
+  // Contract: preserve entries are "[element]" or "[element] present throughout".
+  // The LLM may attach editorial adjectives ("808 punchy driving") — strip them
+  // for any element without a measured collision.
+  const preserveEntries = preservePart
+    .split('/')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const cleanedPreserve = [];
+  for (const entry of preserveEntries) {
+    const matchedEl = findMatchingElement(entry, lockMapElements);
+    if (matchedEl && !hasEvidence(matchedEl)) {
+      const elTokens = elementTokens(matchedEl);
+      const entryTokens = elementTokens(entry);
+      const extra = entryTokens.filter(
+        t => !elTokens.includes(t) &&
+             t !== 'present' && t !== 'throughout' &&
+             t.length > 2
+      );
+      if (extra.length > 0) {
+        const suffix = driftSet.has(matchedEl) ? ' present throughout' : '';
+        const neutral = `${matchedEl}${suffix}`;
+        cleanedPreserve.push(neutral);
+        corrections.push(
+          `P6: Neutralized preserve entry "${entry}" → "${neutral}" (no measured collision for ${matchedEl})`
+        );
+        continue;
+      }
+    }
+    cleanedPreserve.push(entry);
+  }
+
+  // --- Remix block: strip unevidenced corrective directives ---
+  // Any entry with an ACTION_VERB or CORRECTIVE_INDICATOR is a corrective
+  // directive. If the element it targets has no measured collision, strip it.
+  // Floor lines and global mix tags (no action verbs) pass through untouched.
+  const remixEntries = remixPart
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const cleanedRemix = [];
+  for (const entry of remixEntries) {
+    const tokens = elementTokens(entry);
+    const hasActionVerb = tokens.some(t => ACTION_VERBS.includes(t));
+    const entryLower = entry.toLowerCase();
+    const hasIndicator = CORRECTIVE_INDICATORS.some(p =>
+      entryLower.includes(p)
+    );
+
+    if (hasActionVerb || hasIndicator) {
+      const matchedEl = findMatchingElement(entry, lockMapElements);
+      if (matchedEl) {
+        if (!hasEvidence(matchedEl)) {
+          corrections.push(
+            `P6: Stripped unevidenced corrective "${entry}" — no measured collision for ${matchedEl}`
+          );
+          continue;
+        }
+      } else if (hasIndicator) {
+        corrections.push(
+          `P6: Stripped parroted collision phrase "${entry}" — no measured collision`
+        );
+        continue;
+      }
+    }
+    cleanedRemix.push(entry);
+  }
+
+  if (cleanedRemix.length === 0) {
+    return { prompt: cleanedPreserve.join(' / '), corrections };
+  }
+
+  const cleanedPrompt = `${cleanedPreserve.join(' / ')} // ${cleanedRemix.join(', ')}`;
+  return { prompt: cleanedPrompt, corrections };
 }
 
 // ─── LLM directive construction ────────────────────────────────────────────
