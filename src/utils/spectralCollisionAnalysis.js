@@ -1,0 +1,310 @@
+// Part 5 — Spectrogram-Measured Collision Verification
+// Part 6 — Evidence-Based Corrective Prompt Generation
+//
+// Works on spectral_analysis.elements[] already ingested by the DAWgI path.
+// Each element: { element, declared_range, measured_peak_hz, measured_energy, time_series? }
+// No new capture required — pure analysis logic on existing spectral ingest data.
+
+import { FREQ_ZONES, ELEMENT_BEHAVIOR_RULES } from '@/components/freq/freqData';
+
+const WINDOW_SECONDS = 0.25;
+const ENERGY_THRESHOLD = 0.70; // fraction of element's peak to count as "active"
+const CROWD_COUNT_MUD = 5;
+const CROWD_COUNT_WARN = 4;
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+function parseZoneRange(zone) {
+  const s = zone.range.replace(/[–—]/g, '-');
+  const m = s.match(/(\d+)\s*(k?hz)?\s*-\s*(\d+)\s*(k?hz)/i);
+  if (!m) return null;
+  const lo = parseInt(m[1]) * (/(khz)/i.test(m[2]) ? 1000 : 1);
+  const hi = parseInt(m[3]) * (/(khz)/i.test(m[4]) ? 1000 : 1);
+  return [lo, hi];
+}
+
+function overlaps([aLo, aHi], [bLo, bHi]) {
+  return aLo < bHi && aHi > bLo;
+}
+
+function isVocalElement(name) {
+  return /vocal|voice|singer|whisper|rap|chant/.test((name || '').toLowerCase());
+}
+
+function formatTime(t) {
+  const m = Math.floor(t / 60);
+  const s = (t % 60).toFixed(0).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+// ─── Part 5a — Measured crowd-count per zone per time window ─────────────────
+
+// Elements need a time_series array for per-window analysis. If absent, falls
+// back to declared-range static analysis (which Part 4 already does). This
+// function only fires when at least one element has a time_series.
+export function measuredCrowdCount(spectralElements, lockMap) {
+  if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
+  const hasTimeSeries = spectralElements.some(e => Array.isArray(e.time_series) && e.time_series.length > 0);
+  if (!hasTimeSeries) return [];
+
+  const reports = [];
+
+  for (const zone of FREQ_ZONES) {
+    const zoneRange = parseZoneRange(zone);
+    if (!zoneRange) continue;
+
+    // Which elements' declared range overlaps this zone?
+    const zoneElements = spectralElements.filter(e => {
+      const r = e.declared_range || e.hz_range;
+      if (!Array.isArray(r)) return false;
+      return overlaps(r, zoneRange);
+    });
+    if (zoneElements.length < CROWD_COUNT_WARN) continue;
+
+    // Find peaks for each element to normalise active threshold
+    const peaks = zoneElements.map(e => Math.max(...(e.time_series || [0]), 0));
+    const numWindows = Math.min(...zoneElements.map(e => (e.time_series || []).length).filter(n => n > 0));
+    if (!isFinite(numWindows) || numWindows === 0) continue;
+
+    // Per-window: count elements with significant energy
+    let crowdStart = null;
+    let crowdElements = [];
+    const timestampedCrowds = [];
+
+    for (let t = 0; t < numWindows; t++) {
+      const active = zoneElements.filter((e, i) => {
+        const ts = e.time_series || [];
+        return peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD;
+      });
+      if (active.length >= CROWD_COUNT_MUD) {
+        if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
+      } else {
+        if (crowdStart !== null) {
+          timestampedCrowds.push({
+            start: formatTime(crowdStart * WINDOW_SECONDS),
+            end: formatTime(t * WINDOW_SECONDS),
+            count: crowdElements.length,
+            elements: crowdElements,
+          });
+          crowdStart = null; crowdElements = [];
+        }
+      }
+    }
+    if (crowdStart !== null) {
+      timestampedCrowds.push({
+        start: formatTime(crowdStart * WINDOW_SECONDS),
+        end: formatTime(numWindows * WINDOW_SECONDS),
+        count: crowdElements.length,
+        elements: crowdElements,
+      });
+    }
+
+    if (timestampedCrowds.length > 0) {
+      reports.push({ zone: zone.name, range: zone.range, crowdWindows: timestampedCrowds });
+    }
+  }
+
+  return reports;
+}
+
+// ─── Part 5b — Chair-escape detection (declared-vs-measured drift) ────────────
+
+// Flag when an element's measured_peak_hz falls OUTSIDE its declared_range —
+// meaning it escaped into a neighbour's zone.
+export function detectChairEscapes(spectralElements, lockMap) {
+  if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
+  const escapes = [];
+
+  for (const el of spectralElements) {
+    const declared = el.declared_range || el.hz_range;
+    const measured = el.measured_peak_hz;
+    if (!Array.isArray(declared) || typeof measured !== 'number') continue;
+    const [lo, hi] = declared;
+    if (measured >= lo && measured <= hi) continue; // within lock ✓
+
+    // Find which zone the element escaped into
+    const escapedInto = FREQ_ZONES.find(z => {
+      const zr = parseZoneRange(z);
+      return zr && measured >= zr[0] && measured < zr[1];
+    });
+
+    // Find which declared element "owns" that zone (the victim)
+    const victimZoneRange = escapedInto ? parseZoneRange(escapedInto) : null;
+    const victim = lockMap?.find(m => {
+      if (m.element === el.element) return false;
+      const r = m.hz_range;
+      return Array.isArray(r) && victimZoneRange && overlaps(r, victimZoneRange);
+    });
+
+    // Check if a behaviour rule applies (e.g. "808 owns its low-end range alone")
+    const ruleHit = ELEMENT_BEHAVIOR_RULES.find(r =>
+      r.match.some(kw => (el.element || '').toLowerCase().includes(kw))
+    );
+
+    escapes.push({
+      element: el.element,
+      declared_range: declared,
+      measured_peak_hz: measured,
+      escaped_into_zone: escapedInto?.name || 'unknown',
+      victim_element: victim?.element || null,
+      behavior_rule: ruleHit?.rule || null,
+    });
+  }
+
+  return escapes;
+}
+
+// ─── Part 5c — Vocal-burial confirmation ─────────────────────────────────────
+
+// During vocal-active windows, sum non-vocal energy inside the vocal's declared core
+// zone. Returns { confirmed, dominant_masker, timestamps, ratio } or null.
+export function detectVocalBurial(spectralElements) {
+  if (!Array.isArray(spectralElements) || spectralElements.length === 0) return null;
+  const vocalEl = spectralElements.find(e => isVocalElement(e.element));
+  if (!vocalEl || !Array.isArray(vocalEl.time_series) || !Array.isArray(vocalEl.declared_range)) return null;
+
+  const vocalRange = vocalEl.declared_range;
+  const vocalPeak = Math.max(...vocalEl.time_series, 0);
+  if (vocalPeak === 0) return null;
+
+  // Non-vocal elements whose declared range overlaps the vocal range
+  const maskers = spectralElements.filter(e => {
+    if (isVocalElement(e.element)) return false;
+    const r = e.declared_range || e.hz_range;
+    return Array.isArray(r) && overlaps(r, vocalRange) && Array.isArray(e.time_series);
+  });
+  if (maskers.length === 0) return null;
+
+  const numWindows = Math.min(vocalEl.time_series.length, ...maskers.map(m => m.time_series.length));
+  const maskerPeaks = maskers.map(m => Math.max(...m.time_series, 0));
+
+  let burialWindows = [];
+  let maskerEnergyTotals = maskers.map(() => 0);
+
+  for (let t = 0; t < numWindows; t++) {
+    const vocalActive = vocalEl.time_series[t] >= vocalPeak * ENERGY_THRESHOLD;
+    if (!vocalActive) continue;
+    const vocalEnergy = vocalEl.time_series[t];
+    const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
+    if (maskerSum > vocalEnergy * 1.5) {
+      burialWindows.push(formatTime(t * WINDOW_SECONDS));
+      maskers.forEach((_, i) => { maskerEnergyTotals[i] += maskers[i].time_series[t] || 0; });
+    }
+  }
+
+  if (burialWindows.length === 0) return null;
+
+  // Find dominant masker
+  const maxIdx = maskerEnergyTotals.indexOf(Math.max(...maskerEnergyTotals));
+  const dominantMasker = maskers[maxIdx]?.element || null;
+
+  return {
+    confirmed: true,
+    dominant_masker: dominantMasker,
+    masker_family: maskers[maxIdx] ? classifyMaskerFamily(maskers[maxIdx].element) : null,
+    burial_window_count: burialWindows.length,
+    sample_timestamps: burialWindows.slice(0, 3),
+  };
+}
+
+function classifyMaskerFamily(name) {
+  const n = (name || '').toLowerCase();
+  if (/pad|synth_pad|warm_pad/.test(n)) return 'pad';
+  if (/synth|mid.synth|lead/.test(n)) return 'mid_synth';
+  if (/chug|guitar/.test(n)) return 'guitar_chug';
+  if (/808|sub_bass|bass/.test(n)) return 'bass';
+  if (/hat|cymbal|hi.hat/.test(n)) return 'hi_hat';
+  return 'unknown';
+}
+
+// ─── Part 5 — Combined runner ─────────────────────────────────────────────────
+
+export function runSpectralCollisionVerification(analysisData) {
+  const elements = analysisData?.spectral_analysis?.elements || [];
+  const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map || [];
+  const isIntentional = !!(analysisData?.declared_intent?.deviation_is_intentional);
+
+  const crowdReports = measuredCrowdCount(elements, lockMap);
+  const chairEscapes = detectChairEscapes(elements, lockMap);
+  const vocalBurial = detectVocalBurial(elements);
+
+  return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
+}
+
+// ─── Part 6 — Evidence-Based Corrective Prompt Generation ───────────────────
+
+// Collision-type → corrective phrase mapping (6a).
+// Returns phrases sorted by priority: vocal burial > chair escape > crowding (6b).
+export function buildCorrectivePhrasesFromCollisions(verificationResult, declaredIntent) {
+  if (!verificationResult) return { phrases: [], excludeTerms: [] };
+
+  const { crowdReports, chairEscapes, vocalBurial, isIntentional } = verificationResult;
+  const phrases = [];
+  const excludeTerms = [];
+  const seen = new Set();
+
+  const hasMudPreserve = (declaredIntent?.texture_tags || []).some(t =>
+    t.toLowerCase().includes('mud') || t.toLowerCase().includes('preserve')
+  ) || (declaredIntent?.style_spec || '').toLowerCase().includes('mud_zone_preserve');
+
+  const addPhrase = (p) => { if (p && !seen.has(p)) { seen.add(p); phrases.push(p); } };
+
+  // Priority 1 — vocal burial (6b: worst measured problem goes first)
+  if (vocalBurial?.confirmed && !isIntentional) {
+    const family = vocalBurial.masker_family;
+    if (family === 'pad') addPhrase('pads kept clear of the vocal range');
+    else if (family === 'mid_synth') addPhrase('mid-synth stabs kept out of the vocal core zone');
+    else if (family === 'guitar_chug') addPhrase('guitar chugs high-passed and tucked clear of the vocal range');
+    else if (family === 'bass') addPhrase('bass given room in low-end, pulled back from vocal mid-range');
+    else addPhrase(`${vocalBurial.dominant_masker || 'competing elements'} kept clear of the vocal presence zone`);
+    // 6d — evidence-based excludes: only when measured
+    excludeTerms.push('muddy', 'cluttered', 'washed-out');
+  }
+
+  // Priority 2 — chair escapes (6a: offender named specifically)
+  for (const escape of chairEscapes) {
+    if (isIntentional) continue;
+    const n = (escape.element || '').toLowerCase();
+    if (/chug|guitar/.test(n)) addPhrase('guitar chugs high-passed and tucked clear of the bass pocket');
+    else if (/pad|synth_pad/.test(n)) addPhrase('pads kept clear of the lead vocal core range');
+    else if (/808|sub_bass/.test(n)) addPhrase('808 given room to breathe, nothing bleeding into the bass pocket');
+    else addPhrase(`${escape.element} contained within its declared frequency range`);
+  }
+
+  // Priority 3 — zone crowding (6a: constant vs timestamped → carving vs temporal)
+  for (const report of crowdReports) {
+    if (isIntentional) continue;
+    // Suppress mud-zone warnings if declared intentional
+    if (hasMudPreserve && /low.mid|mud/i.test(report.zone)) continue;
+
+    const isConstant = report.crowdWindows.every(w => {
+      // If coverage spans most of the track, treat as constant
+      return true; // simplified: always suggest carving for constant-across-track
+    });
+    // Timestamped crowding in intro only → temporal fix
+    const isTemporary = report.crowdWindows.length === 1 &&
+      report.crowdWindows[0].start === '0:00';
+
+    if (isTemporary) {
+      addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
+    } else {
+      addPhrase(`${report.zone} carved to separate simultaneous elements — no more than ${CROWD_COUNT_WARN - 1} sources sharing the zone`);
+      if (!excludeTerms.includes('cluttered')) excludeTerms.push('cluttered', 'washed-out');
+    }
+  }
+
+  return { phrases, excludeTerms };
+}
+
+// 6c — Preserve-first discipline: corrective phrases address failures only.
+// Returns a formatted addendum string to inject after the main preserve-first block.
+export function buildCorrectivePromptAddendum(verificationResult, declaredIntent) {
+  const { phrases, excludeTerms } = buildCorrectivePhrasesFromCollisions(verificationResult, declaredIntent);
+  if (phrases.length === 0) return { addendum: '', excludeTerms: [] };
+
+  const addendum = `EVIDENCE-BASED CORRECTIVE DIRECTIVES (Part 6 — measured collisions only):
+${phrases.map((p, i) => `${i + 1}. ${p}`).join('\n')}
+These address MEASURED failures. Everything that measured clean is protected by the Preserve-First protocol above. Do NOT re-specify clean elements.`;
+
+  return { addendum, excludeTerms };
+}

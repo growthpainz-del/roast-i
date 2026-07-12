@@ -21,6 +21,7 @@ import {
   separateGluedMixTags,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
+import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
 
 const PLATFORMS = [
   { id: 'suno', label: 'Suno', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20' },
@@ -248,8 +249,15 @@ ${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these
       const preserveDirective = buildPreserveFirstDirective(analysisData, driftIssues);
       const preserveBlock = preserveDirective ? `\n\n${preserveDirective}` : '';
 
+      // PART 5 — Spectrogram-measured collision verification
+      // PART 6 — Evidence-based corrective prompt addendum (measured failures only)
+      const spectralVerification = runSpectralCollisionVerification(analysisData);
+      const { addendum: correctiveAddendum, excludeTerms: correctiveExcludes } =
+        buildCorrectivePromptAddendum(spectralVerification, analysisData?.declared_intent || {});
+      const correctiveBlock = correctiveAddendum ? `\n\n${correctiveAddendum}` : '';
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}${correctiveBlock}
 
 ${intensityBlock}
 
@@ -308,6 +316,15 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       if (recastExcludes.length > 0) {
         newExclude = newExclude ? `${newExclude}, ${recastExcludes.join(', ')}` : recastExcludes.join(', ');
         corrections.push(`R5: Added ${recastExcludes.length} recast exclusion(s): ${recastExcludes.join(', ')}`);
+      }
+
+      // Part 6d: Evidence-based excludes — only append when collisions were measured
+      if (correctiveExcludes.length > 0) {
+        const deduped = [...new Set(correctiveExcludes.filter(t => !newExclude.includes(t)))];
+        if (deduped.length > 0) {
+          newExclude = newExclude ? `${newExclude}, ${deduped.join(', ')}` : deduped.join(', ');
+          corrections.push(`P6: Added ${deduped.length} measured-collision exclude(s): ${deduped.join(', ')}`);
+        }
       }
 
       // R6: Glued-tag separation — split mix-wide tags off element directives
