@@ -13,6 +13,7 @@
 //   REMIX:    Elements being adjusted with fix directive + mix/texture/rhythm tags.
 
 import { detectPersistentIssues } from '@/utils/convergenceTracker';
+import { briefTheGuest } from '@/utils/freqSuggest';
 
 // ─── Element extraction ────────────────────────────────────────────────────
 
@@ -256,6 +257,10 @@ export function buildPreserveFirstDirective(analysisData, driftedElements) {
     ? [...driftSet].join(', ')
     : '— none detected —';
 
+  // Part 3 — "Brief the guest": auto-append element behavior constraints
+  const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map;
+  const guestBriefing = briefTheGuest(lockMap);
+
   return `PRESERVE-FIRST REMIX PROMPT PROTOCOL v1.0 (ACTIVE — VALIDATED)
 CRITICAL: Omitted lock_map elements are DELETED or RECAST on re-render. Every element MUST appear in the prompt.
 
@@ -285,6 +290,6 @@ R2: Preserve block always precedes remix block. Assembly order is fixed. Within 
 R3: Drifted elements get "present throughout" suffix in preserve block.
 R4: Max 2 precision-family descriptors (surgical/clinical/precise/exact) when grit/lo-fi/raw texture_tags are declared. Excess steers percussion toward brushed-kit defaults.
 R5: If an element was previously recast (e.g. tambourine → brushes), the recast texture goes in remix_exclude.
-
+${guestBriefing ? `R6 (ELEMENT BEHAVIOR — BRIEF THE GUEST): Append these phrases exactly once each, deduplicated: ${guestBriefing}` : ''}
 You MUST return remix_prompt in the two-block format: [PRESERVE BLOCK] // [REMIX BLOCK]`;
 }

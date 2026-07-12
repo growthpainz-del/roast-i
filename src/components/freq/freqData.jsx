@@ -108,15 +108,62 @@ export const ROASTER_RULES = [
 
 export const PROMPT_WORDS = [
   { word: 'deep sub-bass', target: '20–80Hz sub weight', color: '#6a4aff', avoid: 'thin, light, airy' },
+  { word: 'deep sub / sub pulse', target: '20–60Hz', color: '#6a4aff', avoid: 'thin, light, no bass' },
+  { word: 'heavy 808 / trap low end', target: '30–100Hz', color: '#6a4aff', avoid: 'thin, weak kick' },
+  { word: 'boom bap drums', target: '60–150Hz', color: '#4a7aff', avoid: 'thin, electronic, plasticky' },
+  { word: 'bowed upright bass', target: '60–250Hz', color: '#4a7aff', avoid: 'electric, slapped, plucked' },
+  { word: 'warm bass / pluck bass', target: '80–500Hz', color: '#4a7aff', avoid: 'muddy, cluttered, boomy' },
   { word: 'punchy kick', target: '60–120Hz transient', color: '#4a7aff', avoid: 'boomy, soft kick' },
   { word: 'warm bass', target: '80–200Hz warmth', color: '#4a7aff', avoid: 'muddy, cluttered' },
+  { word: 'female baritone vocal', target: '100–350Hz', color: '#3ddc84', avoid: 'thin, breathy, processed' },
+  { word: 'guitar body / chug', target: '150–900Hz', color: '#3ddc84', avoid: 'bassy, muddy, thin' },
+  { word: 'wooden snare', target: '150–3000Hz', color: '#3ddc84', avoid: 'electronic, plasticky, weak' },
+  { word: 'ghost notes / brushes', target: '150–2500Hz', color: '#3ddc84', avoid: 'heavy, loud, sharp' },
+  { word: 'slide guitar / delta blues', target: '200–2500Hz', color: '#3ddc84', avoid: 'clean, digital, processed' },
+  { word: 'electric piano / keys', target: '250–3000Hz', color: '#c8961a', avoid: 'acoustic, thin, weak attack' },
+  { word: 'brass fanfare / horns', target: '300–4000Hz', color: '#c8961a', avoid: 'soft, quiet, muted' },
+  { word: 'banjo / fingerpicked', target: '300–4500Hz', color: '#c8961a', avoid: 'electric, distorted, bassy' },
+  { word: 'warm pad', target: '400–1200Hz', color: '#3ddc84', avoid: 'harsh, thin, digital, cold' },
   { word: 'shimmering / crystalline', target: '800Hz–2kHz harp/pluck', color: '#c8961a', avoid: 'dark, muffled, hollow' },
+  { word: 'filtered noise riser', target: '1000–8000Hz', color: '#c8961a', avoid: 'static, flat, constant' },
+  { word: 'toy piano / music box', target: '1500–5000Hz', color: '#ff8c4a', avoid: 'dark, heavy, distorted' },
   { word: 'intimate vocal / close-mic', target: '2kHz–5kHz presence', color: '#ff8c4a', avoid: 'distant, washed-out, reverb-heavy' },
   { word: 'dry vocal / bone dry', target: '2kHz–5kHz no tail', color: '#ff8c4a', avoid: 'lush reverb, airy, ethereal' },
+  { word: 'breathy / whisper vocal', target: '2000–4000Hz', color: '#ff8c4a', avoid: 'belted, processed, dry and distant' },
+  { word: 'crisp percussion / articulate', target: '2000–6000Hz', color: '#ff8c4a', avoid: 'dull, washy, undefined' },
+  { word: 'vocal chop / staccato chops', target: '4000–8000Hz', color: '#ff4a4a', avoid: 'sustained, legato, reverb-heavy' },
+  { word: 'analog hiss / tape texture', target: '4000–12000Hz', color: '#ff4a4a', avoid: 'clean, digital, noise-free' },
   { word: 'tight trap hats', target: '6kHz–10kHz snap', color: '#ff4a4a', avoid: 'splashy, washy cymbals' },
+  { word: 'hi-hat detail / cymbal wash', target: '5000–14000Hz', color: '#ff4a4a', avoid: 'dull, muffled, low-end heavy' },
+  { word: 'shimmer / sparkle', target: '6000–12000Hz', color: '#ff9aff', avoid: 'dark, dull, muffled' },
   { word: 'airy / ethereal', target: '10kHz–18kHz space', color: '#ff9aff', avoid: 'dry, dead room, bone dry vocal' },
   { word: 'lush reverb tails', target: '8kHz–18kHz decay', color: '#ff9aff', avoid: 'cold stop, hard cut, dry mix' },
   { word: 'industrial / cold', target: '300Hz–800Hz machine texture', color: '#3ddc84', avoid: 'warm, lush, organic' },
+];
+
+// Evidence-backed pockets confirmed by real roast data.
+// These take priority over PROMPT_WORDS in autosuggest lookup order.
+export const VALIDATED_POCKETS = [
+  { element: 'sub_pulse', hz_range: [20, 60], validated_on: 'Ghost of Good Intent', verdict: 'INTENTIONAL' },
+  { element: 'deep_808_kick', hz_range: [60, 150], validated_on: 'Ghost of Good Intent', verdict: 'INTENTIONAL' },
+  { element: 'industrial_synth', hz_range: [300, 800], validated_on: 'Ghost of Good Intent', verdict: 'INTENTIONAL' },
+  { element: 'near_whisper_vocal', hz_range: [2000, 4000], validated_on: 'Ghost of Good Intent', verdict: 'INTENTIONAL' },
+  { element: 'vocal_chop_staccato', hz_range: [4000, 8000], validated_on: 'Ghost of Good Intent', verdict: 'INTENTIONAL' },
+  { element: 'kick', hz_range: [40, 100], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+  { element: 'sub_bass', hz_range: [30, 90], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+  { element: 'wooden_snare', hz_range: [150, 3000], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+  { element: 'ghost_notes', hz_range: [150, 2500], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+  { element: 'vocals', hz_range: [180, 5000], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+];
+
+// Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
+export const ELEMENT_BEHAVIOR_RULES = [
+  { match: ['808', 'sub_bass', 'sub_pulse'], rule: 'owns its low-end range alone; no other element should bleed into the bass pocket', prompt_phrase: '808 given room to breathe, nothing bleeding into the bass pocket' },
+  { match: ['chug', 'guitar_chug', 'baritone'], rule: 'must be high-passed clear of the bass pocket', prompt_phrase: 'guitar chugs high-passed and tucked clear of the bass pocket' },
+  { match: ['pad', 'synth_pad', 'warm_pad'], rule: 'keep clear of lead vocal core range 2kHz–5kHz', prompt_phrase: 'pads kept clear of the vocal range' },
+  { match: ['analog_hiss', 'tape', 'noise_floor'], rule: 'must be a continuous floor; intermittent use creates mix inconsistency', prompt_phrase: 'tape hiss and noise floor run as a continuous floor texture, not intermittent' },
+  { match: ['lo-fi', 'lofi'], rule: 'noise floor is load-bearing; do not EQ it out in mastering', prompt_phrase: 'lo-fi noise floor is load-bearing — preserved through mastering, not cleaned' },
+  { match: ['mud_zone_preserve'], rule: '200–500Hz preserved intentionally (genre decision, not defect)', prompt_phrase: '200–500Hz mud zone preserved intentionally as a genre characteristic' },
 ];
 
 export const RULE_STYLES = {

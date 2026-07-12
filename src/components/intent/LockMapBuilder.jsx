@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Plus, X, AlertTriangle, Waves, Loader2 } from 'lucide-react';
-import { suggestFromStatic, suggestFromLLM } from '@/utils/freqSuggest';
+import { Plus, X, AlertTriangle, Waves, Loader2, ShieldCheck } from 'lucide-react';
+import { suggestFromStatic, suggestFromLLM, detectCollisions } from '@/utils/freqSuggest';
 
 export const DEFAULT_LOCK_MAP = [
   { element: 'bass', hz_range: [80, 250] },
@@ -13,14 +13,19 @@ export const DEFAULT_LOCK_MAP = [
 export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
   const list = Array.isArray(lock_map) ? lock_map : [];
   const listRef = useRef(list); listRef.current = list;
-  const [estimated, setEstimated] = useState(new Set());
+
+  // Map: index → { source, label, validated_on?, verdict? }
+  const [suggestions, setSuggestions] = useState({});
   const [suggesting, setSuggesting] = useState(null);
   const lastSuggested = useRef({});
+
   const count = list.length;
-  const onlyBass = count === 1 && list[0]?.element === 'bass';
   const insufficient = count < 2;
+  const onlyBass = count === 1 && list[0]?.element === 'bass';
   const showWarning = insufficient || onlyBass;
   const belowRecommended = !insufficient && count < 4;
+
+  const collisions = detectCollisions(list);
 
   const updateName = (i, val) => {
     onChange(list.map((e, idx) => (idx === i ? { ...e, element: val } : e)));
@@ -35,26 +40,31 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
         return { ...e, hz_range: range };
       })
     );
-    setEstimated(prev => { if (!prev.has(i)) return prev; const next = new Set(prev); next.delete(i); return next; });
+    // Manual edit clears badge
+    setSuggestions(prev => { const next = { ...prev }; delete next[i]; return next; });
   };
-  const remove = (i) => { setEstimated(new Set()); onChange(list.filter((_, idx) => idx !== i)); };
-  const add = () => { setEstimated(new Set()); onChange([...list, { element: '', hz_range: [0, 0] }]); };
+  const remove = (i) => {
+    setSuggestions(prev => { const next = { ...prev }; delete next[i]; return next; });
+    onChange(list.filter((_, idx) => idx !== i));
+  };
+  const add = () => { onChange([...list, { element: '', hz_range: [0, 0] }]); };
 
-  const fillHz = (i, range, markEstimated) => {
+  const fillHz = (i, range, meta) => {
     onChange(listRef.current.map((e, idx) => idx === i ? { ...e, hz_range: range } : e));
-    if (markEstimated) setEstimated(prev => { const next = new Set(prev); next.add(i); return next; });
+    if (meta) setSuggestions(prev => ({ ...prev, [i]: meta }));
   };
 
   const handleNameBlur = async (i, name) => {
     if (!name || !name.trim()) return;
     const cur = list[i];
-    if (cur && cur.hz_range && (cur.hz_range[0] > 0 || cur.hz_range[1] > 0) && !estimated.has(i)) return;
+    const hasUserHz = cur && cur.hz_range && (cur.hz_range[0] > 0 || cur.hz_range[1] > 0) && !suggestions[i];
+    if (hasUserHz) return;
     if (lastSuggested.current[i] === name) return;
 
     const staticMatch = suggestFromStatic(name);
     if (staticMatch) {
       lastSuggested.current[i] = name;
-      fillHz(i, staticMatch.range, true);
+      fillHz(i, staticMatch.range, staticMatch);
       return;
     }
 
@@ -63,9 +73,9 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
       const llmMatch = await suggestFromLLM(name, genre, bpm);
       if (listRef.current[i]?.element !== name) return;
       lastSuggested.current[i] = name;
-      if (llmMatch) fillHz(i, llmMatch.range, true);
+      if (llmMatch) fillHz(i, llmMatch.range, llmMatch);
     } catch (_) {
-      // silent — user can still type Hz manually
+      // silent — user can type Hz manually
     } finally {
       setSuggesting(null);
     }
@@ -79,43 +89,59 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
       </p>
 
       <div className="space-y-2 mb-3">
-        {list.map((e, i) => (
-          <div key={i} className="flex items-center gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded">
-            <Waves className="w-4 h-4 text-[#00ff00]/60 shrink-0" />
-            <input
-              value={e.element || ''}
-              onChange={(ev) => updateName(i, ev.target.value)}
-              onBlur={(ev) => handleNameBlur(i, ev.target.value)}
-              placeholder="element"
-              className="flex-1 min-w-0 bg-transparent border-none font-mono text-sm text-white outline-none placeholder:text-white/30"
-            />
-            <input
-              type="number"
-              value={e.hz_range?.[0] ?? 0}
-              onChange={(ev) => updateHz(i, 0, ev.target.value)}
-              className={`w-20 px-2 py-1 bg-black/60 border rounded font-mono text-xs text-white outline-none focus:border-[#00ff00] ${
-                estimated.has(i) ? 'border-amber-500/50 border-dashed text-amber-300/90' : 'border-[#00ff00]/30'
-              }`}
-            />
-            <span className="text-[#00ff00]/40 font-mono text-xs">–</span>
-            <input
-              type="number"
-              value={e.hz_range?.[1] ?? 0}
-              onChange={(ev) => updateHz(i, 1, ev.target.value)}
-              className={`w-20 px-2 py-1 bg-black/60 border rounded font-mono text-xs text-white outline-none focus:border-[#00ff00] ${
-                estimated.has(i) ? 'border-amber-500/50 border-dashed text-amber-300/90' : 'border-[#00ff00]/30'
-              }`}
-            />
-            <span className="text-[#00ff00]/40 font-mono text-[10px]">Hz</span>
-            {suggesting === i && <Loader2 className="w-3.5 h-3.5 text-amber-400/70 animate-spin shrink-0" />}
-            {estimated.has(i) && suggesting !== i && (
-              <span className="font-mono text-[9px] text-amber-400/60 uppercase tracking-wider shrink-0">~est</span>
-            )}
-            <button onClick={() => remove(i)} className="text-red-400/60 hover:text-red-400 shrink-0">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
+        {list.map((e, i) => {
+          const meta = suggestions[i];
+          const isValidated = meta?.source === 'validated';
+          const isEstimated = meta && !isValidated;
+          return (
+            <div key={i} className="space-y-1">
+              <div className={`flex items-center gap-2 px-3 py-2 bg-black/40 border rounded ${isValidated ? 'border-[#00ff00]/60' : isEstimated ? 'border-amber-500/40' : 'border-[#00ff00]/20'}`}>
+                <Waves className="w-4 h-4 text-[#00ff00]/60 shrink-0" />
+                <input
+                  value={e.element || ''}
+                  onChange={(ev) => updateName(i, ev.target.value)}
+                  onBlur={(ev) => handleNameBlur(i, ev.target.value)}
+                  placeholder="element"
+                  className="flex-1 min-w-0 bg-transparent border-none font-mono text-sm text-white outline-none placeholder:text-white/30"
+                />
+                <input
+                  type="number"
+                  value={e.hz_range?.[0] ?? 0}
+                  onChange={(ev) => updateHz(i, 0, ev.target.value)}
+                  className={`w-20 px-2 py-1 bg-black/60 border rounded font-mono text-xs outline-none focus:border-[#00ff00] ${
+                    isValidated ? 'border-[#00ff00]/50 text-[#00ff00]' : isEstimated ? 'border-amber-500/50 border-dashed text-amber-300/90' : 'border-[#00ff00]/30 text-white'
+                  }`}
+                />
+                <span className="text-[#00ff00]/40 font-mono text-xs">–</span>
+                <input
+                  type="number"
+                  value={e.hz_range?.[1] ?? 0}
+                  onChange={(ev) => updateHz(i, 1, ev.target.value)}
+                  className={`w-20 px-2 py-1 bg-black/60 border rounded font-mono text-xs outline-none focus:border-[#00ff00] ${
+                    isValidated ? 'border-[#00ff00]/50 text-[#00ff00]' : isEstimated ? 'border-amber-500/50 border-dashed text-amber-300/90' : 'border-[#00ff00]/30 text-white'
+                  }`}
+                />
+                <span className="text-[#00ff00]/40 font-mono text-[10px]">Hz</span>
+                {suggesting === i && <Loader2 className="w-3.5 h-3.5 text-amber-400/70 animate-spin shrink-0" />}
+                {isValidated && <ShieldCheck className="w-3.5 h-3.5 text-[#00ff00] shrink-0" />}
+                <button onClick={() => remove(i)} className="text-red-400/60 hover:text-red-400 shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {/* Badge row */}
+              {isValidated && (
+                <div className="ml-9 px-2 py-0.5 font-mono text-[10px] text-[#00ff00] bg-[#00ff00]/10 border border-[#00ff00]/30 rounded inline-block">
+                  ✓ validated on {meta.validated_on} ({meta.verdict})
+                </div>
+              )}
+              {isEstimated && !isValidated && (
+                <div className="ml-9 px-2 py-0.5 font-mono text-[10px] text-amber-400/70 border border-amber-500/30 border-dashed rounded inline-block">
+                  ~ estimated — adjust if needed
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <button
@@ -140,6 +166,23 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
       {belowRecommended && (
         <div className="mt-2 px-3 py-2 bg-yellow-500/10 border border-yellow-500/30 rounded font-mono text-xs text-yellow-400/80">
           {count} elements locked — 4+ recommended for full spectral coverage across the mix.
+        </div>
+      )}
+
+      {/* Part 4 — Collision warnings */}
+      {collisions.length > 0 && (
+        <div className="mt-3 space-y-1.5">
+          {collisions.map((w, i) => (
+            <div key={i} className={`flex items-start gap-2 px-3 py-2 border rounded font-mono text-xs ${
+              w.type === 'vocal_burial' || w.type === 'mud'
+                ? 'bg-red-500/10 border-red-500/40 text-red-400'
+                : 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
+            }`}>
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{w.message}</span>
+            </div>
+          ))}
+          <p className="font-mono text-[10px] text-white/30 mt-1">Collision warnings are advisory — artist ruling always overrides.</p>
         </div>
       )}
     </>

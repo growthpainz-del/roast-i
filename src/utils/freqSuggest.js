@@ -1,8 +1,7 @@
 import { base44 } from '@/api/base44Client';
-import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
+import { FREQ_ZONES, PROMPT_WORDS, VALIDATED_POCKETS, ELEMENT_BEHAVIOR_RULES } from '@/components/freq/freqData';
 
 // Parse a frequency range string like "20–80Hz" or "800Hz–2kHz" into [low, high].
-// Handles: "20-80Hz" (unit on 2nd only), "800Hz-2kHz" (mixed units), "2kHz-5kHz".
 export function parseHzRange(str) {
   if (!str || typeof str !== 'string') return null;
   const normalized = str.replace(/[–—]/g, '-');
@@ -30,14 +29,34 @@ function overlapScore(inputTokens, targetTokens) {
 
 const MIN_MATCH_SCORE = 0.25;
 
-// Fuzzy match input against PROMPT_WORDS and FREQ_ZONES.
-// Returns { range: [low, high], source, label } or null.
+// Part 2 — Lookup order: VALIDATED_POCKETS → PROMPT_WORDS → FREQ_ZONES → LLM
+// Returns { range, source, label, validated_on?, verdict? } or null
 export function suggestFromStatic(input) {
   if (!input || !input.trim()) return null;
   const inputLower = input.toLowerCase().trim();
   const inputTokens = tokenize(inputLower);
   if (inputTokens.length === 0) return null;
 
+  // 1. VALIDATED_POCKETS — highest priority (evidence-backed)
+  for (const pocket of VALIDATED_POCKETS) {
+    const elementTokens = tokenize(pocket.element);
+    const score = overlapScore(inputTokens, elementTokens);
+    const exactish = inputLower.includes(pocket.element.replace(/_/g, ' '))
+      || pocket.element.replace(/_/g, ' ').includes(inputLower)
+      || pocket.element.toLowerCase() === inputLower.replace(/\s+/g, '_');
+    const total = score + (exactish ? 0.5 : 0);
+    if (total >= MIN_MATCH_SCORE) {
+      return {
+        range: pocket.hz_range,
+        source: 'validated',
+        label: pocket.element,
+        validated_on: pocket.validated_on,
+        verdict: pocket.verdict,
+      };
+    }
+  }
+
+  // 2. PROMPT_WORDS
   let bestMatch = null;
   let bestScore = 0;
 
@@ -45,8 +64,6 @@ export function suggestFromStatic(input) {
     const wordLower = entry.word.toLowerCase();
     const wordTokens = tokenize(wordLower);
     const score = overlapScore(inputTokens, wordTokens);
-    // Asymmetric: user typed the full phrase (+0.3) vs table contains a fragment of input (+0.15).
-    // The fragment direction is weak — "shimmer" is in "shimmering" but could also mean reverb shimmer.
     const inputHasPhrase = inputLower.includes(wordLower);
     const phraseHasInput = wordLower.includes(inputLower) && inputLower.length >= 3;
     const total = score + (inputHasPhrase ? 0.3 : (phraseHasInput ? 0.15 : 0));
@@ -59,6 +76,9 @@ export function suggestFromStatic(input) {
     }
   }
 
+  if (bestMatch) return bestMatch;
+
+  // 3. FREQ_ZONES
   for (const zone of FREQ_ZONES) {
     const zoneTokens = tokenize((zone.elements + ' ' + zone.prompt + ' ' + zone.name).toLowerCase());
     const score = overlapScore(inputTokens, zoneTokens);
@@ -76,8 +96,7 @@ export function suggestFromStatic(input) {
   return bestMatch;
 }
 
-// LLM fallback for unmatched element names. Genre + BPM provide context so
-// "bass" in trap (808 sub 30-80Hz) vs folk (upright 80-250Hz) resolve differently.
+// LLM fallback — Part 2 step 4 (unchanged from v1)
 export async function suggestFromLLM(input, genre, bpm) {
   if (!input || !input.trim()) return null;
   const ctxParts = [];
@@ -94,9 +113,9 @@ Return the range as a JSON object with low_hz and high_hz (both integers in Hz),
     response_json_schema: {
       type: "object",
       properties: {
-        low_hz: { type: "number", description: "Lower bound of typical Hz range" },
-        high_hz: { type: "number", description: "Upper bound of typical Hz range" },
-        reasoning: { type: "string", description: "One-sentence explanation" }
+        low_hz: { type: "number" },
+        high_hz: { type: "number" },
+        reasoning: { type: "string" }
       },
       required: ["low_hz", "high_hz"]
     },
@@ -110,4 +129,77 @@ Return the range as a JSON object with low_hz and high_hz (both integers in Hz),
     }
   }
   return null;
+}
+
+// Part 3 — "Brief the guest": auto-append behavior phrases for lock_map elements.
+// Returns a deduplicated string of prompt phrases, or '' if none apply.
+export function briefTheGuest(lock_map) {
+  if (!Array.isArray(lock_map) || lock_map.length === 0) return '';
+  const phrases = new Set();
+  for (const item of lock_map) {
+    const name = (item.element || '').toLowerCase().replace(/\s+/g, '_');
+    for (const rule of ELEMENT_BEHAVIOR_RULES) {
+      const hit = rule.match.some(m => name.includes(m) || m.includes(name.replace(/_/g, ' ')));
+      if (hit) phrases.add(rule.prompt_phrase);
+    }
+  }
+  return [...phrases].join(', ');
+}
+
+// Part 4 — Collision counter: pure interval-overlap math on declared lock_map.
+// Returns array of warning objects { zone, count, type, message }
+export function detectCollisions(lock_map) {
+  if (!Array.isArray(lock_map) || lock_map.length === 0) return [];
+  const hasMudPreserve = lock_map.some(e =>
+    (e.element || '').toLowerCase().replace(/\s+/g, '_').includes('mud_zone_preserve') ||
+    (e.element || '').toLowerCase().includes('mud')
+  );
+
+  const warnings = [];
+
+  for (const zone of FREQ_ZONES) {
+    const zoneRange = parseHzRange(zone.range);
+    if (!zoneRange) continue;
+    const [zLo, zHi] = zoneRange;
+
+    // Suppress 150-500Hz mud zone warning if mud_zone_preserve is declared
+    const isMudZone = zLo <= 500 && zHi >= 150;
+    if (isMudZone && hasMudPreserve) continue;
+
+    const overlapping = lock_map.filter(e => {
+      const [eLo, eHi] = e.hz_range || [0, 0];
+      return eLo < zHi && eHi > zLo; // interval overlap
+    });
+
+    const isVocalZone = zone.name.toLowerCase().includes('intimacy') || zone.name.toLowerCase().includes('mid');
+    const vocalElements = overlapping.filter(e => {
+      const n = (e.element || '').toLowerCase();
+      return n.includes('vocal') || n.includes('voice') || n.includes('singer');
+    });
+
+    if (vocalElements.length > 0 && overlapping.length >= 4) {
+      warnings.push({
+        zone: zone.name,
+        count: overlapping.length,
+        type: 'vocal_burial',
+        message: `lead vocal shares its core zone (${zone.range}) with ${overlapping.length - 1} other element${overlapping.length - 1 !== 1 ? 's' : ''} — vocal burial risk`,
+      });
+    } else if (overlapping.length >= 5) {
+      warnings.push({
+        zone: zone.name,
+        count: overlapping.length,
+        type: 'mud',
+        message: `${overlapping.length}+ elements share ${zone.name} (${zone.range}) — mud risk. Consider carving, alternating, or cutting.`,
+      });
+    } else if (overlapping.length === 4) {
+      warnings.push({
+        zone: zone.name,
+        count: overlapping.length,
+        type: 'crowded',
+        message: `4 elements share ${zone.name} (${zone.range}) — getting crowded`,
+      });
+    }
+  }
+
+  return warnings;
 }
