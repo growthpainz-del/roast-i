@@ -32,14 +32,28 @@ function overlaps([aLo, aHi], [bLo, bHi]) {
 // Normalizes declared_range / hz_range to a numeric [lo, hi] array.
 // Spectral ingest stores ranges as formatted strings ("80–500Hz"), but
 // the lock_map stores arrays ([80, 500]). This handles both.
+// Normalizes declared_range / hz_range to a numeric [lo, hi] array.
+// Handles strings ("80–500Hz", "2.5k-5kHz") and arrays ([80, 500]).
+// Logs on failure — silent nulls are how the string-range bug lived undetected.
 function normalizeRange(val) {
-  if (Array.isArray(val)) return val;
+  if (Array.isArray(val)) {
+    if (val.length === 2 && typeof val[0] === 'number' && typeof val[1] === 'number') return val;
+    return null;
+  }
   if (typeof val !== 'string') return null;
   const s = val.replace(/[–—]/g, '-');
-  const m = s.match(/(\d+)\s*(k?hz)?\s*-\s*(\d+)\s*(k?hz)/i);
-  if (!m) return null;
-  const lo = parseInt(m[1]) * (/(khz)/i.test(m[2]) ? 1000 : 1);
-  const hi = parseInt(m[3]) * (/(khz)/i.test(m[4]) ? 1000 : 1);
+  // Both unit groups optional, decimals supported: "80-500", "80Hz-500Hz", "2.5k-5kHz"
+  const m = s.match(/([\d.]+)\s*(k?hz)?\s*-\s*([\d.]+)\s*(k?hz)?/i);
+  if (!m) {
+    console.warn('[spectralCollisionAnalysis] normalizeRange: failed to parse range string:', val);
+    return null;
+  }
+  const lo = parseFloat(m[1]) * (/(khz)/i.test(m[2] || '') ? 1000 : 1);
+  const hi = parseFloat(m[3]) * (/(khz)/i.test(m[4] || '') ? 1000 : 1);
+  if (isNaN(lo) || isNaN(hi)) {
+    console.warn('[spectralCollisionAnalysis] normalizeRange: parsed NaN from:', val);
+    return null;
+  }
   return [lo, hi];
 }
 
@@ -118,32 +132,28 @@ function sanctionEntryMatches(s, detected) {
   return true;
 }
 
-// Per-collision sanction check: returns true if the collision was explicitly
-// ruled intentional. Checks both declared_intent.sanctioned_collisions AND the
-// frequency_lock_map overlap_intentional flags (when ALL involved elements carry
-// the flag, the overlap is artist-sanctioned — v2 Role Boundaries model).
-function isSanctionedCollision(sanctionedList, detected, overlapIntentionalSet) {
-  if (Array.isArray(sanctionedList) && sanctionedList.length > 0) {
-    if (sanctionedList.some(s => sanctionEntryMatches(s, detected))) return true;
-  }
-  if (overlapIntentionalSet instanceof Set && Array.isArray(detected.involved_elements) && detected.involved_elements.length > 0) {
-    return detected.involved_elements.every(el => overlapIntentionalSet.has((el || '').toLowerCase()));
-  }
-  return false;
+// Per-collision sanction check: returns true only if the collision was
+// explicitly ruled intentional via declared_intent.sanctioned_collisions.
+//
+// NOTE: frequency_lock_map.overlap_intentional is a GEOMETRIC auto-computation
+// (true whenever declared ranges overlap), NOT an artist ruling. It must NOT be
+// treated as a sanction source — doing so auto-exempts most collisions on most
+// tracks, making the corrective layer a no-op. Only sanctioned_collisions
+// entries (explicit per-collision artist rulings) are legitimate exemptions.
+function isSanctionedCollision(sanctionedList, detected) {
+  if (!Array.isArray(sanctionedList) || sanctionedList.length === 0) return false;
+  return sanctionedList.some(s => sanctionEntryMatches(s, detected));
 }
 
 // Stateful checker that tracks which sanctioned entries matched at least one
 // collision across a full run. Used to surface "dead" sanctions that never
 // fired — strict matching is only safe when mismatches are visible.
-function createSanctionChecker(sanctionedList, overlapIntentionalSet) {
+function createSanctionChecker(sanctionedList) {
   const matched = new Set();
   return {
     check(detected) {
       for (let i = 0; i < (sanctionedList || []).length; i++) {
         if (sanctionEntryMatches(sanctionedList[i], detected)) { matched.add(i); return true; }
-      }
-      if (overlapIntentionalSet instanceof Set && Array.isArray(detected.involved_elements) && detected.involved_elements.length > 0) {
-        return detected.involved_elements.every(el => overlapIntentionalSet.has((el || '').toLowerCase()));
       }
       return false;
     },
@@ -295,14 +305,18 @@ export function detectVocalBurial(spectralElements) {
   const vocalPeak = Math.max(...vocalEl.time_series, 0);
   if (vocalPeak === 0) return null;
 
-  // Non-vocal elements whose effective range overlaps the vocal's effective range
-  const vocalEffective = computeEffectiveRange(vocalRange, vocalEl.measured_peak_hz);
+  // Masker filter: narrow MASKER ranges to their peak-centered window (prevents
+  // a snare peaking at 1570Hz from counting as a masker in the Bass zone just
+  // because its declared range 150–3000Hz technically overlaps the vocal range).
+  // The VOCAL's full declared range is used as-is — narrowing it to [peak/2,
+  // peak*2] would exclude 2–5kHz maskers, which is the consonant-clarity zone
+  // where perceived burial often actually lives.
   const maskers = spectralElements.filter(e => {
     if (isVocalElement(e.element)) return false;
     const r = normalizeRange(e.declared_range || e.hz_range);
     if (!r) return false;
-    const effective = computeEffectiveRange(r, e.measured_peak_hz);
-    return overlaps(effective, vocalEffective) && Array.isArray(e.time_series);
+    const maskerEffective = computeEffectiveRange(r, e.measured_peak_hz);
+    return overlaps(maskerEffective, vocalRange) && Array.isArray(e.time_series);
   });
   if (maskers.length === 0) return null;
 
@@ -358,19 +372,11 @@ export function runSpectralCollisionVerification(analysisData) {
   const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map || [];
   const isIntentional = !!(analysisData?.declared_intent?.deviation_is_intentional);
 
-  // Extract overlap_intentional flags from frequency_lock_map — elements the
-  // artist explicitly ruled as having intentional overlaps feed into sanction
-  // checking alongside declared_intent.sanctioned_collisions.
-  const frequencyLockMap = analysisData?.declared_intent?.frequency_lock_map || [];
-  const overlapIntentionalSet = new Set(
-    frequencyLockMap.filter(f => f.overlap_intentional).map(f => (f.element || '').toLowerCase())
-  );
-
   const crowdReports = measuredCrowdCount(elements, lockMap);
   const chairEscapes = detectChairEscapes(elements, lockMap);
   const vocalBurial = detectVocalBurial(elements);
 
-  return { crowdReports, chairEscapes, vocalBurial, isIntentional, overlapIntentionalSet, hasSpectralData: elements.length > 0 };
+  return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
 }
 
 // ─── Part 6 — Evidence-Based Corrective Prompt Generation ───────────────────
@@ -380,7 +386,7 @@ export function runSpectralCollisionVerification(analysisData) {
 export function buildCorrectivePhrasesFromCollisions(verificationResult, declaredIntent) {
   if (!verificationResult) return { phrases: [], excludeTerms: [], unmatchedSanctions: [] };
 
-  const { crowdReports, chairEscapes, vocalBurial, overlapIntentionalSet } = verificationResult;
+  const { crowdReports, chairEscapes, vocalBurial } = verificationResult;
   const phrases = [];
   const excludeTerms = [];
   const seen = new Set();
@@ -390,7 +396,7 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
   ) || (declaredIntent?.style_spec || '').toLowerCase().includes('mud_zone_preserve');
 
   const sanctioned = declaredIntent?.sanctioned_collisions || [];
-  const sanctionChecker = createSanctionChecker(sanctioned, overlapIntentionalSet);
+  const sanctionChecker = createSanctionChecker(sanctioned);
 
   const addPhrase = (p) => { if (p && !seen.has(p)) { seen.add(p); phrases.push(p); } };
 
@@ -453,11 +459,9 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
   }
 
   // Surface sanctioned entries that matched no collision across the whole run.
-  // Strict matching is only safe when artists can see their exemption was ignored.
+  // Returned in the result so the enforcement log panel can display them —
+  // console.warn is invisible on mobile.
   const unmatchedSanctions = sanctionChecker.getUnmatched();
-  if (unmatchedSanctions.length > 0) {
-    console.warn('[spectralCollisionAnalysis] Sanctioned entries matched no detected collision — check for naming mismatches:', unmatchedSanctions);
-  }
 
   return { phrases, excludeTerms, unmatchedSanctions };
 }
