@@ -9,6 +9,7 @@ import { FREQ_ZONES, ELEMENT_BEHAVIOR_RULES } from '@/components/freq/freqData';
 
 const WINDOW_SECONDS = 0.25;
 const ENERGY_THRESHOLD = 0.70; // fraction of element's peak to count as "active"
+const ABSOLUTE_ENERGY_FLOOR = 0.02; // RMS floor — element is "active" if audible regardless of its own peak
 const CROWD_COUNT_MUD = 5;
 const CROWD_COUNT_WARN = 4;
 
@@ -74,7 +75,9 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     for (let t = 0; t < numWindows; t++) {
       const active = zoneElements.filter((e, i) => {
         const ts = e.time_series || [];
-        return peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD;
+        // Dual gate: peak-relative OR absolute floor — catches quiet-constant maskers
+        // that never reach 70% of their own peak but are still audibly occupying the zone.
+        return (peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD) || ts[t] >= ABSOLUTE_ENERGY_FLOOR;
       });
       if (active.length >= CROWD_COUNT_MUD) {
         if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
@@ -111,6 +114,12 @@ export function measuredCrowdCount(spectralElements, lockMap) {
 
 // Flag when an element's measured_peak_hz falls OUTSIDE its declared_range —
 // meaning it escaped into a neighbour's zone.
+//
+// KNOWN LIMITATION: This only catches peak RELOCATION, not energy SPILLOVER.
+// A guitar chug with peak at 400Hz (within its 200-800Hz declared range) but
+// significant energy bleeding down to 80Hz (808 territory) passes clean.
+// Fixing this requires the DSP ingest layer to capture per-band energy profiles
+// per element, not just a single measured_peak_hz scalar. See HISTORY_2026-07-12.md.
 export function detectChairEscapes(spectralElements, lockMap) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   const escapes = [];
@@ -176,13 +185,14 @@ export function detectVocalBurial(spectralElements) {
   if (maskers.length === 0) return null;
 
   const numWindows = Math.min(vocalEl.time_series.length, ...maskers.map(m => m.time_series.length));
-  const maskerPeaks = maskers.map(m => Math.max(...m.time_series, 0));
-
   let burialWindows = [];
   let maskerEnergyTotals = maskers.map(() => 0);
 
   for (let t = 0; t < numWindows; t++) {
-    const vocalActive = vocalEl.time_series[t] >= vocalPeak * ENERGY_THRESHOLD;
+    // Dual gate: peak-relative OR absolute floor — checks quiet-verse windows too,
+    // where the vocal is below 70% of its chorus peak but burial is actually worse.
+    const vocalActive = vocalEl.time_series[t] >= vocalPeak * ENERGY_THRESHOLD
+      || vocalEl.time_series[t] >= ABSOLUTE_ENERGY_FLOOR;
     if (!vocalActive) continue;
     const vocalEnergy = vocalEl.time_series[t];
     const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
@@ -238,7 +248,7 @@ export function runSpectralCollisionVerification(analysisData) {
 export function buildCorrectivePhrasesFromCollisions(verificationResult, declaredIntent) {
   if (!verificationResult) return { phrases: [], excludeTerms: [] };
 
-  const { crowdReports, chairEscapes, vocalBurial, isIntentional } = verificationResult;
+  const { crowdReports, chairEscapes, vocalBurial } = verificationResult;
   const phrases = [];
   const excludeTerms = [];
   const seen = new Set();
@@ -250,7 +260,7 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
   const addPhrase = (p) => { if (p && !seen.has(p)) { seen.add(p); phrases.push(p); } };
 
   // Priority 1 — vocal burial (6b: worst measured problem goes first)
-  if (vocalBurial?.confirmed && !isIntentional) {
+  if (vocalBurial?.confirmed) {
     const family = vocalBurial.masker_family;
     if (family === 'pad') addPhrase('pads kept clear of the vocal range');
     else if (family === 'mid_synth') addPhrase('mid-synth stabs kept out of the vocal core zone');
@@ -263,7 +273,6 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 2 — chair escapes (6a: offender named specifically)
   for (const escape of chairEscapes) {
-    if (isIntentional) continue;
     const n = (escape.element || '').toLowerCase();
     if (/chug|guitar/.test(n)) addPhrase('guitar chugs high-passed and tucked clear of the bass pocket');
     else if (/pad|synth_pad/.test(n)) addPhrase('pads kept clear of the lead vocal core range');
@@ -273,19 +282,24 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 3 — zone crowding (6a: constant vs timestamped → carving vs temporal)
   for (const report of crowdReports) {
-    if (isIntentional) continue;
-    // Suppress mud-zone warnings if declared intentional
+    // Per-collision exemption: suppress mud-zone warnings only when declared
     if (hasMudPreserve && /low.mid|mud/i.test(report.zone)) continue;
 
-    const isConstant = report.crowdWindows.every(w => {
-      // If coverage spans most of the track, treat as constant
-      return true; // simplified: always suggest carving for constant-across-track
-    });
-    // Timestamped crowding in intro only → temporal fix
-    const isTemporary = report.crowdWindows.length === 1 &&
-      report.crowdWindows[0].start === '0:00';
+    // Constant vs temporal: if crowd windows cover >60% of the track duration,
+    // it's a constant density problem (carving). If brief/clustered, it's a
+    // temporal arrangement fix. Estimate track duration from last crowd window end.
+    const totalCrowdSec = report.crowdWindows.reduce((sum, w) => {
+      const [sm, ss] = w.start.split(':').map(Number);
+      const [em, es] = w.end.split(':').map(Number);
+      return sum + ((em * 60 + es) - (sm * 60 + ss));
+    }, 0);
+    const lastEnd = report.crowdWindows[report.crowdWindows.length - 1]?.end || '0:00';
+    const [lm, ls] = lastEnd.split(':').map(Number);
+    const trackDurSec = lm * 60 + ls;
+    const isConstant = trackDurSec > 0 && totalCrowdSec / trackDurSec > 0.6;
+    const isTemporary = report.crowdWindows.length === 1 && report.crowdWindows[0].start === '0:00';
 
-    if (isTemporary) {
+    if (isTemporary && !isConstant) {
       addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
     } else {
       addPhrase(`${report.zone} carved to separate simultaneous elements — no more than ${CROWD_COUNT_WARN - 1} sources sharing the zone`);
