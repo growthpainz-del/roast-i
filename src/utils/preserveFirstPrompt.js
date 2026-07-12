@@ -318,7 +318,17 @@ const CORRECTIVE_INDICATORS = [
   'given room', 'pulled back', 'kept clear', 'high-passed', 'tucked clear',
   'room to breathe', 'vocal mid-range', 'vocal mid range', 'vocal presence',
   'vocal core', 'carved to separate', 'sparse intro', 'thin the',
-  'in the pocket',
+  'in the pocket', 'bleeding into', 'bleed into',
+];
+
+// Corrective-family tokens (word-boundary match) that signal an invented fix.
+// These catch element-less phrases like "nothing bleeding into the bass pocket"
+// that bypass the element-keyed evidence check. Substring indicators alone miss
+// these because the phrase names no element — the token match fires on the
+// corrective verb itself regardless of whether an element is named.
+const CORRECTIVE_TOKENS = [
+  'bleeding', 'bleed', 'masking', 'masked', 'buried', 'burying',
+  'clashing', 'muddy', 'crowding', 'crowded',
 ];
 
 function extractEvidencedElements(verificationResult) {
@@ -408,16 +418,22 @@ export function stripUnevidencedCorrections(
     cleanedPreserve.push(entry);
   }
 
-  // --- Remix block: strip unevidenced corrective directives ---
-  // Any entry with an ACTION_VERB or CORRECTIVE_INDICATOR is a corrective
-  // directive. If the element it targets has no measured collision, strip it.
-  // Floor lines and global mix tags (no action verbs) pass through untouched.
+  // --- Remix block: neutralize element-matched correctives, strip element-less ones ---
+  // An entry is "corrective" if it contains an ACTION_VERB, a CORRECTIVE_INDICATOR
+  // substring, or a CORRECTIVE_TOKEN (word-boundary). Corrective entries that match
+  // a lock_map element are NEUTRALIZED to the bare element name and moved to the
+  // preserve block — never removed, because removing causes coverage violations
+  // (R1 certified the element present, then P6 deleted it). Corrective entries
+  // that match NO element are element-less inventions ("nothing bleeding into the
+  // bass pocket") and are stripped entirely. Floor lines and global mix tags
+  // (no corrective vocabulary) pass through untouched.
   const remixEntries = remixPart
     .split(',')
     .map(s => s.trim())
     .filter(Boolean);
 
   const cleanedRemix = [];
+  const movedToPreserve = [];
   for (const entry of remixEntries) {
     const tokens = elementTokens(entry);
     const hasActionVerb = tokens.some(t => ACTION_VERBS.includes(t));
@@ -425,19 +441,26 @@ export function stripUnevidencedCorrections(
     const hasIndicator = CORRECTIVE_INDICATORS.some(p =>
       entryLower.includes(p)
     );
+    const hasCorrectiveToken = tokens.some(t => CORRECTIVE_TOKENS.includes(t));
+    const isCorrective = hasActionVerb || hasIndicator || hasCorrectiveToken;
 
-    if (hasActionVerb || hasIndicator) {
+    if (isCorrective) {
       const matchedEl = findMatchingElement(entry, lockMapElements);
       if (matchedEl) {
         if (!hasEvidence(matchedEl)) {
+          // NEUTRALIZE: move to preserve block as bare element name (never remove)
+          const suffix = driftSet.has(matchedEl) ? ' present throughout' : '';
+          const neutral = `${matchedEl}${suffix}`;
+          movedToPreserve.push(neutral);
           corrections.push(
-            `P6: Stripped unevidenced corrective "${entry}" — no measured collision for ${matchedEl}`
+            `P6: Neutralized corrective "${entry}" → "${neutral}" moved to preserve block (no measured collision for ${matchedEl})`
           );
           continue;
         }
-      } else if (hasIndicator) {
+      } else if (hasIndicator || hasCorrectiveToken) {
+        // Element-less corrective phrase — strip entirely
         corrections.push(
-          `P6: Stripped parroted collision phrase "${entry}" — no measured collision`
+          `P6: Stripped element-less corrective phrase "${entry}" — no measured collision`
         );
         continue;
       }
@@ -445,11 +468,19 @@ export function stripUnevidencedCorrections(
     cleanedRemix.push(entry);
   }
 
-  if (cleanedRemix.length === 0) {
-    return { prompt: cleanedPreserve.join(' / '), corrections };
+  // Merge neutralized entries into preserve block (dedup against existing)
+  const finalPreserve = [...cleanedPreserve];
+  for (const neutral of movedToPreserve) {
+    if (!finalPreserve.some(p => p === neutral)) {
+      finalPreserve.push(neutral);
+    }
   }
 
-  const cleanedPrompt = `${cleanedPreserve.join(' / ')} // ${cleanedRemix.join(', ')}`;
+  if (cleanedRemix.length === 0) {
+    return { prompt: finalPreserve.join(' / '), corrections };
+  }
+
+  const cleanedPrompt = `${finalPreserve.join(' / ')} // ${cleanedRemix.join(', ')}`;
   return { prompt: cleanedPrompt, corrections };
 }
 

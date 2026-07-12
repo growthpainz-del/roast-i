@@ -335,6 +335,18 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         }
       }
 
+      // R1-recheck: Re-verify coverage after P6 — P6 may have neutralized remix-block
+      // entries by moving them to the preserve block. This ensures no element was
+      // lost during the gate. Post-generation validators that modify content
+      // invalidate upstream guarantees unless coverage is re-verified.
+      if (lockMapElements.length > 0) {
+        const coverageRecheck = validateFullCoverage(newPrompt, lockMapElements);
+        if (!coverageRecheck.complete) {
+          newPrompt = coverageRecheck.correctedPrompt;
+          corrections.push(`R1: Re-appended ${coverageRecheck.missing.length} element(s) lost during P6 gate: ${coverageRecheck.missing.join(', ')}`);
+        }
+      }
+
       // R4: Precision cluster guard — cap precision tokens when grit textures declared
       const precResult = capPrecisionDescriptors(newPrompt, textureTags);
       if (precResult.substitutions.length > 0) {
