@@ -106,7 +106,33 @@
     "deviation_is_intentional": {
       "type": "boolean",
       "default": false,
-      "description": "True if deviation from genre norms is intentional"
+      "description": "True if deviation from genre norms is intentional. Metadata only \u2014 does NOT silence corrective output on its own. Use sanctioned_collisions for per-collision exemptions."
+    },
+    "sanctioned_collisions": {
+      "type": "array",
+      "description": "Collisions the artist has explicitly ruled as intentional. Matching detected collisions are exempted from corrective prompt generation \u2014 per-ruling, not per-track.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "collision_type": {
+            "type": "string",
+            "enum": [
+              "chair_escape",
+              "zone_crowding",
+              "vocal_burial"
+            ],
+            "description": "Which collision type is sanctioned"
+          },
+          "element": {
+            "type": "string",
+            "description": "Element name keyword to match (e.g. '808', 'pad'). Omit for wildcard."
+          },
+          "zone": {
+            "type": "string",
+            "description": "Frequency zone name keyword to match (e.g. 'low-mid', 'mud'). Omit for wildcard."
+          }
+        }
+      }
     },
     "lyrics": {
       "type": "string",

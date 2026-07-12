@@ -9,7 +9,8 @@ import { FREQ_ZONES, ELEMENT_BEHAVIOR_RULES } from '@/components/freq/freqData';
 
 const WINDOW_SECONDS = 0.25;
 const ENERGY_THRESHOLD = 0.70; // fraction of element's peak to count as "active"
-const ABSOLUTE_ENERGY_FLOOR = 0.02; // RMS floor — element is "active" if audible regardless of its own peak
+const VOCAL_ACTIVE_THRESHOLD = 0.30; // vocals use a lower gate — quiet-verse burial is the worst case
+const FLOOR_FRACTION = 0.25; // absolute floor = 25% of track-wide median element peak
 const CROWD_COUNT_MUD = 5;
 const CROWD_COUNT_WARN = 4;
 
@@ -38,6 +39,41 @@ function formatTime(t) {
   return `${m}:${s}`;
 }
 
+// Data-derived absolute floor: 25% of the track-wide median element peak.
+// Catches quiet-constant elements that never reach 70% of their own peak
+// but are still audibly occupying a zone (e.g. constant pad at 0.30 RMS).
+function computeEnergyFloor(elements) {
+  const peaks = (elements || [])
+    .map(e => Array.isArray(e.time_series) && e.time_series.length > 0 ? Math.max(...e.time_series, 0) : null)
+    .filter(p => p !== null && p > 0);
+  if (peaks.length === 0) return 0;
+  peaks.sort((a, b) => a - b);
+  const mid = Math.floor(peaks.length / 2);
+  const medianPeak = peaks.length % 2 === 0 ? (peaks[mid - 1] + peaks[mid]) / 2 : peaks[mid];
+  return medianPeak * FLOOR_FRACTION;
+}
+
+// Per-collision sanction check: matches a detected collision against the
+// artist's sanctioned_collisions list. Returns true if the collision was
+// explicitly ruled intentional (per-ruling, not per-track).
+function isSanctionedCollision(sanctionedList, detected) {
+  if (!Array.isArray(sanctionedList) || sanctionedList.length === 0) return false;
+  return sanctionedList.some(s => {
+    if (s.collision_type && s.collision_type !== detected.collision_type) return false;
+    if (s.element && detected.element) {
+      const se = s.element.toLowerCase();
+      const de = detected.element.toLowerCase();
+      if (!se.includes(de) && !de.includes(se)) return false;
+    }
+    if (s.zone && detected.zone) {
+      const sz = s.zone.toLowerCase();
+      const dz = detected.zone.toLowerCase();
+      if (!sz.includes(dz) && !dz.includes(sz)) return false;
+    }
+    return true;
+  });
+}
+
 // ─── Part 5a — Measured crowd-count per zone per time window ─────────────────
 
 // Elements need a time_series array for per-window analysis. If absent, falls
@@ -49,6 +85,7 @@ export function measuredCrowdCount(spectralElements, lockMap) {
   if (!hasTimeSeries) return [];
 
   const reports = [];
+  const energyFloor = computeEnergyFloor(spectralElements);
 
   for (const zone of FREQ_ZONES) {
     const zoneRange = parseZoneRange(zone);
@@ -75,9 +112,10 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     for (let t = 0; t < numWindows; t++) {
       const active = zoneElements.filter((e, i) => {
         const ts = e.time_series || [];
-        // Dual gate: peak-relative OR absolute floor — catches quiet-constant maskers
-        // that never reach 70% of their own peak but are still audibly occupying the zone.
-        return (peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD) || ts[t] >= ABSOLUTE_ENERGY_FLOOR;
+        // Dual gate: peak-relative OR data-derived absolute floor.
+        // Relative catches dynamic elements at loud moments; floor catches
+        // quiet-constant maskers that never reach 70% of their own peak.
+        return (peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD) || ts[t] >= energyFloor;
       });
       if (active.length >= CROWD_COUNT_MUD) {
         if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
@@ -103,7 +141,7 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     }
 
     if (timestampedCrowds.length > 0) {
-      reports.push({ zone: zone.name, range: zone.range, crowdWindows: timestampedCrowds });
+      reports.push({ zone: zone.name, range: zone.range, crowdWindows: timestampedCrowds, trackDuration: numWindows * WINDOW_SECONDS });
     }
   }
 
@@ -185,14 +223,17 @@ export function detectVocalBurial(spectralElements) {
   if (maskers.length === 0) return null;
 
   const numWindows = Math.min(vocalEl.time_series.length, ...maskers.map(m => m.time_series.length));
+  const energyFloor = computeEnergyFloor([vocalEl, ...maskers]);
   let burialWindows = [];
   let maskerEnergyTotals = maskers.map(() => 0);
 
   for (let t = 0; t < numWindows; t++) {
-    // Dual gate: peak-relative OR absolute floor — checks quiet-verse windows too,
-    // where the vocal is below 70% of its chorus peak but burial is actually worse.
-    const vocalActive = vocalEl.time_series[t] >= vocalPeak * ENERGY_THRESHOLD
-      || vocalEl.time_series[t] >= ABSOLUTE_ENERGY_FLOOR;
+    // Vocal gate uses a LOWER threshold (30% of peak) + absolute floor.
+    // Quiet-verse burial is the worst case — the vocal is already quiet, so
+    // even moderate masker energy buries it. The old 70% chorus-peak gate
+    // was skipping these windows entirely.
+    const vocalActive = vocalEl.time_series[t] >= vocalPeak * VOCAL_ACTIVE_THRESHOLD
+      || vocalEl.time_series[t] >= energyFloor;
     if (!vocalActive) continue;
     const vocalEnergy = vocalEl.time_series[t];
     const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
@@ -257,10 +298,14 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
     t.toLowerCase().includes('mud') || t.toLowerCase().includes('preserve')
   ) || (declaredIntent?.style_spec || '').toLowerCase().includes('mud_zone_preserve');
 
+  const sanctioned = declaredIntent?.sanctioned_collisions || [];
+
   const addPhrase = (p) => { if (p && !seen.has(p)) { seen.add(p); phrases.push(p); } };
 
   // Priority 1 — vocal burial (6b: worst measured problem goes first)
-  if (vocalBurial?.confirmed) {
+  if (vocalBurial?.confirmed && !isSanctionedCollision(sanctioned, {
+    collision_type: 'vocal_burial', element: vocalBurial.dominant_masker
+  })) {
     const family = vocalBurial.masker_family;
     if (family === 'pad') addPhrase('pads kept clear of the vocal range');
     else if (family === 'mid_synth') addPhrase('mid-synth stabs kept out of the vocal core zone');
@@ -273,6 +318,9 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 2 — chair escapes (6a: offender named specifically)
   for (const escape of chairEscapes) {
+    if (isSanctionedCollision(sanctioned, {
+      collision_type: 'chair_escape', element: escape.element, zone: escape.escaped_into_zone
+    })) continue;
     const n = (escape.element || '').toLowerCase();
     if (/chug|guitar/.test(n)) addPhrase('guitar chugs high-passed and tucked clear of the bass pocket');
     else if (/pad|synth_pad/.test(n)) addPhrase('pads kept clear of the lead vocal core range');
@@ -282,24 +330,22 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 3 — zone crowding (6a: constant vs timestamped → carving vs temporal)
   for (const report of crowdReports) {
-    // Per-collision exemption: suppress mud-zone warnings only when declared
+    // Per-collision exemption: sanctioned list or legacy mud-zone preserve
+    if (isSanctionedCollision(sanctioned, { collision_type: 'zone_crowding', zone: report.zone })) continue;
     if (hasMudPreserve && /low.mid|mud/i.test(report.zone)) continue;
 
-    // Constant vs temporal: if crowd windows cover >60% of the track duration,
-    // it's a constant density problem (carving). If brief/clustered, it's a
-    // temporal arrangement fix. Estimate track duration from last crowd window end.
+    // Constant vs temporal: timestamped if crowd windows cover <40% of the
+    // track duration, else constant. Track duration from measured numWindows.
     const totalCrowdSec = report.crowdWindows.reduce((sum, w) => {
       const [sm, ss] = w.start.split(':').map(Number);
       const [em, es] = w.end.split(':').map(Number);
       return sum + ((em * 60 + es) - (sm * 60 + ss));
     }, 0);
-    const lastEnd = report.crowdWindows[report.crowdWindows.length - 1]?.end || '0:00';
-    const [lm, ls] = lastEnd.split(':').map(Number);
-    const trackDurSec = lm * 60 + ls;
-    const isConstant = trackDurSec > 0 && totalCrowdSec / trackDurSec > 0.6;
-    const isTemporary = report.crowdWindows.length === 1 && report.crowdWindows[0].start === '0:00';
+    const trackDurSec = report.trackDuration || 0;
+    const coverageRatio = trackDurSec > 0 ? totalCrowdSec / trackDurSec : 1;
+    const isConstant = coverageRatio >= 0.4;
 
-    if (isTemporary && !isConstant) {
+    if (!isConstant) {
       addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
     } else {
       addPhrase(`${report.zone} carved to separate simultaneous elements — no more than ${CROWD_COUNT_WARN - 1} sources sharing the zone`);
