@@ -22,7 +22,7 @@ import {
   deduplicateElementDirectives,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
-import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
+import { runSpectralCollisionVerification, buildCorrectivePromptAddendum, elementTokens } from '@/utils/spectralCollisionAnalysis';
 import CollisionSanctionPanel from './CollisionSanctionPanel';
 
 const PLATFORMS = [
@@ -185,9 +185,24 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
       const metrics = analysisData?.metrics || {};
       const metricsInfo = `BPM ~${metrics.tempo || '?'}, Energy ${metrics.energy || '?'}/10, Danceability ${metrics.danceability || '?'}/10, Valence ${metrics.valence || '?'}/10, Loudness ${metrics.loudness || '?'} dB, Cringe Level ${metrics.cringe_level || '?'}/10`;
 
-      // Pull the actual roast commentary — this is the gold
+      // Pull the actual roast commentary — this is the gold.
+      // PROTECTION BY OMISSION: sanctioned elements never enter the LLM's
+      // context. A comment referencing a sanctioned element is filtered out
+      // before assembly — the LLM never sees it, so it cannot act on it.
+      // Same principle as Part 6 preserve discipline: protection by omission,
+      // not by instruction.
+      const sanctionedCollisions = analysisData?.declared_intent?.sanctioned_collisions || [];
+      const sanctionedElementNames = sanctionedCollisions.filter(s => s.element).map(s => s.element);
       const roastComments = (analysisData?.commentary || [])
         .filter(c => c.type === 'roast' || c.type === 'technical' || c.type === 'analysis')
+        .filter(c => {
+          if (!sanctionedElementNames.length) return true;
+          const msgTokens = elementTokens(c.message || '');
+          return !sanctionedElementNames.some(sElem => {
+            const sTokens = elementTokens(sElem);
+            return sTokens.length > 0 && sTokens.every(t => msgTokens.includes(t));
+          });
+        })
         .map(c => `[${c.type.toUpperCase()} @ ${c.timestamp}s] ${c.message}`)
         .join('\n');
 
@@ -275,9 +290,7 @@ PLATFORM: ${platform.toUpperCase()}
 ${platformInstructions[platform]}
 
 Rules:
-- EVIDENCE GATE: Only generate corrective language (forward, upfront, defined, pulled back, given room, tucked clear) for elements listed in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block. If that block is absent or empty, the collision layer measured clean — do NOT add corrective phrases based on commentary alone. Commentary is diagnostic context, not a prescription list.
-- DEDUPLICATE: never prescribe the same corrective action for the same instrument twice under different names (e.g. "808_trap_low_end given room to breathe" and "808 given room to breathe" are the same instrument — collapse to one entry).
-- Reference SPECIFIC issues from the commentary above — but ONLY for elements with measured collisions in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block
+- Reference SPECIFIC issues from the commentary above (e.g. if the kick was weak, say "punchy 808 kick with sidechain compression")
 - Name specific genres, instruments, production techniques that would FIX the problems
 - Be surgical and detailed — not vague like "better production"
 - remix_prompt: ONLY positive descriptors, comma-separated. Keep under 80 words.

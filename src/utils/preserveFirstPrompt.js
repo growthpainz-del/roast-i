@@ -14,6 +14,7 @@
 
 import { detectPersistentIssues } from '@/utils/convergenceTracker';
 import { briefTheGuest } from '@/utils/freqSuggest';
+import { elementMatches, elementTokens } from '@/utils/spectralCollisionAnalysis';
 
 // ─── Element extraction ────────────────────────────────────────────────────
 
@@ -238,32 +239,32 @@ export function separateGluedMixTags(remixPrompt) {
 
 // ─── R7: Deduplicate element directives by instrument identity ─────────────
 
-// Instrument family keywords. Two entries sharing any family keyword are
-// the same instrument — collapse duplicates (keep the first / most specific).
-const INSTRUMENT_FAMILIES = [
-  '808', 'bass', 'sub_bass', 'sub-bass', 'kick', 'snare', 'clap', 'hat', 'hihat',
-  'cymbal', 'guitar', 'piano', 'keys', 'organ', 'synth', 'pad', 'vocal', 'vox',
-  'brass', 'trumpet', 'string', 'violin', 'hiss', 'noise', 'tape', 'shaker',
-  'tambourine', 'perc',
-];
+// Action verbs that signal a corrective directive (vs. a preserve/texture entry).
+// Used to split the element name portion from the action portion of an entry.
+const ACTION_VERBS = ['given', 'forward', 'upfront', 'defined', 'present', 'pulled',
+  'tucked', 'clear', 'carved', 'separated', 'controlled', 'recessed', 'kept', 'thin',
+  'sparse', 'room', 'breathe', 'punchy', 'driving'];
 
-// Corrective-action keywords — if two entries share an instrument family AND
-// share a corrective action, they are true duplicates. Entries that share an
-// instrument but have different actions (e.g. "bass punchy" vs "bass clean sub")
-// are NOT duplicates.
-const CORRECTIVE_ACTIONS = ['room', 'breathe', 'forward', 'upfront', 'defined', 'present',
-  'pulled back', 'tucked', 'clear', 'carved', 'separated', 'controlled', 'recessed'];
+// Extract the element name portion from a remix-block entry: everything before
+// the first action verb. "808_trap_low_end given room to breathe" → "808_trap_low_end"
+function extractElementPortion(entry) {
+  const tokens = elementTokens(entry);
+  const actionIdx = tokens.findIndex(t => ACTION_VERBS.includes(t));
+  if (actionIdx <= 0) return null;
+  return tokens.slice(0, actionIdx).join('_');
+}
 
-function extractEntrySignature(entry) {
-  const lower = entry.toLowerCase();
-  const families = INSTRUMENT_FAMILIES.filter(f => lower.includes(f));
-  const actions = CORRECTIVE_ACTIONS.filter(a => lower.includes(a));
-  return { families, actions };
+// Check if two entries share a corrective action verb
+function sharesCorrectiveAction(entry1, entry2) {
+  const tokens1 = elementTokens(entry1);
+  const tokens2 = elementTokens(entry2);
+  return tokens1.some(t => tokens2.includes(t) && ACTION_VERBS.includes(t));
 }
 
 // Detect and collapse duplicate corrective directives that reference the same
-// instrument under different names. Safety net for when the LLM doesn't follow
-// the dedup instruction. Returns { prompt, corrections }.
+// instrument under different names, using token-based elementMatches for identity.
+// "808_trap_low_end given room to breathe" and "808 given room to breathe" share
+// the "808" token + "room"/"breathe" action → duplicate, second collapsed.
 export function deduplicateElementDirectives(remixPrompt) {
   if (!remixPrompt) return { prompt: remixPrompt, corrections: [] };
 
@@ -274,23 +275,23 @@ export function deduplicateElementDirectives(remixPrompt) {
   const remixPart = remixPrompt.slice(sepIdx + 2);
   const entries = remixPart.split(',').map(s => s.trim()).filter(Boolean);
 
-  const seenSignatures = [];
+  const seenEntries = [];
   const deduped = [];
   const corrections = [];
 
   for (const entry of entries) {
-    const sig = extractEntrySignature(entry);
-    // Only dedup when we can identify both the instrument AND a corrective action
-    if (sig.families.length > 0 && sig.actions.length > 0) {
-      const isDup = seenSignatures.some(prev =>
-        prev.families.some(f => sig.families.includes(f)) &&
-        prev.actions.some(a => sig.actions.includes(a))
+    const elementPortion = extractElementPortion(entry);
+
+    if (elementPortion) {
+      const isDup = seenEntries.some(prev =>
+        elementMatches(prev.elementPortion, elementPortion) &&
+        sharesCorrectiveAction(prev.fullEntry, entry)
       );
       if (isDup) {
         corrections.push(`R7: Collapsed duplicate directive "${entry}" — same instrument + action as earlier entry`);
         continue;
       }
-      seenSignatures.push(sig);
+      seenEntries.push({ elementPortion, fullEntry: entry });
     }
     deduped.push(entry);
   }

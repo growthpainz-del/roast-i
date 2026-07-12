@@ -67,13 +67,15 @@ function normalizeRange(val) {
 
 // Tokenizes a name by underscores/spaces/hyphens for word-boundary matching.
 // Prevents substring false-matches: "bass" does NOT match "embassy".
-function elementTokens(name) {
+export function elementTokens(name) {
   return (name || '').toLowerCase().split(/[_\s-]+/).filter(Boolean);
 }
 
 // Word-boundary element matching: all tokens of the shorter name must appear in
 // the longer. "pad" matches "warm_pad" (pad is a token), "808" matches "808_bass".
-function elementMatches(sanctionedName, detectedName) {
+// Exported so all phrase sources (ETP, roastComments filter, dedup) use the
+// same identity comparison — one sanction gate, not three different matchers.
+export function elementMatches(sanctionedName, detectedName) {
   if (!sanctionedName || !detectedName) return false;
   const sTokens = elementTokens(sanctionedName);
   const dTokens = elementTokens(detectedName);

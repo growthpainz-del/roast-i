@@ -244,13 +244,15 @@ function isAtmosphericElement(elementName) {
 
 // Check if an element appears in any sanctioned_collisions entry — the artist
 // has explicitly ruled it intentional, so ETP must NOT target it for correction.
+// Uses the same token-based elementMatches as the Part 5/6 collision layer so a
+// sanction on "analog_hiss_texture" gates ETP the same way it gates corrective
+// phrases. Substring matching ("bass" matches "embassy") is NOT acceptable.
+import { elementMatches } from '@/utils/spectralCollisionAnalysis';
 function isElementSanctioned(sanctionedCollisions, elementName) {
   if (!Array.isArray(sanctionedCollisions) || sanctionedCollisions.length === 0) return false;
-  const n = (elementName || '').toLowerCase();
   return sanctionedCollisions.some(s => {
     if (!s.element) return false;
-    const se = s.element.toLowerCase();
-    return n.includes(se) || se.includes(n);
+    return elementMatches(s.element, elementName);
   });
 }
 
@@ -349,8 +351,6 @@ CONSTRUCTION TEMPLATE: [ELEMENT NOUN, specifically named] + [POSITIONAL instruct
 
 FLAGGED ELEMENTS (below 30% relative energy — lead with these):
 ${lines.join('\n')}${arcLine}${contradictionWarning}
-
-EVIDENCE GATE: These elements have low measured energy, but low energy is NOT necessarily a failure. Only generate corrective positional language (forward, upfront, defined) for an element if it ALSO appears in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block. If the collision layer measured clean, preserve these elements as-is — do NOT prescribe making them louder or more forward.
 
 PRECISION TARGETING NOTE: Keyword density is NOT the mechanism. The operative variable is naming the SPECIFIC currently-flagged element + zero texture contradiction. Quality over volume.`;
 }
