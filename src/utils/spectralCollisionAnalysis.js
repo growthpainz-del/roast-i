@@ -13,6 +13,14 @@ const VOCAL_ACTIVE_THRESHOLD = 0.30; // vocals use a lower gate — quiet-verse 
 const FLOOR_FRACTION = 0.25; // absolute floor = 25% of track-wide median element peak
 const CROWD_COUNT_MUD = 5;
 const CROWD_COUNT_WARN = 4;
+// Sustain floor: a crowd window only counts if 5+ elements are simultaneously
+// active for at least this many consecutive windows (1.5s at 0.25s granularity).
+// Transient co-peaks on downbeats are groove, not mud — sustained co-occupancy is.
+const MIN_SUSTAIN_WINDOWS = 6;
+// Redundant-directive guard: if temporal crowding's first window starts after
+// this many seconds of low activity, the track already has a sparse intro.
+// Prescribing "sparse intro" to a track that already has one is noise.
+const SPARSE_INTRO_THRESHOLD_SEC = 10;
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -211,23 +219,34 @@ export function measuredCrowdCount(spectralElements, lockMap) {
         if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
       } else {
         if (crowdStart !== null) {
-          timestampedCrowds.push({
-            start: formatTime(crowdStart * WINDOW_SECONDS),
-            end: formatTime(t * WINDOW_SECONDS),
-            count: crowdElements.length,
-            elements: crowdElements,
-          });
+          // Sustain floor: only count sustained co-occupancy, not transient
+          // downbeat co-peaks. A band playing together in time produces
+          // scattered single-window hits — that's groove, not mud.
+          const sustainedWindows = t - crowdStart;
+          if (sustainedWindows >= MIN_SUSTAIN_WINDOWS) {
+            timestampedCrowds.push({
+              start: formatTime(crowdStart * WINDOW_SECONDS),
+              end: formatTime(t * WINDOW_SECONDS),
+              count: crowdElements.length,
+              elements: crowdElements,
+              sustained_windows: sustainedWindows,
+            });
+          }
           crowdStart = null; crowdElements = [];
         }
       }
     }
     if (crowdStart !== null) {
-      timestampedCrowds.push({
-        start: formatTime(crowdStart * WINDOW_SECONDS),
-        end: formatTime(numWindows * WINDOW_SECONDS),
-        count: crowdElements.length,
-        elements: crowdElements,
-      });
+      const sustainedWindows = numWindows - crowdStart;
+      if (sustainedWindows >= MIN_SUSTAIN_WINDOWS) {
+        timestampedCrowds.push({
+          start: formatTime(crowdStart * WINDOW_SECONDS),
+          end: formatTime(numWindows * WINDOW_SECONDS),
+          count: crowdElements.length,
+          elements: crowdElements,
+          sustained_windows: sustainedWindows,
+        });
+      }
     }
 
     if (timestampedCrowds.length > 0) {
@@ -503,6 +522,13 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
     const isConstant = coverageRatio >= 0.4;
 
     if (!isConstant) {
+      // Redundant-directive guard: temporal crowding means the problem is
+      // intermittent, not structural. If the first crowd window starts after
+      // a low-activity opening, the track already has a sparse intro —
+      // prescribing one tells the model to do what it already did.
+      const firstStartParts = (report.crowdWindows[0]?.start || '0:0').split(':').map(Number);
+      const firstCrowdStartSec = firstStartParts[0] * 60 + firstStartParts[1];
+      if (firstCrowdStartSec >= SPARSE_INTRO_THRESHOLD_SEC) continue;
       addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
     } else {
       addPhrase(`${report.zone} carved to separate simultaneous elements — no more than ${CROWD_COUNT_WARN - 1} sources sharing the zone`);
