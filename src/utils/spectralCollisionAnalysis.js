@@ -43,6 +43,41 @@ function normalizeRange(val) {
   return [lo, hi];
 }
 
+// Tokenizes a name by underscores/spaces/hyphens for word-boundary matching.
+// Prevents substring false-matches: "bass" does NOT match "embassy".
+function elementTokens(name) {
+  return (name || '').toLowerCase().split(/[_\s-]+/).filter(Boolean);
+}
+
+// Word-boundary element matching: all tokens of the shorter name must appear in
+// the longer. "pad" matches "warm_pad" (pad is a token), "808" matches "808_bass".
+function elementMatches(sanctionedName, detectedName) {
+  if (!sanctionedName || !detectedName) return false;
+  const sTokens = elementTokens(sanctionedName);
+  const dTokens = elementTokens(detectedName);
+  if (sTokens.length === 0 || dTokens.length === 0) return false;
+  const [shorter, longer] = sTokens.length <= dTokens.length ? [sTokens, dTokens] : [dTokens, sTokens];
+  return shorter.every(t => longer.includes(t));
+}
+
+// Zone matching uses the same word-boundary token logic as elements.
+function zoneMatches(sanctionedZone, detectedZone) {
+  return elementMatches(sanctionedZone, detectedZone);
+}
+
+// Intersects a declared frequency range with a peak-centered window (peak/2 to
+// peak*2). Wide-range elements (e.g. snare 150–3000Hz) only meaningfully occupy
+// zones near their measured peak. Prevents false positives where a snare peaking
+// at 1570Hz counts as occupying the Bass zone (60–250Hz) just because its
+// declared range technically overlaps. The vocal (180–5000Hz) still legitimately
+// occupies Mid and High-Mid — we don't collapse to peak-zone only.
+function computeEffectiveRange(declared, peakHz) {
+  if (!Array.isArray(declared)) return null;
+  if (typeof peakHz !== 'number' || peakHz <= 0) return declared;
+  const [lo, hi] = declared;
+  return [Math.max(lo, peakHz / 2), Math.min(hi, peakHz * 2)];
+}
+
 function isVocalElement(name) {
   return /vocal|voice|singer|whisper|rap|chant/.test((name || '').toLowerCase());
 }
@@ -67,25 +102,55 @@ function computeEnergyFloor(elements) {
   return medianPeak * FLOOR_FRACTION;
 }
 
-// Per-collision sanction check: matches a detected collision against the
-// artist's sanctioned_collisions list. Returns true if the collision was
-// explicitly ruled intentional (per-ruling, not per-track).
-function isSanctionedCollision(sanctionedList, detected) {
-  if (!Array.isArray(sanctionedList) || sanctionedList.length === 0) return false;
-  return sanctionedList.some(s => {
-    if (s.collision_type && s.collision_type !== detected.collision_type) return false;
-    if (s.element && detected.element) {
-      const se = s.element.toLowerCase();
-      const de = detected.element.toLowerCase();
-      if (!se.includes(de) && !de.includes(se)) return false;
+// Per-entry sanction match — extracted so the checker can track which entries
+// fired across a full verification run (to surface dead sanctions).
+function sanctionEntryMatches(s, detected) {
+  // Reject bare type-only entries: {collision_type:'vocal_burial'} with no
+  // element or zone would silently exempt ALL burials of that type.
+  if (s.collision_type && !s.element && !s.zone) return false;
+  if (s.collision_type && s.collision_type !== detected.collision_type) return false;
+  if (s.element && detected.element) {
+    if (!elementMatches(s.element, detected.element)) return false;
+  }
+  if (s.zone && detected.zone) {
+    if (!zoneMatches(s.zone, detected.zone)) return false;
+  }
+  return true;
+}
+
+// Per-collision sanction check: returns true if the collision was explicitly
+// ruled intentional. Checks both declared_intent.sanctioned_collisions AND the
+// frequency_lock_map overlap_intentional flags (when ALL involved elements carry
+// the flag, the overlap is artist-sanctioned — v2 Role Boundaries model).
+function isSanctionedCollision(sanctionedList, detected, overlapIntentionalSet) {
+  if (Array.isArray(sanctionedList) && sanctionedList.length > 0) {
+    if (sanctionedList.some(s => sanctionEntryMatches(s, detected))) return true;
+  }
+  if (overlapIntentionalSet instanceof Set && Array.isArray(detected.involved_elements) && detected.involved_elements.length > 0) {
+    return detected.involved_elements.every(el => overlapIntentionalSet.has((el || '').toLowerCase()));
+  }
+  return false;
+}
+
+// Stateful checker that tracks which sanctioned entries matched at least one
+// collision across a full run. Used to surface "dead" sanctions that never
+// fired — strict matching is only safe when mismatches are visible.
+function createSanctionChecker(sanctionedList, overlapIntentionalSet) {
+  const matched = new Set();
+  return {
+    check(detected) {
+      for (let i = 0; i < (sanctionedList || []).length; i++) {
+        if (sanctionEntryMatches(sanctionedList[i], detected)) { matched.add(i); return true; }
+      }
+      if (overlapIntentionalSet instanceof Set && Array.isArray(detected.involved_elements) && detected.involved_elements.length > 0) {
+        return detected.involved_elements.every(el => overlapIntentionalSet.has((el || '').toLowerCase()));
+      }
+      return false;
+    },
+    getUnmatched() {
+      return (sanctionedList || []).filter((_, i) => !matched.has(i));
     }
-    if (s.zone && detected.zone) {
-      const sz = s.zone.toLowerCase();
-      const dz = detected.zone.toLowerCase();
-      if (!sz.includes(dz) && !dz.includes(sz)) return false;
-    }
-    return true;
-  });
+  };
 }
 
 // ─── Part 5a — Measured crowd-count per zone per time window ─────────────────
@@ -109,7 +174,8 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     const zoneElements = spectralElements.filter(e => {
       const r = normalizeRange(e.declared_range || e.hz_range);
       if (!r) return false;
-      return overlaps(r, zoneRange);
+      const effective = computeEffectiveRange(r, e.measured_peak_hz);
+      return overlaps(effective, zoneRange);
     });
     if (zoneElements.length < CROWD_COUNT_WARN) continue;
 
@@ -222,33 +288,35 @@ export function detectChairEscapes(spectralElements, lockMap) {
 export function detectVocalBurial(spectralElements) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return null;
   const vocalEl = spectralElements.find(e => isVocalElement(e.element));
-  if (!vocalEl || !Array.isArray(vocalEl.time_series) || !Array.isArray(vocalEl.declared_range)) return null;
+  if (!vocalEl || !Array.isArray(vocalEl.time_series)) return null;
 
   const vocalRange = normalizeRange(vocalEl.declared_range || vocalEl.hz_range);
   if (!vocalRange) return null;
   const vocalPeak = Math.max(...vocalEl.time_series, 0);
   if (vocalPeak === 0) return null;
 
-  // Non-vocal elements whose declared range overlaps the vocal range
+  // Non-vocal elements whose effective range overlaps the vocal's effective range
+  const vocalEffective = computeEffectiveRange(vocalRange, vocalEl.measured_peak_hz);
   const maskers = spectralElements.filter(e => {
     if (isVocalElement(e.element)) return false;
     const r = normalizeRange(e.declared_range || e.hz_range);
-    return r && overlaps(r, vocalRange) && Array.isArray(e.time_series);
+    if (!r) return false;
+    const effective = computeEffectiveRange(r, e.measured_peak_hz);
+    return overlaps(effective, vocalEffective) && Array.isArray(e.time_series);
   });
   if (maskers.length === 0) return null;
 
   const numWindows = Math.min(vocalEl.time_series.length, ...maskers.map(m => m.time_series.length));
-  const energyFloor = computeEnergyFloor([vocalEl, ...maskers]);
   let burialWindows = [];
   let maskerEnergyTotals = maskers.map(() => 0);
 
   for (let t = 0; t < numWindows; t++) {
-    // Vocal gate uses a LOWER threshold (30% of peak) + absolute floor.
-    // Quiet-verse burial is the worst case — the vocal is already quiet, so
-    // even moderate masker energy buries it. The old 70% chorus-peak gate
-    // was skipping these windows entirely.
-    const vocalActive = vocalEl.time_series[t] >= vocalPeak * VOCAL_ACTIVE_THRESHOLD
-      || vocalEl.time_series[t] >= energyFloor;
+    // Vocal gate: relative threshold only (30% of vocal peak). No data-derived
+    // floor — a floor from [vocal, ...maskers] can sit above a quiet vocal's
+    // entire range, making burial undetectable on exactly the quiet-vocal
+    // tracks this check exists for. The floor stays only in measuredCrowdCount
+    // where the quiet-constant-masker problem actually lives.
+    const vocalActive = vocalEl.time_series[t] >= vocalPeak * VOCAL_ACTIVE_THRESHOLD;
     if (!vocalActive) continue;
     const vocalEnergy = vocalEl.time_series[t];
     const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
@@ -260,12 +328,12 @@ export function detectVocalBurial(spectralElements) {
 
   if (burialWindows.length === 0) return null;
 
-  // Find dominant masker
   const maxIdx = maskerEnergyTotals.indexOf(Math.max(...maskerEnergyTotals));
   const dominantMasker = maskers[maxIdx]?.element || null;
 
   return {
     confirmed: true,
+    vocal_element: vocalEl.element,
     dominant_masker: dominantMasker,
     masker_family: maskers[maxIdx] ? classifyMaskerFamily(maskers[maxIdx].element) : null,
     burial_window_count: burialWindows.length,
@@ -290,11 +358,19 @@ export function runSpectralCollisionVerification(analysisData) {
   const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map || [];
   const isIntentional = !!(analysisData?.declared_intent?.deviation_is_intentional);
 
+  // Extract overlap_intentional flags from frequency_lock_map — elements the
+  // artist explicitly ruled as having intentional overlaps feed into sanction
+  // checking alongside declared_intent.sanctioned_collisions.
+  const frequencyLockMap = analysisData?.declared_intent?.frequency_lock_map || [];
+  const overlapIntentionalSet = new Set(
+    frequencyLockMap.filter(f => f.overlap_intentional).map(f => (f.element || '').toLowerCase())
+  );
+
   const crowdReports = measuredCrowdCount(elements, lockMap);
   const chairEscapes = detectChairEscapes(elements, lockMap);
   const vocalBurial = detectVocalBurial(elements);
 
-  return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
+  return { crowdReports, chairEscapes, vocalBurial, isIntentional, overlapIntentionalSet, hasSpectralData: elements.length > 0 };
 }
 
 // ─── Part 6 — Evidence-Based Corrective Prompt Generation ───────────────────
@@ -302,9 +378,9 @@ export function runSpectralCollisionVerification(analysisData) {
 // Collision-type → corrective phrase mapping (6a).
 // Returns phrases sorted by priority: vocal burial > chair escape > crowding (6b).
 export function buildCorrectivePhrasesFromCollisions(verificationResult, declaredIntent) {
-  if (!verificationResult) return { phrases: [], excludeTerms: [] };
+  if (!verificationResult) return { phrases: [], excludeTerms: [], unmatchedSanctions: [] };
 
-  const { crowdReports, chairEscapes, vocalBurial } = verificationResult;
+  const { crowdReports, chairEscapes, vocalBurial, overlapIntentionalSet } = verificationResult;
   const phrases = [];
   const excludeTerms = [];
   const seen = new Set();
@@ -314,12 +390,15 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
   ) || (declaredIntent?.style_spec || '').toLowerCase().includes('mud_zone_preserve');
 
   const sanctioned = declaredIntent?.sanctioned_collisions || [];
+  const sanctionChecker = createSanctionChecker(sanctioned, overlapIntentionalSet);
 
   const addPhrase = (p) => { if (p && !seen.has(p)) { seen.add(p); phrases.push(p); } };
 
   // Priority 1 — vocal burial (6b: worst measured problem goes first)
-  if (vocalBurial?.confirmed && !isSanctionedCollision(sanctioned, {
-    collision_type: 'vocal_burial', element: vocalBurial.dominant_masker
+  if (vocalBurial?.confirmed && !sanctionChecker.check({
+    collision_type: 'vocal_burial',
+    element: vocalBurial.dominant_masker,
+    involved_elements: [vocalBurial.vocal_element, vocalBurial.dominant_masker].filter(Boolean)
   })) {
     const family = vocalBurial.masker_family;
     if (family === 'pad') addPhrase('pads kept clear of the vocal range');
@@ -333,8 +412,11 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 2 — chair escapes (6a: offender named specifically)
   for (const escape of chairEscapes) {
-    if (isSanctionedCollision(sanctioned, {
-      collision_type: 'chair_escape', element: escape.element, zone: escape.escaped_into_zone
+    if (sanctionChecker.check({
+      collision_type: 'chair_escape',
+      element: escape.element,
+      zone: escape.escaped_into_zone,
+      involved_elements: [escape.element, escape.victim_element].filter(Boolean)
     })) continue;
     const n = (escape.element || '').toLowerCase();
     if (/chug|guitar/.test(n)) addPhrase('guitar chugs high-passed and tucked clear of the bass pocket');
@@ -345,12 +427,14 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
 
   // Priority 3 — zone crowding (6a: constant vs timestamped → carving vs temporal)
   for (const report of crowdReports) {
-    // Per-collision exemption: sanctioned list or legacy mud-zone preserve
-    if (isSanctionedCollision(sanctioned, { collision_type: 'zone_crowding', zone: report.zone })) continue;
+    const crowdElements = report.crowdWindows[0]?.elements || [];
+    if (sanctionChecker.check({
+      collision_type: 'zone_crowding',
+      zone: report.zone,
+      involved_elements: crowdElements
+    })) continue;
     if (hasMudPreserve && /low.mid|mud/i.test(report.zone)) continue;
 
-    // Constant vs temporal: timestamped if crowd windows cover <40% of the
-    // track duration, else constant. Track duration from measured numWindows.
     const totalCrowdSec = report.crowdWindows.reduce((sum, w) => {
       const [sm, ss] = w.start.split(':').map(Number);
       const [em, es] = w.end.split(':').map(Number);
@@ -368,7 +452,14 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
     }
   }
 
-  return { phrases, excludeTerms };
+  // Surface sanctioned entries that matched no collision across the whole run.
+  // Strict matching is only safe when artists can see their exemption was ignored.
+  const unmatchedSanctions = sanctionChecker.getUnmatched();
+  if (unmatchedSanctions.length > 0) {
+    console.warn('[spectralCollisionAnalysis] Sanctioned entries matched no detected collision — check for naming mismatches:', unmatchedSanctions);
+  }
+
+  return { phrases, excludeTerms, unmatchedSanctions };
 }
 
 // 6c — Preserve-first discipline: corrective phrases address failures only.
