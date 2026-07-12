@@ -29,6 +29,20 @@ function overlaps([aLo, aHi], [bLo, bHi]) {
   return aLo < bHi && aHi > bLo;
 }
 
+// Normalizes declared_range / hz_range to a numeric [lo, hi] array.
+// Spectral ingest stores ranges as formatted strings ("80–500Hz"), but
+// the lock_map stores arrays ([80, 500]). This handles both.
+function normalizeRange(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val !== 'string') return null;
+  const s = val.replace(/[–—]/g, '-');
+  const m = s.match(/(\d+)\s*(k?hz)?\s*-\s*(\d+)\s*(k?hz)/i);
+  if (!m) return null;
+  const lo = parseInt(m[1]) * (/(khz)/i.test(m[2]) ? 1000 : 1);
+  const hi = parseInt(m[3]) * (/(khz)/i.test(m[4]) ? 1000 : 1);
+  return [lo, hi];
+}
+
 function isVocalElement(name) {
   return /vocal|voice|singer|whisper|rap|chant/.test((name || '').toLowerCase());
 }
@@ -93,8 +107,8 @@ export function measuredCrowdCount(spectralElements, lockMap) {
 
     // Which elements' declared range overlaps this zone?
     const zoneElements = spectralElements.filter(e => {
-      const r = e.declared_range || e.hz_range;
-      if (!Array.isArray(r)) return false;
+      const r = normalizeRange(e.declared_range || e.hz_range);
+      if (!r) return false;
       return overlaps(r, zoneRange);
     });
     if (zoneElements.length < CROWD_COUNT_WARN) continue;
@@ -163,9 +177,9 @@ export function detectChairEscapes(spectralElements, lockMap) {
   const escapes = [];
 
   for (const el of spectralElements) {
-    const declared = el.declared_range || el.hz_range;
+    const declared = normalizeRange(el.declared_range || el.hz_range);
     const measured = el.measured_peak_hz;
-    if (!Array.isArray(declared) || typeof measured !== 'number') continue;
+    if (!declared || typeof measured !== 'number') continue;
     const [lo, hi] = declared;
     if (measured >= lo && measured <= hi) continue; // within lock ✓
 
@@ -210,15 +224,16 @@ export function detectVocalBurial(spectralElements) {
   const vocalEl = spectralElements.find(e => isVocalElement(e.element));
   if (!vocalEl || !Array.isArray(vocalEl.time_series) || !Array.isArray(vocalEl.declared_range)) return null;
 
-  const vocalRange = vocalEl.declared_range;
+  const vocalRange = normalizeRange(vocalEl.declared_range || vocalEl.hz_range);
+  if (!vocalRange) return null;
   const vocalPeak = Math.max(...vocalEl.time_series, 0);
   if (vocalPeak === 0) return null;
 
   // Non-vocal elements whose declared range overlaps the vocal range
   const maskers = spectralElements.filter(e => {
     if (isVocalElement(e.element)) return false;
-    const r = e.declared_range || e.hz_range;
-    return Array.isArray(r) && overlaps(r, vocalRange) && Array.isArray(e.time_series);
+    const r = normalizeRange(e.declared_range || e.hz_range);
+    return r && overlaps(r, vocalRange) && Array.isArray(e.time_series);
   });
   if (maskers.length === 0) return null;
 
