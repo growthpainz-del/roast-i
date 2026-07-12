@@ -308,6 +308,30 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       let newExclude = typeof result === 'string' ? '' : (result?.remix_exclude || '');
       const corrections = [];
 
+      // ─── PRESERVE-FIRST ENFORCEMENT LOG ───────────────────────────────
+      // Version marker + full gate trace. Logs to console on every generate so
+      // "is the live build running the new code" and "which gate silenced P6"
+      // are answered by a log line, not by guessing.
+      const __PFP_VERSION__ = '2026-07-12-P6fix3';
+      const enforcementLog = {
+        v: __PFP_VERSION__,
+        ts: new Date().toISOString(),
+        track: analysisData?.track_name || 'Unknown',
+        llm_output_raw: newPrompt,
+        hasSeparator: newPrompt.indexOf('//') !== -1,
+        lockMapElements,
+        lockMapCount: lockMapElements.length,
+        sv_hasSpectralData: spectralVerification?.hasSpectralData,
+        sv_elements_count: spectralVerification?.crowdReports?.length + (spectralVerification?.chairEscapes?.length || 0),
+        p6_guard_passed: lockMapElements.length > 0 && !!(spectralVerification?.hasSpectralData),
+        p6_input: null,
+        p6_output: null,
+        p6_corrections: [],
+        p6_skip_reason: null,
+        finalPrompt: null,
+        all_corrections: null,
+      };
+
       // R1: Full coverage — every lock_map element MUST appear in the prompt
       if (lockMapElements.length > 0) {
         const coverage = validateFullCoverage(newPrompt, lockMapElements);
@@ -322,6 +346,7 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       // from reaching the LLM context, but the model can still parrot corrective
       // vocabulary from its training data. This gate catches those inventions on
       // the output side — same post-generation pattern as R1/R4/R6/R7.
+      enforcementLog.p6_input = newPrompt;
       if (lockMapElements.length > 0 && spectralVerification?.hasSpectralData) {
         const p6 = stripUnevidencedCorrections(
           newPrompt,
@@ -329,10 +354,16 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           lockMapElements,
           driftIssues
         );
+        enforcementLog.p6_output = p6.prompt;
+        enforcementLog.p6_corrections = p6.corrections;
         if (p6.corrections.length > 0) {
           newPrompt = p6.prompt;
           p6.corrections.forEach(c => corrections.push(c));
+        } else {
+          enforcementLog.p6_skip_reason = 'P6 ran but produced 0 corrections (bail on missing // separator, or no corrective phrases matched)';
         }
+      } else {
+        enforcementLog.p6_skip_reason = `P6 guard FALSE — lockMapElements.length=${lockMapElements.length}, hasSpectralData=${spectralVerification?.hasSpectralData}`;
       }
 
       // R1-recheck: Re-verify coverage after P6 — P6 may have neutralized remix-block
@@ -388,6 +419,9 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         dedupResult.corrections.forEach(c => corrections.push(c));
       }
 
+      enforcementLog.finalPrompt = newPrompt;
+      enforcementLog.all_corrections = corrections;
+      console.log('[PRESERVE-FIRST ENFORCEMENT]', enforcementLog);
       setPreserveCorrections(corrections);
       setPrompt(newPrompt);
       setRegeneratedExclude(newExclude);
