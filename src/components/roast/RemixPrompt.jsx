@@ -22,6 +22,7 @@ import {
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
+import CollisionSanctionPanel from './CollisionSanctionPanel';
 
 const PLATFORMS = [
   { id: 'suno', label: 'Suno', color: 'text-orange-400 border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20' },
@@ -450,6 +451,9 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           ))}
         </div>
       )}
+
+      {/* Spectral collisions — artist ruling interface */}
+      <CollisionSanctionPanel analysisData={analysisData} />
 
       {/* Prompt display — preserve-first two-block format with locked chips */}
       {!ghostMode ? (

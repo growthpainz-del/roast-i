@@ -140,7 +140,7 @@ function sanctionEntryMatches(s, detected) {
 // treated as a sanction source — doing so auto-exempts most collisions on most
 // tracks, making the corrective layer a no-op. Only sanctioned_collisions
 // entries (explicit per-collision artist rulings) are legitimate exemptions.
-function isSanctionedCollision(sanctionedList, detected) {
+export function isSanctionedCollision(sanctionedList, detected) {
   if (!Array.isArray(sanctionedList) || sanctionedList.length === 0) return false;
   return sanctionedList.some(s => sanctionEntryMatches(s, detected));
 }
@@ -377,6 +377,55 @@ export function runSpectralCollisionVerification(analysisData) {
   const vocalBurial = detectVocalBurial(elements);
 
   return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
+}
+
+// Flattens the verification result into a uniform list of detected collisions
+// for UI display and sanctioning. Each item carries a sanctionEntry that can be
+// written directly to declared_intent.sanctioned_collisions when the artist
+// rules it intentional.
+export function getDetectedCollisions(verificationResult) {
+  if (!verificationResult) return [];
+  const { crowdReports, chairEscapes, vocalBurial } = verificationResult;
+  const collisions = [];
+
+  if (vocalBurial?.confirmed) {
+    collisions.push({
+      id: `vocal_burial:${vocalBurial.dominant_masker || ''}`,
+      collision_type: 'vocal_burial',
+      element: vocalBurial.dominant_masker || null,
+      zone: null,
+      label: 'Vocal Burial',
+      detail: `${vocalBurial.vocal_element} buried by ${vocalBurial.dominant_masker || 'competing elements'} — ${vocalBurial.burial_window_count} windows`,
+      sanctionEntry: { collision_type: 'vocal_burial', element: vocalBurial.dominant_masker || undefined },
+    });
+  }
+
+  for (const escape of chairEscapes) {
+    collisions.push({
+      id: `chair_escape:${escape.element}:${escape.escaped_into_zone}`,
+      collision_type: 'chair_escape',
+      element: escape.element,
+      zone: escape.escaped_into_zone,
+      label: 'Chair Escape',
+      detail: `${escape.element} peaked at ${escape.measured_peak_hz}Hz — escaped into ${escape.escaped_into_zone} (declared ${escape.declared_range[0]}–${escape.declared_range[1]}Hz)`,
+      sanctionEntry: { collision_type: 'chair_escape', element: escape.element, zone: escape.escaped_into_zone },
+    });
+  }
+
+  for (const report of crowdReports) {
+    const elements = report.crowdWindows[0]?.elements || [];
+    collisions.push({
+      id: `zone_crowding:${report.zone}`,
+      collision_type: 'zone_crowding',
+      element: null,
+      zone: report.zone,
+      label: 'Zone Crowding',
+      detail: `${report.zone} (${report.range}) — ${report.crowdWindows.length} crowded windows: ${elements.join(', ')}`,
+      sanctionEntry: { collision_type: 'zone_crowding', zone: report.zone },
+    });
+  }
+
+  return collisions;
 }
 
 // ─── Part 6 — Evidence-Based Corrective Prompt Generation ───────────────────
