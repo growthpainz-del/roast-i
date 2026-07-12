@@ -207,6 +207,14 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     let crowdElements = [];
     const timestampedCrowds = [];
 
+    // Measure intro density: average active element count during the first
+    // SPARSE_INTRO_THRESHOLD_SEC of the track. Determines whether "sparse intro"
+    // is a valid prescription or redundant noise — measured from energy data,
+    // not inferred from when the first crowd window happens to start.
+    const introWindowLimit = Math.floor(SPARSE_INTRO_THRESHOLD_SEC / WINDOW_SECONDS);
+    let introActiveSum = 0;
+    let introWindowCount = 0;
+
     for (let t = 0; t < numWindows; t++) {
       const active = zoneElements.filter((e, i) => {
         const ts = e.time_series || [];
@@ -215,6 +223,10 @@ export function measuredCrowdCount(spectralElements, lockMap) {
         // quiet-constant maskers that never reach 70% of their own peak.
         return (peaks[i] > 0 && ts[t] >= peaks[i] * ENERGY_THRESHOLD) || ts[t] >= energyFloor;
       });
+      if (t < introWindowLimit) {
+        introActiveSum += active.length;
+        introWindowCount++;
+      }
       if (active.length >= CROWD_COUNT_MUD) {
         if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
       } else {
@@ -249,8 +261,11 @@ export function measuredCrowdCount(spectralElements, lockMap) {
       }
     }
 
+    const introAvgActive = introWindowCount > 0 ? introActiveSum / introWindowCount : 0;
+    const introMeasuredSparse = introAvgActive < CROWD_COUNT_WARN;
+
     if (timestampedCrowds.length > 0) {
-      reports.push({ zone: zone.name, range: zone.range, crowdWindows: timestampedCrowds, trackDuration: numWindows * WINDOW_SECONDS });
+      reports.push({ zone: zone.name, range: zone.range, crowdWindows: timestampedCrowds, trackDuration: numWindows * WINDOW_SECONDS, introMeasuredSparse });
     }
   }
 
@@ -522,14 +537,17 @@ export function buildCorrectivePhrasesFromCollisions(verificationResult, declare
     const isConstant = coverageRatio >= 0.4;
 
     if (!isConstant) {
-      // Redundant-directive guard: temporal crowding means the problem is
-      // intermittent, not structural. If the first crowd window starts after
-      // a low-activity opening, the track already has a sparse intro —
-      // prescribing one tells the model to do what it already did.
-      const firstStartParts = (report.crowdWindows[0]?.start || '0:0').split(':').map(Number);
-      const firstCrowdStartSec = firstStartParts[0] * 60 + firstStartParts[1];
-      if (firstCrowdStartSec >= SPARSE_INTRO_THRESHOLD_SEC) continue;
-      addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
+      // Measured intro check: if the intro is genuinely sparse (average active
+      // elements below CROWD_COUNT_WARN during the first SPARSE_INTRO_THRESHOLD_SEC),
+      // the "sparse intro" prescription is redundant — the track already has one.
+      // Instead, prescribe thinning at the specific flagged passages (mid-track
+      // temporal crowding needs its own directive, not an intro prescription).
+      if (report.introMeasuredSparse) {
+        const timestamps = report.crowdWindows.slice(0, 4).map(w => w.start).join(', ');
+        addPhrase(`thin the ${report.zone} during passages at ${timestamps} — reduce concurrent elements in those moments`);
+      } else {
+        addPhrase(`sparse intro arrangement — elements enter progressively after first vocal phrase`);
+      }
     } else {
       addPhrase(`${report.zone} carved to separate simultaneous elements — no more than ${CROWD_COUNT_WARN - 1} sources sharing the zone`);
       if (!excludeTerms.includes('cluttered')) excludeTerms.push('cluttered', 'washed-out');
