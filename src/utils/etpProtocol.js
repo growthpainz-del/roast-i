@@ -232,17 +232,47 @@ export function detectPromptGaps(promptText, flaggedElements) {
 
 // Build ETP targeting objects for the flagged (buried) elements.
 // Returns null when no usable spectral data is present.
-export function buildETPTargets(spectralAnalysis, maxElements = 3) {
+// Atmospheric / texture elements are SUPPOSED to be low-energy. Flagging them
+// as "buried" ETP targets and prescribing "forward" language contradicts the
+// artist's intent — a hiss at 0.07 energy is correct, not a mix failure.
+const ATMOSPHERIC_KEYWORDS = ['hiss', 'air', 'room_tone', 'tape_air', 'noise_floor', 'noise', 'texture', 'ambient', 'atmosphere', 'wash', 'room'];
+
+function isAtmosphericElement(elementName) {
+  const n = (elementName || '').toLowerCase();
+  return ATMOSPHERIC_KEYWORDS.some(kw => n.includes(kw));
+}
+
+// Check if an element appears in any sanctioned_collisions entry — the artist
+// has explicitly ruled it intentional, so ETP must NOT target it for correction.
+function isElementSanctioned(sanctionedCollisions, elementName) {
+  if (!Array.isArray(sanctionedCollisions) || sanctionedCollisions.length === 0) return false;
+  const n = (elementName || '').toLowerCase();
+  return sanctionedCollisions.some(s => {
+    if (!s.element) return false;
+    const se = s.element.toLowerCase();
+    return n.includes(se) || se.includes(n);
+  });
+}
+
+export function buildETPTargets(spectralAnalysis, maxElements = 3, declaredIntent = null) {
   const elements = spectralAnalysis?.elements;
   if (!Array.isArray(elements) || elements.length === 0) return null;
 
   const ranked = computeRelativeEnergy(elements);
   if (ranked.length === 0) return null;
 
+  const sanctioned = declaredIntent?.sanctioned_collisions || [];
+
   // Target elements below 30% relative energy first; fall back to weakest
   // remaining if nothing is below threshold (protocol still provides guidance).
-  const flagged = ranked.filter(e => e.relative_energy < RELATIVE_ENERGY_THRESHOLD);
-  const targets = (flagged.length > 0 ? flagged : ranked).slice(0, maxElements);
+  // EXCLUDE sanctioned elements (artist ruled intentional) and atmospheric
+  // elements (hiss/air/room_tone — low energy is their correct state, not a
+  // mix failure). Without this gate, ETP prescribes "forward" for a hiss the
+  // artist deliberately kept quiet — directly contradicting the sanction.
+  const isExcluded = (e) => isAtmosphericElement(e.element) || isElementSanctioned(sanctioned, e.element);
+  const flagged = ranked.filter(e => e.relative_energy < RELATIVE_ENERGY_THRESHOLD && !isExcluded(e));
+  const fallback = ranked.filter(e => !isExcluded(e));
+  const targets = (flagged.length > 0 ? flagged : fallback).slice(0, maxElements);
 
   const mapped = targets.map(el => {
     const cat = classifyElement(el.element);
@@ -278,7 +308,7 @@ export function buildETPDirective(analysisData) {
   const hasSpectral = analysisData?.has_spectral_data || (spectral?.elements?.length > 0);
   if (!hasSpectral) return null;
 
-  const etp = buildETPTargets(spectral);
+  const etp = buildETPTargets(spectral, 3, analysisData?.declared_intent);
   if (!etp) return null;
 
   const textureTags = Array.isArray(analysisData?.declared_intent?.texture_tags)
@@ -319,6 +349,8 @@ CONSTRUCTION TEMPLATE: [ELEMENT NOUN, specifically named] + [POSITIONAL instruct
 
 FLAGGED ELEMENTS (below 30% relative energy — lead with these):
 ${lines.join('\n')}${arcLine}${contradictionWarning}
+
+EVIDENCE GATE: These elements have low measured energy, but low energy is NOT necessarily a failure. Only generate corrective positional language (forward, upfront, defined) for an element if it ALSO appears in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block. If the collision layer measured clean, preserve these elements as-is — do NOT prescribe making them louder or more forward.
 
 PRECISION TARGETING NOTE: Keyword density is NOT the mechanism. The operative variable is naming the SPECIFIC currently-flagged element + zero texture contradiction. Quality over volume.`;
 }

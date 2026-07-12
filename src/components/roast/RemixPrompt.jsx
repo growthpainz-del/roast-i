@@ -19,6 +19,7 @@ import {
   fetchDriftHistory,
   extractRecastExclusions,
   separateGluedMixTags,
+  deduplicateElementDirectives,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
 import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
@@ -274,7 +275,9 @@ PLATFORM: ${platform.toUpperCase()}
 ${platformInstructions[platform]}
 
 Rules:
-- Reference SPECIFIC issues from the commentary above (e.g. if the kick was weak, say "punchy 808 kick with sidechain compression")
+- EVIDENCE GATE: Only generate corrective language (forward, upfront, defined, pulled back, given room, tucked clear) for elements listed in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block. If that block is absent or empty, the collision layer measured clean — do NOT add corrective phrases based on commentary alone. Commentary is diagnostic context, not a prescription list.
+- DEDUPLICATE: never prescribe the same corrective action for the same instrument twice under different names (e.g. "808_trap_low_end given room to breathe" and "808 given room to breathe" are the same instrument — collapse to one entry).
+- Reference SPECIFIC issues from the commentary above — but ONLY for elements with measured collisions in the EVIDENCE-BASED CORRECTIVE DIRECTIVES block
 - Name specific genres, instruments, production techniques that would FIX the problems
 - Be surgical and detailed — not vague like "better production"
 - remix_prompt: ONLY positive descriptors, comma-separated. Keep under 80 words.
@@ -335,6 +338,15 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           newPrompt = glueResult.prompt;
           glueResult.corrections.forEach(c => corrections.push(`R6: ${c}`));
         }
+      }
+
+      // R7: Deduplicate element directives by instrument identity — collapse
+      // entries that prescribe the same corrective action for the same instrument
+      // under different names (e.g. "808_trap_low_end given room" + "808 given room")
+      const dedupResult = deduplicateElementDirectives(newPrompt);
+      if (dedupResult.corrections.length > 0) {
+        newPrompt = dedupResult.prompt;
+        dedupResult.corrections.forEach(c => corrections.push(c));
       }
 
       setPreserveCorrections(corrections);

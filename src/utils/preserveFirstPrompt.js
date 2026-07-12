@@ -236,6 +236,69 @@ export function separateGluedMixTags(remixPrompt) {
   return { prompt: correctedPrompt, corrections };
 }
 
+// ─── R7: Deduplicate element directives by instrument identity ─────────────
+
+// Instrument family keywords. Two entries sharing any family keyword are
+// the same instrument — collapse duplicates (keep the first / most specific).
+const INSTRUMENT_FAMILIES = [
+  '808', 'bass', 'sub_bass', 'sub-bass', 'kick', 'snare', 'clap', 'hat', 'hihat',
+  'cymbal', 'guitar', 'piano', 'keys', 'organ', 'synth', 'pad', 'vocal', 'vox',
+  'brass', 'trumpet', 'string', 'violin', 'hiss', 'noise', 'tape', 'shaker',
+  'tambourine', 'perc',
+];
+
+// Corrective-action keywords — if two entries share an instrument family AND
+// share a corrective action, they are true duplicates. Entries that share an
+// instrument but have different actions (e.g. "bass punchy" vs "bass clean sub")
+// are NOT duplicates.
+const CORRECTIVE_ACTIONS = ['room', 'breathe', 'forward', 'upfront', 'defined', 'present',
+  'pulled back', 'tucked', 'clear', 'carved', 'separated', 'controlled', 'recessed'];
+
+function extractEntrySignature(entry) {
+  const lower = entry.toLowerCase();
+  const families = INSTRUMENT_FAMILIES.filter(f => lower.includes(f));
+  const actions = CORRECTIVE_ACTIONS.filter(a => lower.includes(a));
+  return { families, actions };
+}
+
+// Detect and collapse duplicate corrective directives that reference the same
+// instrument under different names. Safety net for when the LLM doesn't follow
+// the dedup instruction. Returns { prompt, corrections }.
+export function deduplicateElementDirectives(remixPrompt) {
+  if (!remixPrompt) return { prompt: remixPrompt, corrections: [] };
+
+  const sepIdx = remixPrompt.indexOf('//');
+  if (sepIdx === -1) return { prompt: remixPrompt, corrections: [] };
+
+  const preservePart = remixPrompt.slice(0, sepIdx);
+  const remixPart = remixPrompt.slice(sepIdx + 2);
+  const entries = remixPart.split(',').map(s => s.trim()).filter(Boolean);
+
+  const seenSignatures = [];
+  const deduped = [];
+  const corrections = [];
+
+  for (const entry of entries) {
+    const sig = extractEntrySignature(entry);
+    // Only dedup when we can identify both the instrument AND a corrective action
+    if (sig.families.length > 0 && sig.actions.length > 0) {
+      const isDup = seenSignatures.some(prev =>
+        prev.families.some(f => sig.families.includes(f)) &&
+        prev.actions.some(a => sig.actions.includes(a))
+      );
+      if (isDup) {
+        corrections.push(`R7: Collapsed duplicate directive "${entry}" — same instrument + action as earlier entry`);
+        continue;
+      }
+      seenSignatures.push(sig);
+    }
+    deduped.push(entry);
+  }
+
+  const correctedPrompt = `${preservePart}// ${deduped.join(', ')}`;
+  return { prompt: correctedPrompt, corrections };
+}
+
 // ─── LLM directive construction ────────────────────────────────────────────
 
 // Build the preserve-first directive block for injection into the LLM prompt.
