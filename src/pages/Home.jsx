@@ -58,6 +58,7 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
+import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
@@ -156,6 +157,7 @@ export default function Home() {
   // SPECTRAL SCAN: holds the local DSP scan result between the scan and the roast handlers.
   const spectralForRoastRef = React.useRef(null);
   const [spectralScanning, setSpectralScanning] = useState(null);
+  const [collisionCommentary, setCollisionCommentary] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -430,6 +432,8 @@ ${buildRoleBoundaryAddendum()}
       spectralForRoastRef.current = {
         source: 'local_dsp',
         track_id: resolvedName,
+        raw_results: sampled,
+        lock_map: lockMap,
         elements: sampled.map(e => ({
           ...e,
           declared_range: Array.isArray(e.declared_range)
@@ -472,6 +476,7 @@ ${buildRoleBoundaryAddendum()}
     setIsLoading(true);
     setError(null);
     setRoastData(null);
+    setCollisionCommentary(null);
     const resolvedName = trackName || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: audioUrl });
 
@@ -532,6 +537,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       }
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
       const analysis = await base44.entities.Analysis.create(analysisData);
+      // Fire collision analysis + Drive sync in the background (non-blocking)
+      if (spectralForRoast?.raw_results && spectralForRoast.lock_map) {
+        base44.functions.invoke('roasterAnalysis', {
+          track_name: resolvedName,
+          suno_link: audioUrl || null,
+          lock_map: spectralForRoast.lock_map,
+          auto_sample_results: spectralForRoast.raw_results,
+          intent_metadata: activeIntent,
+          save_to_analysis: true,
+          save_to_drive: true,
+        }).then(res => {
+          if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
+        }).catch(() => {});
+      }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
       await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
@@ -571,6 +590,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIsLoading(true);
     setError(null);
     setRoastData(null);
+    setCollisionCommentary(null);
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: null });
 
@@ -637,6 +657,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
 
       const analysis = await base44.entities.Analysis.create(analysisData);
+      // Fire collision analysis + Drive sync in the background (non-blocking)
+      if (spectralForRoast?.raw_results && spectralForRoast.lock_map) {
+        base44.functions.invoke('roasterAnalysis', {
+          track_name: resolvedName,
+          suno_link: file_url || null,
+          lock_map: spectralForRoast.lock_map,
+          auto_sample_results: spectralForRoast.raw_results,
+          intent_metadata: activeIntent,
+          save_to_analysis: true,
+          save_to_drive: true,
+        }).then(res => {
+          if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
+        }).catch(() => {});
+      }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
       await base44.entities.SessionLibrary.create({
@@ -1080,6 +1114,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="sm" />
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+                    <CollisionVerdicts commentary={collisionCommentary} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
                     <ConvergenceBanner roastData={roastData} />

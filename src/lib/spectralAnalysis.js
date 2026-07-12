@@ -274,3 +274,226 @@ export function clusterCollisions(flags, gapThreshold = 1.0) {
   });
   return clusters;
 }
+
+// ─── Analysis Utilities (from BUILD_MANUAL §B2–B5) ───────────────────────────
+
+// 7 standard frequency zones for zone-level analysis.
+export const ZONES = [
+  { key: 'sub_bass', hz_range: '20-60',       min: 20,    max: 60 },
+  { key: 'bass',     hz_range: '60-250',      min: 60,    max: 250 },
+  { key: 'low_mid',  hz_range: '250-800',     min: 250,   max: 800 },
+  { key: 'mid',      hz_range: '800-2000',    min: 800,   max: 2000 },
+  { key: 'hi_mid',   hz_range: '2000-5000',   min: 2000,  max: 5000 },
+  { key: 'presence', hz_range: '5000-10000',  min: 5000,  max: 10000 },
+  { key: 'air',      hz_range: '10000-20000', min: 10000, max: 20000 },
+];
+
+// Default element → frequency range mapping for common audio elements.
+export const LOCK_MAP = {
+  sub_bass:    [20, 80],
+  bass:        [80, 250],
+  kick:        [60, 100],
+  snare:       [150, 250],
+  clap:        [1000, 2500],
+  hi_hat:      [8000, 16000],
+  vocals:      [300, 3400],
+  vocal_lead:  [300, 3400],
+  vocal_harmony: [300, 3400],
+  reverb_tail: [500, 8000],
+  air:         [12000, 20000],
+  pad:         [200, 2000],
+  lead:        [800, 5000],
+  synth:       [200, 5000],
+  '808':       [30, 120],
+  guitar:      [200, 5000],
+  piano:       [100, 5000],
+  strings:     [200, 8000],
+  fx:          [100, 20000],
+};
+
+// Case-insensitive lock lookup with partial match.
+// Returns { element, hz_range } or null.
+export function lookupLock(tag) {
+  if (!tag) return null;
+  const t = String(tag).toLowerCase().replace(/[\s-]+/g, '_');
+  for (const [key, range] of Object.entries(LOCK_MAP)) {
+    const k = key.replace(/[\s-]+/g, '_');
+    if (k === t || (k.length >= 4 && t.includes(k)) || (t.length >= 4 && k.includes(t))) {
+      return { element: key, hz_range: range };
+    }
+  }
+  return null;
+}
+
+// Map a frequency range to an HSL color (warm=low, cool=high).
+export function elementColor(declaredRangeHz) {
+  const [min, max] = Array.isArray(declaredRangeHz) ? declaredRangeHz : [0, 0];
+  const midpoint = (min + max) / 2;
+  const logMin = Math.log10(40);
+  const logMax = Math.log10(12000);
+  const logMid = Math.log10(Math.max(40, midpoint));
+  const t = (logMid - logMin) / (logMax - logMin);
+  const hue = 270 * Math.max(0, Math.min(1, t));
+  return `hsl(${hue}, 70%, 55%)`;
+}
+
+// Parse a lock map from various JSON formats (6 accepted shapes per BUILD_MANUAL §B3).
+// Returns { lockMap, trackId, sunoLink, parsed }.
+export function parseLockMapJSON(jsonString) {
+  if (Array.isArray(jsonString)) {
+    return { lockMap: jsonString, trackId: null, sunoLink: null, parsed: jsonString };
+  }
+  let parsed = jsonString;
+  if (typeof jsonString === 'string') {
+    try { parsed = JSON.parse(jsonString); } catch (_) { return { lockMap: [], trackId: null, sunoLink: null, parsed: null }; }
+  }
+  if (!parsed || typeof parsed !== 'object') return { lockMap: [], trackId: null, sunoLink: null, parsed: null };
+
+  // Format 1: { lock_map: [...] }
+  if (Array.isArray(parsed.lock_map)) {
+    return { lockMap: parsed.lock_map, trackId: parsed.track_id || null, sunoLink: parsed.suno_link || null, parsed };
+  }
+  // Format 2: { elements: [...] }
+  if (Array.isArray(parsed.elements)) {
+    return { lockMap: parsed.elements, trackId: parsed.track_id || null, sunoLink: parsed.suno_link || null, parsed };
+  }
+  // Format 3: { roaster: { lock_map: [...] } }
+  if (parsed.roaster?.lock_map && Array.isArray(parsed.roaster.lock_map)) {
+    return { lockMap: parsed.roaster.lock_map, trackId: parsed.roaster.track_id || null, sunoLink: parsed.roaster.suno_link || null, parsed };
+  }
+  // Format 4: { spectral_analysis: { elements: [...] } }
+  if (parsed.spectral_analysis?.elements && Array.isArray(parsed.spectral_analysis.elements)) {
+    return { lockMap: parsed.spectral_analysis.elements, trackId: parsed.spectral_analysis.track_id || null, sunoLink: parsed.spectral_analysis.suno_link || null, parsed };
+  }
+  // Format 5: { analysis: { declared_intent: { style_spec: "trap hat, 808..." } } }
+  if (parsed.analysis?.declared_intent?.style_spec) {
+    const styleSpec = parsed.analysis.declared_intent.style_spec;
+    const lm = parseStyleSpecToLockMap(styleSpec);
+    return { lockMap: lm, trackId: parsed.analysis.declared_intent.track_name || null, sunoLink: null, parsed };
+  }
+  // Format 6: plain array
+  if (Array.isArray(parsed)) {
+    return { lockMap: parsed, trackId: null, sunoLink: null, parsed };
+  }
+  return { lockMap: [], trackId: null, sunoLink: null, parsed };
+}
+
+// Parse a comma-separated style_spec into a lock map array using LOCK_MAP defaults.
+function parseStyleSpecToLockMap(styleSpec) {
+  if (!styleSpec || typeof styleSpec !== 'string') return [];
+  const tokens = styleSpec.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+  const lockMap = [];
+  const seen = new Set();
+  for (const token of tokens) {
+    const match = lookupLock(token);
+    if (match && !seen.has(match.element)) {
+      seen.add(match.element);
+      lockMap.push({ element: match.element, hz_range: match.hz_range });
+    }
+  }
+  return lockMap;
+}
+
+// Extract intent metadata (emotional_arc, arrangement_intent, etc.) from a parsed intent object.
+export function extractIntentMetadata(parsed) {
+  if (!parsed) return {};
+  const intent = parsed.declared_intent || parsed.analysis?.declared_intent || parsed;
+  return {
+    emotional_arc: intent.emotional_arc || [],
+    arrangement_intent: intent.arrangement_intent || '',
+    style_spec: intent.style_spec || '',
+    ending_type: intent.ending_type || '',
+    genre: intent.genre || '',
+    subgenre: intent.subgenre || '',
+    structure_notes: intent.structure_notes || intent.arrangement_intent || '',
+  };
+}
+
+// Build a lock-map-driven spectral analysis export payload (BUILD_MANUAL §C schema).
+// Includes full time_series for each element, collision_flags, and clusters.
+export function buildLockMapAnalysis({ trackName, lockMap, autoSampleResults, collisionFlags, clusters, sunoLink }) {
+  return {
+    source: 'spectrogram_trainer',
+    track_id: trackName,
+    track_name: trackName,
+    suno_link: sunoLink || null,
+    elements: (autoSampleResults || []).map(r => ({
+      element: r.element,
+      declared_range: Array.isArray(r.declared_range) ? r.declared_range : [0, 0],
+      measured_peak_hz: r.measured_peak_hz ?? null,
+      measured_energy: parseFloat((r.measured_energy || 0).toFixed(3)),
+      within_lock: r.within_lock !== false,
+      sample_timestamp: r.peak_timestamp ?? null,
+      confidence: r.confidence ?? null,
+      time_series: r.time_series || [],
+    })),
+    collision_flags: collisionFlags || [],
+    clusters: clusters || [],
+    collision_count: (collisionFlags || []).length,
+    analyzed_at: new Date().toISOString(),
+  };
+}
+
+// Compute live zone-level energy from an AnalyserNode (for real-time spectral feedback).
+// Returns [{ zone, hz_range, energy }] where energy is 0-1 normalized.
+export function computeZones(analyser) {
+  if (!analyser) return [];
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+  const sr = analyser.context.sampleRate;
+  const binWidth = sr / analyser.fftSize;
+  return ZONES.map(zone => {
+    const minBin = Math.max(0, Math.floor(zone.min / binWidth));
+    const maxBin = Math.min(data.length - 1, Math.ceil(zone.max / binWidth));
+    let sum = 0, count = 0;
+    for (let b = minBin; b <= maxBin; b++) { sum += data[b]; count++; }
+    const energy = count > 0 ? (sum / count) / 255 : 0;
+    return { zone: zone.key, hz_range: zone.hz_range, energy: parseFloat(energy.toFixed(3)) };
+  });
+}
+
+// Measure peak frequency and energy in a specific frequency range from an AnalyserNode.
+export function measureRange(analyser, hzRange) {
+  if (!analyser || !Array.isArray(hzRange)) return { peak_hz: 0, energy: 0 };
+  const [minHz, maxHz] = hzRange;
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+  const sr = analyser.context.sampleRate;
+  const binWidth = sr / analyser.fftSize;
+  const minBin = Math.max(0, Math.floor(minHz / binWidth));
+  const maxBin = Math.min(data.length - 1, Math.ceil(maxHz / binWidth));
+  let maxVal = 0, peakBin = minBin, sum = 0, count = 0;
+  for (let b = minBin; b <= maxBin; b++) {
+    if (data[b] > maxVal) { maxVal = data[b]; peakBin = b; }
+    sum += data[b]; count++;
+  }
+  return {
+    peak_hz: Math.round(peakBin * binWidth),
+    energy: parseFloat(((sum / Math.max(count, 1)) / 255).toFixed(3)),
+  };
+}
+
+// Detect multiple elements occupying the same frequency zone (zone-based conflict detection).
+// Returns [{ zone, elements: [...] }] where 2+ elements share overlapping ranges.
+export function detectConflicts(elements) {
+  if (!elements || elements.length < 2) return [];
+  const conflicts = [];
+  for (let i = 0; i < elements.length; i++) {
+    for (let j = i + 1; j < elements.length; j++) {
+      const a = elements[i].hz_range || elements[i].declared_range || [];
+      const b = elements[j].hz_range || elements[j].declared_range || [];
+      if (!Array.isArray(a) || !Array.isArray(b) || a.length < 2 || b.length < 2) continue;
+      if (a[0] < b[1] && b[0] < a[1]) {
+        const overlapMin = Math.max(a[0], b[0]);
+        const overlapMax = Math.min(a[1], b[1]);
+        const zoneKey = ZONES.find(z => z.min <= overlapMin && z.max >= overlapMax)?.key || 'overlap';
+        conflicts.push({
+          zone: zoneKey,
+          elements: [elements[i].element, elements[j].element],
+          overlap_hz: [overlapMin, overlapMax],
+        });
+      }
+    }
+  }
+  return conflicts;
+}
