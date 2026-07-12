@@ -389,8 +389,12 @@ export function stripUnevidencedCorrections(
   // Contract: preserve entries are "[element]" or "[element] present throughout".
   // The LLM may attach editorial adjectives ("808 punchy driving") — strip them
   // for any element without a measured collision.
+  // Split on both '/' and ',' — the LLM may comma-join preserve entries
+  // ("808, pad, vocals") instead of using the '/' separator the contract
+  // implies. Without this, a comma-joined block reads as a single entry,
+  // only the first element gets neutralized, and R1 has to rescue the rest.
   const preserveEntries = preservePart
-    .split('/')
+    .split(/[/,]/)
     .map(s => s.trim())
     .filter(Boolean);
 

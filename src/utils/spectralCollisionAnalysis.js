@@ -102,8 +102,12 @@ function computeEffectiveRange(declared, peakHz) {
   return [Math.max(lo, peakHz / 2), Math.min(hi, peakHz * 2)];
 }
 
+// Word-boundary match: "rap" must NOT match "trap" or "drape". Without \b,
+// "808_trap_low_end" passes isVocalElement (trap→rap) and the burial detector
+// anoints an 808 as the vocal victim — bass masking bass, not vocal burial.
 function isVocalElement(name) {
-  return /vocal|voice|singer|whisper|rap|chant/.test((name || '').toLowerCase());
+  const n = (name || '').toLowerCase();
+  return /\bvocal\b|\bvoice\b|\bsinger\b|\bwhisper\b|\brap\b|\bchant\b/.test(n);
 }
 
 function formatTime(t) {
@@ -361,6 +365,14 @@ export function detectVocalBurial(spectralElements) {
   let maskerEnergyTotals = maskers.map(() => 0);
   let totalMaskerRatio = 0;
 
+  // Sustain floor — same lesson as the crowd counter: transient downbeat
+  // co-peaks (2 windows = 0.5s) are groove, not burial. Only sustained
+  // masker dominance counts. Mirrors MIN_SUSTAIN_WINDOWS so both detectors
+  // share the same transient-vs-sustained discipline.
+  let runStart = null;
+  let runMaskerTotals = maskers.map(() => 0);
+  let runRatioSum = 0;
+
   for (let t = 0; t < numWindows; t++) {
     // Vocal gate: relative threshold only (30% of vocal peak). No data-derived
     // floor — a floor from [vocal, ...maskers] can sit above a quiet vocal's
@@ -368,13 +380,33 @@ export function detectVocalBurial(spectralElements) {
     // tracks this check exists for. The floor stays only in measuredCrowdCount
     // where the quiet-constant-masker problem actually lives.
     const vocalActive = vocalEl.time_series[t] >= vocalPeak * VOCAL_ACTIVE_THRESHOLD;
-    if (!vocalActive) continue;
-    const vocalEnergy = vocalEl.time_series[t];
     const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
-    if (maskerSum > vocalEnergy * 1.5) {
-      burialWindows.push(formatTime(t * WINDOW_SECONDS));
-      totalMaskerRatio += maskerSum / vocalEnergy;
-      maskers.forEach((_, i) => { maskerEnergyTotals[i] += maskers[i].time_series[t] || 0; });
+    const vocalEnergy = vocalEl.time_series[t];
+    const buried = vocalActive && maskerSum > vocalEnergy * 1.5;
+
+    if (buried) {
+      if (runStart === null) { runStart = t; runRatioSum = 0; runMaskerTotals = maskers.map(() => 0); }
+      runRatioSum += maskerSum / vocalEnergy;
+      maskers.forEach((_, i) => { runMaskerTotals[i] += maskers[i].time_series[t] || 0; });
+    } else {
+      if (runStart !== null) {
+        const sustained = t - runStart;
+        if (sustained >= MIN_SUSTAIN_WINDOWS) {
+          for (let w = runStart; w < t; w++) burialWindows.push(formatTime(w * WINDOW_SECONDS));
+          totalMaskerRatio += runRatioSum;
+          maskers.forEach((_, i) => { maskerEnergyTotals[i] += runMaskerTotals[i]; });
+        }
+        runStart = null;
+      }
+    }
+  }
+  // Flush trailing run
+  if (runStart !== null) {
+    const sustained = numWindows - runStart;
+    if (sustained >= MIN_SUSTAIN_WINDOWS) {
+      for (let w = runStart; w < numWindows; w++) burialWindows.push(formatTime(w * WINDOW_SECONDS));
+      totalMaskerRatio += runRatioSum;
+      maskers.forEach((_, i) => { maskerEnergyTotals[i] += runMaskerTotals[i]; });
     }
   }
 
