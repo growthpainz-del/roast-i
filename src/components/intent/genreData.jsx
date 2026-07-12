@@ -29,6 +29,10 @@ export const GENRE_TAXONOMY = [
     subs: ['Dark Pop', 'Industrial Pop', 'Cold Pop', 'Art Pop', 'Dream Pop', 'Anti-Pop', 'Hyperpop', 'Chamber Pop'],
   },
   {
+    family: 'Lo-Fi Trap',
+    subs: ['Lo-Fi Trap', 'Chillhop Trap', 'Jazzhop Trap', 'Dusty Trap', 'Bedroom Lo-Fi Trap', 'Vaporwave Trap', 'Nostalgic Trap', 'Rainy Night Trap'],
+  },
+  {
     family: 'Folk / Organic',
     subs: ['Trapalachian', 'Dark Folk', 'Neofolk', 'Freak Folk', 'Ghost Folk', 'Electro-Folk'],
   },
