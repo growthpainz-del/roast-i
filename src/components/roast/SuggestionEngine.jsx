@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
+import { filterSanctionedCommentary } from '@/utils/sanctionFilter';
 
 const SUGGESTION_COLORS = {
   TONE_FIX: '#ff4444',
@@ -14,7 +15,7 @@ const SUGGESTION_COLORS = {
 // measurements + production flags + metrics. Follows the LiveAuditPanel pattern:
 // collect real data → InvokeLLM with structured schema → specific suggestions
 // that cite actual measured values (Hz, energy %, BPM).
-async function generateSuggestions({ commentary = [], spectralAnalysis = null, metrics = null }) {
+async function generateSuggestions({ commentary = [], spectralAnalysis = null, metrics = null, declaredIntent = null }) {
   const elements = spectralAnalysis?.elements;
   const maxEnergy = elements?.length
     ? Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001)
@@ -27,7 +28,11 @@ async function generateSuggestions({ commentary = [], spectralAnalysis = null, m
       }).join('\n')
     : 'No spectral data available.';
 
-  const flagItems = (commentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent);
+  // PROTECTION BY OMISSION: sanctioned elements never enter the LLM's context.
+  // Same shared filter as RemixPrompt and CorrectionOverlay — a ruled element's
+  // production flag is removed before the LLM sees it as an issue to fix.
+  const sanctionedCommentary = filterSanctionedCommentary(commentary, declaredIntent);
+  const flagItems = (sanctionedCommentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent);
   const flagLines = flagItems.length
     ? flagItems.map(c => `- ${c.message}`).join('\n')
     : 'No production flags raised.';
@@ -281,7 +286,7 @@ Mode is ${flexLabel}: ${flex <= 0.3 ? 'be strict, cut aggressively.' : flex >= 0
   );
 }
 
-export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, onLyricsChanged, activeArchDna = null, spectralAnalysis = null, metrics = null }) {
+export default function SuggestionEngine({ commentary = [], remixPrompt, onApplyAll, onLyricsChanged, activeArchDna = null, spectralAnalysis = null, metrics = null, declaredIntent = null }) {
   const [suggestions, setSuggestions] = useState([]);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
   const [fixed, setFixed] = useState({});
@@ -292,12 +297,12 @@ export default function SuggestionEngine({ commentary = [], remixPrompt, onApply
     if (!commentary || commentary.length === 0) { setSuggestions([]); return; }
     let cancelled = false;
     setIsLoadingSuggestions(true);
-    generateSuggestions({ commentary, spectralAnalysis, metrics })
+    generateSuggestions({ commentary, spectralAnalysis, metrics, declaredIntent })
       .then(sugs => { if (!cancelled) { setSuggestions(sugs); setFixed({}); } })
       .catch(() => { if (!cancelled) setSuggestions([]); })
       .finally(() => { if (!cancelled) setIsLoadingSuggestions(false); });
     return () => { cancelled = true; };
-  }, [commentary, spectralAnalysis, metrics]);
+  }, [commentary, spectralAnalysis, metrics, declaredIntent]);
 
   const syllableTrims = activeArchDna?.syllableTrims || [];
   const archApplyAllTag = activeArchDna?.applyAllTags || '';

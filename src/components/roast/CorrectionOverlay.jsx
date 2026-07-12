@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
+import { filterSanctionedCommentary } from '@/utils/sanctionFilter';
 
 export default function CorrectionOverlay({ data, onCorrectionApplied }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -23,11 +24,15 @@ export default function CorrectionOverlay({ data, onCorrectionApplied }) {
 
   const generateCorrection = async () => {
     setIsGenerating(true);
-    const flaws = data.commentary
-      ?.filter(c => c.type === 'roast' || c.type === 'technical')
-      ?.slice(0, 3)
-      ?.map(c => c.message)
-      ?.join(' | ') || 'General quality issues detected';
+    // PROTECTION BY OMISSION: sanctioned elements never enter the LLM's context.
+    // Same shared filter as RemixPrompt and SuggestionEngine — a ruled element's
+    // roast comment is removed before the LLM sees it as a "flaw" to fix.
+    const sanctionedCommentary = filterSanctionedCommentary(data.commentary, data.declared_intent);
+    const flaws = (sanctionedCommentary || [])
+      .filter(c => c.type === 'roast' || c.type === 'technical')
+      .slice(0, 3)
+      .map(c => c.message)
+      .join(' | ') || 'General quality issues detected';
 
     const result = await base44.integrations.Core.InvokeLLM({
       prompt: `You are a music production correction engine. Based on this roast analysis of "${data.track_name}", generate a surgical correction prompt for Suno/Lyria.

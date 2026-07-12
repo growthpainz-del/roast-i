@@ -22,7 +22,8 @@ import {
   deduplicateElementDirectives,
 } from '@/utils/preserveFirstPrompt';
 import RemixIntensitySelector, { getDeltaScore, defaultIntensityMode, getDeviationClassification } from '@/components/remix/RemixIntensitySelector';
-import { runSpectralCollisionVerification, buildCorrectivePromptAddendum, elementTokens } from '@/utils/spectralCollisionAnalysis';
+import { runSpectralCollisionVerification, buildCorrectivePromptAddendum } from '@/utils/spectralCollisionAnalysis';
+import { filterSanctionedCommentary } from '@/utils/sanctionFilter';
 import CollisionSanctionPanel from './CollisionSanctionPanel';
 
 const PLATFORMS = [
@@ -189,20 +190,14 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
       // PROTECTION BY OMISSION: sanctioned elements never enter the LLM's
       // context. A comment referencing a sanctioned element is filtered out
       // before assembly — the LLM never sees it, so it cannot act on it.
-      // Same principle as Part 6 preserve discipline: protection by omission,
-      // not by instruction.
-      const sanctionedCollisions = analysisData?.declared_intent?.sanctioned_collisions || [];
-      const sanctionedElementNames = sanctionedCollisions.filter(s => s.element).map(s => s.element);
-      const roastComments = (analysisData?.commentary || [])
+      // Same shared filter as CorrectionOverlay and SuggestionEngine — one
+      // sanction gate, all three LLM paths.
+      const filteredCommentary = filterSanctionedCommentary(
+        analysisData?.commentary || [],
+        analysisData?.declared_intent
+      );
+      const roastComments = (filteredCommentary)
         .filter(c => c.type === 'roast' || c.type === 'technical' || c.type === 'analysis')
-        .filter(c => {
-          if (!sanctionedElementNames.length) return true;
-          const msgTokens = elementTokens(c.message || '');
-          return !sanctionedElementNames.some(sElem => {
-            const sTokens = elementTokens(sElem);
-            return sTokens.length > 0 && sTokens.every(t => msgTokens.includes(t));
-          });
-        })
         .map(c => `[${c.type.toUpperCase()} @ ${c.timestamp}s] ${c.message}`)
         .join('\n');
 

@@ -1083,7 +1083,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
                     <ConvergenceBanner roastData={roastData} />
-                    <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
+                    <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} declaredIntent={roastData?.declared_intent} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
                   </div>
                 )}
                 {analyzeTab === 'metrics' && (
