@@ -323,6 +323,7 @@ export function detectVocalBurial(spectralElements) {
   const numWindows = Math.min(vocalEl.time_series.length, ...maskers.map(m => m.time_series.length));
   let burialWindows = [];
   let maskerEnergyTotals = maskers.map(() => 0);
+  let totalMaskerRatio = 0;
 
   for (let t = 0; t < numWindows; t++) {
     // Vocal gate: relative threshold only (30% of vocal peak). No data-derived
@@ -336,6 +337,7 @@ export function detectVocalBurial(spectralElements) {
     const maskerSum = maskers.reduce((sum, m, i) => sum + (m.time_series[t] || 0), 0);
     if (maskerSum > vocalEnergy * 1.5) {
       burialWindows.push(formatTime(t * WINDOW_SECONDS));
+      totalMaskerRatio += maskerSum / vocalEnergy;
       maskers.forEach((_, i) => { maskerEnergyTotals[i] += maskers[i].time_series[t] || 0; });
     }
   }
@@ -351,6 +353,7 @@ export function detectVocalBurial(spectralElements) {
     dominant_masker: dominantMasker,
     masker_family: maskers[maxIdx] ? classifyMaskerFamily(maskers[maxIdx].element) : null,
     burial_window_count: burialWindows.length,
+    avg_masker_ratio: totalMaskerRatio / burialWindows.length,
     sample_timestamps: burialWindows.slice(0, 3),
   };
 }
@@ -395,7 +398,7 @@ export function getDetectedCollisions(verificationResult) {
       element: vocalBurial.dominant_masker || null,
       zone: null,
       label: 'Vocal Burial',
-      detail: `${vocalBurial.vocal_element} buried by ${vocalBurial.dominant_masker || 'competing elements'} — ${vocalBurial.burial_window_count} windows`,
+      detail: `${vocalBurial.dominant_masker || 'competing elements'} exceeded ${vocalBurial.vocal_element} by ${(vocalBurial.avg_masker_ratio || 0).toFixed(1)}× across ${vocalBurial.burial_window_count} windows`,
       sanctionEntry: { collision_type: 'vocal_burial', element: vocalBurial.dominant_masker || undefined },
     });
   }

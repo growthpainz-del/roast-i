@@ -453,7 +453,7 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       )}
 
       {/* Spectral collisions — artist ruling interface */}
-      <CollisionSanctionPanel analysisData={analysisData} />
+      <CollisionSanctionPanel analysisData={analysisData} onSanctionApplied={() => { if (!isGenerating) generatePrompt(); }} />
 
       {/* Prompt display — preserve-first two-block format with locked chips */}
       {!ghostMode ? (

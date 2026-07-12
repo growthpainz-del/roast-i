@@ -11,7 +11,7 @@ import {
 // Sanctions are written to the DeclaredIntent entity — the artist's ruling,
 // not the tool's. The embedded declared_intent on analysisData is also patched
 // in-place so the next prompt generation reflects the sanction immediately.
-export default function CollisionSanctionPanel({ analysisData }) {
+export default function CollisionSanctionPanel({ analysisData, onSanctionApplied }) {
   const [sanctioningId, setSanctioningId] = useState(null);
   const [localSanctions, setLocalSanctions] = useState([]);
   const [error, setError] = useState(null);
@@ -61,7 +61,13 @@ export default function CollisionSanctionPanel({ analysisData }) {
       const currentSanctions = Array.isArray(intent.sanctioned_collisions)
         ? intent.sanctioned_collisions
         : [];
-      const updatedSanctions = [...currentSanctions, collision.sanctionEntry];
+      const entryWithProvenance = {
+        ...collision.sanctionEntry,
+        ruled_by: 'artist',
+        ruled_at: new Date().toISOString(),
+        ruled_on_render: analysisData?.spectral_analysis?.suno_link || analysisData?.id,
+      };
+      const updatedSanctions = [...currentSanctions, entryWithProvenance];
 
       await base44.entities.DeclaredIntent.update(intent.id, {
         sanctioned_collisions: updatedSanctions,
@@ -72,10 +78,12 @@ export default function CollisionSanctionPanel({ analysisData }) {
         if (!Array.isArray(analysisData.declared_intent.sanctioned_collisions)) {
           analysisData.declared_intent.sanctioned_collisions = [];
         }
-        analysisData.declared_intent.sanctioned_collisions.push(collision.sanctionEntry);
+        analysisData.declared_intent.sanctioned_collisions.push(entryWithProvenance);
       }
 
-      setLocalSanctions((prev) => [...prev, collision.sanctionEntry]);
+      setLocalSanctions((prev) => [...prev, entryWithProvenance]);
+
+      if (onSanctionApplied) onSanctionApplied();
     } catch (err) {
       setError(err?.message || 'Failed to save ruling');
     } finally {
