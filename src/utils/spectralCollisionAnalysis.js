@@ -132,11 +132,20 @@ function computeEnergyFloor(elements) {
 
 // Per-entry sanction match — extracted so the checker can track which entries
 // fired across a full verification run (to surface dead sanctions).
+// Transition window: vocal_burial and buried_element are distinct types, but
+// legacy sanctions may carry either. A vocal_burial sanction must still gate a
+// buried_element detection (and vice versa) until all records are re-ruled.
+const BURIAL_TYPES = new Set(['vocal_burial', 'buried_element']);
+
 function sanctionEntryMatches(s, detected) {
   // Reject bare type-only entries: {collision_type:'vocal_burial'} with no
   // element or zone would silently exempt ALL burials of that type.
   if (s.collision_type && !s.element && !s.zone) return false;
-  if (s.collision_type && s.collision_type !== detected.collision_type) return false;
+  if (s.collision_type) {
+    const sameType = s.collision_type === detected.collision_type;
+    const bothBurial = BURIAL_TYPES.has(s.collision_type) && BURIAL_TYPES.has(detected.collision_type);
+    if (!sameType && !bothBurial) return false;
+  }
   if (s.element && detected.element) {
     if (!elementMatches(s.element, detected.element)) return false;
   }

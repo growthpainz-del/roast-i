@@ -106,6 +106,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   });
   const [confirming, setConfirming] = useState(false);
   const [expandedLyrics, setExpandedLyrics] = useState(false);
+  const [inheritedSanctions, setInheritedSanctions] = useState([]);
   const [draftRestored, setDraftRestored] = useState(() => {
     try { return !!localStorage.getItem('wizard_draft'); } catch { return false; }
   });
@@ -281,6 +282,27 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     return () => { cancelled = true; };
   }, [draft.track_name]);
 
+  // Fetch prior is_current sanctions for the prune step on the summary screen.
+  // The artist sees what would be carried forward and can drop stale rulings
+  // before locking — prevents append-only union across version history.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const name = draft.track_name.trim();
+      if (!name) { setInheritedSanctions([]); return; }
+      try {
+        const prior = await base44.entities.DeclaredIntent.filter(
+          { track_name: name, is_current: true, is_draft: false },
+          '-created_date', 1
+        );
+        if (cancelled || !prior || prior.length === 0) { setInheritedSanctions([]); return; }
+        const sc = Array.isArray(prior[0].sanctioned_collisions) ? prior[0].sanctioned_collisions : [];
+        setInheritedSanctions(sc.map(entry => ({ entry, keep: true })));
+      } catch { setInheritedSanctions([]); }
+    })();
+    return () => { cancelled = true; };
+  }, [draft.track_name]);
+
   const buildIntent = () => {
     const vocalArr = [...draft.vocal_style];
     if (draft.vocal_notes.trim()) vocalArr.push(draft.vocal_notes.trim());
@@ -334,19 +356,9 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           }
         }
       } catch { /* DB unavailable — default to 1.0 */ }
-      // 1c — Carry forward sanctions from the prior is_current record (migrate, don't strand).
-      // Without this, locking a new version creates a sanction-less copy and prior rulings
-      // are stranded on is_current:false ancestors — causing flag recurrences.
-      let inheritedSanctions = [];
-      try {
-        const priorCurrent = await base44.entities.DeclaredIntent.filter(
-          { track_name: intent.track_name, is_current: true, is_draft: false },
-          '-created_date', 1
-        );
-        if (priorCurrent && priorCurrent.length > 0 && Array.isArray(priorCurrent[0].sanctioned_collisions)) {
-          inheritedSanctions = priorCurrent[0].sanctioned_collisions;
-        }
-      } catch { /* DB unavailable — proceed without inherited sanctions */ }
+      // 1c — Carry forward pruned sanctions from the prior is_current record.
+      // The artist reviewed and pruned on the summary screen; only kept rulings migrate.
+      const keptSanctions = inheritedSanctions.filter(s => s.keep).map(s => s.entry);
 
       // Demote any existing is_current intents for this track — only one current version at a time.
       try {
@@ -364,8 +376,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
-        // Carry forward prior sanctions so rulings are never stranded on old records
-        sanctioned_collisions: inheritedSanctions.length ? inheritedSanctions : undefined,
+        sanctioned_collisions: keptSanctions.length ? keptSanctions : undefined,
       };
       let rec;
       if (draftId) {
@@ -627,6 +638,22 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Texture Tags" value={(draft.texture_tags || []).join(', ') || '—'} onClick={() => goToKey('style')} />
             <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
             <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />
+            {inheritedSanctions.length > 0 && (
+              <div className="px-3 py-2 bg-yellow-500/5 border border-yellow-500/20 rounded font-mono text-xs">
+                <div className="text-yellow-300/70 uppercase text-[10px] mb-2">Inherited Sanctions — prune before lock</div>
+                {inheritedSanctions.map((s, i) => (
+                  <label key={i} className="flex items-start gap-2 py-1 cursor-pointer">
+                    <input type="checkbox" checked={s.keep} onChange={e => setInheritedSanctions(prev => prev.map((x, j) => j === i ? { ...x, keep: e.target.checked } : x))} className="accent-[#00ff00] mt-0.5" />
+                    <span className="flex-1 text-white/70">
+                      <span className="text-[#00ff00]/60">{s.entry.collision_type}</span>
+                      {s.entry.element && <span> · {s.entry.element}</span>}
+                      {s.entry.zone && <span> · {s.entry.zone}</span>}
+                      {s.entry.rationale && <span className="block text-white/40 text-[10px] mt-0.5">"{s.entry.rationale.slice(0, 80)}"</span>}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="px-3 py-2 bg-black/40 border border-[#00ff00]/20 rounded font-mono text-xs">
               <div className="text-[#00ff00]/50 uppercase text-[10px] mb-1">Lyrics {draft.lyrics ? '' : '—'}</div>
               {draft.lyrics && (

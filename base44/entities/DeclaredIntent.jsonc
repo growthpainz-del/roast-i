@@ -128,12 +128,13 @@
               "chair_escape",
               "zone_crowding",
               "vocal_burial",
+              "buried_element",
               "production_issue",
               "delta_mismatch",
               "intentional",
               "praise"
             ],
-            "description": "Which collision/flag type is sanctioned. Includes spectral collision types and catalyst flag types."
+            "description": "Which collision/flag type is sanctioned. vocal_burial = masking of the lead vocal; buried_element = any element under its expected energy. Both are distinct legitimate types; the sanction gate matches on either during the transition window."
           },
           "element": {
             "type": "string",
