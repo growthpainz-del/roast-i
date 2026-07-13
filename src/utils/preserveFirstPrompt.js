@@ -425,6 +425,18 @@ export function stripUnevidencedCorrections(
         );
         continue;
       }
+    } else {
+      // No lock_map element matched this preserve entry. If it contains action
+      // verbs, it's an orphan adjective that lost its element during neutralization
+      // — strip it entirely, never emit a stray adjective with a suffix.
+      const entryTokens = elementTokens(entry);
+      const hasOrphanAction = entryTokens.some(t => ACTION_VERBS.includes(t));
+      if (hasOrphanAction) {
+        corrections.push(
+          `P6: Stripped orphan adjective "${entry}" from preserve block — no matching lock_map element`
+        );
+        continue;
+      }
     }
     cleanedPreserve.push(entry);
   }
@@ -468,8 +480,8 @@ export function stripUnevidencedCorrections(
           );
           continue;
         }
-      } else if (hasIndicator || hasCorrectiveToken) {
-        // Element-less corrective phrase — strip entirely
+      } else if (hasIndicator || hasCorrectiveToken || hasActionVerb) {
+        // Element-less corrective phrase (or orphan adjective) — strip entirely
         corrections.push(
           `P6: Stripped element-less corrective phrase "${entry}" — no measured collision`
         );
@@ -479,13 +491,27 @@ export function stripUnevidencedCorrections(
     cleanedRemix.push(entry);
   }
 
-  // Merge neutralized entries into preserve block (dedup against existing)
-  const finalPreserve = [...cleanedPreserve];
-  for (const neutral of movedToPreserve) {
-    if (!finalPreserve.some(p => p === neutral)) {
-      finalPreserve.push(neutral);
+  // Merge neutralized entries into preserve block, deduping by ELEMENT IDENTITY
+  // (not exact string). The previous exact-match dedup let "808 present throughout"
+  // and "808" both survive — the element appeared twice because the suffix differed.
+  // Now: extract the lock_map element from each entry; if two entries match the same
+  // element, keep the first (which carries the drift suffix if applicable) and drop
+  // the second. Also dedups within cleanedPreserve itself.
+  const finalPreserve = [];
+  const seenElementPortions = [];
+  const addPreserveIfNew = (entry) => {
+    const elPortion = extractElementPortion(entry);
+    if (elPortion) {
+      if (seenElementPortions.some(prev => elementMatches(prev, elPortion))) {
+        corrections.push(`P6: Collapsed duplicate preserve entry "${entry}" — same element as earlier entry`);
+        return;
+      }
+      seenElementPortions.push(elPortion);
     }
-  }
+    finalPreserve.push(entry);
+  };
+  cleanedPreserve.forEach(addPreserveIfNew);
+  movedToPreserve.forEach(addPreserveIfNew);
 
   if (cleanedRemix.length === 0) {
     return { prompt: finalPreserve.join(' / '), corrections, bailedReason: corrections.length === 0 ? 'no corrective phrases found in LLM output' : null };
