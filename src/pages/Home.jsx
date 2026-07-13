@@ -53,7 +53,7 @@ import VersionHistoryPanel from '../components/roast/VersionHistoryPanel';
 import TimingAuditPanel from '../components/roast/TimingAuditPanel';
 import IntensityHeatmap from '../components/roast/IntensityHeatmap';
 import BeatTimelineView from '../components/roast/BeatTimelineView';
-import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames, patchVerdictString } from '@/utils/analysisEngine';
+import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames, patchVerdictString, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
@@ -500,35 +500,6 @@ ${buildRoleBoundaryAddendum()}
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     const audioSource = URL.createObjectURL(file);
     runLocalSpectralScan(audioSource, resolvedName, () => handleUpload(file, pendingLyricsRef.current));
-  };
-
-  // FRESH DB READ — single source of truth for sanctioned_collisions.
-  // The sessionStorage-cached intent is stale: sanctions written to the DB
-  // after the wizard save never reach the roast without this read. Merges
-  // DB-side sanctioned_collisions, status, audit_summary, and
-  // deviation_is_intentional onto the wizard-built intent so all downstream
-  // consumers (buildIntentContext, normalizeResult/embedded declared_intent,
-  // roasterAnalysis intent_metadata, SuggestionEngine gate) see the ruling.
-  const refreshSanctionsFromDB = async (intent, trackName) => {
-    if (!trackName) return intent;
-    try {
-      const dbIntents = await base44.entities.DeclaredIntent.filter(
-        { track_name: trackName, is_current: true }, '-updated_date', 1
-      );
-      const dbRec = dbIntents?.[0];
-      if (!dbRec) return intent;
-      return {
-        ...intent,
-        sanctioned_collisions: Array.isArray(dbRec.sanctioned_collisions) ? dbRec.sanctioned_collisions : [],
-        status: dbRec.status ?? intent?.status ?? null,
-        audit_summary: dbRec.audit_summary ?? intent?.audit_summary ?? null,
-        deviation_is_intentional: dbRec.deviation_is_intentional ?? intent?.deviation_is_intentional ?? false,
-        _intent_id: dbRec.id,
-      };
-    } catch (err) {
-      console.error('[refreshSanctionsFromDB] DB read failed, using session intent:', err.message);
-      return intent;
-    }
   };
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {

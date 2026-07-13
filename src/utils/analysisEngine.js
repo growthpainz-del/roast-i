@@ -275,6 +275,66 @@ If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`;
 }
 
+// FRESH DB READ — single source of truth for sanctioned_collisions.
+// The sessionStorage-cached intent is stale: sanctions written to the DB
+// after the wizard save never reach the roast without this read.
+//
+// N-COPIES FIX: a track may have many DeclaredIntent records (one per canonical
+// lock). The is_current record is the newest, but sanctions may live on any
+// prior version. Query ALL records for this track and union sanctioned_collisions
+// across every one — never lose a ruling because it was written to an older record.
+//
+// PROVENANCE STAMP: stamps intent_source, sanction_count, and sanction_source_ids
+// onto the returned intent so every embedded declared_intent on an Analysis
+// record self-documents where its sanctions came from. This is the diagnostic
+// layer — without it, a failed roast produces an undiagnosable record.
+export async function refreshSanctionsFromDB(intent, trackName) {
+  const sessionSanctionCount = Array.isArray(intent?.sanctioned_collisions) ? intent.sanctioned_collisions.length : 0;
+  if (!trackName) return { ...intent, intent_source: 'no_track_name', sanction_count: sessionSanctionCount };
+  try {
+    const allRecords = await base44.entities.DeclaredIntent.filter(
+      { track_name: trackName }, '-updated_date', 50
+    );
+    if (!allRecords || allRecords.length === 0) {
+      return { ...intent, intent_source: 'db_no_records', sanction_count: 0 };
+    }
+    // Union sanctioned_collisions across ALL records for this track.
+    // Dedup by collision_type + element + zone signature.
+    const seen = new Set();
+    const unionedSanctions = [];
+    const sourceIds = [];
+    for (const rec of allRecords) {
+      const sanctions = Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [];
+      for (const s of sanctions) {
+        const sig = `${s.collision_type}|${s.element || ''}|${s.zone || ''}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          unionedSanctions.push(s);
+          if (!sourceIds.includes(rec.id)) sourceIds.push(rec.id);
+        }
+      }
+    }
+    // Pull status/audit_summary from the most recent sanctioned record, or is_current.
+    const currentRec = allRecords.find(r => r.is_current) || allRecords[0];
+    const sanctionedRec = allRecords.find(r => Array.isArray(r.sanctioned_collisions) && r.sanctioned_collisions.length > 0);
+    const metaRec = sanctionedRec || currentRec;
+    return {
+      ...intent,
+      sanctioned_collisions: unionedSanctions,
+      sanction_count: unionedSanctions.length,
+      intent_source: `db_all_records_union:${sourceIds.length}sources:${allRecords.length}total`,
+      sanction_source_ids: sourceIds,
+      status: metaRec?.status ?? intent?.status ?? null,
+      audit_summary: metaRec?.audit_summary ?? intent?.audit_summary ?? null,
+      deviation_is_intentional: metaRec?.deviation_is_intentional ?? intent?.deviation_is_intentional ?? false,
+      _intent_id: currentRec?.id ?? intent?._intent_id,
+    };
+  } catch (err) {
+    console.error('[refreshSanctionsFromDB] DB read failed, using session intent:', err.message);
+    return { ...intent, intent_source: `db_error:${err.message}`, sanction_count: sessionSanctionCount };
+  }
+}
+
 // Build a spectral ground-truth context block from DSP-measured spectral data.
 // Fed into the LLM prompt on re-analysis so the model scores against actual Hz
 // measurements instead of estimating frequency content from the render.
