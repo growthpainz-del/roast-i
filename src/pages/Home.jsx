@@ -58,6 +58,7 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
+import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';
 import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
@@ -1166,6 +1167,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 {analyzeTab === 'spectral' && (
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="md" />
+                    <SpectralBarGraph spectral={roastData?.spectral_analysis} />
                     <SpectralChecklist spectral={roastData?.spectral_analysis} />
                     <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
                   </div>
