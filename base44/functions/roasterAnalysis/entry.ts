@@ -208,6 +208,7 @@ Deno.serve(async (req) => {
       auto_sample_results,
       intent_metadata,
       analysis_id,
+      spectral_source = 'local_dsp',
       save_to_analysis = true,
       save_to_drive = true,
     } = body;
@@ -342,6 +343,18 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
           shared_band_skipped: sharedBandSkipped,
           sent_to_llm: llmClusters.length,
           build_version: 'v2026-07-12-gated',
+          // HYBRID PROVENANCE: when spectral_source is 'trainer_priority', the
+          // peaks/energies came from the trainer record but the time_series used
+          // for collision windowing is still local DSP. Crowd counts and burial
+          // windows for shared-band elements run on the local time series, so
+          // they're NOT trustworthy for overlapping elements until trainer
+          // time_series are used for detection too. The record must say which
+          // layer came from where so no one reads 'trainer_priority' as
+          // "detection now trustworthy."
+          spectral_source,
+          hybrid_note: spectral_source === 'trainer_priority'
+            ? 'peaks/energies from trainer; collision time_series from local_dsp — crowd/burial windows for overlapping elements not yet trustworthy'
+            : 'all layers from local_dsp',
         },
       };
     }

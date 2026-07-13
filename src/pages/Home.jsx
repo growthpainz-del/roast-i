@@ -572,6 +572,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           lock_map: spectralForRoast.lock_map,
           auto_sample_results: spectralForRoast.raw_results,
           intent_metadata: activeIntent,
+          spectral_source: spectralForRoast.source,
           save_to_analysis: true,
           save_to_drive: true,
         }).then(res => {
@@ -695,6 +696,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           lock_map: spectralForRoast.lock_map,
           auto_sample_results: spectralForRoast.raw_results,
           intent_metadata: activeIntent,
+          spectral_source: spectralForRoast.source,
           save_to_analysis: true,
           save_to_drive: true,
         }).then(res => {
