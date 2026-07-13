@@ -174,6 +174,71 @@ function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics) {
   };
 }
 
+// --- Inlined sanction refresh (mirrors analysisEngine.refreshSanctionsFromDB) ---
+// Backend functions cannot import local files, so this is duplicated here.
+// Queries DeclaredIntent by multiple name variants (render filename + delimiter
+// swaps + intent.track_name) and unions sanctioned_collisions across all records.
+async function refreshSanctionsFromDB(base44, intent, trackName) {
+  const sessionSanctionCount = Array.isArray(intent?.sanctioned_collisions) ? intent.sanctioned_collisions.length : 0;
+  if (!trackName) return { ...intent, intent_source: 'no_track_name', sanction_count: sessionSanctionCount };
+  try {
+    const nameVariants = [...new Set([
+      trackName,
+      trackName.replace(/-/g, '_'),
+      trackName.replace(/_/g, '-'),
+      intent?.track_name,
+    ].filter(Boolean))];
+    let allRecords = [];
+    const seenIds = new Set();
+    for (const variant of nameVariants) {
+      const records = await base44.asServiceRole.entities.DeclaredIntent.filter(
+        { track_name: variant }, '-updated_date', 50
+      );
+      if (records) {
+        for (const rec of records) {
+          if (!seenIds.has(rec.id)) {
+            seenIds.add(rec.id);
+            allRecords.push(rec);
+          }
+        }
+      }
+    }
+    if (allRecords.length === 0) {
+      return { ...intent, intent_source: 'db_no_records', sanction_count: 0 };
+    }
+    const seen = new Set();
+    const unionedSanctions = [];
+    const sourceIds = [];
+    for (const rec of allRecords) {
+      const sanctions = Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [];
+      for (const s of sanctions) {
+        const sig = `${s.collision_type}|${s.element || ''}|${s.zone || ''}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          unionedSanctions.push(s);
+          if (!sourceIds.includes(rec.id)) sourceIds.push(rec.id);
+        }
+      }
+    }
+    const currentRec = allRecords.find(r => r.is_current) || allRecords[0];
+    const sanctionedRec = allRecords.find(r => Array.isArray(r.sanctioned_collisions) && r.sanctioned_collisions.length > 0);
+    const metaRec = sanctionedRec || currentRec;
+    return {
+      ...intent,
+      sanctioned_collisions: unionedSanctions,
+      sanction_count: unionedSanctions.length,
+      intent_source: `db_union:${sourceIds.length}src:${allRecords.length}rec:${nameVariants.length}var`,
+      sanction_source_ids: sourceIds,
+      status: metaRec?.status ?? intent?.status ?? null,
+      audit_summary: metaRec?.audit_summary ?? intent?.audit_summary ?? null,
+      deviation_is_intentional: metaRec?.deviation_is_intentional ?? intent?.deviation_is_intentional ?? false,
+      _intent_id: currentRec?.id ?? intent?._intent_id,
+    };
+  } catch (err) {
+    return { ...intent, intent_source: `db_error:${err.message}`, sanction_count: sessionSanctionCount };
+  }
+}
+
 // --- Main handler ---
 
 Deno.serve(async (req) => {
@@ -199,9 +264,12 @@ Deno.serve(async (req) => {
           response_json_schema: buildV2Schema(),
         });
 
-        // Normalize the result
-        const resolvedLyrics = item.intent?._lyrics || null;
-        const analysisData = normalizeResult(llmResult, item.intent, item.track_name, resolvedLyrics);
+        // Refresh sanctions from DB before normalizing — same name-variant
+        // resolution as the frontend refreshSanctionsFromDB. Without this,
+        // bulk roasts get unstamped intent and the sanction gate is empty.
+        const stampedIntent = await refreshSanctionsFromDB(base44, item.intent, item.track_name);
+        const resolvedLyrics = stampedIntent._lyrics || null;
+        const analysisData = normalizeResult(llmResult, stampedIntent, item.track_name, resolvedLyrics);
 
         // Pass remix source prompt through to analysis data for JSON export
         if (item.intent?.remix_source_prompt) {
