@@ -59,7 +59,7 @@ function CopyForSunoBox({ lyrics }) {
 export default function LyricsTab({ roastData, suggestions, onLyricsSaved }) {
   const [vaulting, setVaulting] = useState(false);
   const [vaulted, setVaulted] = useState(false);
-  const lyrics = roastData?.lyrics || roastData?._lyrics || '';
+  const lyrics = roastData?.lyrics || roastData?._lyrics || roastData?.declared_intent?._lyrics || roastData?.declared_intent?.lyrics || '';
   const bpm = roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0;
   const feel = roastData?.declared_intent?.feel;
   const hasArrangementFlags = roastData?.commentary?.some(c =>

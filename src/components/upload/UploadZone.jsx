@@ -9,6 +9,8 @@ export default function UploadZone({ onUpload, isLoading }) {
   const handleFileChange = (e) => {
     if (e.target.files?.[0]) {
       onUpload(e.target.files[0]);
+      // Reset so selecting the same file again still fires onChange
+      e.target.value = '';
     }
   };
 
@@ -25,13 +27,20 @@ export default function UploadZone({ onUpload, isLoading }) {
     setDragOver(true);
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInputRef.current?.click();
+    }
+  };
+
   return (
-    <motion.div
+    <motion.label
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
       className={`
-        relative cursor-pointer p-8 md:p-12 rounded-lg
+        relative block cursor-pointer p-8 md:p-12 rounded-lg
         border-2 border-dashed transition-all duration-300
         ${dragOver 
           ? 'border-[#00ff00] bg-[#00ff00]/10 shadow-[0_0_30px_rgba(0,255,0,0.3)]' 
@@ -42,17 +51,20 @@ export default function UploadZone({ onUpload, isLoading }) {
       onDragOver={handleDragOver}
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
-      onClick={() => fileInputRef.current?.click()}
+      onKeyDown={handleKeyDown}
+      tabIndex={0}
+      role="button"
+      aria-label="Upload audio file"
     >
       <input
         ref={fileInputRef}
         type="file"
         accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a"
         onChange={handleFileChange}
-        className="hidden"
+        className="sr-only"
       />
       
-      <div className="flex flex-col items-center gap-4 text-center">
+      <div className="flex flex-col items-center gap-4 text-center pointer-events-none">
         {/* Animated icon */}
         <motion.div
           animate={dragOver ? { scale: 1.1, rotate: [0, -5, 5, 0] } : { scale: 1 }}
@@ -95,6 +107,6 @@ export default function UploadZone({ onUpload, isLoading }) {
           ))}
         </div>
       </div>
-    </motion.div>
+    </motion.label>
   );
 }
