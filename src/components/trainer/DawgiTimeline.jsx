@@ -154,29 +154,70 @@ export default function DawgiTimeline({
       }
     });
 
-    // ─── Collision markers (red vertical lines + triangle pins) ──────
+    // ─── Collision bands (translucent red rectangles spanning full height) ──
     if (collisions && (duration || 0) > 0) {
+      // Build a collision lookup: window_index → Set of element names
+      const collisionElementsByWindow = {};
+      collisions.forEach(c => {
+        const ts = c.timestamp != null ? c.timestamp : c;
+        const winIdx = c.window_index != null
+          ? c.window_index
+          : Math.round(ts / WINDOW_SECONDS);
+        if (!collisionElementsByWindow[winIdx]) {
+          collisionElementsByWindow[winIdx] = new Set(c.elements || []);
+        } else {
+          (c.elements || []).forEach(e => collisionElementsByWindow[winIdx].add(e));
+        }
+      });
+
+      // Draw each collision as a translucent red band
+      const bandW = Math.max(4, WINDOW_SECONDS * pxPerSec);
       collisions.forEach(c => {
         const ts = c.timestamp != null ? c.timestamp : c;
         const x = Math.floor(ts * pxPerSec) + 0.5;
-        if (x < HEADER_WIDTH || x > w) return;
+        if (x + bandW < HEADER_WIDTH || x > w) return;
 
-        // Vertical line
-        ctx.strokeStyle = 'rgba(239,68,68,0.65)';
-        ctx.lineWidth = 1.5;
+        // Translucent red band across all rows
+        ctx.fillStyle = 'rgba(239,68,68,0.12)';
+        ctx.fillRect(x, TIMELINE_HEIGHT, bandW, h - TIMELINE_HEIGHT);
+
+        // Left + right border lines
+        ctx.strokeStyle = 'rgba(239,68,68,0.5)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, TIMELINE_HEIGHT);
         ctx.lineTo(x, h);
+        ctx.moveTo(x + bandW, TIMELINE_HEIGHT);
+        ctx.lineTo(x + bandW, h);
         ctx.stroke();
 
         // Triangle pin at top (pointing down)
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.moveTo(x - 4, TIMELINE_HEIGHT);
-        ctx.lineTo(x + 4, TIMELINE_HEIGHT);
-        ctx.lineTo(x, TIMELINE_HEIGHT + 6);
+        ctx.moveTo(x + bandW / 2 - 4, TIMELINE_HEIGHT);
+        ctx.lineTo(x + bandW / 2 + 4, TIMELINE_HEIGHT);
+        ctx.lineTo(x + bandW / 2, TIMELINE_HEIGHT + 6);
         ctx.closePath();
         ctx.fill();
+      });
+
+      // Highlight colliding element bars with a red edge glow
+      elements.forEach((el, rowIdx) => {
+        const yBase = TIMELINE_HEIGHT + rowIdx * ROW_HEIGHT;
+        const ts = el.time_series || [];
+        if (ts.length === 0) return;
+
+        for (const [winIdx, collidingSet] of Object.entries(collisionElementsByWindow)) {
+          if (!collidingSet.has(el.element)) continue;
+          const t = parseInt(winIdx);
+          if (t >= ts.length) continue;
+          const x = HEADER_WIDTH + t * WINDOW_SECONDS * pxPerSec;
+          if (x > w) continue;
+          // Red highlight rectangle around the colliding bar's cell
+          ctx.strokeStyle = 'rgba(239,68,68,0.8)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x - 0.5, yBase + 0.5, bandW + 1, ROW_HEIGHT - 1);
+        }
       });
     }
   }, [elements, collisions, duration, zoom, plotWidth, totalHeight]);
@@ -276,6 +317,30 @@ export default function DawgiTimeline({
             </span>
           </>
         )}
+      </div>
+
+      {/* Frequency-register color legend */}
+      <div className="flex items-center gap-2 px-4 py-2 border-t border-white/5">
+        <span className="text-[10px] font-mono text-[#64748b] tracking-wider">FREQ</span>
+        <div className="flex items-center gap-0.5 flex-1">
+          {[
+            { label: 'Sub', range: [30, 80] },
+            { label: 'Bass', range: [80, 250] },
+            { label: 'L-Mid', range: [250, 800] },
+            { label: 'Mid', range: [800, 2000] },
+            { label: 'H-Mid', range: [2000, 5000] },
+            { label: 'Pres', range: [5000, 10000] },
+            { label: 'Air', range: [10000, 16000] },
+          ].map(zone => (
+            <div key={zone.label} className="flex flex-col items-center flex-1">
+              <div
+                className="w-full h-2 rounded-sm"
+                style={{ background: elementColor(zone.range) }}
+              />
+              <span className="text-[8px] font-mono text-[#4a4a5e] mt-0.5">{zone.label}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
