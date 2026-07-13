@@ -108,6 +108,14 @@
       "default": false,
       "description": "True if deviation from genre norms is intentional. Metadata only \u2014 does NOT silence corrective output on its own. Use sanctioned_collisions for per-collision exemptions."
     },
+    "status": {
+      "type": "string",
+      "description": "Track-level audit status (e.g. ROASTED_DELTA_0_INTENTIONAL, AUDITED_APPROVED_DELTA_0_INTENTIONAL). Marks the render as audited-and-approved after multi-pass review."
+    },
+    "audit_summary": {
+      "type": "string",
+      "description": "Audit summary documenting multi-pass history, ruling trail, and final disposition. Updated when status changes."
+    },
     "sanctioned_collisions": {
       "type": "array",
       "description": "Collisions the artist has explicitly ruled as intentional. Matching detected collisions are exempted from corrective prompt generation \u2014 per-ruling, not per-track. Every entry carries provenance (ruled_by, ruled_at, ruled_on_render) so the origin of every sanction is auditable. Catalyst-origin rulings also carry rationale (verbatim artist text) and ruled_via.",
@@ -156,9 +164,10 @@
             "type": "string",
             "enum": [
               "collision_panel",
-              "catalyst"
+              "catalyst",
+              "catalyst_argument_transcribed"
             ],
-            "description": "How this ruling was made \u2014 via the sanction panel (collision_panel) or the catalyst argument flow (catalyst)."
+            "description": "How this ruling was made \u2014 via the sanction panel (collision_panel), the live catalyst argument flow (catalyst), or transcribed file-side from a recorded catalyst argument (catalyst_argument_transcribed)."
           }
         }
       }
