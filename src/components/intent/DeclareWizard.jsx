@@ -334,8 +334,21 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           }
         }
       } catch { /* DB unavailable — default to 1.0 */ }
+      // 1c — Carry forward sanctions from the prior is_current record (migrate, don't strand).
+      // Without this, locking a new version creates a sanction-less copy and prior rulings
+      // are stranded on is_current:false ancestors — causing flag recurrences.
+      let inheritedSanctions = [];
+      try {
+        const priorCurrent = await base44.entities.DeclaredIntent.filter(
+          { track_name: intent.track_name, is_current: true, is_draft: false },
+          '-created_date', 1
+        );
+        if (priorCurrent && priorCurrent.length > 0 && Array.isArray(priorCurrent[0].sanctioned_collisions)) {
+          inheritedSanctions = priorCurrent[0].sanctioned_collisions;
+        }
+      } catch { /* DB unavailable — proceed without inherited sanctions */ }
+
       // Demote any existing is_current intents for this track — only one current version at a time.
-      // Without this, locking 1.1 leaves 1.0 still is_current=true → double-harvest + ambiguous canonical.
       try {
         await base44.entities.DeclaredIntent.updateMany(
           { track_name: intent.track_name, is_current: true, is_draft: false },
@@ -351,6 +364,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
+        // Carry forward prior sanctions so rulings are never stranded on old records
+        sanctioned_collisions: inheritedSanctions.length ? inheritedSanctions : undefined,
       };
       let rec;
       if (draftId) {

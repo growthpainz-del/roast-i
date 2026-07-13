@@ -213,8 +213,11 @@ export default function PendingRulingCard({ analysisData, onSanctionApplied }) {
 
       // Build sanction entry — every field copied verbatim from flag_ref,
       // artist_text stored as rationale. No inference.
+      // Normalize collision_type: buried_element is a legacy variant → canonical is vocal_burial
+      const rawCollisionType = flagRef.flag_type || flagRef.collision_type || 'production_issue';
+      const normalizedCollisionType = rawCollisionType === 'buried_element' ? 'vocal_burial' : rawCollisionType;
       const sanctionEntry = {
-        collision_type: flagRef.flag_type || flagRef.collision_type || 'production_issue',
+        collision_type: normalizedCollisionType,
         element: flagRef.spectral_element || flagRef.element || null,
         zone: flagRef.zone || null,
         rationale: ruling.artist_text,

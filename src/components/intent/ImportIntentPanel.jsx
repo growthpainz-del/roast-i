@@ -3,20 +3,39 @@ import { Upload, AlertTriangle, ShieldCheck, ArrowUp, X } from 'lucide-react';
 
 // Validate an imported intent object per the IMPORT INTENT directive.
 // Required: track_name, genre, lock_map (>= 2 elements), lyrics (string; empty allowed).
-// bpm: null is allowed but flagged for user confirmation. _intent_id and _lyrics are
-// stripped — a fresh DB id and _lyrics are generated on wizard confirm.
-export function validateImportIntent(obj) {
+// bpm: 0/"" and energy_type: "" are "inherit or prompt", not hard-fail.
+// Analysis files: if the uploaded JSON contains a declared_intent key, it IS an analysis
+// file — import from .declared_intent, not the top level.
+export function validateImportIntent(raw) {
   const errors = [];
   const warnings = [];
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
-    return { errors: ['Invalid JSON — expected an intent object.'], warnings, intent: null };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { errors: ['Invalid JSON — expected an intent or analysis object.'], warnings, intent: null };
   }
+
+  // Analysis-file detection: top-level declared_intent key → extract it
+  const obj = raw.declared_intent && typeof raw.declared_intent === 'object'
+    ? raw.declared_intent
+    : raw;
+
+  if (raw.declared_intent) {
+    warnings.push('Analysis file detected — importing embedded declared_intent (not the top level).');
+  }
+
   if (!obj.track_name || typeof obj.track_name !== 'string') errors.push('Missing required field: track_name');
   if (!obj.genre || typeof obj.genre !== 'string') errors.push('Missing required field: genre');
   if (!Array.isArray(obj.lock_map) || obj.lock_map.length < 2) errors.push('lock_map must be an array with >= 2 elements');
   if (typeof obj.lyrics !== 'string') errors.push('Missing required field: lyrics (string — empty allowed)');
-  if (obj.bpm == null) warnings.push('BPM is null — the roaster will detect it. Confirm or set a BPM before submit.');
-  // Strip _intent_id and _lyrics — fresh on submit.
+
+  // Soft warnings — not hard failures
+  if (obj.bpm == null || obj.bpm === 0 || obj.bpm === '') {
+    warnings.push('BPM is null/0 — the roaster will detect it. Confirm or set a BPM before submit.');
+  }
+  if (!obj.energy_type) {
+    // energy_type "" is fine — silent, no warning needed
+  }
+
+  // Strip _intent_id and _lyrics — fresh on submit
   const intent = { ...obj };
   delete intent._intent_id;
   delete intent._lyrics;
@@ -57,7 +76,7 @@ export default function ImportIntentPanel({ onImport, onCancel }) {
     reader.readAsText(f);
   };
 
-  const needsBpmConfirm = warnings.some(w => w.includes('BPM is null'));
+  const needsBpmConfirm = warnings.some(w => w.includes('BPM is null/0'));
   const canImport = !!intent && (!needsBpmConfirm || bpmConfirmed);
   const phoneticOn = !!(intent?.phonetic_system || intent?.phonetic_protect);
 
