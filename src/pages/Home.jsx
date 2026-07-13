@@ -1189,7 +1189,21 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             )}
             {!roastData && !isLoading && intentLocked && (
               <div className="space-y-4">
-                <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={(cfg)=>{setRemixConfig(cfg); setOriginalData(null); setIsRemix(true);}} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
+                <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={async (cfg) => {
+                  setRemixConfig(cfg);
+                  setIsRemix(true);
+                  if (cfg.parentAnalysisId) {
+                    try {
+                      const parent = await base44.entities.Analysis.get(cfg.parentAnalysisId);
+                      setOriginalData(parent);
+                    } catch (e) {
+                      console.error('[onRemixConfigured] Failed to fetch parent analysis:', e);
+                      setOriginalData(null);
+                    }
+                  } else {
+                    setOriginalData(null);
+                  }
+                }} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 <SunoPromptGenerator declaredIntent={declaredIntent} />
                 <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
@@ -1217,6 +1231,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
                     <ConvergenceBanner roastData={roastData} />
+                    {originalData && roastData && (
+                      <ComparisonView original={originalData} remix={roastData} />
+                    )}
+                    {revisionComparison && (
+                      <RevisionComparisonTable comparison={revisionComparison} autoCheckBoxes={autoAuditChecks} />
+                    )}
+                    {sideEffectReport && (
+                      <SideEffectReport report={sideEffectReport} />
+                    )}
                     <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} declaredIntent={roastData?.declared_intent} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
                   </div>
                 )}
@@ -1262,6 +1285,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           <motion.div key="act" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
             {roastData?.remix_prompt && !originalData && (
               <RemixPrompt key={roastData.id || roastData.track_name} prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
+            )}
+            {originalData && roastData && (
+              <ComparisonView original={originalData} remix={roastData} />
+            )}
+            {revisionComparison && (
+              <RevisionComparisonTable comparison={revisionComparison} autoCheckBoxes={autoAuditChecks} />
+            )}
+            {sideEffectReport && (
+              <SideEffectReport report={sideEffectReport} />
             )}
             <DriveSyncPanel roastData={roastData} onSpectralMerged={handleSpectralMerged} />
             {canonicalLocked && (

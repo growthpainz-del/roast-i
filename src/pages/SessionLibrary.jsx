@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight, GitBranch } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight, GitBranch, Wand2, GitCompare } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import FilterDrawer from '../components/library/FilterDrawer';
 import RemixChainTimeline from '../components/remix/RemixChainTimeline';
 
 export default function SessionLibrary() {
+  const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -16,6 +18,7 @@ export default function SessionLibrary() {
   const [pullStart, setPullStart] = useState(0);
   const [pullDistance, setPullDistance] = useState(0);
   const [selectedSession, setSelectedSession] = useState(null);
+  const [compareTargets, setCompareTargets] = useState(null);
 
   useEffect(() => {
     loadSessions();
@@ -82,8 +85,50 @@ export default function SessionLibrary() {
     a.remove();
   };
 
-  const filteredSessions = filter === 'all' 
-    ? sessions 
+  const handleGenerateRemix = (session) => {
+    if (!session.report_data) return;
+    sessionStorage.setItem('home_roastData', JSON.stringify(session.report_data));
+    sessionStorage.removeItem('home_originalData');
+    if (session.report_data.declared_intent) {
+      sessionStorage.setItem('home_declaredIntent', JSON.stringify(session.report_data.declared_intent));
+    }
+    sessionStorage.setItem('home_stage', 'act');
+    if (session.analysis_id) {
+      sessionStorage.setItem('currentAnalysisId', session.analysis_id);
+    }
+    setSelectedSession(null);
+    navigate('/Home');
+  };
+
+  const handleCompareInit = (session) => {
+    const targets = sessions.filter(s =>
+      s.session_type === 'analysis' &&
+      s.track_name === session.track_name &&
+      s.id !== session.id &&
+      s.report_data
+    );
+    if (targets.length === 0) return;
+    setCompareTargets(targets);
+  };
+
+  const handleCompareSelect = (originalSession) => {
+    if (!selectedSession?.report_data || !originalSession.report_data) return;
+    sessionStorage.setItem('home_roastData', JSON.stringify(selectedSession.report_data));
+    sessionStorage.setItem('home_originalData', JSON.stringify(originalSession.report_data));
+    if (selectedSession.report_data.declared_intent) {
+      sessionStorage.setItem('home_declaredIntent', JSON.stringify(selectedSession.report_data.declared_intent));
+    }
+    sessionStorage.setItem('home_stage', 'act');
+    if (selectedSession.analysis_id) {
+      sessionStorage.setItem('currentAnalysisId', selectedSession.analysis_id);
+    }
+    setSelectedSession(null);
+    setCompareTargets(null);
+    navigate('/Home');
+  };
+
+  const filteredSessions = filter === 'all'
+    ? sessions
     : sessions.filter(s => s.session_type === filter);
 
   return (
@@ -330,10 +375,32 @@ export default function SessionLibrary() {
                   )}
 
                   {/* Actions */}
-                  <div className="flex gap-3 pt-1">
+                  <div className="space-y-3 pt-1">
+                    {selectedSession.session_type === 'analysis' && selectedSession.report_data && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          onClick={() => handleGenerateRemix(selectedSession)}
+                          className="flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
+                                     border border-[#00ff00]/40 text-[#00ff00] font-mono text-sm rounded 
+                                     hover:bg-[#00ff00]/20 transition-all"
+                        >
+                          <Wand2 className="w-4 h-4" />
+                          GENERATE REMIX
+                        </button>
+                        <button
+                          onClick={() => handleCompareInit(selectedSession)}
+                          className="flex items-center justify-center gap-2 py-3 bg-purple-500/10 
+                                     border border-purple-500/40 text-purple-400 font-mono text-sm rounded 
+                                     hover:bg-purple-500/20 transition-all"
+                        >
+                          <GitCompare className="w-4 h-4" />
+                          COMPARE
+                        </button>
+                      </div>
+                    )}
                     <button
                       onClick={() => handleDownload(selectedSession)}
-                      className="flex-1 flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
+                      className="w-full flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
                                  border border-[#00ff00]/40 text-[#00ff00] font-mono text-sm rounded 
                                  hover:bg-[#00ff00]/20 transition-all"
                     >
@@ -341,6 +408,62 @@ export default function SessionLibrary() {
                       DOWNLOAD JSON
                     </button>
                   </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Compare Target Picker */}
+      <AnimatePresence>
+        {compareTargets && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60]"
+              onClick={() => setCompareTargets(null)}
+            />
+            <motion.div
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 40 }}
+              className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
+            >
+              <div className="bg-[#0a0a0a] border-2 border-purple-500/40 rounded-t-2xl sm:rounded-lg 
+                              w-full sm:max-w-lg max-h-[60vh] overflow-y-auto">
+                <div className="sticky top-0 bg-[#0a0a0a] border-b border-purple-500/20 px-5 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <GitCompare className="w-4 h-4 text-purple-400" />
+                    <span className="text-purple-400 font-mono text-sm font-bold">COMPARE WITH...</span>
+                  </div>
+                  <button onClick={() => setCompareTargets(null)} className="p-2 text-purple-400/50 hover:text-purple-400">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="p-4 space-y-2">
+                  <p className="font-mono text-xs text-purple-400/60 mb-3">
+                    Select the original analysis to compare against:
+                  </p>
+                  {compareTargets.map((target) => (
+                    <button
+                      key={target.id}
+                      onClick={() => handleCompareSelect(target)}
+                      className="w-full flex items-center gap-3 p-3 bg-black/40 border border-purple-500/20 rounded 
+                                 hover:border-purple-500/50 hover:bg-purple-500/10 transition-all text-left"
+                    >
+                      <FileText className="w-4 h-4 text-purple-400/60 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-purple-400 font-mono text-sm truncate">{target.track_name}</p>
+                        <p className="font-mono text-[10px] text-white/40">
+                          {format(new Date(target.session_date), 'MMM d, yyyy HH:mm')} · {target.user_name}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-purple-400/40 shrink-0" />
+                    </button>
+                  ))}
                 </div>
               </div>
             </motion.div>
