@@ -124,7 +124,12 @@ function rangeOverlapRatio(a, b) {
   return smallerWidth > 0 ? overlapWidth / smallerWidth : 0;
 }
 
-const SHARED_BAND_THRESHOLD = 0.40;
+// Unified shared-band overlap threshold — shared with src/lib/spectralAnalysis.js
+// (detectConflicts). When two elements' declared ranges overlap by this fraction
+// of the smaller range, they share a band by design. Pick one number, name it
+// once, use it everywhere. Silent per-file constants are how the 70%-threshold
+// class of bug starts.
+const SHARED_BAND_OVERLAP_THRESHOLD = 0.50;
 
 // Find an element's declared range from the lock map by name match.
 function findLockMapRange(lockMap, elementName) {
@@ -144,7 +149,7 @@ function isSharedBandCluster(cluster, lockMap) {
     for (let j = i + 1; j < elements.length; j++) {
       const rangeA = findLockMapRange(lockMap, elements[i]);
       const rangeB = findLockMapRange(lockMap, elements[j]);
-      if (rangeA && rangeB && rangeOverlapRatio(rangeA, rangeB) >= SHARED_BAND_THRESHOLD) {
+      if (rangeA && rangeB && rangeOverlapRatio(rangeA, rangeB) >= SHARED_BAND_OVERLAP_THRESHOLD) {
         return true;
       }
     }
@@ -229,7 +234,7 @@ Deno.serve(async (req) => {
     //   1. SANCTION GATE — clusters matching declared_intent.sanctioned_collisions
     //      are skipped (protection by omission: the LLM never sees them).
     //   2. SHARED-BAND GATE — clusters where any pair of elements has declared
-    //      ranges overlapping ≥40% are skipped. These overlap by design, not by
+    //      ranges overlapping ≥50% are skipped. These overlap by design, not by
     //      accident — ruling on them as "crowding" is the exact artifact class
     //      diagnosed today.
     // The LLM only sees clusters that pass both gates. Its verdicts are ADVISORY

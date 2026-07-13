@@ -473,8 +473,15 @@ export function measureRange(analyser, hzRange) {
   };
 }
 
+// Unified shared-band overlap threshold — must match roasterAnalysis/entry.ts.
+// When two elements' declared ranges overlap by this fraction of the smaller
+// range, they share a band by design. Pick one number, name it once, use it
+// everywhere. Silent per-file constants are how the 70%-threshold class of bug starts.
+export const SHARED_BAND_OVERLAP_THRESHOLD = 0.50;
+
 // Detect multiple elements occupying the same frequency zone (zone-based conflict detection).
-// Returns [{ zone, elements: [...] }] where 2+ elements share overlapping ranges.
+// Returns [{ zone, elements: [...] }] where 2+ elements share overlapping ranges
+// at or above SHARED_BAND_OVERLAP_THRESHOLD.
 export function detectConflicts(elements) {
   if (!elements || elements.length < 2) return [];
   const conflicts = [];
@@ -483,9 +490,14 @@ export function detectConflicts(elements) {
       const a = elements[i].hz_range || elements[i].declared_range || [];
       const b = elements[j].hz_range || elements[j].declared_range || [];
       if (!Array.isArray(a) || !Array.isArray(b) || a.length < 2 || b.length < 2) continue;
-      if (a[0] < b[1] && b[0] < a[1]) {
-        const overlapMin = Math.max(a[0], b[0]);
-        const overlapMax = Math.min(a[1], b[1]);
+      // Use the same overlap-ratio check as the roasterAnalysis backend gate.
+      const overlapMin = Math.max(a[0], b[0]);
+      const overlapMax = Math.min(a[1], b[1]);
+      if (overlapMax > overlapMin) {
+        const overlapWidth = overlapMax - overlapMin;
+        const smallerWidth = Math.min(a[1] - a[0], b[1] - b[0]);
+        const ratio = smallerWidth > 0 ? overlapWidth / smallerWidth : 0;
+        if (ratio < SHARED_BAND_OVERLAP_THRESHOLD) continue;
         const zoneKey = ZONES.find(z => z.min <= overlapMin && z.max >= overlapMax)?.key || 'overlap';
         conflicts.push({
           zone: zoneKey,
