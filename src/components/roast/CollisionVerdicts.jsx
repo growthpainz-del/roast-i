@@ -1,43 +1,115 @@
-import React from 'react';
-import { AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, CheckCircle2, HelpCircle, Shield, Layers, ChevronDown, ChevronUp } from 'lucide-react';
 
 // Displays LLM-generated collision cluster verdicts from the roasterAnalysis backend.
-// Each cluster is classified as intended_climax, unplanned_crowding, or ambiguous.
+// BORN GATED (v2026-07-12): verdicts are ADVISORY ONLY — they do not auto-sanction,
+// auto-correct, or feed the remix prompt. Sanctioned + shared-band clusters are
+// skipped before the LLM sees them and shown here as "skipped" cards.
 export default function CollisionVerdicts({ commentary }) {
-  if (!commentary?.cluster_verdicts?.length) return null;
+  const [showLog, setShowLog] = useState(false);
+
+  if (!commentary) return null;
+  const verdicts = commentary.cluster_verdicts || [];
+  const skipped = commentary.skipped_clusters || [];
+  const log = commentary.enforcement_log;
+  if (verdicts.length === 0 && skipped.length === 0) return null;
 
   const iconFor = (verdict) => {
-    if (verdict === 'intended_climax') return <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />;
-    if (verdict === 'unplanned_crowding') return <AlertTriangle className="w-3.5 h-3.5 text-red-400" />;
-    return <HelpCircle className="w-3.5 h-3.5 text-amber-400" />;
+    if (verdict === 'reads_as_climax') return <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />;
+    if (verdict === 'reads_as_crowding') return <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />;
+    return <HelpCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />;
   };
 
   const colorFor = (verdict) =>
-    verdict === 'intended_climax' ? 'text-emerald-400'
-    : verdict === 'unplanned_crowding' ? 'text-red-400'
+    verdict === 'reads_as_climax' ? 'text-emerald-400'
+    : verdict === 'reads_as_crowding' ? 'text-red-400'
     : 'text-amber-400';
+
+  const labelFor = (verdict) =>
+    verdict === 'reads_as_climax' ? 'READS AS CLIMAX'
+    : verdict === 'reads_as_crowding' ? 'READS AS CROWDING'
+    : 'AMBIGUOUS';
 
   return (
     <div className="bg-[#0b0e14] border border-[#00ff00]/15 rounded-lg p-3 space-y-2">
-      <div className="flex items-center gap-2 mb-1">
-        <AlertTriangle className="w-4 h-4 text-[#00ff00]/60" />
-        <span className="text-[#00ff00]/60 font-mono text-[10px] font-bold tracking-wider">COLLISION ANALYSIS</span>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-[#00ff00]/60" />
+          <span className="text-[#00ff00]/60 font-mono text-[10px] font-bold tracking-wider">COLLISION ANALYSIS</span>
+          {log && (
+            <span className="text-white/20 font-mono text-[9px]">{log.build_version}</span>
+          )}
+        </div>
+        {log && (
+          <button
+            onClick={() => setShowLog(v => !v)}
+            className="text-white/30 hover:text-white/60 font-mono text-[9px] flex items-center gap-1"
+          >
+            {showLog ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            LOG
+          </button>
+        )}
       </div>
-      {commentary.cluster_verdicts.map((cv, i) => (
-        <div key={i} className="bg-[#151921] rounded-lg px-3 py-2 flex items-start gap-2">
+
+      {/* Advisory-only notice */}
+      <div className="text-white/30 font-mono text-[9px] leading-relaxed border-b border-white/5 pb-2">
+        ADVISORY ONLY — the artist retains sole ruling authority. These readings do not auto-correct, auto-sanction, or feed the remix prompt.
+      </div>
+
+      {/* Verdict cards (LLM-ruled clusters only) */}
+      {verdicts.map((cv, i) => (
+        <div key={`v-${i}`} className="bg-[#151921] rounded-lg px-3 py-2 flex items-start gap-2">
           {iconFor(cv.verdict)}
           <div className="flex-1 min-w-0">
             <span className={`text-xs font-mono font-bold ${colorFor(cv.verdict)}`}>
-              {cv.verdict.replace(/_/g, ' ').toUpperCase()}
+              {labelFor(cv.verdict)}
             </span>
             <p className="text-white/60 text-xs mt-0.5 leading-relaxed">{cv.commentary}</p>
           </div>
         </div>
       ))}
+
+      {/* Skipped cards (sanctioned or shared-band — never sent to LLM) */}
+      {skipped.map((sc, i) => (
+        <div key={`s-${i}`} className="bg-[#151921] rounded-lg px-3 py-2 flex items-start gap-2 border border-white/5">
+          {sc.reason === 'sanctioned'
+            ? <Shield className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            : <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+          <div className="flex-1 min-w-0">
+            <span className={`text-xs font-mono font-bold ${sc.reason === 'sanctioned' ? 'text-indigo-400' : 'text-cyan-400'}`}>
+              {sc.reason === 'sanctioned' ? 'SANCTIONED — SKIPPED' : 'SHARED BAND — SKIPPED'}
+            </span>
+            <p className="text-white/40 text-xs mt-0.5 leading-relaxed">
+              {sc.reason === 'sanctioned'
+                ? 'Artist ruled this collision intentional. Not sent to LLM.'
+                : 'Elements share declared frequency ranges by design. Not a collision.'}
+              {' '}[{(sc.elements || []).join(', ')}] at {sc.start}s–{sc.end}s
+            </p>
+          </div>
+        </div>
+      ))}
+
+      {/* Overall assessment */}
       {commentary.overall_assessment && (
         <div className="bg-[#151921] rounded-lg px-3 py-2">
           <span className="text-indigo-400 text-xs font-mono font-bold">ASSESSMENT</span>
           <p className="text-white/60 text-xs mt-0.5 leading-relaxed">{commentary.overall_assessment}</p>
+        </div>
+      )}
+
+      {/* Enforcement log (collapsible) */}
+      {showLog && log && (
+        <div className="bg-black/40 rounded-lg px-3 py-2 border border-white/5">
+          <span className="text-white/40 font-mono text-[9px] font-bold">ENFORCEMENT LOG</span>
+          <div className="mt-1 space-y-0.5 font-mono text-[9px] text-white/50">
+            <div>source: {log.source}</div>
+            <div>total_clusters: {log.total_clusters}</div>
+            <div className="text-indigo-400/60">sanctioned_skipped: {log.sanctioned_skipped}</div>
+            <div className="text-cyan-400/60">shared_band_skipped: {log.shared_band_skipped}</div>
+            <div className="text-emerald-400/60">sent_to_llm: {log.sent_to_llm}</div>
+            <div>build: {log.build_version}</div>
+          </div>
         </div>
       )}
     </div>

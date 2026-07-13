@@ -17,6 +17,7 @@ function extractIntentMetadata(intentMetadata) {
     ending_type: intentMetadata?.ending_type || '',
     genre: intentMetadata?.genre || '',
     subgenre: intentMetadata?.subgenre || '',
+    sanctioned_collisions: intentMetadata?.sanctioned_collisions || [],
   };
 }
 
@@ -93,6 +94,79 @@ function normalizeRange(range) {
   return [0, 0];
 }
 
+// ─── Sanction gating (ported from spectralCollisionAnalysis.js) ──────────────
+// Token-based word-boundary matching — prevents "bass" matching "embassy".
+// Must use the SAME identity comparison as the deterministic path so a sanction
+// on "analog_hiss_texture" gates this LLM source the same way it gates Part 5/6.
+function elementTokens(name) {
+  return (name || '').toLowerCase().split(/[_\s-]+/).filter(Boolean);
+}
+
+function elementMatches(sanctionedName, detectedName) {
+  if (!sanctionedName || !detectedName) return false;
+  const sTokens = elementTokens(sanctionedName);
+  const dTokens = elementTokens(detectedName);
+  if (sTokens.length === 0 || dTokens.length === 0) return false;
+  const [shorter, longer] = sTokens.length <= dTokens.length ? [sTokens, dTokens] : [dTokens, sTokens];
+  return shorter.every(t => longer.includes(t));
+}
+
+// Compute the overlap ratio between two frequency ranges.
+// Returns the fraction of the SMALLER range that overlaps the larger.
+// Heavily overlapping declared ranges = shared band by design, not a collision.
+function rangeOverlapRatio(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length < 2 || b.length < 2) return 0;
+  const overlapMin = Math.max(a[0], b[0]);
+  const overlapMax = Math.min(a[1], b[1]);
+  if (overlapMax <= overlapMin) return 0;
+  const overlapWidth = overlapMax - overlapMin;
+  const smallerWidth = Math.min(a[1] - a[0], b[1] - b[0]);
+  return smallerWidth > 0 ? overlapWidth / smallerWidth : 0;
+}
+
+const SHARED_BAND_THRESHOLD = 0.40;
+
+// Find an element's declared range from the lock map by name match.
+function findLockMapRange(lockMap, elementName) {
+  const entry = (lockMap || []).find(e => elementMatches(e.element, elementName));
+  if (!entry) return null;
+  return normalizeRange(entry.hz_range || entry.declared_range);
+}
+
+// SHARED-BAND HONESTY: a cluster where any pair of elements has declared ranges
+// that overlap above the threshold is a shared-band collision. These are
+// expected by design (kick 60-100 + bass 80-250 share 80-100Hz) — the LLM must
+// NOT rule on them as "unplanned crowding" because the ranges overlap by
+// declaration. This is the exact artifact class diagnosed today.
+function isSharedBandCluster(cluster, lockMap) {
+  const elements = cluster.elements || [];
+  for (let i = 0; i < elements.length; i++) {
+    for (let j = i + 1; j < elements.length; j++) {
+      const rangeA = findLockMapRange(lockMap, elements[i]);
+      const rangeB = findLockMapRange(lockMap, elements[j]);
+      if (rangeA && rangeB && rangeOverlapRatio(rangeA, rangeB) >= SHARED_BAND_THRESHOLD) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// SANCTION CHECK: a cluster matches a sanctioned_collision entry if the entry
+// specifies zone_crowding type (or no type) and the element matches any element
+// in the cluster. Only sanctioned_collisions entries count — geometric
+// overlap_intentional flags are NOT artist rulings and must NOT gate.
+function isSanctionedCluster(cluster, sanctionedCollisions) {
+  if (!Array.isArray(sanctionedCollisions) || sanctionedCollisions.length === 0) return false;
+  const elements = cluster.elements || [];
+  return sanctionedCollisions.some(s => {
+    if (s.collision_type && s.collision_type !== 'zone_crowding') return false;
+    if (!s.element && !s.zone) return false;
+    if (s.element && !elements.some(e => elementMatches(s.element, e))) return false;
+    return true;
+  });
+}
+
 function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, collisionCount, sunoLink) {
   return {
     source: 'spectrogram_trainer',
@@ -148,19 +222,56 @@ Deno.serve(async (req) => {
       track_name, parsedLockMap, auto_sample_results, clusters, flags.length, suno_link
     );
 
-    // ─── LLM commentary on clusters ─────────────────────────────────────────
+    // ─── BORN-GATED LLM commentary on clusters ──────────────────────────────
+    // This is phrase/verdict SOURCE #5. It was born gated — unlike sources 1-4
+    // which were each added ungated and fixed later. Every cluster passes through
+    // two gates before the LLM sees it:
+    //   1. SANCTION GATE — clusters matching declared_intent.sanctioned_collisions
+    //      are skipped (protection by omission: the LLM never sees them).
+    //   2. SHARED-BAND GATE — clusters where any pair of elements has declared
+    //      ranges overlapping ≥40% are skipped. These overlap by design, not by
+    //      accident — ruling on them as "crowding" is the exact artifact class
+    //      diagnosed today.
+    // The LLM only sees clusters that pass both gates. Its verdicts are ADVISORY
+    // ONLY — they do not auto-sanction, auto-correct, or pre-fill a ruling.
     let llmCommentary = null;
     if (clusters.length > 0) {
-      const clusterDesc = clusters.map((c, i) =>
-        `Cluster ${i + 1}: ${c.start}s–${c.end}s, elements [${c.elements.join(', ')}], ${c.flag_count} flags`
-      ).join('\n');
+      const sanctionedCollisions = intentMeta.sanctioned_collisions || [];
+
+      // Gate 1 + 2: split clusters into llm-visible vs skipped
+      const llmClusters = [];
+      const skippedClusters = [];
+      let sanctionedSkipped = 0;
+      let sharedBandSkipped = 0;
+
+      clusters.forEach((cluster, i) => {
+        const sanctioned = isSanctionedCluster(cluster, sanctionedCollisions);
+        const sharedBand = isSharedBandCluster(cluster, parsedLockMap);
+        if (sanctioned) {
+          sanctionedSkipped++;
+          skippedClusters.push({ cluster_index: i, reason: 'sanctioned', elements: cluster.elements, start: cluster.start, end: cluster.end });
+        } else if (sharedBand) {
+          sharedBandSkipped++;
+          skippedClusters.push({ cluster_index: i, reason: 'shared_band', elements: cluster.elements, start: cluster.start, end: cluster.end });
+        } else {
+          llmClusters.push({ cluster, original_index: i });
+        }
+      });
 
       const lockMapDesc = parsedLockMap.map(e =>
         `- ${e.element}: ${e.hz_range?.[0] ?? '?'}–${e.hz_range?.[1] ?? '?'}Hz`
       ).join('\n');
 
-      const llmRes = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a spectral analysis engine examining collision clusters in a track called "${track_name}".
+      let clusterVerdicts = [];
+      let overallAssessment = '';
+
+      if (llmClusters.length > 0) {
+        const clusterDesc = llmClusters.map(({ cluster, original_index }) =>
+          `Cluster ${original_index + 1}: ${cluster.start}s–${cluster.end}s, elements [${cluster.elements.join(', ')}], ${cluster.flag_count} flags`
+        ).join('\n');
+
+        const llmRes = await base44.integrations.Core.InvokeLLM({
+          prompt: `You are a spectral analysis engine examining collision clusters in a track called "${track_name}".
 
 LOCK MAP:
 ${lockMapDesc}
@@ -171,36 +282,62 @@ DECLARED INTENT:
 - Style: ${intentMeta.style_spec || 'not declared'}
 - Ending: ${intentMeta.ending_type || 'not declared'}
 
-COLLISION CLUSTERS (${clusters.length} clusters, ${flags.length} total flags):
+COLLISION CLUSTERS (${llmClusters.length} clusters, ${flags.length} total flags):
 ${clusterDesc}
 
-For each cluster, provide a verdict:
-- "intended_climax" — the collision matches the declared arrangement intent (e.g. a planned drop or chorus peak)
-- "unplanned_crowding" — 3+ elements fighting for the same frequency space, not part of the design
-- "ambiguous" — needs human ruling
+For each cluster, provide an ADVISORY reading (NOT a ruling):
+- "reads_as_climax" — the collision pattern reads like a planned drop or chorus peak based on the arrangement intent
+- "reads_as_crowding" — the collision pattern reads like 3+ elements fighting for the same frequency space, not obviously part of the design
+- "ambiguous" — cannot determine from intent metadata alone
+
+CRITICAL — ROLE BOUNDARY (READ CAREFULLY):
+These readings are ADVISORY ONLY. They do NOT:
+- Auto-sanction a collision as intentional
+- Auto-correct or generate corrective phrases
+- Pre-fill a ruling for the artist
+- Suppress this card from display
+The artist retains SOLE authority over INTENTIONAL/UNINTENTIONAL classification via the RULE INTENTIONAL tap. An "reads_as_climax" reading must NOT suppress a card any more than "reads_as_crowding" may generate a corrective phrase without measured spectral evidence.
+Do NOT generate corrective remix prompt directives for any verdict. Corrective output requires measured spectral evidence from the collision detection layer, not an LLM reading of intent.
+Use language like "reads as" or "appears to be" — never definitive statements about intent.
 
 Keep each commentary to 1-2 sentences. Reference the actual element names and timestamps.`,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            cluster_verdicts: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  cluster_index: { type: 'number' },
-                  verdict: { type: 'string', enum: ['intended_climax', 'unplanned_crowding', 'ambiguous'] },
-                  commentary: { type: 'string' },
+          response_json_schema: {
+            type: 'object',
+            properties: {
+              cluster_verdicts: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    cluster_index: { type: 'number' },
+                    verdict: { type: 'string', enum: ['reads_as_climax', 'reads_as_crowding', 'ambiguous'] },
+                    commentary: { type: 'string' },
+                  },
+                  required: ['cluster_index', 'verdict', 'commentary'],
                 },
-                required: ['cluster_index', 'verdict', 'commentary'],
               },
+              overall_assessment: { type: 'string' },
             },
-            overall_assessment: { type: 'string' },
+            required: ['cluster_verdicts', 'overall_assessment'],
           },
-          required: ['cluster_verdicts', 'overall_assessment'],
+        });
+        clusterVerdicts = llmRes?.cluster_verdicts || [];
+        overallAssessment = llmRes?.overall_assessment || '';
+      }
+
+      llmCommentary = {
+        cluster_verdicts: clusterVerdicts,
+        skipped_clusters: skippedClusters,
+        overall_assessment: overallAssessment,
+        enforcement_log: {
+          source: 'roasterAnalysis_collision_commentary',
+          total_clusters: clusters.length,
+          sanctioned_skipped: sanctionedSkipped,
+          shared_band_skipped: sharedBandSkipped,
+          sent_to_llm: llmClusters.length,
+          build_version: 'v2026-07-12-gated',
         },
-      });
-      llmCommentary = llmRes;
+      };
     }
 
     // ─── Save to Analysis entity ─────────────────────────────────────────────
