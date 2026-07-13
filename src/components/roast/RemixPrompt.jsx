@@ -83,6 +83,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [regeneratedExclude, setRegeneratedExclude] = React.useState(null);
   const [driftIssues, setDriftIssues] = React.useState([]);
   const [preserveCorrections, setPreserveCorrections] = React.useState([]);
+  const [p6Status, setP6Status] = React.useState(null);
 
   // PRESERVE-FIRST PROTOCOL — fetch drift history (R3/R5) from convergence tracker
   React.useEffect(() => {
@@ -183,6 +184,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
 
   const generatePrompt = async () => {
     setIsGenerating(true);
+    setP6Status(null);
     try {
       const metrics = analysisData?.metrics || {};
       const metricsInfo = `BPM ~${metrics.tempo || '?'}, Energy ${metrics.energy || '?'}/10, Danceability ${metrics.danceability || '?'}/10, Valence ${metrics.valence || '?'}/10, Loudness ${metrics.loudness || '?'} dB, Cringe Level ${metrics.cringe_level || '?'}/10`;
@@ -423,6 +425,11 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
       enforcementLog.all_corrections = corrections;
       console.log('[PRESERVE-FIRST ENFORCEMENT]', enforcementLog);
       setPreserveCorrections(corrections);
+      setP6Status({
+        ran: !enforcementLog.p6_skip_reason || enforcementLog.p6_corrections.length > 0,
+        corrections: enforcementLog.p6_corrections.length,
+        reason: enforcementLog.p6_skip_reason || (enforcementLog.p6_corrections.length === 0 ? 'P6 ran but produced 0 corrections' : null),
+      });
       setPrompt(newPrompt);
       setRegeneratedExclude(newExclude);
       if (onPromptUpdate) onPromptUpdate(newPrompt);
@@ -525,7 +532,7 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         ))}
       </div>
 
-      {/* Preserve-first corrections log (R1/R4/R5 enforcement) */}
+      {/* Preserve-first corrections log (R1/R4/R5/P6 enforcement) */}
       {preserveCorrections.length > 0 && (
         <div className="px-3 py-2 rounded space-y-1" style={{ background: 'rgba(255,180,0,0.06)', border: '1px solid rgba(255,180,0,0.3)' }}>
           <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: '#ffb400' }}>
@@ -534,6 +541,19 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           {preserveCorrections.map((c, i) => (
             <p key={i} className="font-mono text-[10px] pl-2" style={{ color: 'rgba(255,180,0,0.7)' }}>• {c}</p>
           ))}
+        </div>
+      )}
+      {/* P6 gate status — visible even when 0 corrections so "did P6 run?" is
+          answerable without opening the console. Skip reason shows why P6
+          didn't fire (or that it fired but matched nothing). */}
+      {p6Status && (
+        <div className="px-3 py-1.5 rounded" style={{ background: p6Status.ran ? 'rgba(0,255,0,0.04)' : 'rgba(255,0,0,0.06)', border: `1px solid ${p6Status.ran ? 'rgba(0,255,0,0.2)' : 'rgba(255,0,0,0.3)'}` }}>
+          <span className="font-mono text-[9px] uppercase tracking-widest" style={{ color: p6Status.ran ? 'rgba(0,255,0,0.6)' : '#ff6464' }}>
+            P6 GATE: {p6Status.ran ? 'RAN' : 'SKIPPED'}{p6Status.corrections != null ? ` · ${p6Status.corrections} correction(s)` : ''}
+          </span>
+          {p6Status.reason && (
+            <p className="font-mono text-[9px] mt-0.5" style={{ color: 'rgba(255,255,255,0.4)' }}>{p6Status.reason}</p>
+          )}
         </div>
       )}
 

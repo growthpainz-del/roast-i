@@ -292,12 +292,27 @@ export function detectChairEscapes(spectralElements, lockMap) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   const escapes = [];
 
+  // MARGINAL-PEAK TOLERANCE: trainer-priority peaks are honest per-element
+  // measurements, not shared-band artifacts. A bass fundamental at 75Hz vs a
+  // declared 80Hz lower bound is a 5Hz marginal — a real measurement, not a
+  // chair escape. Without tolerance, these marginals create false "evidence"
+  // that suppresses P6's corrective-phrase stripping (the exact regression
+  // diagnosed after trainer-priority went live). Tolerance = 5% of the
+  // declared range width, symmetric on both bounds. A real escape (bass
+  // peaking at 2000Hz) is still caught.
+  const CHAIR_ESCAPE_TOLERANCE_FRAC = 0.05;
+
   for (const el of spectralElements) {
     const declared = normalizeRange(el.declared_range || el.hz_range);
     const measured = el.measured_peak_hz;
     if (!declared || typeof measured !== 'number') continue;
     const [lo, hi] = declared;
     if (measured >= lo && measured <= hi) continue; // within lock ✓
+
+    // Marginal peak: within tolerance of the boundary → not a real escape
+    const rangeWidth = hi - lo;
+    const tolerance = Math.max(rangeWidth * CHAIR_ESCAPE_TOLERANCE_FRAC, 5); // min 5Hz
+    if (measured >= lo - tolerance && measured <= hi + tolerance) continue;
 
     // Find which zone the element escaped into
     const escapedInto = FREQ_ZONES.find(z => {

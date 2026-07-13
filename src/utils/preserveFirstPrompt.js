@@ -401,7 +401,14 @@ export function stripUnevidencedCorrections(
   const cleanedPreserve = [];
   for (const entry of preserveEntries) {
     const matchedEl = findMatchingElement(entry, lockMapElements);
-    if (matchedEl && !hasEvidence(matchedEl)) {
+    // PRESERVE BLOCK IS ALWAYS NEUTRAL — the contract is "[element]" or
+    // "[element] present throughout". Evidence of a collision means the
+    // element gets a corrective in the REMIX block, not adjectives in the
+    // preserve block. The previous !hasEvidence check let LLM-invented
+    // adjectives ("deep and sub-heavy") survive when the element had a
+    // marginal chair escape — the exact regression that reappeared after
+    // trainer-priority peaks went live.
+    if (matchedEl) {
       const elTokens = elementTokens(matchedEl);
       const entryTokens = elementTokens(entry);
       const extra = entryTokens.filter(
@@ -414,7 +421,7 @@ export function stripUnevidencedCorrections(
         const neutral = `${matchedEl}${suffix}`;
         cleanedPreserve.push(neutral);
         corrections.push(
-          `P6: Neutralized preserve entry "${entry}" → "${neutral}" (no measured collision for ${matchedEl})`
+          `P6: Neutralized preserve entry "${entry}" → "${neutral}" (preserve block is always neutral)`
         );
         continue;
       }
