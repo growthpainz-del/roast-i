@@ -61,6 +61,7 @@ import SpectralBadge from '@/components/spectral/SpectralBadge';
 import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';
 import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
 import CollisionSanctionPanel from '@/components/roast/CollisionSanctionPanel';
+import PendingRulingCard from '@/components/roast/PendingRulingCard';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
@@ -1171,7 +1172,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       </div>
                     )}
                     <CollisionVerdicts commentary={collisionCommentary} />
-                    <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
+                    <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onCatalystCapture={async (capture) => { try { await base44.entities.PendingRuling.create({ analysis_id: sessionStorage.getItem('currentAnalysisId'), track_name: roastData?.track_name, flag_ref: capture.flag_ref, artist_text: capture.artist_text, captured_at: capture.captured_at, render_id: roastData?.spectral_analysis?.suno_link || roastData?.id, status: 'pending', origin: 'catalyst' }); } catch (err) { console.error('[catalyst] capture failed:', err); } }} />
+                    <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
                     <ConvergenceBanner roastData={roastData} />
                     <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} declaredIntent={roastData?.declared_intent} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
@@ -1191,6 +1193,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <SpectralBadge analysisData={roastData} size="md" />
                     <SpectralBarGraph spectral={roastData?.spectral_analysis} />
                     <SpectralChecklist spectral={roastData?.spectral_analysis} />
+                    <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <CollisionSanctionPanel analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
                   </div>

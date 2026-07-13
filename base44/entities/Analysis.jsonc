@@ -77,6 +77,32 @@
       "type": "string",
       "description": "Negative descriptors for the remix prompt (comma-separated, no 'avoid' prefix)"
     },
+    "notes": {
+      "type": "array",
+      "description": "Artist notes that are not tied to a specific flag \u2014 never enter render-bound fields. Sources: catalyst flow (no flag on screen), retroactive scan (no flag match).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note text"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the note was added"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "catalyst",
+              "retroactive"
+            ],
+            "description": "How this note originated"
+          }
+        }
+      }
+    },
     "schema_version": {
       "type": "string",
       "description": "Analysis schema version (e.g. v2)"

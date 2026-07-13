@@ -1,0 +1,59 @@
+{
+  "name": "PendingRuling",
+  "type": "object",
+  "properties": {
+    "analysis_id": {
+      "type": "string",
+      "description": "ID of the Analysis entity this ruling relates to"
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Track name for quick display"
+    },
+    "flag_ref": {
+      "type": "object",
+      "description": "The full flag object visible at submission time \u2014 flag_type, element, message, measured values, timestamp. Copied verbatim, never interpreted."
+    },
+    "artist_text": {
+      "type": "string",
+      "description": "Verbatim artist text, untouched by any interpretation layer"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the catalyst text was captured"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed",
+        "discarded"
+      ],
+      "default": "pending",
+      "description": "Resolution status of the pending ruling. Pending rulings persist across sessions until resolved."
+    },
+    "render_id": {
+      "type": "string",
+      "description": "Suno link or track ID from the analysis record \u2014 anchors the ruling to a specific render for future audit"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the ruling was confirmed or discarded"
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "catalyst",
+        "retroactive"
+      ],
+      "default": "catalyst",
+      "description": "Whether this ruling was captured live (catalyst) or via retroactive scan of render-bound fields"
+    }
+  },
+  "required": [
+    "artist_text",
+    "status"
+  ]
+}

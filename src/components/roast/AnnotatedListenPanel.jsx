@@ -40,7 +40,7 @@ function formatTs(seconds) {
 
 const LISTEN_MODE_KEY = 'home_listeningMode';
 
-export default function AnnotatedListenPanel({ commentary = [], currentTime = 0, onSeek, onAmendPrompt }) {
+export default function AnnotatedListenPanel({ commentary = [], currentTime = 0, onSeek, onCatalystCapture }) {
   const [mode, setMode] = useState(() => {
     try { return sessionStorage.getItem(LISTEN_MODE_KEY) || 'silent'; } catch { return 'silent'; }
   });
@@ -84,11 +84,17 @@ export default function AnnotatedListenPanel({ commentary = [], currentTime = 0,
     }
   }, [revealed, mode]);
 
+  // CATALYST CAPTURE: routes artist argument to the pending ruling pipeline,
+  // NOT to remix_prompt. The flag object (comment) is captured verbatim as
+  // flag_ref; the artist's text is captured verbatim. No [Amendment at]
+  // string is ever appended to a render-bound field.
   const handleAmendSubmit = (comment) => {
     if (!amendText.trim()) { setAmendingTs(null); return; }
-    const ts = formatTs(comment.timestamp);
-    const amendment = `[Amendment at ${ts}]: ${amendText.trim()}`;
-    onAmendPrompt?.(amendment);
+    onCatalystCapture?.({
+      flag_ref: comment,
+      artist_text: amendText.trim(),
+      captured_at: new Date().toISOString(),
+    });
     setAmendText('');
     setAmendingTs(null);
   };
@@ -232,7 +238,7 @@ export default function AnnotatedListenPanel({ commentary = [], currentTime = 0,
                             className="mt-1.5 flex items-center gap-1 text-[9px] font-mono text-[#00ff00]/25 hover:text-[#00ff00]/60 transition-colors"
                           >
                             <Plus className="w-2.5 h-2.5" />
-                            add to remix prompt
+                            argue this flag
                           </button>
                         )}
                       </div>

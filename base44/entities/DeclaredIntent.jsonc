@@ -110,7 +110,7 @@
     },
     "sanctioned_collisions": {
       "type": "array",
-      "description": "Collisions the artist has explicitly ruled as intentional. Matching detected collisions are exempted from corrective prompt generation \u2014 per-ruling, not per-track. Every entry carries provenance (ruled_by, ruled_at, ruled_on_render) so the origin of every sanction is auditable.",
+      "description": "Collisions the artist has explicitly ruled as intentional. Matching detected collisions are exempted from corrective prompt generation \u2014 per-ruling, not per-track. Every entry carries provenance (ruled_by, ruled_at, ruled_on_render) so the origin of every sanction is auditable. Catalyst-origin rulings also carry rationale (verbatim artist text) and ruled_via.",
       "items": {
         "type": "object",
         "properties": {
@@ -119,9 +119,13 @@
             "enum": [
               "chair_escape",
               "zone_crowding",
-              "vocal_burial"
+              "vocal_burial",
+              "production_issue",
+              "delta_mismatch",
+              "intentional",
+              "praise"
             ],
-            "description": "Which collision type is sanctioned"
+            "description": "Which collision/flag type is sanctioned. Includes spectral collision types and catalyst flag types."
           },
           "element": {
             "type": "string",
@@ -143,6 +147,18 @@
           "ruled_on_render": {
             "type": "string",
             "description": "Suno link or track ID the artist was listening to when ruling \u2014 anchors the ruling to a specific render for future audit."
+          },
+          "rationale": {
+            "type": "string",
+            "description": "Verbatim artist text explaining the ruling. Present on catalyst-origin rulings. Never interpreted or paraphrased."
+          },
+          "ruled_via": {
+            "type": "string",
+            "enum": [
+              "collision_panel",
+              "catalyst"
+            ],
+            "description": "How this ruling was made \u2014 via the sanction panel (collision_panel) or the catalyst argument flow (catalyst)."
           }
         }
       }
