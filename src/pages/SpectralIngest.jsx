@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { autoSample, detectCollisions, clusterCollisions } from '@/lib/spectralAnalysis';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
-import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
+import { buildLockMapFromStyleSpec, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import TrainerHeader from '@/components/trainer/TrainerHeader';
 import StatusCards from '@/components/trainer/StatusCards';
 import DawgiTimeline from '@/components/trainer/DawgiTimeline';
@@ -91,14 +91,17 @@ export default function SpectralIngest() {
       const clusters = clusterCollisions(flags);
       setCollisions(flags);
 
-      // Send to backend for clustering + LLM commentary + Drive sync
+      // Stamp intent with fresh sanctions from DB before sending to backend.
+      // Without this, the backend's sanction gate gets stale/unstamped intent
+      // and sanctioned collisions are sent to the LLM instead of being skipped.
+      const stampedIntent = await refreshSanctionsFromDB(intentMeta, trackName);
       setBackendProcessing(true);
       const res = await base44.functions.invoke('roasterAnalysis', {
         track_name: trackName,
         suno_link: url,
         lock_map: lm,
         auto_sample_results: results,
-        intent_metadata: intentMeta,
+        intent_metadata: stampedIntent,
         save_to_analysis: true,
         save_to_drive: true,
       });

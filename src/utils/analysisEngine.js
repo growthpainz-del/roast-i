@@ -295,10 +295,37 @@ export async function refreshSanctionsFromDB(intent, trackName) {
   const sessionSanctionCount = Array.isArray(intent?.sanctioned_collisions) ? intent.sanctioned_collisions.length : 0;
   if (!trackName) return { ...intent, intent_source: 'no_track_name', sanction_count: sessionSanctionCount };
   try {
-    const allRecords = await base44.entities.DeclaredIntent.filter(
-      { track_name: trackName }, '-updated_date', 50
-    );
-    if (!allRecords || allRecords.length === 0) {
+    // TRACK-NAME RESOLUTION: Analysis records use hyphenated render filenames
+    // (ghosts-of-good-intent-1) while DeclaredIntent records use underscored
+    // wizard names (ghost_of_good_intent_rustic_hybrid). An exact-match query
+    // on the analysis-side name finds the wrong cluster (0 sanctions) while the
+    // real sanctions sit under the swapped variant. Query all name variants
+    // and union — names have caused the N-copies bug AND this.
+    const nameVariants = [...new Set([
+      trackName,
+      trackName.replace(/-/g, '_'),
+      trackName.replace(/_/g, '-'),
+      intent?.track_name,  // the intent object carries the wizard-side name
+                            // (ghost_of_good_intent_rustic_hybrid) which differs
+                            // from the render filename (ghosts-of-good-intent-1).
+                            // Without this, the query misses the real sanctions.
+    ].filter(Boolean))];
+    let allRecords = [];
+    const seenIds = new Set();
+    for (const variant of nameVariants) {
+      const records = await base44.entities.DeclaredIntent.filter(
+        { track_name: variant }, '-updated_date', 50
+      );
+      if (records) {
+        for (const rec of records) {
+          if (!seenIds.has(rec.id)) {
+            seenIds.add(rec.id);
+            allRecords.push(rec);
+          }
+        }
+      }
+    }
+    if (allRecords.length === 0) {
       return { ...intent, intent_source: 'db_no_records', sanction_count: 0 };
     }
     // Union sanctioned_collisions across ALL records for this track.
@@ -325,7 +352,7 @@ export async function refreshSanctionsFromDB(intent, trackName) {
       ...intent,
       sanctioned_collisions: unionedSanctions,
       sanction_count: unionedSanctions.length,
-      intent_source: `db_all_records_union:${sourceIds.length}sources:${allRecords.length}total`,
+      intent_source: `db_union:${sourceIds.length}src:${allRecords.length}rec:${nameVariants.length}var`,
       sanction_source_ids: sourceIds,
       status: metaRec?.status ?? intent?.status ?? null,
       audit_summary: metaRec?.audit_summary ?? intent?.audit_summary ?? null,
