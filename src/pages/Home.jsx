@@ -60,6 +60,7 @@ import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';
 import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
+import CollisionSanctionPanel from '@/components/roast/CollisionSanctionPanel';
 import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
@@ -159,6 +160,7 @@ export default function Home() {
   const spectralForRoastRef = React.useRef(null);
   const [spectralScanning, setSpectralScanning] = useState(null);
   const [collisionCommentary, setCollisionCommentary] = useState(null);
+  const [collisionError, setCollisionError] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -502,6 +504,7 @@ ${buildRoleBoundaryAddendum()}
     setError(null);
     setRoastData(null);
     setCollisionCommentary(null);
+    setCollisionError(null);
     const resolvedName = trackName || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: audioUrl });
 
@@ -578,8 +581,14 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           save_to_drive: true,
         }).then(res => {
           if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
-          if (!res.data?.analysis_updated) console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
-        }).catch(err => console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err));
+          if (!res.data?.analysis_updated) {
+            console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
+            setCollisionError('Collision analysis ran but did not persist — check console for details.');
+          }
+        }).catch(err => {
+          console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err);
+          setCollisionError(`Collision analysis failed: ${err?.message || 'unknown error'}`);
+        });
       }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -621,6 +630,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setError(null);
     setRoastData(null);
     setCollisionCommentary(null);
+    setCollisionError(null);
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     setUploadedFile({ name: resolvedName, url: null });
 
@@ -702,8 +712,14 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           save_to_drive: true,
         }).then(res => {
           if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
-          if (!res.data?.analysis_updated) console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
-        }).catch(err => console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err));
+          if (!res.data?.analysis_updated) {
+            console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
+            setCollisionError('Collision analysis ran but did not persist — check console for details.');
+          }
+        }).catch(err => {
+          console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err);
+          setCollisionError(`Collision analysis failed: ${err?.message || 'unknown error'}`);
+        });
       }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -1148,6 +1164,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="sm" />
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+                    {collisionError && (
+                      <div className="flex items-start gap-2 px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
+                        <span className="flex-1">⚠ {collisionError}</span>
+                        <button onClick={() => setCollisionError(null)} className="text-red-400/50 hover:text-red-400">×</button>
+                      </div>
+                    )}
                     <CollisionVerdicts commentary={collisionCommentary} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onAmendPrompt={(amendment)=>setRoastData(prev=>({...prev, remix_prompt: prev.remix_prompt?`${prev.remix_prompt}\n\n${amendment}`:amendment}))} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
@@ -1169,6 +1191,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <SpectralBadge analysisData={roastData} size="md" />
                     <SpectralBarGraph spectral={roastData?.spectral_analysis} />
                     <SpectralChecklist spectral={roastData?.spectral_analysis} />
+                    <CollisionSanctionPanel analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
                   </div>
                 )}

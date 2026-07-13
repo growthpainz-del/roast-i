@@ -292,7 +292,7 @@ SPECTRAL GROUND TRUTH (DSP-MEASURED — treat as FACT, not estimates):
 The following spectral measurements were taken directly from the audio via DSP analysis. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values.
 MANDATORY CITATION RULE: Every commentary item that references a measured spectral element MUST cite the actual measured_peak_hz and measured_energy values from the list below inline in the message text. Do NOT write "the kick is clear" — write "kick peaks at 85Hz (energy 1.00, within lock)". Vague frequency language without the measured numbers is FORBIDDEN whenever a measurement exists for that element. If you discuss kick, bass, vocals, hi-hats, reverb, or air, you MUST pull the corresponding measured_peak_hz and measured_energy from this list and state them in the commentary message.
 CONSISTENCY RULE: The delta.deviation_classification and overall_verdict MUST agree. If all measured elements are within_lock: true, the deviation is INTENTIONAL by design — do NOT output UNINTENTIONAL in the same breath. A contradictory verdict (e.g. "intentional by design" + "UNINTENTIONAL" in the same record) is a failure.
-Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below 30% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.
+Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below ${spectralAnalysis.source === 'trainer_priority' ? '15' : '30'}% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.${spectralAnalysis.source === 'trainer_priority' ? ' NOTE: Trainer-priority energies are honest per-element measurements (not shared-band inflated), so the burial threshold is halved to 15%.' : ''}
 ${lines}
 `;
 }
@@ -300,6 +300,12 @@ ${lines}
 // Normalize the raw LLM result into a canonical analysisData object.
 // Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
 export const ENERGY_THRESHOLD_LOW = 0.30;
+// Trainer-priority energies are honest (per-element, not shared-band inflated), so
+// elements that were never buried under the old 0.30 threshold now fall below it.
+// Halve the threshold for trainer-sourced records until element-class-relative
+// thresholds are implemented. See dead_ends: raising CROWD_COUNT_MUD failed, but
+// this is a different axis — it's the relative-energy burial gate, not crowd count.
+export const ENERGY_THRESHOLD_LOW_TRAINER = 0.15;
 
 // Patch the verdict string so it stays consistent with the corrected delta block.
 // The LLM generates "[X] production flags... Delta score: [Z]" using its own
@@ -346,6 +352,13 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   // Spectrogram Trainer timeline uses for its bar heights).
   const maxEnergy = Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001);
 
+  // Source-aware buried threshold: trainer-priority energies are honest per-element
+  // measurements (not shared-band inflated), so the 0.30 threshold calibrated against
+  // old inflated numbers produces false buried flags. Halve it for trainer records.
+  const buriedThreshold = spectralAnalysis.source === 'trainer_priority'
+    ? ENERGY_THRESHOLD_LOW_TRAINER
+    : ENERGY_THRESHOLD_LOW;
+
   // TEXTURE DIRECTIVE AWARENESS — the DSP override layer must agree with the LLM
   // narrative layer on declared textures. If a spectral element matches a declared
   // texture_tag (e.g. "vocals" ↔ "bone-dry vocals", "reverb_tail" ↔ "no reverb"),
@@ -379,10 +392,10 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
       });
     } else if (el.within_lock === true && typeof el.measured_energy === 'number') {
       const relEnergy = el.measured_energy / maxEnergy;
-      if (relEnergy < ENERGY_THRESHOLD_LOW) {
+      if (relEnergy < buriedThreshold) {
         spectralFlags.push({
           timestamp: null,
-          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${ENERGY_THRESHOLD_LOW}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ' Buried in the mix.'} ${el.note || ''}`.trim(),
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${buriedThreshold}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ' Buried in the mix.'} ${el.note || ''}`.trim(),
           flag_type: isDeclaredTexture ? 'intentional' : 'production_issue',
           against_declared_intent: !isDeclaredTexture,
           source: 'spectral_analysis',
