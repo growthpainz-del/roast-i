@@ -213,6 +213,8 @@ export default function Home() {
           phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
           arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
           style_spec: rec.style_spec || '', deviation_is_intentional: !!rec.deviation_is_intentional,
+          sanctioned_collisions: Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [],
+          status: rec.status || null, audit_summary: rec.audit_summary || null,
           lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
           spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
           lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
@@ -500,6 +502,35 @@ ${buildRoleBoundaryAddendum()}
     runLocalSpectralScan(audioSource, resolvedName, () => handleUpload(file, pendingLyricsRef.current));
   };
 
+  // FRESH DB READ — single source of truth for sanctioned_collisions.
+  // The sessionStorage-cached intent is stale: sanctions written to the DB
+  // after the wizard save never reach the roast without this read. Merges
+  // DB-side sanctioned_collisions, status, audit_summary, and
+  // deviation_is_intentional onto the wizard-built intent so all downstream
+  // consumers (buildIntentContext, normalizeResult/embedded declared_intent,
+  // roasterAnalysis intent_metadata, SuggestionEngine gate) see the ruling.
+  const refreshSanctionsFromDB = async (intent, trackName) => {
+    if (!trackName) return intent;
+    try {
+      const dbIntents = await base44.entities.DeclaredIntent.filter(
+        { track_name: trackName, is_current: true }, '-updated_date', 1
+      );
+      const dbRec = dbIntents?.[0];
+      if (!dbRec) return intent;
+      return {
+        ...intent,
+        sanctioned_collisions: Array.isArray(dbRec.sanctioned_collisions) ? dbRec.sanctioned_collisions : [],
+        status: dbRec.status ?? intent?.status ?? null,
+        audit_summary: dbRec.audit_summary ?? intent?.audit_summary ?? null,
+        deviation_is_intentional: dbRec.deviation_is_intentional ?? intent?.deviation_is_intentional ?? false,
+        _intent_id: dbRec.id,
+      };
+    } catch (err) {
+      console.error('[refreshSanctionsFromDB] DB read failed, using session intent:', err.message);
+      return intent;
+    }
+  };
+
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
     setIsLoading(true);
     setError(null);
@@ -523,6 +554,10 @@ ${buildRoleBoundaryAddendum()}
           origin_reference: origin.originReference,
         };
       }
+      // FRESH DB READ: merge sanctioned_collisions from the DB-side DeclaredIntent
+      // so every downstream gate (buildIntentContext, embedded declared_intent,
+      // roasterAnalysis intent_metadata, SuggestionEngine) has the ruling.
+      activeIntent = await refreshSanctionsFromDB(activeIntent, resolvedName);
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
@@ -652,6 +687,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           origin_reference: origin.originReference,
         };
       }
+      // FRESH DB READ: merge sanctioned_collisions from the DB-side DeclaredIntent
+      // so every downstream gate has the ruling (same as handleSunoTrack).
+      activeIntent = await refreshSanctionsFromDB(activeIntent, resolvedName);
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
@@ -796,7 +834,10 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setIsLoading(true);
     setError(null);
     try {
-      const intentCtx = buildIntentContext(intent, resolvedName);
+      // FRESH DB READ — same as handleSunoTrack/handleUpload: merge sanctions
+      // from the DB-side DeclaredIntent so the re-analyze gate enforces them.
+      const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
+      const intentCtx = buildIntentContext(intentFresh, resolvedName);
       const spectralCtx = buildSpectralGroundTruthContext(spectral);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
@@ -823,8 +864,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         remix_chain_depth: roastData?.remix_chain_depth || 0,
         origin_reference: roastData?.origin_reference || null,
       } : {};
-      const analysisData = { ...normalizeResult(result, intent, resolvedName, resolvedLyrics, spectral), ...remixMeta };
-      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent, remixMeta, spectral });
+      const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta };
+      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: intentFresh, remixMeta, spectral });
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
