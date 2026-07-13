@@ -428,9 +428,33 @@ ${buildRoleBoundaryAddendum()}
     try {
       const audioBuffer = await decodeAudioFromUrl(audioSource);
       setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
-      const sampled = await autoSample(audioBuffer, lockMap);
+      let sampled = await autoSample(audioBuffer, lockMap);
+      // TRAINER-SOURCE PRIORITY: if a prior Analysis record carries
+      // spectrogram_trainer spectral data for this track, override the local
+      // DSP peaks/energies with the trainer values. Local DSP has a
+      // one-mix-many-names artifact (all elements get the same peak); trainer
+      // data has correct per-element peaks. Time_series from local DSP is
+      // preserved for collision detection.
+      let trainerSource = null;
+      try {
+        const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
+        const trainerRec = prior?.find(a => a.spectral_analysis?.source === 'spectrogram_trainer');
+        if (trainerRec?.spectral_analysis?.elements) {
+          trainerSource = trainerRec.spectral_analysis;
+          sampled = sampled.map(e => {
+            const te = trainerSource.elements.find(t =>
+              (t.element || '').toLowerCase().includes((e.element || '').toLowerCase()) ||
+              (e.element || '').toLowerCase().includes((t.element || '').toLowerCase())
+            );
+            return te ? { ...e, measured_peak_hz: te.measured_peak_hz, measured_energy: te.measured_energy, trainer_override: true } : e;
+          });
+          console.log('[runLocalSpectralScan] Trainer peaks applied to', sampled.filter(e => e.trainer_override).length, 'elements');
+        }
+      } catch (trainerErr) {
+        console.warn('[runLocalSpectralScan] Trainer priority check failed:', trainerErr.message);
+      }
       spectralForRoastRef.current = {
-        source: 'local_dsp',
+        source: trainerSource ? 'trainer_priority' : 'local_dsp',
         track_id: resolvedName,
         raw_results: sampled,
         lock_map: lockMap,
@@ -537,10 +561,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       }
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
       const analysis = await base44.entities.Analysis.create(analysisData);
-      // Fire collision analysis + Drive sync in the background (non-blocking)
+      // Fire collision analysis + Drive sync in the background (non-blocking).
+      // Pass analysis_id so the function updates THIS record directly — no
+      // fragile track_name-as-ID lookup. Errors are logged, not swallowed.
       if (spectralForRoast?.raw_results && spectralForRoast.lock_map) {
         base44.functions.invoke('roasterAnalysis', {
           track_name: resolvedName,
+          analysis_id: analysis.id,
           suno_link: audioUrl || null,
           lock_map: spectralForRoast.lock_map,
           auto_sample_results: spectralForRoast.raw_results,
@@ -549,7 +576,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           save_to_drive: true,
         }).then(res => {
           if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
-        }).catch(() => {});
+          if (!res.data?.analysis_updated) console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
+        }).catch(err => console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err));
       }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}
@@ -657,10 +685,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: activeIntent, remixMeta, spectral: spectralForRoast });
 
       const analysis = await base44.entities.Analysis.create(analysisData);
-      // Fire collision analysis + Drive sync in the background (non-blocking)
+      // Fire collision analysis + Drive sync in the background (non-blocking).
+      // Pass analysis_id so the function updates THIS record directly.
       if (spectralForRoast?.raw_results && spectralForRoast.lock_map) {
         base44.functions.invoke('roasterAnalysis', {
           track_name: resolvedName,
+          analysis_id: analysis.id,
           suno_link: file_url || null,
           lock_map: spectralForRoast.lock_map,
           auto_sample_results: spectralForRoast.raw_results,
@@ -669,7 +699,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           save_to_drive: true,
         }).then(res => {
           if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
-        }).catch(() => {});
+          if (!res.data?.analysis_updated) console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
+        }).catch(err => console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err));
       }
       let user = null;
       try { user = await base44.auth.me(); } catch (_) {}

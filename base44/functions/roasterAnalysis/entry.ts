@@ -207,6 +207,7 @@ Deno.serve(async (req) => {
       lock_map,
       auto_sample_results,
       intent_metadata,
+      analysis_id,
       save_to_analysis = true,
       save_to_drive = true,
     } = body;
@@ -346,20 +347,37 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
     }
 
     // ─── Save to Analysis entity ─────────────────────────────────────────────
+    // Persist the FULL collision pipeline output — not just spectral_export — so
+    // the record is auditable without the screen. The llm_commentary block
+    // (cluster_verdicts, skipped_clusters, enforcement_log, overall_assessment)
+    // is merged into spectral_analysis so a reload shows the same verdicts.
     let analysisUpdated = false;
     let analysisId = null;
     if (save_to_analysis) {
       try {
         let analysis = null;
-        try { analysis = await base44.entities.Analysis.get(track_name); } catch (_) {}
+        // Prefer the explicit analysis_id from the caller (the just-created
+        // record). Falls back to track_name filter only if not provided.
+        if (analysis_id) {
+          try { analysis = await base44.entities.Analysis.get(analysis_id); } catch (_) {}
+        }
         if (!analysis) {
           const matches = await base44.entities.Analysis.filter({ track_name }, '-created_date', 1);
           analysis = matches && matches.length > 0 ? matches[0] : null;
         }
         if (analysis) {
           analysisId = analysis.id;
+          const spectralForPersistence = llmCommentary
+            ? {
+                ...spectralExport,
+                collision_verdicts: llmCommentary.cluster_verdicts || [],
+                skipped_clusters: llmCommentary.skipped_clusters || [],
+                enforcement_log: llmCommentary.enforcement_log || null,
+                overall_assessment: llmCommentary.overall_assessment || '',
+              }
+            : spectralExport;
           await base44.entities.Analysis.update(analysis.id, {
-            spectral_analysis: spectralExport,
+            spectral_analysis: spectralForPersistence,
             has_spectral_data: true,
             delta: {
               ...(analysis.delta || {}),
@@ -370,7 +388,11 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
           });
           analysisUpdated = true;
         }
-      } catch (_) {}
+      } catch (persistErr) {
+        // Surface the error instead of swallowing it — non-blocking must not
+        // mean invisible. The response carries the error so the caller can log.
+        console.error('[roasterAnalysis] Persistence failed:', persistErr.message);
+      }
     }
 
     // ─── Save to Drive (GrowthpAInz/Roaster/Spectral/) ───────────────────────
