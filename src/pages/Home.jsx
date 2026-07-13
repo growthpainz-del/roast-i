@@ -1035,6 +1035,35 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         is_draft: false,
       };
 
+      // MIGRATE-AT-WRITE: fetch the prior is_current record's sanctions and merge
+      // them into the new snapshot before retiring. Without this, every canonical
+      // lock spawns a sanction-less is_current record and the N-copies problem
+      // recurs — the artist's rulings are stranded on retired records forever.
+      // The read-time union in refreshSanctionsFromDB is a safety net; this is
+      // the durable fix.
+      try {
+        const priorCurrent = await base44.entities.DeclaredIntent.filter(
+          { track_name: trackName, is_current: true }, '-updated_date', 1
+        );
+        const priorRec = priorCurrent?.[0];
+        if (priorRec && Array.isArray(priorRec.sanctioned_collisions) && priorRec.sanctioned_collisions.length > 0) {
+          // Dedup by collision_type + element + zone — preserves provenance on
+          // each migrated entry (ruled_by, ruled_at, ruled_on_render, rationale).
+          const seen = new Set();
+          const merged = [];
+          for (const s of [...snapshot.sanctioned_collisions || [], ...priorRec.sanctioned_collisions]) {
+            const sig = `${s.collision_type}|${s.element || ''}|${s.zone || ''}`;
+            if (!seen.has(sig)) { seen.add(sig); merged.push(s); }
+          }
+          snapshot.sanctioned_collisions = merged;
+          snapshot.status = snapshot.status || priorRec.status || null;
+          snapshot.audit_summary = (snapshot.audit_summary || priorRec.audit_summary || null);
+          console.log(`[handleCanonicalLock] Migrated ${priorRec.sanctioned_collisions.length} sanctions from prior record ${priorRec.id}`);
+        }
+      } catch (migrateErr) {
+        console.error('[handleCanonicalLock] Sanction migration failed (non-blocking):', migrateErr.message);
+      }
+
       // Version: retire existing current intents for this track (preserves history)
       await base44.entities.DeclaredIntent.updateMany(
         { track_name: trackName, is_current: true },

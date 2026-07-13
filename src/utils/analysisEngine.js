@@ -275,14 +275,17 @@ If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`;
 }
 
-// FRESH DB READ — single source of truth for sanctioned_collisions.
-// The sessionStorage-cached intent is stale: sanctions written to the DB
-// after the wizard save never reach the roast without this read.
+// FRESH DB READ — safety net for sanctioned_collisions at roast time.
 //
-// N-COPIES FIX: a track may have many DeclaredIntent records (one per canonical
-// lock). The is_current record is the newest, but sanctions may live on any
-// prior version. Query ALL records for this track and union sanctioned_collisions
-// across every one — never lose a ruling because it was written to an older record.
+// DURABLE FIX: handleCanonicalLock now migrates sanctions forward onto each
+// new is_current record at write time (migrate-at-write). This union-at-read
+// is the bridge for records created before that fix shipped, and a safety net
+// for any future edge where migration is skipped. Once all records are backfilled,
+// the is_current record alone carries the full sanction set.
+//
+// N-COPIES CONTEXT: a track may have many DeclaredIntent records (one per
+// canonical lock). The is_current record is the newest. If migration ran, it
+// already carries prior sanctions. This union reads ALL records as a backstop.
 //
 // PROVENANCE STAMP: stamps intent_source, sanction_count, and sanction_source_ids
 // onto the returned intent so every embedded declared_intent on an Analysis
