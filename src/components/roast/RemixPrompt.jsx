@@ -362,7 +362,7 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           newPrompt = p6.prompt;
           p6.corrections.forEach(c => corrections.push(c));
         } else {
-          enforcementLog.p6_skip_reason = 'P6 ran but produced 0 corrections (bail on missing // separator, or no corrective phrases matched)';
+          enforcementLog.p6_skip_reason = p6.bailedReason || 'P6 ran but produced 0 corrections';
         }
       } else {
         enforcementLog.p6_skip_reason = `P6 guard FALSE — lockMapElements.length=${lockMapElements.length}, hasSpectralData=${spectralVerification?.hasSpectralData}`;

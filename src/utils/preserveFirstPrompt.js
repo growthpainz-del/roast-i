@@ -369,9 +369,9 @@ export function stripUnevidencedCorrections(
   lockMapElements,
   driftedElements
 ) {
-  if (!remixPrompt) return { prompt: remixPrompt, corrections: [] };
+  if (!remixPrompt) return { prompt: remixPrompt, corrections: [], bailedReason: 'empty prompt' };
   const sepIdx = remixPrompt.indexOf('//');
-  if (sepIdx === -1) return { prompt: remixPrompt, corrections: [] };
+  if (sepIdx === -1) return { prompt: remixPrompt, corrections: [], bailedReason: 'no // separator — LLM did not output preserve-first format' };
 
   const preservePart = remixPrompt.slice(0, sepIdx);
   const remixPart = remixPrompt.slice(sepIdx + 2);
@@ -488,11 +488,11 @@ export function stripUnevidencedCorrections(
   }
 
   if (cleanedRemix.length === 0) {
-    return { prompt: finalPreserve.join(' / '), corrections };
+    return { prompt: finalPreserve.join(' / '), corrections, bailedReason: corrections.length === 0 ? 'no corrective phrases found in LLM output' : null };
   }
 
   const cleanedPrompt = `${finalPreserve.join(' / ')} // ${cleanedRemix.join(', ')}`;
-  return { prompt: cleanedPrompt, corrections };
+  return { prompt: cleanedPrompt, corrections, bailedReason: corrections.length === 0 ? 'no corrective phrases found in LLM output' : null };
 }
 
 // ─── LLM directive construction ────────────────────────────────────────────

@@ -292,14 +292,14 @@ export function detectChairEscapes(spectralElements, lockMap) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   const escapes = [];
 
-  // MARGINAL-PEAK TOLERANCE: trainer-priority peaks are honest per-element
-  // measurements, not shared-band artifacts. A bass fundamental at 75Hz vs a
-  // declared 80Hz lower bound is a 5Hz marginal — a real measurement, not a
-  // chair escape. Without tolerance, these marginals create false "evidence"
-  // that suppresses P6's corrective-phrase stripping (the exact regression
-  // diagnosed after trainer-priority went live). Tolerance = 5% of the
-  // declared range width, symmetric on both bounds. A real escape (bass
-  // peaking at 2000Hz) is still caught.
+  // MARGINAL-PEAK TOLERANCE: measured peaks that fall just outside the declared
+  // range boundary by a small margin are likely measurement precision artifacts,
+  // not real zone escapes. Tolerance = 5% of the declared range width (min 5Hz),
+  // symmetric on both bounds. A real escape (e.g. bass peaking at 2000Hz against
+  // a [60, 250] declared range) is still caught; a 2Hz boundary marginal is not.
+  // NOTE: This was added based on a diagnosis that turned out to be wrong — the
+  // test record had no chair escapes at all. The tolerance is retained as a
+  // sensible guard rail but is NOT the cause of any known P6 regression.
   const CHAIR_ESCAPE_TOLERANCE_FRAC = 0.05;
 
   for (const el of spectralElements) {
