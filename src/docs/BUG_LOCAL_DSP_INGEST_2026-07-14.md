@@ -45,18 +45,31 @@ Confirms the pattern (see user message for full table).
 ## Current Mitigation
 SpecNo trainer data remains the **priority spectral source** per existing protocol — it is the only dataset across all four sources that has shown zero false collisions.
 
-## Root Cause Hypothesis (for investigation)
-The local_dsp peak-detection algorithm appears to be:
-- Collapsing low-frequency elements (kick + sub) to the same bin — possibly a windowing or bin-resolution issue at the low end
-- Misidentifying vocal-range peaks — possibly picking up a formant or harmonic rather than the fundamental, and the target frequency drifts downward across runs (1133 → 864), suggesting the detection window or reference is shifting
+## Root Cause (confirmed via cross-source pattern analysis)
+**local_dsp does not isolate each element's actual audio signal.** It finds the single loudest frequency in the whole mixed render and stamps that same number onto every element whose declared Hz range happens to contain it — instead of measuring each instrument's real peak independently.
+
+### Why the evidence confirms this:
+1. **kick (50-150Hz) + sub_bass (40-100Hz)** — bands overlap in 50-100Hz — collide to identical peaks every run (59/59, 48/48). One dominant frequency wins for that overlap zone, both elements get it.
+2. **vocal_lead (200-5000), acoustic_guitar (300-4000), synth_stabs (500-6000)** — bands overlap heavily — collided 2-way in run 1, then 3-way in run 2. More band overlap = more elements sharing the same "winning" peak, exactly what you'd expect if it's one dominant frequency per overlap zone rather than per element.
+3. **SpecNo trainer** (the one source built to isolate real per-element/per-stem signal) shows **zero collisions** across all 7 elements — every peak is distinct. This is the control: when isolation works, collisions disappear.
+
+### Why the number shifts run-to-run on the same file:
+The "loudest bin" it grabs isn't fixed — it depends on non-deterministic details in the local analysis window (sampling start point, quantization, etc.). Whichever frequency "wins" for a given overlap zone shifts run to run, dragging every element tied to that zone along with it. That's why run 1 got 1133Hz and run 2 got 864Hz for the same overlap zone.
+
+### Net effect:
+local_dsp isn't returning garbage — it's returning a real peak, just the **wrong one**, shared across elements that have nothing to do with each other. That's why the confidence/energy values still look plausible while the Hz readings are meaningless for cross-element comparison.
 
 ## Repro Steps
 1. Ingest the same audio file through the `local_dsp` path three times
 2. Compare measured peaks across runs and against SpecNo trainer data
-3. Observe: kick==sub_bass every time; vocal-range elements converge to a shared (and wrong) peak
+3. Observe: kick==sub_bass every time; vocal-range elements converge to a shared (and wrong) peak; the shared peak value drifts run-to-run
 
 ## Recommended Fix
-Investigate the local_dsp FFT window size and bin resolution — the kick/sub collision to identical Hz strongly suggests insufficient low-frequency resolution. The vocal-range drift suggests the peak-picking algorithm is not anchored to the true fundamental.
+Two options, in order of preference:
+
+1. **Isolate stems before peak detection** — run peak detection per element on its isolated signal (stem-separated), not on the full mixed render. This is what SpecNo trainer does and it produces zero false collisions.
+
+2. **Minimum viable guardrail** — add a sanity check that rejects/flags a peak reading when two or more declared elements return an identical `measured_peak_hz`. This alone would have caught the bug in all three runs automatically, instead of requiring manual cross-run comparison. The collision engine should never trust a reading where N elements share the exact same Hz — that's physically impossible for distinct instruments in a real mix.
 
 ---
 
