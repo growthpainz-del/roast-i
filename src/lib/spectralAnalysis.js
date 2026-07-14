@@ -142,13 +142,18 @@ export async function autoSampleElement(audioBuffer, element, hzRange) {
   const peakIdx = timeSeries.indexOf(peak);
   const peakTimestamp = peakIdx * WINDOW_SECONDS;
 
-  // Measure the actual dominant frequency at the peak-energy window via FFT
-  // on the original mono signal (not the bandpass output, which is biased
-  // toward the filter center). This gives a real spectral measurement that
-  // varies with audio content.
+  // Measure peak frequency from the BANDPASS-FILTERED signal, not the raw mix.
+  // The bandpass filter isolates this element's frequency range. Running FFT on
+  // the raw mix instead finds the single loudest bin in the whole render and
+  // stamps it onto every element whose declared range contains it — causing
+  // false collisions (confirmed across 3 runs, 2026-07-14).
+  // The bandpass output is NOT biased toward the filter center: the filter
+  // attenuates frequencies away from center but does not create energy there,
+  // so the spectral peak of the filtered signal reflects the element's true
+  // dominant frequency within its declared range.
   const windowSamples = Math.floor(audioBuffer.sampleRate * WINDOW_SECONDS);
   const peakStartSample = peakIdx * windowSamples;
-  const peakPcm = getMonoWindow(audioBuffer, peakStartSample, windowSamples);
+  const peakPcm = pcmData.slice(peakStartSample, peakStartSample + windowSamples);
   const measuredPeakHz = measurePeakFrequency(peakPcm, audioBuffer.sampleRate, lowHz, highHz);
 
   return {
