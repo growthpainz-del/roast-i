@@ -12,6 +12,7 @@ import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
 import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
+import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
@@ -539,7 +540,7 @@ ${buildRoleBoundaryAddendum()}
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
+Generate COMPREHENSIVE, TIMESTAMP-BASED live commentary (18-25 moments — one every ~8-10 seconds: 0s, 8s, 16s, 24s, 32s, 40s, 48s, 56s, 64s, 72s, 80s, 88s, 96s, 104s, 112s, 120s, 128s, 136s, 144s, 152s, 160s, etc.). Cover EVERY section: intro, verses, pre-chorus, chorus drops, bridge, breakdown, build, outro. Each moment must be SPECIFIC: cite exact measured frequencies and energy levels from the spectral ground truth, stereo width, dynamic shifts, drum programming details, and how each observation relates to the declared intent. Do NOT repeat the same observation — each moment covers a new timestamp or aspect. For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Generate a v2.0 verdict that separates real production flags (against_declared_intent: true) from delta mismatches. Format:
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
@@ -671,7 +672,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
+Generate COMPREHENSIVE, TIMESTAMP-BASED live commentary (18-25 moments — one every ~8-10 seconds: 0s, 8s, 16s, 24s, 32s, 40s, 48s, 56s, 64s, 72s, 80s, 88s, 96s, 104s, 112s, 120s, 128s, 136s, 144s, 152s, 160s, etc.). Cover EVERY section: intro, verses, pre-chorus, chorus drops, bridge, breakdown, build, outro. Each moment must be SPECIFIC: cite exact measured frequencies and energy levels from the spectral ground truth, stereo width, dynamic shifts, drum programming details, and how each observation relates to the declared intent. Do NOT repeat the same observation — each moment covers a new timestamp or aspect. For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
 
@@ -814,7 +815,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
 ${intentCtx}
 ${spectralCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
+Generate COMPREHENSIVE, TIMESTAMP-BASED live commentary (18-25 moments — one every ~8-10 seconds: 0s, 8s, 16s, 24s, 32s, 40s, 48s, 56s, 64s, 72s, 80s, 88s, 96s, 104s, 112s, 120s, 128s, 136s, 144s, 152s, 160s, etc.). Cover EVERY section: intro, verses, pre-chorus, chorus drops, bridge, breakdown, build, outro. Each moment must be SPECIFIC: cite exact measured frequencies and energy levels from the spectral ground truth, stereo width, dynamic shifts, drum programming details, and how each observation relates to the declared intent. Do NOT repeat the same observation — each moment covers a new timestamp or aspect. For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming.
 
@@ -1227,6 +1228,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       </div>
                     )}
                     <CollisionVerdicts commentary={collisionCommentary} />
+                    {roastData?.spectral_analysis?.elements?.length > 0 && (
+                      <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
+                    )}
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onCatalystCapture={async (capture) => { try { await base44.entities.PendingRuling.create({ analysis_id: sessionStorage.getItem('currentAnalysisId'), track_name: roastData?.track_name, flag_ref: capture.flag_ref, artist_text: capture.artist_text, captured_at: capture.captured_at, render_id: roastData?.spectral_analysis?.suno_link || roastData?.id, status: 'pending', origin: 'catalyst' }); } catch (err) { console.error('[catalyst] capture failed:', err); } }} />
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
