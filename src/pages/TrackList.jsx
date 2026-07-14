@@ -120,6 +120,7 @@ export default function TrackList() {
     sessionStorage.removeItem('home_importIntent');
     if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
     if (rec.report_data) sessionStorage.setItem('home_roastData', JSON.stringify(rec.report_data));
+    if (data.track_url || data.spectral_analysis?.suno_link) sessionStorage.setItem('home_uploadedFile', JSON.stringify({ name: rec.track_name, url: data.track_url || data.spectral_analysis?.suno_link }));
     if (rec.analysis_id) sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
     sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
     navigate('/Home');

@@ -554,7 +554,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: audioUrl || null };
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
       if (variance.final_patch) {
@@ -688,7 +688,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: file_url || null };
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
       if (variance.final_patch) {
@@ -836,7 +836,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         remix_chain_depth: roastData?.remix_chain_depth || 0,
         origin_reference: roastData?.origin_reference || null,
       } : {};
-      const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta };
+      const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta, track_url: roastData?.track_url || roastData?.spectral_analysis?.suno_link || null };
       analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: intentFresh, remixMeta, spectral });
       const analysis = await base44.entities.Analysis.create(analysisData);
       let user = null;
@@ -1216,7 +1216,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             {roastData && !isLoading && (
               <div className="space-y-4">
                 <AnalyzeTabBar tab={analyzeTab} setTab={setAnalyzeTab} />
-                {uploadedFile?.url && <AudioPlayer fileUrl={uploadedFile.url} fileName={uploadedFile.name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
+                {(uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="sm" />
