@@ -166,6 +166,8 @@ export const VALIDATED_POCKETS = [
   { element: 'acoustic_piano', hz_range: [575, 600], validated_on: 'white-space 3 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 586 },
   // RATIFIED GROUND TRUTH 2026-07-15 v1.1 — Electronic claps confirmed at 1378Hz (track: Trap claps with snap back)
   { element: 'electronic_claps', hz_range: [1370, 1390], validated_on: 'Trap claps with snap back (ground-truth)', verdict: 'RATIFIED_TRAP_STANDARD', measured_peak_hz: 1378 },
+  // RATIFIED GROUND TRUTH 2026-07-15 — Sub-bass confirmed at 44Hz (track: Base 44, source: spectrogram_trainer)
+  { element: 'sub_bass', hz_range: [38, 50], validated_on: 'Base 44 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 44 },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -180,6 +182,8 @@ export const ELEMENT_BEHAVIOR_RULES = [
   { match: ['synth_lead', 'lead_pluck', 'lead_synth'], rule: 'if peak_hz is within [500, 8000] and attestation_slope > 10dB, ignore buried flag — transient cut-through is load-bearing; apply parallel saturation/compression to attack phase', prompt_phrase: 'synth lead transient given saturation on the attack phase to force cut-through, not buried' },
   // RATIFIED 2026-07-15 v1.0 — Rule AP_01_DYNAMICS. Origin: test_instrumental_piano_01
   { match: ['acoustic_piano', 'piano', 'grand_piano'], rule: 'suppress possible burial flag during low-energy/soft-pedal passages within [30, 10000]Hz — only flag burial if energy remains < 0.05 for duration > 5.0s (silence detection)', prompt_phrase: 'acoustic piano low-energy passages are intentional dynamics, not burial — silence detection threshold enforced at 5s' },
+  // RATIFIED 2026-07-15 — Rule SB_01_SUB_PRESSURE. Origin: spectrogram_trainer (track: Base 44)
+  { match: ['sub_bass', 'sub_pulse', '808', 'sub'], rule: 'if peak_hz < 60, apply sidechain trigger to snare/clap transients — tighten sidechain release to ensure sub-bass recovery before snare transient; calibration offset -3dB', prompt_phrase: 'sub-bass sidechained to snare/clap transients with tightened release for full recovery before the hit' },
 ];
 
 // RATIFIED ENGINEERING DIRECTIVES — Permanent Registry.
@@ -207,6 +211,14 @@ export const RATIFIED_ENGINEERING_DIRECTIVES = {
     engineering_action: 'Verify burial only if energy remains < 0.05 for duration > 5.0s (silence detection).',
     origin_test: 'test_instrumental_piano_01',
   },
+  sub_bass: {
+    element_class: 'foundation',
+    rule_id: 'SB_01_SUB_PRESSURE',
+    logic: "IF element == 'sub_bass' AND peak_hz < 60 THEN apply sidechain trigger to Snare/Clap transients.",
+    engineering_action: 'Tighten sidechain release to ensure sub-bass recovery before Snare transient.',
+    calibration_offset: '-3dB',
+    origin_test: 'spectrogram_trainer (track: Base 44)',
+  },
 };
 
 // RATIFIED GROUND TRUTH — calibration anchors confirmed by DSP measurement.
@@ -230,6 +242,15 @@ export const RATIFIED_GROUND_TRUTH = {
         { track_id: 'Trap claps with snap back', measured_peak_hz: 1378, deltaDb: 11.4, status: 'RATIFIED_TRAP_STANDARD' },
       ],
       engineering_notes: 'Prompt successfully generated a dry, high-transient snap at 1378Hz, validating the "chunked snap-back" directive for Trap percussion layering.',
+    },
+    sub_bass: {
+      source: 'spectrogram_trainer',
+      ratified_hz_range: [20, 100],
+      verification_status: 'LOCKED',
+      benchmarks: [
+        { track_id: 'Base 44', measured_peak_hz: 44, measured_energy: 0.92, within_lock: true, confidence: 1, status: 'RATIFIED_GROUND_TRUTH' },
+      ],
+      engineering_notes: 'Sub-bass at 44Hz with 0.92 energy confirmed within lock. Sidechain trigger to snare/clap transients with -3dB calibration offset ratified.',
     },
   },
 };
