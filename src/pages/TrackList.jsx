@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Plus, Upload, Download, Zap, Wand2 } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
+import DownloadManualButton from '@/components/home/DownloadManualButton';
 
 export default function TrackList() {
   const navigate = useNavigate();
@@ -149,6 +150,10 @@ export default function TrackList() {
           >
             ♪ LISTEN AT FRENZYLOVERS.COM →
           </a>
+
+          <div className="mt-6">
+            <DownloadManualButton />
+          </div>
         </div>
 
         {/* === ROAST TOOL — FRONT & CENTER === */}
