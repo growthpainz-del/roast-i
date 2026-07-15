@@ -40,6 +40,7 @@ import ArchiBetaGuide from '../components/beta/ArchiBetaGuide';
 import LEDBarGraph from '../components/ui/LEDBarGraph';
 import ImportArchitectureButton from '../components/home/ImportArchitectureButton';
 import LiveSessionsWidget from '../components/home/LiveSessionsWidget';
+import DownloadManualButton from '../components/home/DownloadManualButton';
 import DeclareWizard from '../components/intent/DeclareWizard';
 import TheWash from '../components/intent/TheWash';
 import IntentGate from '../components/intent/IntentGate';
@@ -1113,6 +1114,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             >
               ▶ ENTER THE ROAST
             </button>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3, duration: 0.4 }}
+            className="mt-3"
+          >
+            <DownloadManualButton />
           </motion.div>
 
           <motion.div

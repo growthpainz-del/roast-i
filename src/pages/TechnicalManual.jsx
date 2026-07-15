@@ -157,7 +157,7 @@ const SECTIONS = [
   },
 ];
 
-function exportPDF() {
+export function exportPDF() {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
