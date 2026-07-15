@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { jsPDF } from 'jspdf';
 import {
   BookOpen, ScanLine, Waves, Database, Cpu, GitBranch, Mic2,
-  ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music, Download
+  ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music, Download,
+  BookMarked, Bug
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -191,6 +192,33 @@ const SECTIONS = [
       { h: 'is_current filtering', p: 'Fixed: filtering DeclaredIntent by is_current: true excluded sanctions on previous records that were not migrated, causing sanction-less roast feedback. Reverted to include all sanctions across all intent versions for the track.' },
       { h: 'Exact-match track name queries', p: 'Fixed: exact-match queries for track names failed because render filenames and wizard-side track names differ. Switched to variant union queries that match across all known name variants.' },
       { h: 'Google Sheets API errors', p: 'Fixed: direct Google Sheets API create calls via the Sheets v4 endpoint encountered consistent permission errors with shared scope. Switched to Drive API file creation for the syncAnalysisToSheets automation.' },
+    ],
+  },
+  {
+    id: 'vocabulary',
+    icon: BookMarked,
+    title: '15. Engineering Vocabulary Standard',
+    body: [
+      { h: 'Why this mapping exists', p: 'This manual is the definitive Growth pAInz architectural standard. By codifying the logic into this document, the platform has moved from conversational AI to a deterministic production pipeline. All internal documentation, code comments, and debugging logs must use the system engineering terms below — not LLM jargon — to maintain architectural precision.' },
+      { h: 'Prompt Building → Specification Authoring', p: 'The act of assembling context for the roaster is Specification Authoring. The system does not prompt — it authors a specification against declared intent and measured ground truth.' },
+      { h: 'Instruction / Prompt → Engineering Directive', p: 'A rule passed to the roaster is an Engineering Directive. This includes DAW-GI rules, behavior rules, and ratified protocol amendments. Engineering Directives are deterministic, evidence-gated, and traceable to their source (Active Draft or Permanent Registry).' },
+      { h: 'Suno/Udio Prompt → Suno Style Spec', p: 'The output string sent to the generation platform is a Suno Style Spec. It is composed from genre tags, flavor tags, vocal style, and ratified engineering directives — never from ad-hoc descriptive language.' },
+      { h: 'Fixing/Updating → AGTL Protocol Amendment', p: 'When a gap is closed and the fix is confirmed, it does not patch — it undergoes AGTL Protocol Amendment. The amendment is ratified into a new AGTLProtocolVersion, and the old version is marked non-current. This is how the protocol evolves from evidence.' },
+      { h: 'AI Roast / Analysis → Analysis Schema Normalization', p: 'The output of the analyze phase is not an AI roast — it is Analysis Schema Normalization. Raw commentary, metrics, and spectral data are normalized to the v2 Analysis schema (commentary, metrics, delta, detection, declared_intent, remix_prompt, remix_exclude, spectral_analysis).' },
+      { h: 'AI Hallucinations → Delta Mismatch / Intentional Deviation', p: 'When the generated output deviates from declared intent, it is not a hallucination — it is a Delta Mismatch (unintentional, flagged for correction) or an Intentional Deviation (artist-ruled, sanctioned in sanctioned_collisions). The system classifies which one it is using measured evidence, never LLM self-assessment.' },
+      { h: 'User/Model Interaction → Intent-Fidelity Protocol', p: 'The exchange between the producer and the system is the Intent-Fidelity Protocol. The producer declares intent; the system measures fidelity to that intent; deviations are classified; rulings are captured verbatim via the catalyst flow. This is a protocol, not a conversation.' },
+    ],
+  },
+  {
+    id: 'qa_protocol',
+    icon: Bug,
+    title: '16. QA Debugging Protocol — Three Focal Systems',
+    body: [
+      { h: 'Overview', p: 'During the QA/debugging phase, three systems from this manual are the focal points. Each has a defined bug signature, a root-cause function, and a deterministic fix path. When debugging a Deno function, perform a Protocol Audit against this section to locate where the deviation occurs.' },
+      { h: 'Focal 1 — Spectral Anchor Supremacy (root function: ingestSpectralAnalysis)', p: 'The hierarchy of truth: DSP-measured data overrides LLM-estimated data, always. Bug signature: the roaster flags mud where there is none, or misses buried vocals that DSP data would catch. Root cause: SPECTRAL_ANCHOR_ACTIVE is not forced true when real spectral ingest data is present, so LLM-estimated frequency commentary is not suppressed. Fix: verify that ingestSpectralAnalysis forces SPECTRAL_ANCHOR_ACTIVE = true on every write path where spectral_analysis is attached to the Analysis entity. If the flag is absent, LLM guesses are treated as ground truth — which violates the hierarchy.' },
+      { h: 'Focal 2 — The Machete Rule / Syllable-Math Engine (root function: superAgent)', p: 'The core density guardrail for vocal clarity. Bug signature: vocals are cluttered or mushy in the generated output. Root cause: the Syllable-Math Engine is not correctly applying the Machete Rule (>3.2 syllables/beat triggers elision/trimming flag). Fix: audit the PHONETIC DNA INJECTION step in the superAgent pipeline. Ensure the regex fallback (three-stage suffix stripping: tion/sion, ed-after-consonant, es/e-suffix) runs BEFORE the audit grid calculates FIT / OVERFLOW / DEAD ZONE status. If the suffix stripping runs after the grid calculation, syllable counts are inflated and OVERFLOW flags fire incorrectly — or worse, the grid never fires at all.' },
+      { h: 'Focal 3 — AGTL Gap Lifecycle (root function: agtlEngine)', p: 'The brain of the platform. Bug signature: the system forgets why it fixed a specific problem — the same gap reappears on subsequent renders without a ratified fix. Root cause: AGTLPatternRegistry is not persisting correctly, or the max-3-attempts threshold is not being enforced before classifying a gap as a Suno ceiling. Fix: verify that AGTLTestQueue logs exactly 3 attempts before status transitions to suno_ceiling. If the app keeps trying to fix the same 44Hz frequency bleed without ratifying a protocol amendment, the loop is broken — check that confirmed fixes call ratify_amendment on the agtlEngine, which creates a new AGTLProtocolVersion and marks the prior version non-current. A gap without a ratified amendment is a gap the system will re-detect forever.' },
+      { h: 'Protocol Audit procedure', p: 'When a bug is reported: (1) identify which of the three focal systems the symptom maps to; (2) read the root-cause Deno function; (3) trace the data path against the manual defined hierarchy (DSP > LLM, Machete > density, ratification > retry); (4) locate where the deviation occurs; (5) apply the deterministic fix defined in this section. Never apply a speculative fix — every fix must trace to a measured failure documented in this protocol.' },
     ],
   },
 ];
