@@ -54,12 +54,15 @@ const SECTIONS = [
   {
     id: 'spectral',
     icon: Waves,
-    title: '5. SPECTRAL — Ground Truth Ingest',
+    title: '5. SPECTRAL — Real-Time Ground Truth Ingest',
     body: [
-      { h: 'DSP-measured vs LLM-estimated', p: 'The Spectral Ingest page accepts real DSP measurements from a spectrogram trainer. Each element carries a declared frequency range, a measured peak Hz, a measured energy, and a within_lock boolean.' },
-      { h: 'Spectral anchor', p: 'When real spectral data is ingested, SPECTRAL_ANCHOR_ACTIVE is forced true. This suppresses LLM-estimated frequency commentary — measured data always wins over guessed data.' },
-      { h: 'Buried-vocal detection', p: 'An element within its lock range but with measured energy below 0.30 is flagged as buried in the mix — a production issue the LLM cannot detect from audio alone.' },
-      { h: 'Frequency lock map', p: 'A root-level lock_map is derived from the declared style_spec. Standard ranges: sub-bass (20–80Hz), bass (80–250Hz), kick (60–100Hz), vocals (300–3400Hz), hi-hats (8–16kHz), air (12–20kHz), and more.' },
+      { h: 'Dual-mode ingestion', p: 'Spectral data is ingested via two paths: (1) manual DSP entry from the Spectral Ingest page (post-facto spectrogram trainer upload), and (2) real-time stream interception in the Co-Listen module via a continuous-feed Web Audio API AnalyserNode that maps audio buffers to the Analysis entity live during playback.' },
+      { h: 'Real-time AnalyserNode', p: 'The Co-Listen room taps the audio element through a MediaElementSource → AnalyserNode → destination chain. FFT runs at 2048 bins with 0.7 smoothing. Zone-level energy and element-level peak/energy measurements are sampled every 250ms and key-framed to the backend every 5 seconds via ingestSpectralAnalysis.' },
+      { h: 'Spectral anchor', p: 'When real spectral data is ingested, SPECTRAL_ANCHOR_ACTIVE is forced true. In Co-Listen, this activates dynamically during the listening session — the anchor goes live the moment playback starts, not after a manual upload.' },
+      { h: 'Live buried-vocal detection', p: 'An element within its lock range but with measured energy below 0.30 is flagged as buried in the mix. In real-time mode, these flags fire instantly as red-flag pop-up toasts (e.g. "Buried vocal: lead energy 0.18 below 0.30 at 1:23") — no waiting for a full roast pass.' },
+      { h: 'Live mud detection', p: 'The low-mid zone (250–800Hz) is monitored continuously. When energy exceeds 0.75 saturation, a "Mud Detected" toast fires at the exact timestamp — allowing the producer to catch mix congestion during the first listen.' },
+      { h: 'Live spectral overlay', p: 'A 7-bar frequency spectrum (sub-bass through air) paints directly onto the Co-Listen waveform as the song plays. Each bar is colored by frequency register (purple=sub-bass → pink=air) and height tracks real-time zone energy. A CORS guard detects cross-origin audio that blocks FFT access and shows a fallback message.' },
+      { h: 'Frequency lock map', p: 'A root-level lock_map is derived from the declared style_spec. Standard ranges: sub-bass (20–80Hz), bass (80–250Hz), kick (60–100Hz), vocals (300–3400Hz), hi-hats (8–16kHz), air (12–20kHz), and more. In Co-Listen, the lock map is resolved automatically from the track\'s DeclaredIntent or Analysis record on session join.' },
     ],
   },
   {

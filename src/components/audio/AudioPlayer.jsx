@@ -17,7 +17,8 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
         setCurrentTime(time);
       }
     },
-    isPlaying: isPlaying
+    isPlaying: isPlaying,
+    getAudioElement: () => audioRef.current
   }));
 
   useEffect(() => {

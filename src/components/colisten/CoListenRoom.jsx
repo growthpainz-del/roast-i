@@ -6,6 +6,9 @@ import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
 import CRTEffect from '../crt/CRTEffect';
 import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
+import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
+import LiveSpectralOverlay from './LiveSpectralOverlay';
+import SpectralFlagToasts from './SpectralFlagToasts';
 
 export default function CoListenRoom({ session, onLeave }) {
   const [currentSession, setCurrentSession] = useState(session);
@@ -18,6 +21,13 @@ export default function CoListenRoom({ session, onLeave }) {
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
   const currentTimeRef = useRef(0);
+
+  const { zones, flags, spectralActive, corsBlocked } = useLiveSpectralAnalysis({
+    audioPlayerRef,
+    trackName: session.track_name,
+    sessionId: session.id,
+    getCurrentTime: () => currentTimeRef.current,
+  });
 
   const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
@@ -218,29 +228,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
                   </p>
                 </div>
 
-                {/* Visualizer placeholder */}
-                <div className="mb-6 h-32 bg-black/60 rounded-lg flex items-center justify-center overflow-hidden">
-                  <div className="flex items-end gap-1 h-24">
-                    {[...Array(40)].map((_, i) => (
-                      <motion.div
-                        key={i}
-                        className="w-1.5 bg-[#00ff00]/60 rounded-full"
-                        animate={{
-                          height: [8, 60, 20, 80, 8],
-                        }}
-                        transition={{
-                          duration: 1.5,
-                          repeat: Infinity,
-                          delay: i * 0.03,
-                          ease: "easeInOut",
-                        }}
-                        style={{
-                          boxShadow: '0 0 8px rgba(0, 255, 0, 0.6)',
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <LiveSpectralOverlay zones={zones} spectralActive={spectralActive} corsBlocked={corsBlocked} />
 
                 {/* Audio player with sync */}
                 <AudioPlayer 
@@ -307,6 +295,9 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
             </div>
           </div>
         </div>
+
+        {/* Live spectral flag pop-ups */}
+        <SpectralFlagToasts flags={flags} />
       </div>
     </div>
   );
