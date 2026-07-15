@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
+const SHEET_TITLE = 'Roast-i Mix Audit History';
+const SHEET_NAME = 'Analyses';
+
 const HEADERS = [
   'Timestamp',
   'Track Name',
@@ -38,19 +41,95 @@ function buildRow(a) {
   ];
 }
 
+async function findSpreadsheetId(accessToken) {
+  const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(
+    `name='${SHEET_TITLE}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`
+  )}&fields=files(id,name)`;
+
+  const res = await fetch(url, {
+    headers: { 'Authorization': `Bearer ${accessToken}` },
+  });
+  if (!res.ok) return null;
+
+  const data = await res.json();
+  return data.files?.[0]?.id || null;
+}
+
+async function createSpreadsheet(accessToken) {
+  // Create the file via Drive API (uses drive scope directly)
+  const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: SHEET_TITLE,
+      mimeType: 'application/vnd.google-apps.spreadsheet',
+    }),
+  });
+
+  if (!createRes.ok) {
+    const errText = await createRes.text();
+    throw new Error(`Failed to create spreadsheet via Drive API: ${errText}`);
+  }
+
+  const file = await createRes.json();
+  const spreadsheetId = file.id;
+
+  // Write headers via Sheets API
+  const headerRes = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${SHEET_NAME}!A1:O1?valueInputOption=RAW`,
+    {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ values: [HEADERS] }),
+    },
+  );
+
+  if (!headerRes.ok) {
+    const errText = await headerRes.text();
+    throw new Error(`Failed to write headers: ${errText}`);
+  }
+
+  return spreadsheetId;
+}
+
+async function appendRow(accessToken, spreadsheetId, row) {
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${SHEET_NAME}!A:A/append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+    {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ values: [row] }),
+    },
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Failed to append row: ${errText}`);
+  }
+
+  return await res.json();
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // Entity automation payload: { event, data, payload_too_large }
-    // Direct API call: { analysis_id, ... } or full analysis object
     const body = await req.json().catch(() => ({}));
 
+    // Resolve the analysis record — from automation payload, direct ID, or inline data
     let analysis = body.data;
     if (!analysis && body.analysis_id) {
       analysis = await base44.asServiceRole.entities.Analysis.get(body.analysis_id);
     }
-    // If entity automation fired but payload was too large, fetch it
     if (!analysis && body.event?.entity_id) {
       analysis = await base44.asServiceRole.entities.Analysis.get(body.event.entity_id);
     }
@@ -59,85 +138,28 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'No analysis data provided' }, { status: 400 });
     }
 
-    // Use googledrive connector token — its drive scope covers the Sheets API
+    // googledrive connector has full drive scope, which covers the Sheets API
     const { accessToken } = await base44.asServiceRole.connectors.getConnection('googledrive');
 
-    const spreadsheetId = Deno.env.get('SHEETS_SPREADSHEET_ID');
-    const sheetName = 'Analyses';
+    let spreadsheetId = await findSpreadsheetId(accessToken);
+    let created = false;
 
-    // First run: create the spreadsheet with headers
     if (!spreadsheetId) {
-      const createRes = await fetch('https://sheets.googleapis.com/v4/spreadsheets', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          properties: { title: 'Roast-i Mix Audit History' },
-          sheets: [{
-            properties: { title: sheetName },
-            data: [{
-              rowData: [{
-                values: HEADERS.map(h => ({ userEnteredValue: { stringValue: h } })),
-              }],
-            }],
-          }],
-        }),
-      });
-
-      if (!createRes.ok) {
-        const errText = await createRes.text();
-        return Response.json({ error: 'Failed to create spreadsheet', details: errText }, { status: 500 });
-      }
-
-      const sheet = await createRes.json();
-      const newId = sheet.spreadsheetId;
-
-      // Append the first data row
-      await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${newId}/values/${sheetName}!A2:append?valueInputOption=RAW`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ values: [buildRow(analysis)] }),
-      });
-
-      return Response.json({
-        status: 'spreadsheet_created',
-        spreadsheet_id: newId,
-        spreadsheet_url: `https://docs.google.com/spreadsheets/d/${newId}/edit`,
-        message: 'Save this spreadsheet_id as SHEETS_SPREADSHEET_ID in app secrets to reuse for future entries.',
-      });
+      spreadsheetId = await createSpreadsheet(accessToken);
+      created = true;
     }
 
-    // Subsequent runs: append a row
-    const appendRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${sheetName}!A:A/append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ values: [buildRow(analysis)] }),
-      },
-    );
+    const result = await appendRow(accessToken, spreadsheetId, buildRow(analysis));
 
-    if (!appendRes.ok) {
-      const errText = await appendRes.text();
-      return Response.json({ error: 'Failed to append row', details: errText }, { status: 500 });
-    }
-
-    const result = await appendRes.json();
     return Response.json({
-      status: 'appended',
+      status: created ? 'spreadsheet_created_and_row_appended' : 'row_appended',
+      spreadsheet_id: spreadsheetId,
+      spreadsheet_url: `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`,
       track: analysis.track_name,
       updated_range: result.updates?.updatedRange,
-      rows_added: result.updates?.updatedRows,
     });
   } catch (error) {
+    console.error('syncAnalysisToSheets error:', error.message);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
