@@ -145,13 +145,22 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
     }
   };
 
-  const handleDownload = () => {
-    const a = document.createElement('a');
-    a.href = session.track_url;
-    a.download = `${session.track_name}.mp3`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const handleDownload = async () => {
+    try {
+      const res = await fetch(session.track_url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${session.track_name}.mp3`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch (e) {
+      console.error('Download failed:', e);
+      window.open(session.track_url, '_blank');
+    }
   };
 
   return (
