@@ -156,6 +156,10 @@ export const VALIDATED_POCKETS = [
   { element: 'wooden_snare', hz_range: [150, 3000], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
   { element: 'ghost_notes', hz_range: [150, 2500], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
   { element: 'vocals', hz_range: [180, 5000], validated_on: 'Ladies Night (Home)', verdict: 'delta-0 INTENTIONAL' },
+  // RATIFIED 2026-07-15 v1.0 — Permanent Registry. Origin: test_instrumental_synth_lead_01
+  { element: 'synth_lead', hz_range: [500, 8000], validated_on: 'test_instrumental_synth_lead_01', verdict: 'INTENTIONAL' },
+  // RATIFIED 2026-07-15 v1.0 — Permanent Registry. Origin: test_instrumental_piano_01
+  { element: 'acoustic_piano', hz_range: [30, 10000], validated_on: 'test_instrumental_piano_01', verdict: 'INTENTIONAL' },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -166,7 +170,38 @@ export const ELEMENT_BEHAVIOR_RULES = [
   { match: ['analog_hiss', 'tape', 'noise_floor'], rule: 'must be a continuous floor; intermittent use creates mix inconsistency', prompt_phrase: 'tape hiss and noise floor run as a continuous floor texture, not intermittent' },
   { match: ['lo-fi', 'lofi'], rule: 'noise floor is load-bearing; do not EQ it out in mastering', prompt_phrase: 'lo-fi noise floor is load-bearing — preserved through mastering, not cleaned' },
   { match: ['mud_zone_preserve'], rule: '200–500Hz preserved intentionally (genre decision, not defect)', prompt_phrase: '200–500Hz mud zone preserved intentionally as a genre characteristic' },
+  // RATIFIED 2026-07-15 v1.0 — Rule SY_01_TRANSIENT. Origin: test_instrumental_synth_lead_01
+  { match: ['synth_lead', 'lead_pluck', 'lead_synth'], rule: 'if peak_hz is within [500, 8000] and attestation_slope > 10dB, ignore buried flag — transient cut-through is load-bearing; apply parallel saturation/compression to attack phase', prompt_phrase: 'synth lead transient given saturation on the attack phase to force cut-through, not buried' },
+  // RATIFIED 2026-07-15 v1.0 — Rule AP_01_DYNAMICS. Origin: test_instrumental_piano_01
+  { match: ['acoustic_piano', 'piano', 'grand_piano'], rule: 'suppress possible burial flag during low-energy/soft-pedal passages within [30, 10000]Hz — only flag burial if energy remains < 0.05 for duration > 5.0s (silence detection)', prompt_phrase: 'acoustic piano low-energy passages are intentional dynamics, not burial — silence detection threshold enforced at 5s' },
 ];
+
+// RATIFIED ENGINEERING DIRECTIVES — Permanent Registry.
+// Migrated from Active Draft (DeclaredIntent.engineering_directives) after
+// ratification. Each entry preserves full provenance: rule_id, logic,
+// engineering_action, and origin_test. Read by the roaster to gate burial/production
+// flags deterministically — no LLM interpretation required.
+export const RATIFIED_ENGINEERING_DIRECTIVES = {
+  ratification_metadata: {
+    version: '1.0',
+    status: 'APPROVED',
+    updated: '2026-07-15',
+  },
+  synth_lead: {
+    element_class: 'performing',
+    rule_id: 'SY_01_TRANSIENT',
+    logic: "IF element == 'synth_lead' AND peak_hz IN [500, 8000] AND attestation_slope > 10dB THEN ignore 'buried' flag.",
+    engineering_action: 'Apply parallel saturation/compression to attack phase to force transient cut-through.',
+    origin_test: 'test_instrumental_synth_lead_01',
+  },
+  acoustic_piano: {
+    element_class: 'performing',
+    rule_id: 'AP_01_DYNAMICS',
+    logic: "IF element == 'acoustic_piano' AND peak_hz IN [30, 10000] THEN suppress 'possible burial' flag during low-energy/soft-pedal passages.",
+    engineering_action: 'Verify burial only if energy remains < 0.05 for duration > 5.0s (silence detection).',
+    origin_test: 'test_instrumental_piano_01',
+  },
+};
 
 export const RULE_STYLES = {
   good: { border: '#3ddc84', color: '#3ddc84' },
