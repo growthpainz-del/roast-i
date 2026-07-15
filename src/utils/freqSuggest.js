@@ -131,6 +131,49 @@ Return the range as a JSON object with low_hz and high_hz (both integers in Hz),
   return null;
 }
 
+// Part 2b — Auto-suggest lock map elements from a style_spec string.
+// Scans the style text for known instruments/elements in VALIDATED_POCKETS and PROMPT_WORDS.
+// Returns [{ element, hz_range, source, label }] for matched phrases not already in existingElements.
+export function autoSuggestLockMap(styleSpec, existingElements = []) {
+  if (!styleSpec || !styleSpec.trim()) return [];
+  const text = styleSpec.toLowerCase();
+  const existingNames = new Set(existingElements.map(e => (e.element || '').toLowerCase().trim()));
+  const suggestions = [];
+  const seenRanges = new Set();
+
+  // 1. VALIDATED_POCKETS — highest priority
+  for (const pocket of VALIDATED_POCKETS) {
+    const phrase = pocket.element.replace(/_/g, ' ');
+    if (text.includes(phrase) && !existingNames.has(phrase) && !existingNames.has(pocket.element)) {
+      const key = pocket.hz_range.join('-');
+      if (!seenRanges.has(key)) {
+        suggestions.push({ element: phrase, hz_range: [...pocket.hz_range], source: 'validated', label: pocket.validated_on });
+        seenRanges.add(key);
+      }
+    }
+  }
+
+  // 2. PROMPT_WORDS — match on the word phrase appearing in the style text
+  for (const entry of PROMPT_WORDS) {
+    const wordLower = entry.word.toLowerCase();
+    // Try the full phrase and each "/" variant
+    const variants = wordLower.split('/').map(v => v.trim()).filter(Boolean);
+    const matched = variants.some(v => text.includes(v));
+    if (!matched) continue;
+    const range = parseHzRange(entry.target);
+    if (!range) continue;
+    // Use the shortest variant as the element name (usually the primary instrument name)
+    const elementName = variants.sort((a, b) => a.length - b.length)[0];
+    if (existingNames.has(elementName)) continue;
+    const key = range.join('-');
+    if (seenRanges.has(key)) continue;
+    suggestions.push({ element: elementName, hz_range: range, source: 'prompt_words', label: entry.word });
+    seenRanges.add(key);
+  }
+
+  return suggestions;
+}
+
 // Part 3 — "Brief the guest": auto-append behavior phrases for lock_map elements.
 // Returns a deduplicated string of prompt phrases, or '' if none apply.
 export function briefTheGuest(lock_map) {

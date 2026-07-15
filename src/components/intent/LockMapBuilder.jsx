@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Plus, X, AlertTriangle, Waves, Loader2, ShieldCheck } from 'lucide-react';
-import { suggestFromStatic, suggestFromLLM, detectCollisions } from '@/utils/freqSuggest';
+import { suggestFromStatic, suggestFromLLM, detectCollisions, autoSuggestLockMap } from '@/utils/freqSuggest';
 
 export const DEFAULT_LOCK_MAP = [
   { element: 'bass', hz_range: [80, 250] },
@@ -10,9 +10,22 @@ export const DEFAULT_LOCK_MAP = [
   { element: 'presence', hz_range: [3000, 8000] },
 ];
 
-export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
+export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSpec }) {
   const list = Array.isArray(lock_map) ? lock_map : [];
   const listRef = useRef(list); listRef.current = list;
+
+  // Auto-suggest: when arriving at the lock map step, scan the style_spec for
+  // known instruments/elements and merge any that aren't already declared.
+  const autoSuggested = useRef(false);
+  useEffect(() => {
+    if (autoSuggested.current) return;
+    if (!styleSpec || !styleSpec.trim()) return;
+    const suggestions = autoSuggestLockMap(styleSpec, listRef.current);
+    if (suggestions.length === 0) return;
+    autoSuggested.current = true;
+    const merged = [...listRef.current, ...suggestions.map(s => ({ element: s.element, hz_range: s.hz_range }))];
+    onChange(merged);
+  }, [styleSpec]);
 
   // Map: index → { source, label, validated_on?, verdict? }
   const [suggestions, setSuggestions] = useState({});

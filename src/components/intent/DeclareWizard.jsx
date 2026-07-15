@@ -590,7 +590,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         );
       case 'lockmap':
         return (
-          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} />
+          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} styleSpec={draft.style_spec} />
         );
       case 'deviation':
         return (
