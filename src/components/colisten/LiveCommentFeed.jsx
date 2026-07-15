@@ -212,7 +212,10 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
         className="flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin scrollbar-thumb-[#00ff00]/20"
       >
         <AnimatePresence initial={false}>
-          {comments.map((comment) => (
+          {comments.map((comment) => {
+            // Gate AI commentary by playback position — only show once playhead reaches timestamp
+            if (comment.is_ai_commentary && comment.timestamp !== undefined && Math.floor(currentTime || 0) < comment.timestamp) return null;
+            return (
             <motion.div
               key={comment.id}
               initial={{ opacity: 0, x: -20 }}
@@ -268,7 +271,8 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
                 />
               )}
             </motion.div>
-          ))}
+          );
+          })}
         </AnimatePresence>
       </div>
 
