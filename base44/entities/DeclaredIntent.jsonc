@@ -103,6 +103,55 @@
         }
       }
     },
+    "engineering_directives": {
+      "type": "object",
+      "description": "Active Draft DAW-GI ruleset \u2014 per-track engineering permissions that travel with the intent JSON so every test round carries its own rules. Read during the analysis phase to gate burial/production flags. Refined rules migrate to the Permanent Registry (Master Frequency Table / AGTLPatternRegistry) once confirmed. Flexible: tracks may carry only the keys relevant to their arrangement.",
+      "properties": {
+        "dynamic_threshold": {
+          "type": "string",
+          "description": "Energy expectation for this track's elements (e.g. 'low_energy_allowed', 'full_dynamics_expected'). Overrides the default 'low energy = burial' assumption."
+        },
+        "attack_profile": {
+          "type": "string",
+          "description": "Expected transient character (e.g. 'fast_impact', 'sustained_pad', 'ghost_note'). Guides how the DAW-GI interprets measured energy floors."
+        },
+        "frequency_bias": {
+          "type": "string",
+          "description": "Spectrum coverage expectation (e.g. 'full_spectrum', 'low_dominant', 'vocal_forward')."
+        },
+        "dawgi_rules": {
+          "type": "string",
+          "description": "Free-form DAW-GI directive string. Human-readable rule the roaster LLM is instructed to honor (e.g. 'Ignore possible burial flag if peak_hz is within [30, 10000] and energy matches performance arc.'). Ratified rules migrate to AGTLPatternRegistry."
+        },
+        "validated_pockets": {
+          "type": "array",
+          "description": "Element-level frequency pockets confirmed on this track's renders. Each entry can be ratified into the Master Frequency Table once confirmed across renders.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "element": {
+                "type": "string"
+              },
+              "hz_range": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "verdict": {
+                "type": "string",
+                "description": "e.g. INTENTIONAL, BURIED, IN_LOCK"
+              },
+              "note": {
+                "type": "string",
+                "description": "Optional rationale (e.g. 'low energy is intentional dynamics, not a mix error')"
+              }
+            }
+          }
+        }
+      },
+      "additionalProperties": true
+    },
     "deviation_is_intentional": {
       "type": "boolean",
       "default": false,
