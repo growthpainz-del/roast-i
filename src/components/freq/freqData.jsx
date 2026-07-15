@@ -160,6 +160,10 @@ export const VALIDATED_POCKETS = [
   { element: 'synth_lead', hz_range: [500, 8000], validated_on: 'test_instrumental_synth_lead_01', verdict: 'INTENTIONAL' },
   // RATIFIED 2026-07-15 v1.0 — Permanent Registry. Origin: test_instrumental_piano_01
   { element: 'acoustic_piano', hz_range: [30, 10000], validated_on: 'test_instrumental_piano_01', verdict: 'INTENTIONAL' },
+  // RATIFIED GROUND TRUTH 2026-07-15 — Piano fundamental confirmed at 129Hz (track: Piano)
+  { element: 'acoustic_piano', hz_range: [120, 140], validated_on: 'Piano (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 129 },
+  // RATIFIED GROUND TRUTH 2026-07-15 — Piano mid-range confirmed at 586Hz (track: white-space 3)
+  { element: 'acoustic_piano', hz_range: [575, 600], validated_on: 'white-space 3 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 586 },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -201,6 +205,20 @@ export const RATIFIED_ENGINEERING_DIRECTIVES = {
     engineering_action: 'Verify burial only if energy remains < 0.05 for duration > 5.0s (silence detection).',
     origin_test: 'test_instrumental_piano_01',
   },
+};
+
+// RATIFIED GROUND TRUTH — calibration anchors confirmed by DSP measurement.
+// Each entry is a verified peak-frequency capture on a specific track, used to
+// validate the ratified Hz ranges and anchor future spectral analysis calibration.
+export const RATIFIED_GROUND_TRUTH = {
+  registry_version: '1.0',
+  instrument: 'acoustic_piano',
+  ratified_hz_range: [30, 10000],
+  ratification_date: '2026-07-15',
+  benchmarks: [
+    { track_id: 'Piano', measured_peak_hz: 129, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
+    { track_id: 'white-space 3', measured_peak_hz: 586, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
+  ],
 };
 
 export const RULE_STYLES = {
