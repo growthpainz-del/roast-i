@@ -170,6 +170,8 @@ export const VALIDATED_POCKETS = [
   { element: 'sub_bass', hz_range: [38, 50], validated_on: 'Base 44 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 44 },
   // RATIFIED GROUND TRUTH 2026-07-15 — Snare confirmed at 215Hz (track: Snare wax2, source: spectrogram_trainer)
   { element: 'snare', hz_range: [210, 220], validated_on: 'Snare wax2 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 215 },
+  // RATIFIED 2026-07-15 — Kick drum visibility directive. Origin: A L'ittle ADHD (project declaration)
+  { element: 'kick_drum', hz_range: [40, 150], validated_on: "A L'ittle ADHD", verdict: 'INTENTIONAL' },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -188,6 +190,8 @@ export const ELEMENT_BEHAVIOR_RULES = [
   { match: ['sub_bass', 'sub_pulse', '808', 'sub'], rule: 'if peak_hz < 60, apply sidechain trigger to snare/clap transients — tighten sidechain release to ensure sub-bass recovery before snare transient; calibration offset -3dB', prompt_phrase: 'sub-bass sidechained to snare/clap transients with tightened release for full recovery before the hit' },
   // RATIFIED 2026-07-15 — Rule SN_01_MID_CRACK. Origin: spectrogram_trainer (track: Snare wax2)
   { match: ['snare', 'clap', 'rimshot', 'wooden_snare'], rule: 'if energy_peak in [200, 500] Hz and peak_transient > 30ms, flag as MEATY — apply mid-range compression if body weight lacks punch; calibration offset +4dB', prompt_phrase: 'snare body weight given mid-range compression for punch, meaty crack at 200–500Hz' },
+  // RATIFIED 2026-07-15 — Rule KICK_02_MAX_VISIBILITY. Origin: A L'ittle ADHD (project declaration)
+  { match: ['kick_drum', 'kick', 'bass_drum', 'foot'], rule: 'if signal_detect == failed, increase gain +3dB and widen frequency range to [40, 150]Hz — high-pass filter at 50Hz to prevent phase cancellation with sub-bass; ensure zero masking', prompt_phrase: 'kick drum given max visibility with +3dB gain, 40–150Hz widened range, high-passed at 50Hz clear of sub-bass' },
 ];
 
 // RATIFIED ENGINEERING DIRECTIVES — Permanent Registry.
@@ -230,6 +234,20 @@ export const RATIFIED_ENGINEERING_DIRECTIVES = {
     engineering_action: 'Apply mid-range compression if body weight lacks punch.',
     calibration_offset: '+4dB',
     origin_test: 'spectrogram_trainer (track: Snare wax2)',
+  },
+  kick_drum: {
+    element_class: 'percussive_impact',
+    rule_id: 'KICK_02_MAX_VISIBILITY',
+    logic: "IF signal_detect == 'failed' THEN increase_gain(3dB) AND widen_frequency_range(40-150Hz).",
+    engineering_action: 'High-pass filter at 50Hz to ensure zero phase cancellation with Sub-Bass.',
+    origin_test: "A L'ittle ADHD (project declaration)",
+  },
+  ensemble_interplay: {
+    element_class: 'arrangement',
+    rule_id: 'ENS_01_CALL_RESPONSE',
+    logic: "Kick transient (Downbeat) followed by Guitar chug (Upbeat response) — call-and-response interplay.",
+    engineering_action: 'Ensure kick transient and guitar chug are rhythmically aligned in call-and-response pattern, not overlapping.',
+    origin_test: "A L'ittle ADHD (project declaration)",
   },
 };
 
