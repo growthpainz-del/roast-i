@@ -117,6 +117,8 @@ export const PROMPT_WORDS = [
   { word: 'warm bass', target: '80–200Hz warmth', color: '#4a7aff', avoid: 'muddy, cluttered' },
   { word: 'female baritone vocal', target: '100–350Hz', color: '#3ddc84', avoid: 'thin, breathy, processed' },
   { word: 'guitar body / chug', target: '150–900Hz', color: '#3ddc84', avoid: 'bassy, muddy, thin' },
+  { word: 'acoustic guitar / strummed guitar', target: '150–2500Hz', color: '#3ddc84', avoid: 'muddy, thin, no pick attack' },
+  { word: 'acoustic guitar fingerpicking', target: '200–1800Hz', color: '#3ddc84', avoid: 'muddy, no definition, boomy' },
   { word: 'wooden snare', target: '150–3000Hz', color: '#3ddc84', avoid: 'electronic, plasticky, weak' },
   { word: 'ghost notes / brushes', target: '150–2500Hz', color: '#3ddc84', avoid: 'heavy, loud, sharp' },
   { word: 'slide guitar / delta blues', target: '200–2500Hz', color: '#3ddc84', avoid: 'clean, digital, processed' },

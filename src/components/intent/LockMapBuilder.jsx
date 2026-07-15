@@ -136,7 +136,7 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm }) {
               )}
               {isEstimated && !isValidated && (
                 <div className="ml-9 px-2 py-0.5 font-mono text-[10px] text-amber-400/70 border border-amber-500/30 border-dashed rounded inline-block">
-                  ~ estimated — adjust if needed
+                  {meta?.source === 'llm' ? '~ AI estimated — adjust if needed' : `~ matched: ${meta?.label || 'estimated'} — adjust if needed`}
                 </div>
               )}
             </div>
