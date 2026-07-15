@@ -164,6 +164,8 @@ export const VALIDATED_POCKETS = [
   { element: 'acoustic_piano', hz_range: [120, 140], validated_on: 'Piano (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 129 },
   // RATIFIED GROUND TRUTH 2026-07-15 — Piano mid-range confirmed at 586Hz (track: white-space 3)
   { element: 'acoustic_piano', hz_range: [575, 600], validated_on: 'white-space 3 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 586 },
+  // RATIFIED GROUND TRUTH 2026-07-15 v1.1 — Electronic claps confirmed at 1378Hz (track: Trap claps with snap back)
+  { element: 'electronic_claps', hz_range: [1370, 1390], validated_on: 'Trap claps with snap back (ground-truth)', verdict: 'RATIFIED_TRAP_STANDARD', measured_peak_hz: 1378 },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -211,14 +213,25 @@ export const RATIFIED_ENGINEERING_DIRECTIVES = {
 // Each entry is a verified peak-frequency capture on a specific track, used to
 // validate the ratified Hz ranges and anchor future spectral analysis calibration.
 export const RATIFIED_GROUND_TRUTH = {
-  registry_version: '1.0',
-  instrument: 'acoustic_piano',
-  ratified_hz_range: [30, 10000],
+  registry_version: '1.1',
   ratification_date: '2026-07-15',
-  benchmarks: [
-    { track_id: 'Piano', measured_peak_hz: 129, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
-    { track_id: 'white-space 3', measured_peak_hz: 586, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
-  ],
+  instruments: {
+    acoustic_piano: {
+      ratified_hz_range: [30, 10000],
+      benchmarks: [
+        { track_id: 'Piano', measured_peak_hz: 129, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
+        { track_id: 'white-space 3', measured_peak_hz: 586, status: 'RATIFIED_GROUND_TRUTH', notes: 'Verified high-confidence capture.' },
+      ],
+    },
+    electronic_claps: {
+      reference_prompt: 'Trap, cruising night, dry synthetic claps, chunked snap-back,',
+      verification_status: 'LOCKED',
+      benchmarks: [
+        { track_id: 'Trap claps with snap back', measured_peak_hz: 1378, deltaDb: 11.4, status: 'RATIFIED_TRAP_STANDARD' },
+      ],
+      engineering_notes: 'Prompt successfully generated a dry, high-transient snap at 1378Hz, validating the "chunked snap-back" directive for Trap percussion layering.',
+    },
+  },
 };
 
 export const RULE_STYLES = {
