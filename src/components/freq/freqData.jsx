@@ -168,6 +168,8 @@ export const VALIDATED_POCKETS = [
   { element: 'electronic_claps', hz_range: [1370, 1390], validated_on: 'Trap claps with snap back (ground-truth)', verdict: 'RATIFIED_TRAP_STANDARD', measured_peak_hz: 1378 },
   // RATIFIED GROUND TRUTH 2026-07-15 — Sub-bass confirmed at 44Hz (track: Base 44, source: spectrogram_trainer)
   { element: 'sub_bass', hz_range: [38, 50], validated_on: 'Base 44 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 44 },
+  // RATIFIED GROUND TRUTH 2026-07-15 — Snare confirmed at 215Hz (track: Snare wax2, source: spectrogram_trainer)
+  { element: 'snare', hz_range: [210, 220], validated_on: 'Snare wax2 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 215 },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -184,6 +186,8 @@ export const ELEMENT_BEHAVIOR_RULES = [
   { match: ['acoustic_piano', 'piano', 'grand_piano'], rule: 'suppress possible burial flag during low-energy/soft-pedal passages within [30, 10000]Hz — only flag burial if energy remains < 0.05 for duration > 5.0s (silence detection)', prompt_phrase: 'acoustic piano low-energy passages are intentional dynamics, not burial — silence detection threshold enforced at 5s' },
   // RATIFIED 2026-07-15 — Rule SB_01_SUB_PRESSURE. Origin: spectrogram_trainer (track: Base 44)
   { match: ['sub_bass', 'sub_pulse', '808', 'sub'], rule: 'if peak_hz < 60, apply sidechain trigger to snare/clap transients — tighten sidechain release to ensure sub-bass recovery before snare transient; calibration offset -3dB', prompt_phrase: 'sub-bass sidechained to snare/clap transients with tightened release for full recovery before the hit' },
+  // RATIFIED 2026-07-15 — Rule SN_01_MID_CRACK. Origin: spectrogram_trainer (track: Snare wax2)
+  { match: ['snare', 'clap', 'rimshot', 'wooden_snare'], rule: 'if energy_peak in [200, 500] Hz and peak_transient > 30ms, flag as MEATY — apply mid-range compression if body weight lacks punch; calibration offset +4dB', prompt_phrase: 'snare body weight given mid-range compression for punch, meaty crack at 200–500Hz' },
 ];
 
 // RATIFIED ENGINEERING DIRECTIVES — Permanent Registry.
@@ -219,6 +223,14 @@ export const RATIFIED_ENGINEERING_DIRECTIVES = {
     calibration_offset: '-3dB',
     origin_test: 'spectrogram_trainer (track: Base 44)',
   },
+  snare: {
+    element_class: 'percussive',
+    rule_id: 'SN_01_MID_CRACK',
+    logic: "IF element == 'snare' AND energy_peak IN [200, 500] AND peak_transient > 30ms THEN flag as 'MEATY'.",
+    engineering_action: 'Apply mid-range compression if body weight lacks punch.',
+    calibration_offset: '+4dB',
+    origin_test: 'spectrogram_trainer (track: Snare wax2)',
+  },
 };
 
 // RATIFIED GROUND TRUTH — calibration anchors confirmed by DSP measurement.
@@ -251,6 +263,17 @@ export const RATIFIED_GROUND_TRUTH = {
         { track_id: 'Base 44', measured_peak_hz: 44, measured_energy: 0.92, within_lock: true, confidence: 1, status: 'RATIFIED_GROUND_TRUTH' },
       ],
       engineering_notes: 'Sub-bass at 44Hz with 0.92 energy confirmed within lock. Sidechain trigger to snare/clap transients with -3dB calibration offset ratified.',
+    },
+    snare: {
+      source: 'spectrogram_trainer',
+      ratified_hz_range: [200, 4000],
+      verification_status: 'LOCKED',
+      bpm_context: { bpm: 130, confidence: 0.24, peak_count: 157 },
+      benchmarks: [
+        { track_id: 'Snare wax2', measured_peak_hz: 215, measured_energy: 0.65, within_lock: true, confidence: 1, sample_timestamp: 51.5, status: 'RATIFIED_GROUND_TRUTH' },
+      ],
+      attestation: { pattern: 'emerges', deltaDb: 17.2, status: 'CONFIRMED', startDb: -20.9, peakDb: -3.7, floorDb: -34, peakTimestamp: 51.5, floorTimestamp: 3, windowCount: 242 },
+      engineering_notes: 'Snare at 215Hz with 0.65 energy, +17.2dB emergence slope confirmed (peak at 51.5s). Mid-range compression +4dB calibration ratified for meaty crack.',
     },
   },
 };
