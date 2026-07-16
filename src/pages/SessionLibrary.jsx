@@ -85,6 +85,28 @@ export default function SessionLibrary() {
     a.remove();
   };
 
+  const handleDownloadAll = () => {
+    if (filteredSessions.length === 0) return;
+    const exportData = filteredSessions.map(s => ({
+      session_type: s.session_type,
+      track_name: s.track_name,
+      session_date: s.session_date,
+      user_name: s.user_name,
+      analysis_id: s.analysis_id,
+      report_data: s.report_data,
+    }));
+    const jsonStr = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `session_library_export_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    URL.revokeObjectURL(url);
+    a.remove();
+  };
+
   const handleGenerateRemix = (session) => {
     if (!session.report_data) return;
     sessionStorage.setItem('home_roastData', JSON.stringify(session.report_data));
@@ -176,14 +198,28 @@ export default function SessionLibrary() {
                 SESSION LIBRARY
               </h1>
             </div>
-            <button
-              onClick={() => setShowSettings(true)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#00ff00]/70 
-                       hover:text-[#00ff00] transition-colors select-none"
-              style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
-            >
-              <Settings className="w-6 h-6" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleDownloadAll}
+                disabled={sessions.length === 0}
+                className="flex items-center gap-1.5 px-3 py-2 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 
+                         border border-[#00ff00]/30 rounded transition-all min-h-[44px]
+                         disabled:opacity-30 disabled:cursor-not-allowed select-none"
+                style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+                title="Download all sessions"
+              >
+                <Download className="w-4 h-4 text-[#00ff00]" />
+                <span className="text-[#00ff00] font-mono text-xs font-bold hidden sm:inline">DOWNLOAD ALL</span>
+              </button>
+              <button
+                onClick={() => setShowSettings(true)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#00ff00]/70 
+                         hover:text-[#00ff00] transition-colors select-none"
+                style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+              >
+                <Settings className="w-6 h-6" />
+              </button>
+            </div>
           </div>
           <p className="text-[#00ff00]/60 font-mono text-sm">
             Your complete history of roasts and co-listen sessions
