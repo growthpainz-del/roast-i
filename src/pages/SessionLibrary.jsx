@@ -81,8 +81,8 @@ export default function SessionLibrary() {
     a.download = `${session.session_type}_${session.track_name}_${session.session_date}.json`;
     document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleDownloadAll = () => {
@@ -103,8 +103,8 @@ export default function SessionLibrary() {
     a.download = `session_library_export_${Date.now()}.json`;
     document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
     a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleGenerateRemix = (session) => {
