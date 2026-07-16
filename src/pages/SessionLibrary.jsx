@@ -357,23 +357,6 @@ export default function SessionLibrary() {
                     </div>
                   </div>
 
-                  {/* Report data preview */}
-                  {selectedSession.report_data && (
-                    <div>
-                      <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-2">Report Data</p>
-                      <div className="bg-black/60 border border-[#00ff00]/20 rounded p-3 space-y-2 max-h-48 overflow-y-auto">
-                        {Object.entries(selectedSession.report_data).map(([key, val]) => (
-                          <div key={key} className="flex gap-2 text-xs font-mono">
-                            <span className="text-[#00ff00]/50 shrink-0 capitalize">{key.replace(/_/g, ' ')}:</span>
-                            <span className="text-white/70 truncate">
-                              {typeof val === 'object' ? JSON.stringify(val).slice(0, 80) + (JSON.stringify(val).length > 80 ? '…' : '') : String(val).slice(0, 100)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   {/* Actions */}
                   <div className="space-y-3 pt-1">
                     {selectedSession.session_type === 'analysis' && selectedSession.report_data && (
@@ -408,6 +391,23 @@ export default function SessionLibrary() {
                       DOWNLOAD JSON
                     </button>
                   </div>
+
+                  {/* Report data preview */}
+                  {selectedSession.report_data && (
+                    <div>
+                      <p className="font-mono text-[10px] text-[#00ff00]/40 uppercase tracking-widest mb-2">Report Data</p>
+                      <div className="bg-black/60 border border-[#00ff00]/20 rounded p-3 space-y-2 max-h-48 overflow-y-auto">
+                        {Object.entries(selectedSession.report_data).map(([key, val]) => (
+                          <div key={key} className="flex gap-2 text-xs font-mono">
+                            <span className="text-[#00ff00]/50 shrink-0 capitalize">{key.replace(/_/g, ' ')}:</span>
+                            <span className="text-white/70 truncate">
+                              {typeof val === 'object' ? JSON.stringify(val).slice(0, 80) + (JSON.stringify(val).length > 80 ? '…' : '') : String(val).slice(0, 100)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>
