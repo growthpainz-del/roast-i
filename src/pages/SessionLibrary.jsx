@@ -92,7 +92,7 @@ export default function SessionLibrary() {
     if (session.report_data.declared_intent) {
       sessionStorage.setItem('home_declaredIntent', JSON.stringify(session.report_data.declared_intent));
     }
-    sessionStorage.setItem('home_stage', 'act');
+    sessionStorage.setItem('home_stage', JSON.stringify('act'));
     if (session.analysis_id) {
       sessionStorage.setItem('currentAnalysisId', session.analysis_id);
     }
@@ -118,7 +118,7 @@ export default function SessionLibrary() {
     if (selectedSession.report_data.declared_intent) {
       sessionStorage.setItem('home_declaredIntent', JSON.stringify(selectedSession.report_data.declared_intent));
     }
-    sessionStorage.setItem('home_stage', 'act');
+    sessionStorage.setItem('home_stage', JSON.stringify('act'));
     if (selectedSession.analysis_id) {
       sessionStorage.setItem('currentAnalysisId', selectedSession.analysis_id);
     }
