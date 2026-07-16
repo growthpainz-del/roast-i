@@ -85,7 +85,18 @@ export function getLockMapForIntent(intent, trackName) {
 export function getRawLockMapForIntent(intent, trackName) {
   if (Array.isArray(intent?.lock_map) && intent.lock_map.length > 0) {
     const valid = intent.lock_map.filter(e => Array.isArray(e.hz_range) && e.hz_range.length === 2);
-    if (valid.length > 0) return valid.map(e => ({ element: e.element, hz_range: e.hz_range }));
+    if (valid.length > 0) {
+      // Dedup by element name — keep the first entry per element so duplicate
+      // lock_map rows don't produce duplicate spectral scan results.
+      const seen = new Set();
+      const deduped = valid.filter(e => {
+        const key = String(e.element || '').toLowerCase().trim();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return deduped.map(e => ({ element: e.element, hz_range: e.hz_range }));
+    }
   }
   const lockMap = getFrequencyLockMap(intent?.track_name || trackName);
   if (!lockMap) return null;
