@@ -167,15 +167,105 @@ export async function autoSampleElement(audioBuffer, element, hzRange) {
   };
 }
 
+// ─── MODULE 2: DUPLICATE_PEAK_GUARD ─────────────────────────────────────────
+// Post-sampling pass: detect elements sharing identical measured_peak_hz across
+// non-identical declared ranges. These are ingest artifacts (observed: 4-way collapse
+// at 2713Hz, kick=sub_bass at 59/59 across runs) that produce false buried-element
+// flags and false spectral locks.
+//
+// Severity:
+//   "artifact_likely" — declared ranges barely overlap (<50% of shared_band threshold)
+//   "review"          — ranges substantially overlap (shared-band neighbors)
+//
+// Warnings are ADVISORY only — never auto-corrected. specno-sourced data
+// (source: spectrogram_trainer) still reports warnings but is NOT excluded from
+// production flags (canary use — SpecNo has never triggered this).
+
+export function detectSharedPeaks(elements, source) {
+  if (!Array.isArray(elements) || elements.length < 2) return [];
+
+  // Group elements by their measured_peak_hz value
+  const byPeak = {};
+  for (const el of elements) {
+    if (typeof el.measured_peak_hz !== 'number') continue;
+    const key = el.measured_peak_hz;
+    if (!byPeak[key]) byPeak[key] = [];
+    byPeak[key].push(el);
+  }
+
+  const warnings = [];
+  for (const [hz, group] of Object.entries(byPeak)) {
+    if (group.length < 2) continue;
+
+    // Skip groups where ALL elements have identical declared ranges
+    // (same element declared twice — already handled by dedup elsewhere)
+    const firstRange = JSON.stringify(group[0].declared_range);
+    if (group.every(e => JSON.stringify(e.declared_range) === firstRange)) continue;
+
+    // Compute severity: check range overlap for each pair
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const a = group[i].declared_range;
+        const b = group[j].declared_range;
+        let severity = 'artifact_likely';
+        if (Array.isArray(a) && Array.isArray(b) && a.length >= 2 && b.length >= 2) {
+          const overlapMin = Math.max(a[0], b[0]);
+          const overlapMax = Math.min(a[1], b[1]);
+          if (overlapMax > overlapMin) {
+            const overlapWidth = overlapMax - overlapMin;
+            const smallerWidth = Math.min(a[1] - a[0], b[1] - b[0]);
+            const ratio = smallerWidth > 0 ? overlapWidth / smallerWidth : 0;
+            if (ratio >= SHARED_BAND_OVERLAP_THRESHOLD) severity = 'review';
+          }
+        }
+        warnings.push({
+          hz: Number(hz),
+          shared_with: group.map(e => e.element),
+          severity,
+          is_specno: source === 'spectrogram_trainer',
+        });
+      }
+    }
+  }
+
+  // Deduplicate: one warning per unique element
+  const seenElements = new Set();
+  const deduped = [];
+  for (const w of warnings) {
+    for (const el of w.shared_with) {
+      if (!seenElements.has(el)) {
+        seenElements.add(el);
+        deduped.push({ element: el, ...w });
+      }
+    }
+  }
+  return deduped;
+}
+
+// Attach shared_peak_warning to each element result that triggered a shared-peak hit.
+// Elements from specno source still receive the warning but are NOT excluded from
+// production flags. local_dsp elements with a warning are flagged as untrustworthy.
+function applySharedPeakWarnings(results, source) {
+  const warnings = detectSharedPeaks(results, source);
+  if (warnings.length === 0) return results;
+  const warningMap = {};
+  for (const w of warnings) warningMap[w.element] = w;
+  return results.map(r => {
+    const w = warningMap[r.element];
+    if (!w) return r;
+    return { ...r, shared_peak_warning: { shared_with: w.shared_with, hz: w.hz, severity: w.severity } };
+  });
+}
+
 // Run autoSample for every element in the lock map.
-export async function autoSample(audioBuffer, lockMap) {
+export async function autoSample(audioBuffer, lockMap, source) {
   const results = [];
   for (const entry of lockMap) {
     const hz = entry.hz_range || entry.hzRange || [100, 500];
     const result = await autoSampleElement(audioBuffer, entry.element, hz);
     results.push(result);
   }
-  return results;
+  return applySharedPeakWarnings(results, source);
 }
 
 // Decode an audio file URL into an AudioBuffer.

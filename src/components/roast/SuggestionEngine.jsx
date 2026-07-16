@@ -17,12 +17,21 @@ const SUGGESTION_COLORS = {
 // that cite actual measured values (Hz, energy %, BPM).
 async function generateSuggestions({ commentary = [], spectralAnalysis = null, metrics = null, declaredIntent = null }) {
   const elements = spectralAnalysis?.elements;
-  const maxEnergy = elements?.length
-    ? Math.max(...elements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001)
+
+  // DUPLICATE_PEAK_GUARD: exclude elements with shared_peak_warning from suggestion engine.
+  // Their energy readings are untrustworthy — a fix suggested for them is a fix for an artifact.
+  // specno-sourced elements (is_specno: true) are NOT excluded (canary mode).
+  const isSpecno = spectralAnalysis?.source === 'spectrogram_trainer';
+  const eligibleElements = elements?.filter(el =>
+    isSpecno || !el.shared_peak_warning
+  ) || [];
+
+  const maxEnergy = eligibleElements.length
+    ? Math.max(...eligibleElements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001)
     : 0.001;
 
-  const spectralLines = elements?.length
-    ? elements.map(el => {
+  const spectralLines = eligibleElements.length
+    ? eligibleElements.map(el => {
         const relPct = typeof el.measured_energy === 'number' ? Math.round((el.measured_energy / maxEnergy) * 100) : '?';
         return `- ${el.element}: peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'} (${relPct}% of track max), within_lock ${el.within_lock}, declared ${el.declared_range || '?'}`;
       }).join('\n')

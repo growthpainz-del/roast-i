@@ -12,6 +12,116 @@
 // era (n=12). Keyword density alone insufficient; the operative mechanism is
 // element-specific targeting + zero texture contradiction.
 
+// ─── MODULE 1: FIX_TRANSLATION_TABLE v1.0 ───────────────────────────────────
+// Deterministic spec→Suno translation layer. Every technical fix passes through
+// this table BEFORE prompt assembly. Raw Hz/dB/engineering terms are never emitted
+// into the render-tier Suno prompt — they are preserved verbatim in a parallel
+// spec_tier field for next-roast validation.
+//
+// {element} slots resolve from the lock_map element name.
+// Unmatched patterns fall back to LLM translation (current behavior) but are
+// tagged [UNVERIFIED_TRANSLATION] so ETP can surface them.
+// After translation, output passes through TEXTURE_CONTRADICTIONS guard.
+
+const FIX_TRANSLATION_RULES = [
+  // High-pass filters
+  { test: (s) => /high.pass/i.test(s) && /\b([0-9]+)\s*hz/i.test(s) && parseInt(s.match(/([0-9]+)\s*hz/i)?.[1]) <= 120,
+    render: (s, el) => 'clean uncluttered low end' },
+  { test: (s) => /high.pass/i.test(s) && /\b([0-9]+)\s*hz/i.test(s) && parseInt(s.match(/([0-9]+)\s*hz/i)?.[1]) > 120,
+    render: (s, el) => el ? `bright tight ${el}, no low-end mud` : 'bright tight mix, no low-end mud' },
+  // Low-pass / sub recentering
+  { test: (s) => /low.pass|re.?center.*(sub|bass)/i.test(s),
+    render: () => 'deep pure sub-bass, contained and controlled' },
+  // Cut/scoop by band
+  { test: (s) => /(cut|scoop|notch|attenuat)/i.test(s) && /\b([0-9]+)\s*hz/i.test(s) && (() => { const n = parseInt(s.match(/([0-9]+)\s*hz/i)?.[1]); return n >= 200 && n <= 600; })(),
+    render: () => 'clear open mix, no boxy buildup' },
+  { test: (s) => /(cut|scoop|notch|attenuat)/i.test(s) && /\b([0-9]+)\s*hz/i.test(s) && (() => { const n = parseInt(s.match(/([0-9]+)\s*hz/i)?.[1]); return n > 600 && n <= 2000; })(),
+    render: () => 'smooth uncrowded mids' },
+  // Narrow-Q / tuck
+  { test: (s) => /narrow.?q|tuck/i.test(s),
+    render: (s, el, priorityEl) => el ? `${el} tucked neatly under the ${priorityEl || 'mix'}` : 'elements cleanly separated in the mix' },
+  // Presence / air boost
+  { test: (s) => /boost.*(presence|2.?k|3.?k|4.?k|5.?k)/i.test(s) || /presence.*(boost|add|raise)/i.test(s),
+    render: (s, el) => el ? `crisp ${el} with sharp presence` : 'crisp sharp presence' },
+  { test: (s) => /boost.*(air|8.?k|9.?k|10.?k|12.?k|hi.?freq)/i.test(s),
+    render: () => 'airy sparkling top end' },
+  // Gain adjustments
+  { test: (s) => /gain\s*\+|boost\s*(gain|level)|raise\s*(gain|level|volume)/i.test(s),
+    render: (s, el) => {
+      const isDrum = el && /(kick|snare|drum|clap|hat|perc)/i.test(el);
+      return el ? `punchy dominant ${el}${isDrum ? ', chest-thumping' : ''}` : 'punchy dominant element';
+    }},
+  { test: (s) => /gain\s*-|reduce\s*(gain|level)|pull\s*(back|down)/i.test(s),
+    render: (s, el) => el ? `${el} pulled back, sitting behind the mix` : 'element pulled back, sitting behind the mix' },
+  // Sidechain
+  { test: (s) => /sidechain/i.test(s),
+    render: (s, el) => {
+      const match = s.match(/sidechain\s+(\S+)\s+to\s+(\S+)/i);
+      if (match) return `pumping ${match[1]} that breathes with the ${match[2]}`;
+      return el ? `pumping ${el} that breathes with the groove` : 'pumping sidechain groove';
+    }},
+  // Release / recovery
+  { test: (s) => /tighten.*(release|recovery)|fast.*release|short.*release/i.test(s),
+    render: () => 'tight controlled groove, quick recovery between hits' },
+  // Stereo
+  { test: (s) => /widen.*(range|stereo)|stereo.*(widen|wide|expand)/i.test(s),
+    render: (s, el) => el ? `full-bodied ${el}` : 'wide immersive stereo field' },
+  { test: (s) => /mono|narrow.*(image|stereo)/i.test(s),
+    render: () => 'focused centered mix' },
+  // Transient emphasis
+  { test: (s) => /transient.*empha|transient.*boost|attack.*empha/i.test(s),
+    render: (s, el) => el ? `sharp snappy ${el} attack` : 'sharp snappy transient attack' },
+  // Burial / raise buried
+  { test: (s) => /raise.*buried|bring.*up|above.*threshold|increase.*presence/i.test(s),
+    render: (s, el) => el ? `${el} clearly audible, riding confidently in the mix` : 'buried element raised, riding confidently in the mix' },
+  // De-mud / mud clear
+  { test: (s) => /de.?mud|clear.*mud|remove.*mud|mud.*clean/i.test(s),
+    render: () => 'clean separated mix, every instrument in its own space' },
+];
+
+// Translate a single technical fix string to render-ready descriptive language.
+// Returns { render_language, matched, spec_original }.
+// el = element name from lock_map (optional); priorityEl = highest-energy neighbor (optional).
+export function translateFix(fixString, el = null, priorityEl = null) {
+  const spec_original = fixString;
+  for (const rule of FIX_TRANSLATION_RULES) {
+    if (rule.test(fixString)) {
+      const rendered = rule.render(fixString, el, priorityEl);
+      return { render_language: rendered, matched: true, spec_original };
+    }
+  }
+  // Unmatched — LLM will handle, but tag so ETP can surface it
+  return { render_language: `${fixString} [UNVERIFIED_TRANSLATION]`, matched: false, spec_original };
+}
+
+// Translate the TONE_FIXES tag string (which may contain multiple semicolon/comma-separated
+// engineering instructions) into render-ready descriptive language.
+// Returns { render_tier: string, spec_tier: string, unverified: string[] }
+export function translateToneFixTag(toneFixTag, el = null, priorityEl = null) {
+  if (!toneFixTag) return { render_tier: '', spec_tier: '', unverified: [] };
+
+  // Strip outer bracket labels like [MIX_FIX: ...] / [EQ: ...]
+  const inner = toneFixTag.replace(/^\[[\w_]+:\s*/i, '').replace(/\]$/, '').trim();
+
+  // Split on comma or semicolon for multi-part fixes
+  const parts = inner.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+  const renderParts = [];
+  const unverified = [];
+
+  for (const part of parts) {
+    const result = translateFix(part, el, priorityEl);
+    if (!result.matched) unverified.push(part);
+    // Strip [UNVERIFIED_TRANSLATION] tag from render_tier — LLM will handle raw
+    renderParts.push(result.matched ? result.render_language : part);
+  }
+
+  return {
+    render_tier: renderParts.join(', '),
+    spec_tier: toneFixTag, // verbatim original preserved
+    unverified,
+  };
+}
+
 // ─── Constants ─────────────────────────────────────────────────────────────
 
 // Elements below this fraction of the max-energy element are "buried" and become
@@ -126,6 +236,7 @@ export function computeRelativeEnergy(elements) {
     measured_peak_hz: e.measured_peak_hz,
     declared_range: e.declared_range,
     within_lock: e.within_lock,
+    shared_peak_warning: e.shared_peak_warning || null,
     relative_energy: e.measured_energy / maxEnergy,
     relative_energy_pct: parseFloat(((e.measured_energy / maxEnergy) * 100).toFixed(1)),
   }));
@@ -271,7 +382,13 @@ export function buildETPTargets(spectralAnalysis, maxElements = 3, declaredInten
   // elements (hiss/air/room_tone — low energy is their correct state, not a
   // mix failure). Without this gate, ETP prescribes "forward" for a hiss the
   // artist deliberately kept quiet — directly contradicting the sanction.
-  const isExcluded = (e) => isAtmosphericElement(e.element) || isElementSanctioned(sanctioned, e.element);
+  // Also exclude elements flagged by DUPLICATE_PEAK_GUARD (untrustworthy energy readings).
+  // specno-sourced data does NOT trigger exclusion (canary mode).
+  const isSpecno = spectralAnalysis?.source === 'spectrogram_trainer';
+  const isExcluded = (e) =>
+    isAtmosphericElement(e.element) ||
+    isElementSanctioned(sanctioned, e.element) ||
+    (!isSpecno && !!e.shared_peak_warning);
   const flagged = ranked.filter(e => e.relative_energy < RELATIVE_ENERGY_THRESHOLD && !isExcluded(e));
   const fallback = ranked.filter(e => !isExcluded(e));
   const targets = (flagged.length > 0 ? flagged : fallback).slice(0, maxElements);

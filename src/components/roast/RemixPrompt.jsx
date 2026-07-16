@@ -8,7 +8,7 @@ import PromptHistory, { saveToHistory } from './PromptHistory';
 import TagSuggestionEngine from './TagSuggestionEngine';
 import { CHAIN_BREAK_PREAMBLE, buildBpmLockTag } from '@/utils/remixChain';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
-import { buildETPDirective } from '@/utils/etpProtocol';
+import { buildETPDirective, translateToneFixTag } from '@/utils/etpProtocol';
 import ETPStatusPanel from './ETPStatusPanel';
 import PreserveFirstDisplay from './PreserveFirstDisplay';
 import {
@@ -84,6 +84,8 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [driftIssues, setDriftIssues] = React.useState([]);
   const [preserveCorrections, setPreserveCorrections] = React.useState([]);
   const [p6Status, setP6Status] = React.useState(null);
+  const [specTier, setSpecTier] = React.useState(null); // spec_tier: untranslated engineering instructions
+  const [showSpecTier, setShowSpecTier] = React.useState(false);
 
   // PRESERVE-FIRST PROTOCOL — fetch drift history (R3/R5) from convergence tracker
   React.useEffect(() => {
@@ -185,6 +187,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const generatePrompt = async () => {
     setIsGenerating(true);
     setP6Status(null);
+    setSpecTier(null);
     try {
       const metrics = analysisData?.metrics || {};
       const metricsInfo = `BPM ~${metrics.tempo || '?'}, Energy ${metrics.energy || '?'}/10, Danceability ${metrics.danceability || '?'}/10, Valence ${metrics.valence || '?'}/10, Loudness ${metrics.loudness || '?'} dB, Cringe Level ${metrics.cringe_level || '?'}/10`;
@@ -271,8 +274,18 @@ ${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these
         buildCorrectivePromptAddendum(spectralVerification, analysisData?.declared_intent || {});
       const correctiveBlock = correctiveAddendum ? `\n\n${correctiveAddendum}` : '';
 
+      // MODULE 1: FIX_TRANSLATION — translate TONE_FIXES tag before LLM sees it.
+      // render_tier is Suno-ready descriptive language; spec_tier is the original
+      // verbatim engineering instruction preserved for next-roast validation.
+      const rawToneTag = TONE_FIXES[toneFix]?.tag || '';
+      const toneTranslation = rawToneTag ? translateToneFixTag(rawToneTag) : null;
+      const toneRenderBlock = toneTranslation?.render_tier
+        ? `\n\nTONE CORRECTION ACTIVE (render-ready): ${toneTranslation.render_tier}`
+        : '';
+      if (toneTranslation?.spec_tier) setSpecTier(toneTranslation.spec_tier);
+
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${TONE_FIXES[toneFix]?.tag ? `\n\nTONE CORRECTION ACTIVE: ${TONE_FIXES[toneFix].tag}` : ''}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}${correctiveBlock}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${toneRenderBlock}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}${correctiveBlock}
 
 ${intensityBlock}
 
@@ -553,6 +566,26 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
           </span>
           {p6Status.reason && (
             <p className="font-mono text-[9px] mt-0.5" style={{ color: 'rgba(255,255,255,0.4)' }}>{p6Status.reason}</p>
+          )}
+        </div>
+      )}
+
+      {/* SPEC TIER — collapsible panel showing untranslated engineering instructions */}
+      {specTier && (
+        <div className="rounded" style={{ background: 'rgba(100,100,255,0.05)', border: '1px solid rgba(100,100,255,0.25)' }}>
+          <button
+            onClick={() => setShowSpecTier(v => !v)}
+            className="w-full flex items-center justify-between px-3 py-1.5"
+          >
+            <span className="font-mono text-[9px] uppercase tracking-widest" style={{ color: 'rgba(150,150,255,0.8)' }}>
+              SPEC_TIER — engineering instructions (validation reference)
+            </span>
+            <span className="font-mono text-[9px]" style={{ color: 'rgba(150,150,255,0.5)' }}>{showSpecTier ? '▲' : '▼'}</span>
+          </button>
+          {showSpecTier && (
+            <p className="px-3 pb-2 font-mono text-[10px] leading-relaxed" style={{ color: 'rgba(150,150,255,0.7)' }}>
+              {specTier}
+            </p>
           )}
         </div>
       )}
