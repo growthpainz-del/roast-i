@@ -36,7 +36,10 @@ function detectCollisions(elementTimeSeries, threshold = 0.70, windowSec = 0.250
     const active = [];
     for (let i = 0; i < elementTimeSeries.length; i++) {
       if (peaks[i] > 0 && series[i][t] >= peaks[i] * threshold) {
-        active.push(elementTimeSeries[i].element);
+        const elemName = elementTimeSeries[i].element;
+        // Deduplicate — duplicate lock map entries must not inflate the
+        // active-element count or push the same element twice.
+        if (!active.includes(elemName)) active.push(elemName);
       }
     }
     if (active.length >= 3) {
@@ -186,7 +189,12 @@ function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, co
       within_lock: r.within_lock !== false,
       sample_timestamp: r.peak_timestamp,
     })),
-    collision_count: collisionCount,
+    // Report UNIQUE collision events (clusters), not raw 250ms window flags.
+    // A single 2-second collision produces 8 raw flags — reporting those as
+    // "8 collisions" inflates the count and reads as doubled to the artist.
+    // The raw flag count is kept as a diagnostic field for audit purposes.
+    collision_count: (clusters || []).length,
+    raw_flag_count: collisionCount,
     clusters: clusters,
     analyzed_at: new Date().toISOString(),
   };
@@ -339,10 +347,11 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
         enforcement_log: {
           source: 'roasterAnalysis_collision_commentary',
           total_clusters: clusters.length,
+          total_raw_flags: flags.length,
           sanctioned_skipped: sanctionedSkipped,
           shared_band_skipped: sharedBandSkipped,
           sent_to_llm: llmClusters.length,
-          build_version: 'v2026-07-12-gated',
+          build_version: 'v2026-07-16-unique-events',
           // HYBRID PROVENANCE: when spectral_source is 'trainer_priority', the
           // peaks/energies came from the trainer record but the time_series used
           // for collision windowing is still local DSP. Crowd counts and burial
@@ -396,7 +405,10 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
               ...(analysis.delta || {}),
               has_spectral_data: true,
               SPECTRAL_ANCHOR_ACTIVE: true,
-              spectral_flags: flags.length,
+              // Report unique collision EVENTS (clusters), not raw 250ms window
+              // flags. A single 2-second collision produces 8 raw flags — counting
+              // those as "8 collisions" inflates the delta and reads as doubled.
+              spectral_flags: clusters.length,
             },
           });
           analysisUpdated = true;
@@ -476,7 +488,11 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
     return Response.json({
       success: true,
       track_id: track_name,
-      collision_count: flags.length,
+      // collision_count = unique collision EVENTS (clusters), not raw windows.
+      // raw_flag_count preserved as a diagnostic so the audit trail still shows
+      // how many 250ms windows triggered the threshold.
+      collision_count: clusters.length,
+      raw_flag_count: flags.length,
       cluster_count: clusters.length,
       clusters: clusters,
       spectral_export: spectralExport,

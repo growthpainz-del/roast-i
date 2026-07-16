@@ -232,7 +232,10 @@ export function detectCollisions(elementTimeSeries, threshold = COLLISION_THRESH
     const active = [];
     for (let i = 0; i < elementTimeSeries.length; i++) {
       if (peaks[i] > 0 && series[i][t] >= peaks[i] * threshold) {
-        active.push(elementTimeSeries[i].element);
+        const elemName = elementTimeSeries[i].element;
+        // Deduplicate — duplicate lock map entries must not inflate the
+        // active-element count or push the same element twice.
+        if (!active.includes(elemName)) active.push(elemName);
       }
     }
     if (active.length >= COLLISION_MIN_ELEMENTS) {
@@ -434,7 +437,12 @@ export function buildLockMapAnalysis({ trackName, lockMap, autoSampleResults, co
     })),
     collision_flags: collisionFlags || [],
     clusters: clusters || [],
-    collision_count: (collisionFlags || []).length,
+    // Report UNIQUE collision events (clusters), not raw 250ms window flags.
+    // A single 2-second collision produces 8 raw flags — reporting those as
+    // "8 collisions" inflates the count and reads as doubled to the artist.
+    // The raw flag count is kept as a diagnostic field for audit purposes.
+    collision_count: (clusters || []).length,
+    raw_flag_count: (collisionFlags || []).length,
     analyzed_at: new Date().toISOString(),
   };
 }
