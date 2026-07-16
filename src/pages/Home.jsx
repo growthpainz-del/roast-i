@@ -199,6 +199,9 @@ export default function Home() {
       sessionStorage.removeItem('home_forceFresh');
       return;
     }
+    // Don't override stage when arriving from "Generate Remix" — the act stage
+    // with roastData should be preserved, not bounced back to analyze.
+    if (loadSession('home_stage') === 'act' && loadSession('home_roastData')) return;
     let cancelled = false;
     (async () => {
       try {
