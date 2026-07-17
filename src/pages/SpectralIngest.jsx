@@ -204,20 +204,31 @@ export default function SpectralIngest() {
 
       {/* DUPLICATE_PEAK_GUARD banner */}
       {hasResults && (() => {
-        const warned = autoSampleResults.filter(r => r.shared_peak_warning && !r.shared_peak_warning.is_specno);
-        if (warned.length === 0) return null;
+        // Group warned elements by their shared peak Hz — one warning per
+        // collapsed group, not per element. A 4-way collapse reads as 1 group
+        // of 4, not 4 elements. This matches the acceptance framing (N collapsed
+        // pairs = N warnings).
+        const warned = autoSampleResults.filter(r => r.shared_peak_warning);
+        const groups = {};
+        for (const r of warned) {
+          const hz = r.shared_peak_warning.hz;
+          if (!groups[hz]) groups[hz] = { hz, severity: r.shared_peak_warning.severity, members: [] };
+          groups[hz].members.push(r.element);
+        }
+        const groupList = Object.values(groups).sort((a, b) => a.hz - b.hz);
+        if (groupList.length === 0) return null;
         return (
           <div className="mx-4 mb-2 px-3 py-2 rounded" style={{ background: 'rgba(255,165,0,0.08)', border: '1px solid rgba(255,165,0,0.35)' }}>
             <p className="font-mono text-[10px] uppercase tracking-widest mb-1" style={{ color: '#ffa500' }}>
-              ⚠ DUPLICATE_PEAK_GUARD — {warned.length} element{warned.length > 1 ? 's' : ''} share identical measured peaks
+              ⚠ DUPLICATE_PEAK_GUARD — {groupList.length} collapsed peak group{groupList.length > 1 ? 's' : ''} detected
             </p>
             <p className="font-mono text-[10px]" style={{ color: 'rgba(255,165,0,0.7)' }}>
               Local DSP readings may be smeared — SpecNo trainer data recommended. Affected elements excluded from buried-element flags.
             </p>
             <div className="flex flex-wrap gap-1 mt-1">
-              {warned.map((r, i) => (
+              {groupList.map((g, i) => (
                 <span key={i} className="font-mono text-[9px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(255,165,0,0.12)', border: '1px solid rgba(255,165,0,0.3)', color: '#ffa500' }}>
-                  {r.element} @ {r.shared_peak_warning.hz}Hz [{r.shared_peak_warning.severity}]
+                  {g.members.join(' + ')} @ {g.hz}Hz [{g.severity}]
                 </span>
               ))}
             </div>
