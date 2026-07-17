@@ -396,14 +396,28 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         corrections.push(`F5: Prepended BPM anchor "${bpmAnchorTag}" — structural anchor enforcement`);
       }
 
-      // FIELD 1 OUTPUT GATE: Strip/flag banned trigger words from final output
+      // FIELD 1 OUTPUT GATE: Strip banned trigger words from final output.
+      // Substitution: use the artist-validated note from banNotes if present;
+      // otherwise strip the word entirely and clean orphaned commas/whitespace.
+      // NEVER emit bracket-syntax placeholders — Suno renders [brackets] as
+      // structural tags, so "[mood vibe]" would pollute the render.
       if (allBans.length > 0) {
         for (const banned of allBans) {
           const re = new RegExp(`\\b${banned}\\b`, 'gi');
           if (re.test(newPrompt)) {
-            // Replace with a neutral placeholder — the LLM gets told to substitute in context
-            newPrompt = newPrompt.replace(re, '[mood vibe]');
-            corrections.push(`F1: Stripped banned trigger word "${banned}" from output (artifact risk — substituted with [mood vibe])`);
+            const substitution = banNotes[banned] || null;
+            if (substitution) {
+              newPrompt = newPrompt.replace(re, substitution);
+              corrections.push(`F1: Replaced banned trigger word "${banned}" → "${substitution}" (artist-validated substitution)`);
+            } else {
+              // Strip the word, then clean up orphaned commas/whitespace left behind
+              newPrompt = newPrompt.replace(re, '');
+              newPrompt = newPrompt.replace(/[ \t]*,[ \t]*,[ \t]*/g, ', ');
+              newPrompt = newPrompt.replace(/^[ \t]*,[ \t]*/, '');
+              newPrompt = newPrompt.replace(/[ \t]*,[ \t]*$/, '');
+              newPrompt = newPrompt.replace(/[ \t]{2,}/g, ' ');
+              corrections.push(`F1: Stripped banned trigger word "${banned}" from output (no artist substitution on record — word removed, surrounding syntax cleaned)`);
+            }
           }
         }
       }
