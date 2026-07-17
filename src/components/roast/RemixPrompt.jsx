@@ -222,6 +222,49 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
 
       // REMIX INTENSITY MODE — shape the prompt per SURGICAL vs FULL REBUILD directive.
       const declared = analysisData?.declared_intent || {};
+
+      // ── FIELD 5: BPM ANCHOR — open every prompt with [<bpm> BPM] when declared ──
+      // Enforcement: refuse to emit a style prompt without the BPM tag when
+      // bpm_anchor_policy.declared_bpm or declared.bpm exists.
+      // Evidence: 2026-07-16 — BPM-declared generations clean 2/2, undeclared clowned 2/2.
+      const anchorBpm = declared.bpm_anchor_policy?.declared_bpm ?? declared.bpm ?? null;
+      const bpmAnchorTag = anchorBpm ? `[${anchorBpm} BPM]` : null;
+      const bpmAnchorBlock = bpmAnchorTag
+        ? `\n\nBPM ANCHOR (FIELD 5 — STRUCTURAL, non-negotiable): The style prompt MUST open with "${bpmAnchorTag}". Do NOT omit or change the BPM. This is load-bearing — undeclared BPM generations have a 100% clown rate on this track.`
+        : '';
+
+      // ── FIELD 1: TRIGGER_WORD_BANS — screen output before emitting ──
+      // Banned words cause render artifacts (island → yelps + steel drum takeover; validated 2026-07-16).
+      // global list applies to all tracks; track list is this track only.
+      const globalBans = declared.trigger_word_bans?.global || [];
+      const trackBans = declared.trigger_word_bans?.track || [];
+      const banNotes = declared.trigger_word_bans?.notes || {};
+      const allBans = [...new Set([...globalBans, ...trackBans])];
+      const triggerBanBlock = allBans.length > 0
+        ? `\n\nTRIGGER_WORD_BANS (FIELD 1 — HARD GATE): The following words are BANNED from the final style prompt — they have empirically caused render artifacts on this or similar tracks. If any appear in your output, substitute with mood/instrument language instead.\nBanned: ${allBans.join(', ')}\nSubstitution guidance: ${allBans.map(w => banNotes[w] ? `${w} → ${banNotes[w]}` : w).join(' | ')}`
+        : '';
+
+      // ── FIELD 4: VOCAL ARMOR — include per-section solo/gang tags ──
+      // Prevents hinge-collapse from voice-count drift across remix passes.
+      // Evidence: hinge clowns eliminated after [solo vocal, single voice] tags added (render 3→4).
+      const vocalArmor = declared.vocal_armor;
+      const vocalArmorBlock = vocalArmor
+        ? `\n\nVOCAL ARMOR (FIELD 4 — MANDATORY): Apply the following section-level voice declarations verbatim in the prompt.\nStyle level: ${vocalArmor.style_level || 'single lead vocal throughout'}\nSection tags: ${Object.entries(vocalArmor.sections || {}).map(([s, t]) => `${s}: ${t}`).join(' | ')}\nDo NOT add backing vocals, harmonies, or gang sections unless a section explicitly says "gang".`
+        : '';
+
+      // ── FIELD 6: VALIDATED_ELEMENT_PHRASES — prefer measured wins over LLM invention ──
+      // Lookup order: validated_element_phrases (this block) → FIX_TRANSLATION_RULES → LLM invention.
+      const validatedPhrases = Array.isArray(declared.validated_element_phrases) ? declared.validated_element_phrases : [];
+      const validatedPhrasesBlock = validatedPhrases.length > 0
+        ? `\n\nVALIDATED_ELEMENT_PHRASES (FIELD 6 — PREFER VERBATIM): The following element phrases have confirmed measured improvements. Use them VERBATIM — do not invent replacements.\n${validatedPhrases.map(p => `- ${p.element}: "${p.phrase}" (evidence: ${p.measured_win})`).join('\n')}`
+        : '';
+
+      // ── FIELD 2+3: GAP AUTHORING + ASIDE VOCABULARY — assign gap occupants by class ──
+      const gapMap = declared.gap_authoring_map;
+      const asideVocab = Array.isArray(declared.aside_vocabulary) ? declared.aside_vocabulary : [];
+      const gapAuthoringBlock = (gapMap || asideVocab.length > 0)
+        ? `\n\nGAP AUTHORING (FIELDS 2+3): When restructuring lyric gaps or phrase-ends:\n- Vocal-adjacent gaps: draw ONLY from aside_vocabulary [${asideVocab.join(', ')}] — never instrument fills, never invented ad-libs.\n- Instrumental gaps: use instrument fill tags [${(gapMap?.instrumental_gaps || []).join(', ')}].\n- Rule: ${gapMap?.placement_rule || 'Phrase-end adjacent to vocals → aside; pure instrumental gap → instrument fill.'}`
+        : '';
       const textureTags = Array.isArray(declared.texture_tags) ? declared.texture_tags : (declared.texture_tags ? String(declared.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []);
       const phoneticProtect = declared.phonetic_protect ?? !!declared.phonetic_system ?? detectPhoneticRespelling(declared.lyrics);
       const deltaMismatchFlags = (analysisData?.commentary || [])
@@ -285,7 +328,7 @@ ${textureTags.length ? `- Declared Textures: ${textureTags.join(', ')} — these
       if (toneTranslation?.spec_tier) setSpecTier(toneTranslation.spec_tier);
 
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${toneRenderBlock}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${textureDirective}${etpBlock}${preserveBlock}${correctiveBlock}
+        prompt: `You are a savage music producer who just finished roasting this track. Now write a HIGHLY SPECIFIC remix prompt AND a complementary exclude list that directly addresses every flaw you found.${toneRenderBlock}${archTag ? `\n\nARCHITECTURE PRESET: ${archTag}` : ''}${remixChainDirective}${bpmAnchorBlock}${triggerBanBlock}${vocalArmorBlock}${validatedPhrasesBlock}${gapAuthoringBlock}${textureDirective}${etpBlock}${preserveBlock}${correctiveBlock}
 
 ${intensityBlock}
 
@@ -346,6 +389,24 @@ Return a JSON object with "remix_prompt" and "remix_exclude" keys.`,
         finalPrompt: null,
         all_corrections: null,
       };
+
+      // FIELD 5 OUTPUT GATE: Ensure prompt opens with BPM anchor tag
+      if (bpmAnchorTag && !newPrompt.startsWith(bpmAnchorTag)) {
+        newPrompt = `${bpmAnchorTag}, ${newPrompt}`;
+        corrections.push(`F5: Prepended BPM anchor "${bpmAnchorTag}" — structural anchor enforcement`);
+      }
+
+      // FIELD 1 OUTPUT GATE: Strip/flag banned trigger words from final output
+      if (allBans.length > 0) {
+        for (const banned of allBans) {
+          const re = new RegExp(`\\b${banned}\\b`, 'gi');
+          if (re.test(newPrompt)) {
+            // Replace with a neutral placeholder — the LLM gets told to substitute in context
+            newPrompt = newPrompt.replace(re, '[mood vibe]');
+            corrections.push(`F1: Stripped banned trigger word "${banned}" from output (artifact risk — substituted with [mood vibe])`);
+          }
+        }
+      }
 
       // R1: Full coverage — every lock_map element MUST appear in the prompt
       if (lockMapElements.length > 0) {

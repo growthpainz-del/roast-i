@@ -103,6 +103,175 @@
         }
       }
     },
+    "trigger_word_bans": {
+      "type": "object",
+      "description": "FIELD 1 \u2014 Words that empirically cause render artifacts in STYLE prompts. Prompt generator MUST check final output against global + track lists before emitting. Banned word = regenerate with substitution. notes{} carries the validated evidence per token.",
+      "properties": {
+        "global": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Banned across all tracks (e.g. ['island', 'tropical'])"
+        },
+        "track": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Banned on this track only (e.g. ['crowd'])"
+        },
+        "notes": {
+          "type": "object",
+          "description": "Per-token evidence notes (key = banned word, value = validation note)",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "gap_authoring_map": {
+      "type": "object",
+      "description": "FIELD 2 \u2014 Typed fill inventory by placement class. Gap type determines occupant type. vocal_adjacent_gaps must draw from aside_vocabulary ONLY \u2014 instruments cannot hold a vocal chair.",
+      "properties": {
+        "instrumental_gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Suno fill tags for pure instrumental gaps (e.g. '[shaker roll]', '[guitar pluck run]')"
+        },
+        "vocal_adjacent_gaps": {
+          "type": "string",
+          "description": "Rule string \u2014 typically 'USE aside_vocabulary \u2014 instruments cannot hold a chair that wants a voice'"
+        },
+        "placement_rule": {
+          "type": "string",
+          "description": "Decision rule for gap assignment (e.g. 'Phrase-end after instrumental content \u2192 instrument fill. Gap adjacent to vocal phrase \u2192 aside_vocabulary.')"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "Render evidence that validated this placement class doctrine"
+        }
+      }
+    },
+    "aside_vocabulary": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "FIELD 3 \u2014 Artist's own-voice ad-lib bank. Prompt generator deploys HER voice, never invented ad-libs. Only populated by artist, never AI-generated. (e.g. ['(I'm out!)', '(let lewsss)', '(nuh-uh)', '(bye)', '(was)'])"
+    },
+    "aside_rule": {
+      "type": "string",
+      "description": "Governing rule for aside usage (e.g. 'Asides are parenthetical, short 1-3 syllables, in the narrator's register. Never inventor-voiced.')"
+    },
+    "vocal_armor": {
+      "type": "object",
+      "description": "FIELD 4 \u2014 Per-section solo/gang declaration so section tags regenerate correctly on every remix pass. Prevents hinge-collapse from voice-count drift.",
+      "properties": {
+        "style_level": {
+          "type": "string",
+          "description": "Track-wide vocal stance (e.g. 'single lead vocal throughout, no backing vocals')"
+        },
+        "sections": {
+          "type": "object",
+          "description": "Section-name \u2192 Suno tag or 'inherit style_level' (e.g. { drop_hinge: '[solo vocal, single voice]', chorus: 'inherit style_level' })",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "evidence": {
+          "type": "string",
+          "description": "Render evidence that validated these armor tags"
+        }
+      }
+    },
+    "bpm_anchor_policy": {
+      "type": "object",
+      "description": "FIELD 5 \u2014 BPM is a STRUCTURAL ANCHOR, not a roast reference. Prompt generator refuses to emit a style prompt without the BPM tag when declared_bpm is set.",
+      "properties": {
+        "declared_bpm": {
+          "type": "number",
+          "description": "The BPM that must appear in every generated prompt"
+        },
+        "rule": {
+          "type": "string",
+          "description": "Enforcement rule (e.g. 'BPM declaration is a STRUCTURAL ANCHOR. Every generated prompt MUST open with [<bpm> BPM].')"
+        },
+        "evidence": {
+          "type": "string",
+          "description": "Evidence record (e.g. '2026-07-16: BPM-declared generations clean 2/2, undeclared generations clowned 2/2')"
+        }
+      }
+    },
+    "validated_element_phrases": {
+      "type": "array",
+      "description": "FIELD 6 \u2014 FIX_TRANSLATION table fed by field results per element. Generator prefers a phrase with measured wins over LLM invention. Lookup order: validated_element_phrases \u2192 FIX_TRANSLATION_RULES (static table) \u2192 LLM invention [UNVERIFIED_TRANSLATION]. A phrase enters ONLY after a confirmed before/after measured improvement.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "element": {
+            "type": "string",
+            "description": "Element name (must match lock_map element)"
+          },
+          "phrase": {
+            "type": "string",
+            "description": "Proven render-ready descriptor phrase (verbatim \u2014 used in prompt output)"
+          },
+          "measured_win": {
+            "type": "string",
+            "description": "Before/after measurement evidence (e.g. 'peak 183Hz \u2192 211Hz, vocals liberated to 1043Hz')"
+          }
+        },
+        "required": [
+          "element",
+          "phrase",
+          "measured_win"
+        ]
+      }
+    },
+    "phrase_promotion_rule": {
+      "type": "string",
+      "description": "Rule for promoting phrases into validated_element_phrases (e.g. 'A phrase enters this list when a before/after comparison on the same spectral data shows measurable improvement.')"
+    },
+    "artifact_verdict": {
+      "type": "object",
+      "description": "FIELD 7 \u2014 Artist-supplied per-render artifact verdict. SEPARATE AXIS from the spectral verdict \u2014 spectral measures the mix, artifact_verdict measures the clown defense outcome. Enables catalog-wide correlation (artifact_verdict=clowned AND style contains 'island'). Never AI-generated; ruled_by must be 'artist'.",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "clean",
+            "clowned",
+            "partial"
+          ],
+          "description": "Artifact defense outcome for this render"
+        },
+        "artifact_timestamps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Render timestamps where artifacts were observed (e.g. ['1:42', '2:08'])"
+        },
+        "artifact_zones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Section/zone names where artifacts fired (e.g. ['chorus_gap', 'drop_hinge_tail', 'vocal_adjacent'])"
+        },
+        "ruled_by": {
+          "type": "string",
+          "description": "Always 'artist' \u2014 this verdict is never AI-generated"
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional artist note about the verdict"
+        }
+      }
+    },
     "engineering_directives": {
       "type": "object",
       "description": "Active Draft DAW-GI ruleset \u2014 per-track engineering permissions that travel with the intent JSON so every test round carries its own rules. Read during the analysis phase to gate burial/production flags. Refined rules migrate to the Permanent Registry (Master Frequency Table / AGTLPatternRegistry) once confirmed. Flexible: tracks may carry only the keys relevant to their arrangement.",
@@ -144,7 +313,7 @@
               },
               "note": {
                 "type": "string",
-                "description": "Optional rationale (e.g. 'low energy is intentional dynamics, not a mix error')"
+                "description": "Optional rationale"
               }
             }
           }
@@ -195,7 +364,7 @@
           },
           "ruled_by": {
             "type": "string",
-            "description": "Who ruled this collision intentional \u2014 'artist' for legitimate rulings. Distinguishes real rulings from auto-generated flags of unknown origin."
+            "description": "Who ruled this collision intentional \u2014 'artist' for legitimate rulings."
           },
           "ruled_at": {
             "type": "string",
@@ -217,7 +386,7 @@
               "catalyst",
               "catalyst_argument_transcribed"
             ],
-            "description": "How this ruling was made \u2014 via the sanction panel (collision_panel), the live catalyst argument flow (catalyst), or transcribed file-side from a recorded catalyst argument (catalyst_argument_transcribed)."
+            "description": "How this ruling was made."
           }
         }
       }
