@@ -96,6 +96,24 @@ export function suggestFromStatic(input) {
   return bestMatch;
 }
 
+// Submit-time auto-fill: for any lock_map entry with hz_range [0, 0], try to
+// resolve the range from suggestFromStatic (VALIDATED_POCKETS → PROMPT_WORDS →
+// FREQ_ZONES). Catches entries where the user typed a recognized element name
+// but the onBlur suggestion never fired (mobile tap-to-submit skips blur).
+// Entries that can't be resolved stay [0, 0] — the DSP boundary filter in
+// getRawLockMapForIntent catches those before they produce silent scans.
+export function normalizeLockMapForSubmit(lockMap) {
+  if (!Array.isArray(lockMap)) return lockMap;
+  return lockMap.map(e => {
+    if (!e || !Array.isArray(e.hz_range)) return e;
+    const isZero = e.hz_range[0] === 0 && e.hz_range[1] === 0;
+    if (!isZero) return e;
+    const match = suggestFromStatic(e.element);
+    if (match) return { ...e, hz_range: match.range };
+    return e;
+  });
+}
+
 // LLM fallback — Part 2 step 4 (unchanged from v1)
 export async function suggestFromLLM(input, genre, bpm) {
   if (!input || !input.trim()) return null;

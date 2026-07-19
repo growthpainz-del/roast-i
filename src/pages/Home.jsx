@@ -58,6 +58,7 @@ import BeatTimelineView from '../components/roast/BeatTimelineView';
 import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAddendum, detectVariance, resolvePreviousNames, patchVerdictString, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
+import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';

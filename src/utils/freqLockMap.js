@@ -84,7 +84,9 @@ export function getLockMapForIntent(intent, trackName) {
 // TRACK_MAPS fallback parsed from strings.
 export function getRawLockMapForIntent(intent, trackName) {
   if (Array.isArray(intent?.lock_map) && intent.lock_map.length > 0) {
-    const valid = intent.lock_map.filter(e => Array.isArray(e.hz_range) && e.hz_range.length === 2);
+    const valid = intent.lock_map.filter(e =>
+      Array.isArray(e.hz_range) && e.hz_range.length === 2 && e.hz_range[0] > 0 && e.hz_range[1] > 0
+    );
     if (valid.length > 0) {
       // Dedup by element name — keep the first entry per element so duplicate
       // lock_map rows don't produce duplicate spectral scan results.
