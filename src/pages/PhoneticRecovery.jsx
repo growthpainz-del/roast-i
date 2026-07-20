@@ -18,6 +18,8 @@ export default function PhoneticRecovery() {
   const [recovering, setRecovering] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [llmLoading, setLlmLoading] = useState(false);
+  const [llmProgress, setLlmProgress] = useState(0);
 
   const loadPlaceholders = useCallback(async () => {
     setLoading(true);
@@ -114,6 +116,80 @@ export default function PhoneticRecovery() {
     setRecovering(false);
   }, [matched]);
 
+  const runLLMRecovery = useCallback(async () => {
+    setLlmLoading(true);
+    setLlmProgress(0);
+    setError(null);
+    setResult(null);
+    setMatched([]);
+    setUnmatched([]);
+    try {
+      const overrides = placeholders.map(p => p.phonetic_override).filter(Boolean);
+      const batchSize = 50;
+      const allRecovered = [];
+
+      for (let i = 0; i < overrides.length; i += batchSize) {
+        const batch = overrides.slice(i, i + batchSize);
+        const numbered = batch.map((o, idx) => `${idx + 1}. ${o}`).join('\n');
+
+        const res = await base44.integrations.Core.InvokeLLM({
+          prompt: `You are a phonetic reversal expert. Given phonetic respellings of English words or phrases, derive the most likely original English word or phrase that each respelling represents.
+
+Phonetic respellings use capitalization, hyphens, apostrophes, and creative spelling to force specific pronunciations in text-to-speech systems. Return ONLY the original English word or phrase in normal spelling, not the pronunciation guide.
+
+Return a JSON object with a "recovered" array. Each element must have "phonetic_override" (the exact input string, copied verbatim) and "input_word" (your derived original word/phrase in normal English spelling, preserving apostrophes in contractions).
+
+Phonetic overrides to reverse:
+${numbered}`,
+          response_json_schema: {
+            type: "object",
+            properties: {
+              recovered: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    phonetic_override: { type: "string" },
+                    input_word: { type: "string" }
+                  },
+                  required: ["phonetic_override", "input_word"]
+                }
+              }
+            },
+            required: ["recovered"]
+          }
+        });
+
+        allRecovered.push(...(res.recovered || []));
+        setLlmProgress(Math.min(i + batchSize, overrides.length));
+      }
+
+      // Match recovered to placeholders (case-insensitive on phonetic_override)
+      const placeholderMap = new Map();
+      placeholders.forEach(p => {
+        const key = (p.phonetic_override || '').toLowerCase().trim();
+        if (key) placeholderMap.set(key, p);
+      });
+
+      const m = [];
+      const u = [];
+      allRecovered.forEach(row => {
+        const key = (row.phonetic_override || '').toLowerCase().trim();
+        const entry = placeholderMap.get(key);
+        if (entry && row.input_word?.trim()) {
+          m.push({ ...entry, new_input_word: row.input_word.trim() });
+        } else {
+          u.push(row);
+        }
+      });
+      setMatched(m);
+      setUnmatched(u);
+    } catch (e) {
+      setError(e.message);
+    }
+    setLlmLoading(false);
+  }, [placeholders]);
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#00ff00] font-mono p-4">
       <div className="max-w-4xl mx-auto">
@@ -169,20 +245,46 @@ export default function PhoneticRecovery() {
         {placeholders.length > 0 && (
           <Card className="bg-black border-[#00ff00]/20 p-4 mb-4">
             <p className="text-sm font-bold text-[#00ff00] mb-2">Step 2 — Upload recovery mapping</p>
-            <label className="flex items-center gap-3 cursor-pointer bg-[#00ff00]/5 border border-dashed border-[#00ff00]/30 rounded-lg p-4 hover:border-[#00ff00]/50 transition-all">
-              <Upload className="w-5 h-5 text-[#00ff00]/60" />
-              <span className="text-sm text-[#00ff00]/60">
-                {mappings.length > 0
-                  ? `${mappings.length} mappings loaded`
-                  : 'Choose .json or .csv file'}
-              </span>
-              <input
-                type="file"
-                accept=".json,.csv"
-                className="hidden"
-                onChange={e => e.target.files[0] && parseFile(e.target.files[0])}
-              />
-            </label>
+            <div className="space-y-3">
+              <label className="flex items-center gap-3 cursor-pointer bg-[#00ff00]/5 border border-dashed border-[#00ff00]/30 rounded-lg p-4 hover:border-[#00ff00]/50 transition-all">
+                <Upload className="w-5 h-5 text-[#00ff00]/60" />
+                <span className="text-sm text-[#00ff00]/60">
+                  {mappings.length > 0
+                    ? `${mappings.length} mappings loaded`
+                    : 'Choose .json or .csv file'}
+                </span>
+                <input
+                  type="file"
+                  accept=".json,.csv"
+                  className="hidden"
+                  onChange={e => e.target.files[0] && parseFile(e.target.files[0])}
+                />
+              </label>
+
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-[#00ff00]/10" />
+                <span className="text-xs text-[#00ff00]/30">OR</span>
+                <div className="flex-1 h-px bg-[#00ff00]/10" />
+              </div>
+
+              <button
+                onClick={runLLMRecovery}
+                disabled={llmLoading}
+                className="w-full flex items-center justify-center gap-2 bg-[#00ff00]/5 border border-[#00ff00]/30 rounded-lg p-4 hover:border-[#00ff00]/50 transition-all text-sm text-[#00ff00]/60 disabled:opacity-50"
+              >
+                {llmLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Deriving seed words... {llmProgress}/{placeholders.length}</span>
+                  </>
+                ) : (
+                  <>
+                    <FileText className="w-5 h-5" />
+                    <span>Derive input_word via LLM ({placeholders.length} entries)</span>
+                  </>
+                )}
+              </button>
+            </div>
           </Card>
         )}
 
