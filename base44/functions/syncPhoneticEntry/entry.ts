@@ -20,11 +20,22 @@ Deno.serve(async (req) => {
       !existingKeys.has(e.phonetic_override.toLowerCase().trim())
     );
 
-    if (toCreate.length === 0) return Response.json({ synced: 0, skipped: entries.length });
+    // Reject entries without a real input_word — no more placeholder writes.
+    // Callers must provide the seed word or the entry is silently dropped.
+    const valid = toCreate.filter(e =>
+      e.input_word &&
+      e.input_word.trim() &&
+      e.input_word.trim().toLowerCase() !== '(staccato lock)'
+    );
+    const rejected = toCreate.length - valid.length;
+
+    if (valid.length === 0) {
+      return Response.json({ synced: 0, skipped: entries.length - toCreate.length, rejected });
+    }
 
     await base44.asServiceRole.entities.MasterPhoneticLibrary.bulkCreate(
-      toCreate.map(e => ({
-        input_word: e.input_word || '(staccato lock)',
+      valid.map(e => ({
+        input_word: e.input_word.trim(),
         phonetic_override: e.phonetic_override.trim(),
         source_type: e.source_type || 'custom',
         source_name: e.source_name || '',
@@ -36,7 +47,7 @@ Deno.serve(async (req) => {
       }))
     );
 
-    return Response.json({ synced: toCreate.length, skipped: entries.length - toCreate.length });
+    return Response.json({ synced: valid.length, skipped: entries.length - toCreate.length, rejected });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

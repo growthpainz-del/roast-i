@@ -11,9 +11,9 @@ export async function syncPhonetics(entries, context = {}) {
   if (!arr.length) return;
 
   const payload = arr
-    .filter(e => e?.phonetic_override?.trim())
+    .filter(e => e?.phonetic_override?.trim() && e?.input_word?.trim() && e.input_word.trim().toLowerCase() !== '(staccato lock)')
     .map(e => ({
-      input_word: e.input_word || '(staccato lock)',
+      input_word: e.input_word.trim(),
       phonetic_override: e.phonetic_override.trim(),
       source_type: e.source_type || 'custom',
       source_name: e.source_name || context.source_name || '',
@@ -45,14 +45,9 @@ export function syncPhoneticState(phonetic, context = {}) {
     });
   });
 
-  (phonetic?.staccato_locks || []).forEach(lock => {
-    entries.push({
-      input_word: '(staccato lock)',
-      phonetic_override: lock,
-      source_type: 'staccato_lock',
-      source_name: context.source_name || '',
-    });
-  });
+  // Staccato locks without a seed word are NOT synced to the Master Library.
+  // They are bare lock strings with no input_word — syncing them created 208
+  // placeholder entries. SyncPhonetics now filters out entries without input_word.
 
   if (entries.length) syncPhonetics(entries, context);
 }

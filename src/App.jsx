@@ -13,6 +13,7 @@ import ArchiSuper from './pages/ArchiSuper';
 import PhoneticExtractionReview from './components/vault/PhoneticExtractionReview';
 import PhoneticCoverage from './pages/PhoneticCoverage';
 import VocalDeliveryDashboard from './pages/VocalDeliveryDashboard';
+import PhoneticRecovery from './pages/PhoneticRecovery';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -97,6 +98,11 @@ const AuthenticatedApp = () => {
       <Route path="/VocalDeliveryDashboard" element={
         <LayoutWrapper currentPageName="VocalDeliveryDashboard">
           <VocalDeliveryDashboard />
+        </LayoutWrapper>
+      } />
+      <Route path="/PhoneticRecovery" element={
+        <LayoutWrapper currentPageName="PhoneticRecovery">
+          <PhoneticRecovery />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
