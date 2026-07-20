@@ -969,10 +969,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     // Import flow complete — drop the staged import intent and exit skip-to-review mode.
     saveSession('home_importIntent', null);
     setWizardSkipToReview(false);
-    const declaredLockMap = Array.isArray(intent?.lock_map) ? intent.lock_map : null;
+    const declaredLockMap = Array.isArray(intent?.lock_map)
+      ? normalizeLockMapForSubmit(intent.lock_map)
+      : null;
     const lockMapValid = declaredLockMap && declaredLockMap.length >= 2;
     const syncedIntent = {
       ...intent,
+      lock_map: declaredLockMap || intent.lock_map,
       // Auto-activate the spectral anchor so buildIntentContext emits the
       // SPECTRAL_ANCHOR CONFIRMED context during the LLM evaluation.
       spectral_anchor: lockMapValid ? true : (intent.spectral_anchor ?? false),
