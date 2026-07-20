@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Copy, Check, Lock } from 'lucide-react';
 import LyricEditor from '@/components/roast/LyricEditor';
 import TimingAuditPanel from '@/components/roast/TimingAuditPanel';
@@ -59,7 +59,24 @@ function CopyForSunoBox({ lyrics }) {
 export default function LyricsTab({ roastData, suggestions, onLyricsSaved }) {
   const [vaulting, setVaulting] = useState(false);
   const [vaulted, setVaulted] = useState(false);
-  const lyrics = roastData?.lyrics || roastData?._lyrics || roastData?.declared_intent?._lyrics || roastData?.declared_intent?.lyrics || '';
+  const [fetchedLyrics, setFetchedLyrics] = useState('');
+  const inlineLyrics = roastData?.lyrics || roastData?._lyrics || roastData?.declared_intent?._lyrics || roastData?.declared_intent?.lyrics || '';
+  const trackName = roastData?.track_name || roastData?.declared_intent?.track_name;
+  const lyrics = inlineLyrics || fetchedLyrics;
+
+  // Fallback: if lyrics are absent from the analysis snapshot, try the DeclaredIntent entity
+  useEffect(() => {
+    if (inlineLyrics || !trackName) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const intents = await base44.entities.DeclaredIntent.filter({ track_name: trackName }, '-updated_date', 5);
+        const withLyrics = intents.find(i => i.lyrics);
+        if (withLyrics && !cancelled) setFetchedLyrics(withLyrics.lyrics);
+      } catch (_) {}
+    })();
+    return () => { cancelled = true; };
+  }, [trackName, inlineLyrics]);
   const bpm = roastData?.metrics?.declared_bpm || roastData?.declared_intent?.bpm || roastData?.metrics?.detected_bpm || 0;
   const feel = roastData?.declared_intent?.feel;
   const hasArrangementFlags = roastData?.commentary?.some(c =>
@@ -83,6 +100,13 @@ export default function LyricsTab({ roastData, suggestions, onLyricsSaved }) {
     <div className="space-y-4">
       {/* Copy for Suno — top of tab, most used action */}
       <CopyForSunoBox lyrics={lyrics} />
+
+      {/* Empty state — no lyrics vaulted on this analysis or its intent */}
+      {!lyrics && (
+        <div className="px-4 py-3 bg-yellow-500/5 border border-yellow-500/20 rounded font-mono text-xs text-yellow-400/70">
+          No lyrics vaulted for this track. Enter lyrics in the Declare Intent wizard or paste them into the editor below to enable syllable/timing analysis.
+        </div>
+      )}
 
       {/* Lyrics editor */}
       <LyricEditor

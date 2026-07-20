@@ -34,8 +34,13 @@ export default function UploadZone({ onUpload, isLoading }) {
     }
   };
 
+  const handleClick = () => {
+    if (isLoading) return;
+    fileInputRef.current?.click();
+  };
+
   return (
-    <motion.label
+    <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
@@ -51,6 +56,7 @@ export default function UploadZone({ onUpload, isLoading }) {
       onDragOver={handleDragOver}
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
+      onClick={handleClick}
       onKeyDown={handleKeyDown}
       tabIndex={0}
       role="button"
@@ -107,6 +113,6 @@ export default function UploadZone({ onUpload, isLoading }) {
           ))}
         </div>
       </div>
-    </motion.label>
+    </motion.div>
   );
 }
