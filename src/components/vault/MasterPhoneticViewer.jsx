@@ -249,6 +249,30 @@ export default function MasterPhoneticViewer() {
     a.click();
   };
 
+  const [exportingLive, setExportingLive] = useState(false);
+  const handleExportLiveDB = async () => {
+    setExportingLive(true);
+    try {
+      const liveEntries = await base44.entities.MasterPhoneticLibrary.list('-created_date', 1000);
+      const json = {
+        generated_at: new Date().toISOString(),
+        source: 'LIVE_DB_EXPORT',
+        proprietary_asset_id: 'PHONO-SCBT-187',
+        project_owner: 'Growth pAInz',
+        total_entries: liveEntries.length,
+        placeholders: liveEntries.filter(e => (e.input_word || '').toLowerCase() === '(staccato lock)').length,
+        entries: liveEntries,
+      };
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `MPL_LiveDB_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      a.click();
+    } finally {
+      setExportingLive(false);
+    }
+  };
+
   return (
     <div className="bg-black/60 border border-[#00ff00]/20 rounded-lg overflow-hidden">
       {/* Header */}
@@ -277,6 +301,11 @@ export default function MasterPhoneticViewer() {
               className="flex items-center gap-1.5 px-3 py-1.5 border border-purple-500/40 text-purple-300/70 hover:text-purple-200 font-mono text-xs rounded transition-all hover:border-purple-400/60">
               <Download className="w-3.5 h-3.5" />
               EXPORT JSON
+            </button>
+            <button onClick={handleExportLiveDB} disabled={exportingLive}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-[#00ff00]/40 text-[#00ff00]/70 hover:text-[#00ff00] font-mono text-xs rounded transition-all hover:border-[#00ff00]/60 disabled:opacity-50">
+              <Download className="w-3.5 h-3.5" />
+              {exportingLive ? 'EXPORTING…' : 'EXPORT LIVE DB'}
             </button>
           </div>
         </div>
