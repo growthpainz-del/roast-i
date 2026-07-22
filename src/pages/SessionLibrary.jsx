@@ -19,6 +19,7 @@ export default function SessionLibrary() {
   const [pullDistance, setPullDistance] = useState(0);
   const [selectedSession, setSelectedSession] = useState(null);
   const [compareTargets, setCompareTargets] = useState(null);
+  const [isExportingIntents, setIsExportingIntents] = useState(false);
 
   useEffect(() => {
     loadSessions();
@@ -83,6 +84,32 @@ export default function SessionLibrary() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleDownloadAllIntents = async () => {
+    setIsExportingIntents(true);
+    try {
+      const intents = await base44.entities.DeclaredIntent.list('-updated_date', 1000);
+      const jsonStr = JSON.stringify({
+        export_date: new Date().toISOString(),
+        total_intents: intents.length,
+        intents
+      }, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `all_intents_${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error('Failed to export intents:', error);
+      alert('Failed to export intent files.');
+    } finally {
+      setIsExportingIntents(false);
+    }
   };
 
   const handleDownloadAll = () => {
@@ -199,6 +226,24 @@ export default function SessionLibrary() {
               </h1>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                onClick={handleDownloadAllIntents}
+                disabled={isExportingIntents}
+                className="flex items-center gap-1.5 px-3 py-2 bg-purple-500/10 hover:bg-purple-500/20 
+                         border border-purple-500/30 rounded transition-all min-h-[44px]
+                         disabled:opacity-30 disabled:cursor-not-allowed select-none"
+                style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
+                title="Download all intent files"
+              >
+                {isExportingIntents ? (
+                  <RefreshCw className="w-4 h-4 text-purple-400 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4 text-purple-400" />
+                )}
+                <span className="text-purple-400 font-mono text-xs font-bold hidden sm:inline">
+                  {isExportingIntents ? 'EXPORTING...' : 'DOWNLOAD INTENTS'}
+                </span>
+              </button>
               <button
                 onClick={handleDownloadAll}
                 disabled={sessions.length === 0}
