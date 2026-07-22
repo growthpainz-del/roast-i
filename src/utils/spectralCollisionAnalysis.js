@@ -191,7 +191,7 @@ function createSanctionChecker(sanctionedList) {
 // Elements need a time_series array for per-window analysis. If absent, falls
 // back to declared-range static analysis (which Part 4 already does). This
 // function only fires when at least one element has a time_series.
-export function measuredCrowdCount(spectralElements, lockMap) {
+export function measuredCrowdCount(spectralElements, lockMap, source = 'local_dsp') {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   const hasTimeSeries = spectralElements.some(e => Array.isArray(e.time_series) && e.time_series.length > 0);
   if (!hasTimeSeries) return [];
@@ -207,7 +207,10 @@ export function measuredCrowdCount(spectralElements, lockMap) {
     const zoneElements = spectralElements.filter(e => {
       const r = normalizeRange(e.declared_range || e.hz_range);
       if (!r) return false;
-      const effective = computeEffectiveRange(r, e.measured_peak_hz);
+      // Peak-dependent zone attribution: use peak-narrowed range only when
+      // SpecNo-verified. Without trusted peaks, fall back to declared range
+      // (rough but honest — timing still comes from time_series below).
+      const effective = source === 'specno' ? computeEffectiveRange(r, e.measured_peak_hz) : r;
       return overlaps(effective, zoneRange);
     });
     if (zoneElements.length < CROWD_COUNT_WARN) continue;
@@ -297,8 +300,11 @@ export function measuredCrowdCount(spectralElements, lockMap) {
 // significant energy bleeding down to 80Hz (808 territory) passes clean.
 // Fixing this requires the DSP ingest layer to capture per-band energy profiles
 // per element, not just a single measured_peak_hz scalar. See HISTORY_2026-07-12.md.
-export function detectChairEscapes(spectralElements, lockMap) {
+export function detectChairEscapes(spectralElements, lockMap, source = 'local_dsp') {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
+  // Peak-dependent: chair escape detection requires trusted per-element peaks.
+  // DSP peaks collapse across shared-band elements, producing false escapes.
+  if (source !== 'specno') return [];
   const escapes = [];
 
   // MARGINAL-PEAK TOLERANCE: measured peaks that fall just outside the declared
@@ -359,7 +365,7 @@ export function detectChairEscapes(spectralElements, lockMap) {
 
 // During vocal-active windows, sum non-vocal energy inside the vocal's declared core
 // zone. Returns { confirmed, dominant_masker, timestamps, ratio } or null.
-export function detectVocalBurial(spectralElements) {
+export function detectVocalBurial(spectralElements, source = 'local_dsp') {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return null;
   const vocalEl = spectralElements.find(e => isVocalElement(e.element));
   if (!vocalEl || !Array.isArray(vocalEl.time_series)) return null;
@@ -379,7 +385,10 @@ export function detectVocalBurial(spectralElements) {
     if (isVocalElement(e.element)) return false;
     const r = normalizeRange(e.declared_range || e.hz_range);
     if (!r) return false;
-    const maskerEffective = computeEffectiveRange(r, e.measured_peak_hz);
+    // Peak-dependent masker filtering: use peak-narrowed range only when
+    // SpecNo-verified. Without trusted peaks, use declared range (rough but
+    // honest — burial timing still comes from time_series below).
+    const maskerEffective = source === 'specno' ? computeEffectiveRange(r, e.measured_peak_hz) : r;
     return overlaps(maskerEffective, vocalRange) && Array.isArray(e.time_series);
   });
   if (maskers.length === 0) return null;
@@ -466,10 +475,11 @@ export function runSpectralCollisionVerification(analysisData) {
   const elements = analysisData?.spectral_analysis?.elements || [];
   const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map || [];
   const isIntentional = !!(analysisData?.declared_intent?.deviation_is_intentional);
+  const source = analysisData?.spectral_analysis?.source || 'local_dsp';
 
-  const crowdReports = measuredCrowdCount(elements, lockMap);
-  const chairEscapes = detectChairEscapes(elements, lockMap);
-  const vocalBurial = detectVocalBurial(elements);
+  const crowdReports = measuredCrowdCount(elements, lockMap, source);
+  const chairEscapes = detectChairEscapes(elements, lockMap, source);
+  const vocalBurial = detectVocalBurial(elements, source);
 
   return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
 }
