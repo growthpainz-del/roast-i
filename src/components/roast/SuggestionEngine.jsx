@@ -21,7 +21,7 @@ async function generateSuggestions({ commentary = [], spectralAnalysis = null, m
   // DUPLICATE_PEAK_GUARD: exclude elements with shared_peak_warning from suggestion engine.
   // Their energy readings are untrustworthy — a fix suggested for them is a fix for an artifact.
   // specno-sourced elements (is_specno: true) are NOT excluded (canary mode).
-  const isSpecno = spectralAnalysis?.source === 'spectrogram_trainer';
+  const isSpecno = spectralAnalysis?.source === 'specno';
   const eligibleElements = elements?.filter(el =>
     isSpecno || !el.shared_peak_warning
   ) || [];

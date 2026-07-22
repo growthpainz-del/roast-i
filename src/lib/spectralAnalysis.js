@@ -222,7 +222,7 @@ export function detectSharedPeaks(elements, source) {
           hz: Number(hz),
           shared_with: group.map(e => e.element),
           severity,
-          is_specno: source === 'spectrogram_trainer',
+          is_specno: source === 'specno',
         });
       }
     }
@@ -511,7 +511,7 @@ export function extractIntentMetadata(parsed) {
 // Includes full time_series for each element, collision_flags, and clusters.
 export function buildLockMapAnalysis({ trackName, lockMap, autoSampleResults, collisionFlags, clusters, sunoLink }) {
   return {
-    source: 'spectrogram_trainer',
+    source: 'local_dsp',
     track_id: trackName,
     track_name: trackName,
     suno_link: sunoLink || null,

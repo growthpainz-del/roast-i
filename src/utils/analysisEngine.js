@@ -382,7 +382,7 @@ SPECTRAL GROUND TRUTH (DSP-MEASURED — treat as FACT, not estimates):
 The following spectral measurements were taken directly from the audio via DSP analysis. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values.
 MANDATORY CITATION RULE: Every commentary item that references a measured spectral element MUST cite the actual measured_peak_hz and measured_energy values from the list below inline in the message text. Do NOT write "the kick is clear" — write "kick peaks at 85Hz (energy 1.00, within lock)". Vague frequency language without the measured numbers is FORBIDDEN whenever a measurement exists for that element. If you discuss kick, bass, vocals, hi-hats, reverb, or air, you MUST pull the corresponding measured_peak_hz and measured_energy from this list and state them in the commentary message.
 CONSISTENCY RULE: The delta.deviation_classification and overall_verdict MUST agree. If all measured elements are within_lock: true, the deviation is INTENTIONAL by design — do NOT output UNINTENTIONAL in the same breath. A contradictory verdict (e.g. "intentional by design" + "UNINTENTIONAL" in the same record) is a failure.
-Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below ${spectralAnalysis.source === 'trainer_priority' ? '15' : '30'}% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.${spectralAnalysis.source === 'trainer_priority' ? ' NOTE: Trainer-priority energies are honest per-element measurements (not shared-band inflated), so the burial threshold is halved to 15%.' : ''}
+Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below ${spectralAnalysis.source === 'specno' ? '15' : '30'}% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.${spectralAnalysis.source === 'specno' ? ' NOTE: Trainer-priority energies are honest per-element measurements (not shared-band inflated), so the burial threshold is halved to 15%.' : ''}
 ${lines}
 `;
 }
@@ -445,7 +445,7 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   // Source-aware buried threshold: trainer-priority energies are honest per-element
   // measurements (not shared-band inflated), so the 0.30 threshold calibrated against
   // old inflated numbers produces false buried flags. Halve it for trainer records.
-  const buriedThreshold = spectralAnalysis.source === 'trainer_priority'
+  const buriedThreshold = spectralAnalysis.source === 'specno'
     ? ENERGY_THRESHOLD_LOW_TRAINER
     : ENERGY_THRESHOLD_LOW;
 

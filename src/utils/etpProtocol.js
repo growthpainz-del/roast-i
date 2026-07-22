@@ -384,7 +384,7 @@ export function buildETPTargets(spectralAnalysis, maxElements = 3, declaredInten
   // artist deliberately kept quiet — directly contradicting the sanction.
   // Also exclude elements flagged by DUPLICATE_PEAK_GUARD (untrustworthy energy readings).
   // specno-sourced data does NOT trigger exclusion (canary mode).
-  const isSpecno = spectralAnalysis?.source === 'spectrogram_trainer';
+  const isSpecno = spectralAnalysis?.source === 'specno';
   const isExcluded = (e) =>
     isAtmosphericElement(e.element) ||
     isElementSanctioned(sanctioned, e.element) ||

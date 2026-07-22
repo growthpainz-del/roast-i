@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     });
 
     const spectralAnalysis = {
-      source: source || 'spectrogram_trainer',
+      source: source || 'local_dsp',
       track_id,
       suno_link: suno_link || null,
       elements: normalizedElements,
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
       ...(analysis.delta || {}),
       spectral_flags: spectralFlags.length,
       has_spectral_data: true,
-      SPECTRAL_ANCHOR_ACTIVE: true,
+      SPECTRAL_ANCHOR_ACTIVE: (source || 'local_dsp') === 'specno',
     };
 
     const updated = await base44.entities.Analysis.update(analysis.id, {

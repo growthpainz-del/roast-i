@@ -441,32 +441,14 @@ ${buildRoleBoundaryAddendum()}
       const audioBuffer = await decodeAudioFromUrl(audioSource);
       setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
       let sampled = await autoSample(audioBuffer, lockMap);
-      // TRAINER-SOURCE PRIORITY: if a prior Analysis record carries
-      // spectrogram_trainer spectral data for this track, override the local
-      // DSP peaks/energies with the trainer values. Local DSP has a
-      // one-mix-many-names artifact (all elements get the same peak); trainer
-      // data has correct per-element peaks. Time_series from local DSP is
-      // preserved for collision detection.
-      let trainerSource = null;
-      try {
-        const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
-        const trainerRec = prior?.find(a => a.spectral_analysis?.source === 'spectrogram_trainer');
-        if (trainerRec?.spectral_analysis?.elements) {
-          trainerSource = trainerRec.spectral_analysis;
-          sampled = sampled.map(e => {
-            const te = trainerSource.elements.find(t =>
-              (t.element || '').toLowerCase().includes((e.element || '').toLowerCase()) ||
-              (e.element || '').toLowerCase().includes((t.element || '').toLowerCase())
-            );
-            return te ? { ...e, measured_peak_hz: te.measured_peak_hz, measured_energy: te.measured_energy, trainer_override: true } : e;
-          });
-          console.log('[runLocalSpectralScan] Trainer peaks applied to', sampled.filter(e => e.trainer_override).length, 'elements');
-        }
-      } catch (trainerErr) {
-        console.warn('[runLocalSpectralScan] Trainer priority check failed:', trainerErr.message);
-      }
+      // STRICT PROVENANCE: local DSP never claims trusted peaks. Source is always
+      // 'local_dsp' — only the standalone SpecNo app can set source: 'specno',
+      // which is the sole value that earns SPECTRAL_ANCHOR_ACTIVE. DSP peaks are
+      // kept for collision timing/energy but are NOT authoritative per-element
+      // frequencies (they collapse across shared-band elements). No prior-record
+      // override — yesterday's DSP peaks must never masquerade as trusted data.
       spectralForRoastRef.current = {
-        source: trainerSource ? 'trainer_priority' : 'local_dsp',
+        source: 'local_dsp',
         track_id: resolvedName,
         raw_results: sampled,
         lock_map: lockMap,

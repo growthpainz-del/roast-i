@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, FileJson, AlertCircle, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 
 const SAMPLE = `{
-  "source": "spectrogram_trainer",
+  "source": "specno",
   "track_id": "Taste",
   "suno_link": "https://suno.com/song/abc123",
   "elements": [
