@@ -441,14 +441,31 @@ ${buildRoleBoundaryAddendum()}
       const audioBuffer = await decodeAudioFromUrl(audioSource);
       setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
       let sampled = await autoSample(audioBuffer, lockMap);
-      // STRICT PROVENANCE: local DSP never claims trusted peaks. Source is always
-      // 'local_dsp' — only the standalone SpecNo app can set source: 'specno',
-      // which is the sole value that earns SPECTRAL_ANCHOR_ACTIVE. DSP peaks are
-      // kept for collision timing/energy but are NOT authoritative per-element
-      // frequencies (they collapse across shared-band elements). No prior-record
-      // override — yesterday's DSP peaks must never masquerade as trusted data.
+      // SPECNO LOAD: if a prior Analysis record carries real SpecNo data
+      // (source: 'specno') for this track, merge those authoritative peaks
+      // into the DSP scan results. DSP collision timing is preserved in
+      // raw_results either way; source elevates to 'specno' only when real
+      // SpecNo peaks are present so downstream gates trust the peaks.
+      let specnoSource = null;
+      try {
+        const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
+        const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
+        if (specnoRec?.spectral_analysis?.elements) {
+          specnoSource = specnoRec.spectral_analysis;
+          sampled = sampled.map(e => {
+            const se = specnoSource.elements.find(t =>
+              (t.element || '').toLowerCase().includes((e.element || '').toLowerCase()) ||
+              (e.element || '').toLowerCase().includes((t.element || '').toLowerCase())
+            );
+            return se ? { ...e, measured_peak_hz: se.measured_peak_hz, measured_energy: se.measured_energy, specno_verified: true } : e;
+          });
+          console.log('[runLocalSpectralScan] SpecNo peaks applied to', sampled.filter(e => e.specno_verified).length, 'elements');
+        }
+      } catch (specnoErr) {
+        console.warn('[runLocalSpectralScan] SpecNo load check failed:', specnoErr.message);
+      }
       spectralForRoastRef.current = {
-        source: 'local_dsp',
+        source: specnoSource ? 'specno' : 'local_dsp',
         track_id: resolvedName,
         raw_results: sampled,
         lock_map: lockMap,

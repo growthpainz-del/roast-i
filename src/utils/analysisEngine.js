@@ -377,12 +377,21 @@ export function buildSpectralGroundTruthContext(spectralAnalysis) {
     const relPct = typeof el.measured_energy === 'number' ? Math.round((el.measured_energy / maxEnergy) * 100) : '?';
     return `- ${el.element}: declared range ${el.declared_range || 'unknown'}, measured peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'} (${relPct}% of track max), within_lock ${el.within_lock}.${el.note ? ` Note: ${el.note}` : ''}`;
   }).join('\n');
-  return `
-SPECTRAL GROUND TRUTH (DSP-MEASURED — treat as FACT, not estimates):
-The following spectral measurements were taken directly from the audio via DSP analysis. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values.
+  const isSpecno = spectralAnalysis.source === 'specno';
+  if (isSpecno) {
+    return `
+SPECTRAL GROUND TRUTH (SpecNo-VERIFIED — treat as FACT, not estimates):
+The following spectral measurements were taken by the standalone SpecNo app. Use these as ground truth. Do NOT guess or estimate frequency content for the elements listed below — use the measured values.
 MANDATORY CITATION RULE: Every commentary item that references a measured spectral element MUST cite the actual measured_peak_hz and measured_energy values from the list below inline in the message text. Do NOT write "the kick is clear" — write "kick peaks at 85Hz (energy 1.00, within lock)". Vague frequency language without the measured numbers is FORBIDDEN whenever a measurement exists for that element. If you discuss kick, bass, vocals, hi-hats, reverb, or air, you MUST pull the corresponding measured_peak_hz and measured_energy from this list and state them in the commentary message.
 CONSISTENCY RULE: The delta.deviation_classification and overall_verdict MUST agree. If all measured elements are within_lock: true, the deviation is INTENTIONAL by design — do NOT output UNINTENTIONAL in the same breath. A contradictory verdict (e.g. "intentional by design" + "UNINTENTIONAL" in the same record) is a failure.
-Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below ${spectralAnalysis.source === 'specno' ? '15' : '30'}% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms.${spectralAnalysis.source === 'specno' ? ' NOTE: Trainer-priority energies are honest per-element measurements (not shared-band inflated), so the burial threshold is halved to 15%.' : ''}
+Flag any element measured OUTSIDE its declared lock range (within_lock: false) as a production_issue with against_declared_intent: true. Flag any element within range but with RELATIVE energy below 15% of the track's loudest element as buried in the mix. Each element's energy is shown as both raw RMS and a relative percentage — use the RELATIVE PERCENTAGE (not raw RMS) for burial detection, because bandpass-filtered RMS is inherently low in absolute terms. NOTE: SpecNo energies are honest per-element measurements (not shared-band inflated), so the burial threshold is halved to 15%.
+${lines}
+`;
+  }
+  // DSP pre-flight — peaks NOT authoritative, no peak-dependent verdicts allowed
+  return `
+SPECTRAL PRE-FLIGHT (local DSP — provisional, peaks NOT authoritative):
+The following spectral data was collected via fast in-pipeline DSP scan. Collision timing and rough energy distribution are available. However, per-element peak Hz values are NOT authoritative — the DSP scan collapses shared-band elements to similar peak frequencies. Do NOT cite specific peak frequencies as ground truth. Do NOT flag elements as buried or out-of-lock based on these peaks — those verdicts require standalone SpecNo verification. You MAY reference collision timing, rough energy distribution, and general spectral balance, but do not make peak-frequency verdicts.
 ${lines}
 `;
 }
@@ -424,14 +433,20 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
 
   const elements = spectralAnalysis.elements;
 
-  // Suppress LLM frequency commentary for zones with real spectral data
-  const suppressedCommentary = (normalized.commentary || []).filter(c => {
+  // PARTIAL GATE: peak-dependent logic (commentary suppression, burial flags,
+  // frequency-lock miss) only runs when SpecNo-verified. DSP peaks are not
+  // authoritative, so LLM commentary is not suppressed and no peak-dependent
+  // flags are generated from local_dsp data.
+  const isSpecno = spectralAnalysis.source === 'specno';
+
+  // Suppress LLM frequency commentary for zones with SpecNo-verified data
+  const suppressedCommentary = isSpecno ? (normalized.commentary || []).filter(c => {
     const text = ((c.message || '') + ' ' + (c.text || '')).toLowerCase();
     return !elements.some(e => {
       const elemName = (e.element || '').toLowerCase();
       return elemName.length > 2 && text.includes(elemName);
     });
-  });
+  }) : (normalized.commentary || []);
 
   // Generate spectral delta flags from DSP measurements.
   // Energy normalization: the raw measured_energy is the absolute peak RMS of the
@@ -467,8 +482,10 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     return textureTags.some(tag => aliases.some(a => tag.includes(a) || tag.includes(elemName)));
   };
 
+  // Peak-dependent flags only when SpecNo-verified — iterate empty array
+  // when local_dsp so no burial or frequency-lock-miss flags are generated.
   const spectralFlags = [];
-  for (const el of elements) {
+  for (const el of (isSpecno ? elements : [])) {
     const isDeclaredTexture = elementMatchesTexture(el);
     if (el.within_lock === false) {
       spectralFlags.push({
@@ -498,15 +515,14 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   }
 
   const mergedCommentary = [...suppressedCommentary, ...spectralFlags];
-  // SPECTRAL_ANCHOR_ACTIVE is forced true whenever DSP spectral data is present —
-  // the anchor is actively confirmed by measurement, regardless of the declared
-  // spectral_anchor flag. Matches the ingestSpectralAnalysis write-back semantic.
-  // spectral_flags counts only genuine production-issue flags against the lock
-  // map — intentional texture-directive matches are architecture, not flags.
+  // SPECTRAL_ANCHOR_ACTIVE only when SpecNo-verified — DSP data is present
+  // (has_spectral_data: true) but peaks are not authoritative, so the anchor
+  // is not active until real SpecNo data is imported. Delta, BPM, and collision
+  // timing still run either way (source-independent).
   const genuineSpectralFlagCount = spectralFlags.filter(f => f.flag_type === 'production_issue').length;
   const spectralDelta = normalized.delta
-    ? { ...normalized.delta, spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true }
-    : { spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: true };
+    ? { ...normalized.delta, spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: isSpecno }
+    : { spectral_flags: genuineSpectralFlagCount, has_spectral_data: true, SPECTRAL_ANCHOR_ACTIVE: isSpecno };
 
   const actualProdFlagCount = mergedCommentary.filter(c => c.flag_type === 'production_issue' && c.against_declared_intent).length;
   const canonicalScore = spectralDelta?.delta_score ?? normalized.delta?.delta_score ?? 0;
