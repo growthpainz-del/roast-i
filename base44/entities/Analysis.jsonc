@@ -71,11 +71,37 @@
     },
     "remix_prompt": {
       "type": "string",
-      "description": "AI-generated remix suggestions (positive descriptors only)"
+      "description": "AI-generated remix suggestions (positive descriptors only). Pure render content \u2014 no process markers or bracket-syntax status tags ever live here."
     },
     "remix_exclude": {
       "type": "string",
       "description": "Negative descriptors for the remix prompt (comma-separated, no 'avoid' prefix)"
+    },
+    "catalyst_check": {
+      "type": "object",
+      "description": "Structured catalyst cleanse-pass status \u2014 SIBLING to remix_prompt, never inside it. Replaces the old [CATALYST_CHECK_REQUIRED]/[CATALYST_CLEARED] bracket tags that leaked process markers into Suno's style field. UI/QC layers key off .status instead of grepping remix_prompt. Computed deterministically in normalizeResult from whether declared_intent.trigger_word_bans is populated and whether remix_prompt actually contains a banned term.",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "REQUIRED",
+            "CLEARED"
+          ],
+          "description": "REQUIRED = catalyst review needed (no banned-word list, or a banned term was detected in remix_prompt). CLEARED = banned list present and remix_prompt verified clean."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why it fired: 'no_banned_word_list_available', 'banned_term_detected:<word>', or null when CLEARED."
+        },
+        "triggered_at": {
+          "type": "string",
+          "description": "Pipeline stage that set this (e.g. 'normalizeResult', 'backfill')."
+        },
+        "resolved": {
+          "type": "boolean",
+          "description": "True when no further action is needed (CLEARED). False = awaiting catalyst review."
+        }
+      }
     },
     "notes": {
       "type": "array",

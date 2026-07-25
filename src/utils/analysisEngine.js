@@ -229,11 +229,6 @@ ${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
 ${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
 ${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
 
-CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
-Before outputting remix_prompt, run a mental cleanse pass:
-- If no banned word list available: append [CATALYST_CHECK_REQUIRED] to remix_prompt.
-- If all terms clear: append [CATALYST_CLEARED] to remix_prompt.
-
 SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
 
 1. GENRE LEADS, ALWAYS. The remix_prompt MUST start with genre/subgenre tags from declared_intent (e.g. "trap, night trap, rnb"). Suno weights the front of the style field most heavily. NEVER lead with mood, texture, or atmosphere words — those come AFTER the genre anchor.
@@ -270,7 +265,6 @@ Generate a v2.0 verdict that separates real production flags (against_declared_i
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
 For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
-If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`;
 }
@@ -582,6 +576,28 @@ export function buildLockMapFromStyleSpec(styleSpec) {
   return lockMap;
 }
 
+// Deterministic catalyst check — replaces the old LLM-emitted [CATALYST_CHECK_REQUIRED]
+// / [CATALYST_CLEARED] bracket tags that leaked process markers into Suno's style field.
+// Computed from whether declared_intent carries a banned-word list (trigger_word_bans)
+// and whether the final remix_prompt actually contains a banned term. Never mutates
+// remix_prompt — it stays pure render content. UI/QC layers key off .status instead
+// of grepping the prompt string.
+export function computeCatalystCheck(declaredIntent, remixPrompt) {
+  const bans = declaredIntent?.trigger_word_bans;
+  const global = Array.isArray(bans?.global) ? bans.global : [];
+  const track = Array.isArray(bans?.track) ? bans.track : [];
+  const allBans = [...global, ...track].filter(Boolean);
+  if (allBans.length === 0) {
+    return { status: 'REQUIRED', reason: 'no_banned_word_list_available', triggered_at: 'normalizeResult', resolved: false };
+  }
+  const lower = (remixPrompt || '').toLowerCase();
+  const hit = allBans.find(w => w && lower.includes(String(w).toLowerCase()));
+  if (hit) {
+    return { status: 'REQUIRED', reason: `banned_term_detected:${hit}`, triggered_at: 'normalizeResult', resolved: false };
+  }
+  return { status: 'CLEARED', reason: null, triggered_at: 'normalizeResult', resolved: true };
+}
+
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
 export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
   // Step 2: read first-class evaluation modifier flags
@@ -689,19 +705,9 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     phonetic_handoffs: phoneticHandoffs,
     metrics: normMetrics,
     verdict: canonicalVerdict,
-    // Strip catalyst cleanse-pass status markers from the render-bound prompt.
-    // [CATALYST_CHECK_REQUIRED] / [CATALYST_CLEARED] are process signals (the LLM is
-    // instructed to append them when no banned-word list is available), NOT render
-    // content — leaving them in leaks a process marker into Suno's style field.
-    // Legitimate architecture tags ([PHONETIC_PROTECT], [INTENTIONAL_ARCH], [end],
-    // [SPECTRAL_ANCHOR], [MANIC_OVERRIDE], [ANTI_DYNAMICS_BIAS], [VOCAL_CONFLICT_FLAGGED])
-    // are intentionally preserved.
-    remix_prompt: (result.remix_prompt || '')
-      .replace(/\s*\[CATALYST_CHECK_REQUIRED\]\s*/gi, ' ')
-      .replace(/\s*\[CATALYST_CLEARED\]\s*/gi, ' ')
-      .replace(/\s{2,}/g, ' ')
-      .trim(),
+    remix_prompt: result.remix_prompt,
     remix_exclude: result.remix_exclude || '',
+    catalyst_check: computeCatalystCheck(declaredIntent, result.remix_prompt),
     lyrics: resolvedLyrics,
     delta: deltaWithBoundary,
     detection: result.detection,

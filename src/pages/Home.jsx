@@ -332,11 +332,6 @@ ${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
 ${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
 ${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
 
-CATALYST INTERCEPTOR — REMIX PROMPT CLEANSE:
-Before outputting remix_prompt, run a mental cleanse pass:
-- If no banned word list available: append [CATALYST_CHECK_REQUIRED] to remix_prompt.
-- If all terms clear: append [CATALYST_CLEARED] to remix_prompt.
-
 SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
 
 1. GENRE LEADS, ALWAYS. The remix_prompt MUST start with genre/subgenre tags from declared_intent (e.g. "trap, night trap, rnb"). Suno weights the front of the style field most heavily. NEVER lead with mood, texture, or atmosphere words — those come AFTER the genre anchor.
@@ -551,7 +546,6 @@ Generate a v2.0 verdict that separates real production flags (against_declared_i
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
 For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
-If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
         response_json_schema: buildV2Schema()
@@ -685,7 +679,6 @@ Generate a v2.0 verdict that separates real production flags (against_declared_i
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
 For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
-If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
         response_json_schema: buildV2Schema()
@@ -828,7 +821,6 @@ Generate a v2.0 verdict that separates real production flags (against_declared_i
 "[X] production flags against declared intent. [Y] detection mismatches against genre baseline — intentional by design. Delta score: [Z] — [deviation label]."
 
 For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
-If no banned word list available, append [CATALYST_CHECK_REQUIRED] to the remix_prompt.
 
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
         response_json_schema: buildV2Schema()
