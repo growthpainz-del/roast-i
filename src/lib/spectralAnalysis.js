@@ -5,6 +5,30 @@ const WINDOW_SECONDS = 0.250;
 const COLLISION_THRESHOLD = 0.70;
 const COLLISION_MIN_ELEMENTS = 3;
 
+// Standard frequency-zone defaults. Used as a fallback when a lock_map entry
+// has a [0,0] or degenerate hz_range — the intent template ships 7 zones with
+// [0,0] ranges, so without this fallback every zone collapses to the same peak.
+const ZONE_DEFAULTS = {
+  sub_bass: [20, 60],
+  bass: [60, 250],
+  low_mid: [250, 800],
+  mid: [800, 2000],
+  hi_mid: [2000, 5000],
+  presence: [5000, 10000],
+  air: [10000, 20000],
+};
+
+function resolveHzRange(entry) {
+  const raw = entry.hz_range || entry.hzRange;
+  const [low, high] = Array.isArray(raw) ? raw : [0, 0];
+  if (Number.isFinite(low) && Number.isFinite(high) && low > 0 && high > low) {
+    return [low, high];
+  }
+  // Fallback to standard zone defaults keyed by element name
+  const key = String(entry.element || '').toLowerCase().replace(/[-\s]/g, '_');
+  return ZONE_DEFAULTS[key] || [100, 500];
+}
+
 // ─── Browser-only DSP ─────────────────────────────────────────────────────────
 
 // Render audio through a bandpass biquad filter and return PCM samples.
@@ -283,8 +307,11 @@ function applySharedPeakWarnings(results, source) {
 export async function autoSample(audioBuffer, lockMap, source) {
   const results = [];
   for (const entry of lockMap) {
-    const hz = entry.hz_range || entry.hzRange || [100, 500];
+    const hz = resolveHzRange(entry);
+    const usedFallback = !(Array.isArray(entry.hz_range || entry.hzRange)
+      && (entry.hz_range || entry.hzRange)[0] > 0);
     const result = await autoSampleElement(audioBuffer, entry.element, hz);
+    if (usedFallback) result.range_fallback = true;
     results.push(result);
   }
   return applySharedPeakWarnings(results, source);

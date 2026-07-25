@@ -202,23 +202,23 @@ export default function SpectralIngest() {
         />
       )}
 
-      {/* INVALID_RANGE banner — elements with [0,0] or degenerate hz_range */}
-      {hasResults && autoSampleResults.some(r => r.invalid_range) && (() => {
-        const invalid = autoSampleResults.filter(r => r.invalid_range);
+      {/* RANGE_FALLBACK banner — [0,0] ranges auto-filled with standard zone defaults */}
+      {hasResults && autoSampleResults.some(r => r.range_fallback) && (() => {
+        const fb = autoSampleResults.filter(r => r.range_fallback);
         return (
-          <div className="mx-4 mb-2 px-3 py-2 rounded bg-red-500/10 border border-red-500/35">
-            <p className="font-mono text-[10px] uppercase tracking-widest mb-1 text-red-400">
-              ⚠ INVALID_RANGE — {invalid.length} element{invalid.length > 1 ? 's' : ''} have [0,0] or degenerate Hz ranges — peak measurement skipped
+          <div className="mx-4 mb-2 px-3 py-2 rounded bg-amber-500/10 border border-amber-500/35">
+            <p className="font-mono text-[10px] uppercase tracking-widest mb-1 text-amber-400">
+              ⚠ RANGE_FALLBACK — {fb.length} element{fb.length > 1 ? 's' : ''} had [0,0] ranges, auto-filled with standard zone defaults
             </p>
             <div className="flex flex-wrap gap-1 mt-1">
-              {invalid.map((r, i) => (
-                <span key={i} className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-red-500/10 border border-red-500/25 text-red-400">
-                  {r.element} [{r.declared_range?.[0] ?? 0}–{r.declared_range?.[1] ?? 0}Hz]
+              {fb.map((r, i) => (
+                <span key={i} className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-400">
+                  {r.element} → {r.declared_range?.[0]}–{r.declared_range?.[1]}Hz
                 </span>
               ))}
             </div>
-            <p className="font-mono text-[10px] text-red-400/60 mt-1">
-              Fix the lock_map ranges in your DeclaredIntent to get real spectral peaks.
+            <p className="font-mono text-[10px] text-amber-400/60 mt-1">
+              Set real Hz ranges in your DeclaredIntent lock_map for accurate peaks.
             </p>
           </div>
         );
