@@ -20,6 +20,36 @@ function tokenize(str) {
   return (str || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(t => t.length > 1);
 }
 
+// Deterministic canonical zone-name → range map. The fuzzy overlap matcher below
+// collapses distinct zone names onto the same range: "low_mid" contains "mid" so
+// it matches the Mid zone (800-2000) instead of Low-Mid (250-800); "sub_bass"
+// contains "bass" so it matches Bass (60-250) instead of Sub-Bass (20-60). That
+// collapse is what produces 3 elements sharing one declared range and therefore
+// byte-identical bandpass renders. This lookup runs FIRST so canonical zone names
+// resolve to their correct, distinct ranges; fuzzy matching only handles custom
+// element names (e.g. "trap hats", "808 sub tail").
+const ZONE_KEY_TO_RANGE = {
+  sub_bass: [20, 60],
+  bass: [60, 250],
+  low_mid: [250, 800],
+  lowmid: [250, 800],
+  mid: [800, 2000],
+  hi_mid: [2000, 5000],
+  highmid: [2000, 5000],
+  high_mid: [2000, 5000],
+  presence: [5000, 10000],
+  air: [10000, 20000],
+};
+
+function canonicalZoneKey(input) {
+  return String(input || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    // strip suffix qualifiers like "_intimacy_zone", "_edge", "_zone"
+    .replace(/_(intimacy|edge|zone).*$/, '');
+}
+
 function overlapScore(inputTokens, targetTokens) {
   if (inputTokens.length === 0 || targetTokens.length === 0) return 0;
   const targetSet = new Set(targetTokens);
@@ -36,6 +66,13 @@ export function suggestFromStatic(input) {
   const inputLower = input.toLowerCase().trim();
   const inputTokens = tokenize(inputLower);
   if (inputTokens.length === 0) return null;
+
+  // 0. Canonical zone-name lookup — deterministic, correct for the 7 standard zones.
+  // Runs before fuzzy matching so "low_mid"/"mid"/"hi_mid" don't all collapse to Mid.
+  const zoneKey = canonicalZoneKey(inputLower);
+  if (ZONE_KEY_TO_RANGE[zoneKey]) {
+    return { range: ZONE_KEY_TO_RANGE[zoneKey], source: 'zone_default', label: zoneKey };
+  }
 
   // 1. VALIDATED_POCKETS — highest priority (evidence-backed)
   for (const pocket of VALIDATED_POCKETS) {
