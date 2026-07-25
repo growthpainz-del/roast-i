@@ -105,6 +105,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     return fromIntent(initialIntent);
   });
   const [confirming, setConfirming] = useState(false);
+  const [lockMapWarning, setLockMapWarning] = useState(false);
   const [expandedLyrics, setExpandedLyrics] = useState(false);
   const [inheritedSanctions, setInheritedSanctions] = useState([]);
   const [draftRestored, setDraftRestored] = useState(() => {
@@ -332,8 +333,19 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     };
   };
 
+  // Submit-time guard: block lock if any lock_map entry has a [0,0] or degenerate
+  // Hz range. Catches mobile tap-to-submit that skips handleNameBlur (the name-blur
+  // auto-suggest never fires, so the range stays [0,0]). Better to die here at
+  // declare time than surface as a null peak at analysis time.
+  const lockMapInvalid = draft.lock_map.some(e => {
+    const r = e.hz_range || [];
+    return !r[0] || !r[1] || r[1] <= r[0];
+  });
+
   const handleConfirm = async () => {
     if (confirming) return;
+    if (lockMapInvalid) { setLockMapWarning(true); return; }
+    setLockMapWarning(false);
     setConfirming(true);
     const intent = buildIntent();
     try {
@@ -728,13 +740,21 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         ) : (
           <>
             <button onClick={() => goToKey('track')} className="px-4 py-3 rounded font-mono text-sm border border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10 transition-all">EDIT</button>
-            <button onClick={handleConfirm} disabled={confirming}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded font-mono text-sm bg-[#00ff00] text-black hover:bg-[#00ff00]/90 transition-all disabled:opacity-60">
+            <button onClick={handleConfirm} disabled={confirming || lockMapInvalid}
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded font-mono text-sm bg-[#00ff00] text-black hover:bg-[#00ff00]/90 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
               {confirming ? 'LOCKING…' : <><Lock className="w-4 h-4" /> CONFIRM + LOCK INTENT</>}
             </button>
           </>
         )}
       </div>
+
+      {lockMapWarning && (
+        <div className="mt-3 px-4 py-3 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
+          <div className="uppercase tracking-widest text-[10px] mb-1">⚠ LOCK_MAP_INCOMPLETE — cannot lock</div>
+          <p>One or more elements have a [0,0] or invalid Hz range. Tap the lock-map step and set a real range for every element before locking — null ranges produce no spectral peak and can't be scored.</p>
+          <button onClick={() => { setLockMapWarning(false); goToKey('lockmap'); }} className="mt-2 text-red-300 hover:text-red-200 underline">→ fix lock map</button>
+        </div>
+      )}
     </div>
   );
 }
