@@ -27,6 +27,30 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSp
     onChange(merged);
   }, [styleSpec]);
 
+  // On mount: resolve any [0,0] / degenerate entries via the static lookup so a
+  // loaded or draft intent with null ranges gets populated before the summary
+  // screen blocks the lock. handleNameBlur only fires on user typing, so a
+  // restored/loaded intent with pre-set names + [0,0] ranges would otherwise sit
+  // null forever. Deterministic (no LLM) — canonical zone names resolve to their
+  // correct distinct ranges (sub_bass→20-60, bass→60-250, low_mid→250-800, …).
+  useEffect(() => {
+    const hasZero = listRef.current.some(e => {
+      const r = e.hz_range || [];
+      return !r[0] || !r[1] || r[1] <= r[0];
+    });
+    if (!hasZero) return;
+    let changed = false;
+    const next = listRef.current.map(e => {
+      const r = e.hz_range || [];
+      const isZero = !r[0] || !r[1] || r[1] <= r[0];
+      if (!isZero) return e;
+      const m = suggestFromStatic(e.element);
+      if (m) { changed = true; return { ...e, hz_range: m.range }; }
+      return e;
+    });
+    if (changed) onChange(next);
+  }, []);
+
   // Map: index → { source, label, validated_on?, verdict? }
   const [suggestions, setSuggestions] = useState({});
   const [suggesting, setSuggesting] = useState(null);
