@@ -106,8 +106,12 @@ function fft(re, im) {
 // Applies a Hann window, zero-pads to next power of 2, runs FFT, returns the
 // frequency bin with the highest magnitude inside the declared range.
 function measurePeakFrequency(pcmWindow, sampleRate, lowHz, highHz) {
+  // Guard: invalid or degenerate ranges ([0,0], low>=high) produce a collapsed
+  // search window (lowBin=1, highBin=0) where the loop never runs and every
+  // element returns the same default bin — the "all peaks identical" bug.
+  if (!Number.isFinite(lowHz) || !Number.isFinite(highHz) || lowHz <= 0 || highHz <= lowHz) return null;
   const n = pcmWindow.length;
-  if (n < 4) return Math.round((lowHz + highHz) / 2);
+  if (n < 4) return null;
   const paddedLen = 1 << Math.ceil(Math.log2(n));
   const re = new Float32Array(paddedLen);
   const im = new Float32Array(paddedLen);
@@ -131,6 +135,24 @@ function measurePeakFrequency(pcmWindow, sampleRate, lowHz, highHz) {
 // Sample a single element: bandpass → window energy → peak detection → FFT peak Hz.
 export async function autoSampleElement(audioBuffer, element, hzRange) {
   const [lowHz, highHz] = hzRange;
+
+  // Guard: [0,0] or degenerate ranges (low>=high) can't be bandpass-filtered or
+  // FFT-searched meaningfully. Without this, every element with [0,0] gets the
+  // same garbage peak (bandpass at 1Hz, FFT search window collapses to 1 bin).
+  const rangeValid = Number.isFinite(lowHz) && Number.isFinite(highHz) && lowHz > 0 && highHz > lowHz;
+  if (!rangeValid) {
+    return {
+      element,
+      time_series: [],
+      peak_timestamp: 0,
+      declared_range: [lowHz, highHz],
+      measured_peak_hz: null,
+      measured_energy: 0,
+      within_lock: false,
+      invalid_range: true,
+    };
+  }
+
   const centerFreq = Math.max((lowHz + highHz) / 2, 1);
   const bandwidth = Math.max(highHz - lowHz, 1);
   const q = Math.max(centerFreq / bandwidth, 0.1);
