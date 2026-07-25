@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
+import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
 const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
@@ -73,9 +74,11 @@ function fromIntent(intent) {
     style_spec: intent.style_spec || '',
     deviation_is_intentional: !!intent.deviation_is_intentional,
     lyrics: intent.lyrics || intent._lyrics || '',
-    lock_map: Array.isArray(intent.lock_map) && intent.lock_map.length
-      ? intent.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
-      : freshLockMap(),
+    lock_map: normalizeLockMapForSubmit(
+      Array.isArray(intent.lock_map) && intent.lock_map.length
+        ? intent.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
+        : freshLockMap()
+    ),
   };
 }
 
@@ -154,9 +157,11 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           style_spec: dbDraft.style_spec || '',
           deviation_is_intentional: !!dbDraft.deviation_is_intentional,
           lyrics: dbDraft.lyrics || '',
-          lock_map: Array.isArray(dbDraft.lock_map) && dbDraft.lock_map.length
-            ? dbDraft.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
-            : freshLockMap(),
+          lock_map: normalizeLockMapForSubmit(
+            Array.isArray(dbDraft.lock_map) && dbDraft.lock_map.length
+              ? dbDraft.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
+              : freshLockMap()
+          ),
         };
         setDraftId(dbDraft.id);
         setDraft({ ...DEFAULT_DRAFT, ...restored });
