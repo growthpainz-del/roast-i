@@ -689,7 +689,18 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     phonetic_handoffs: phoneticHandoffs,
     metrics: normMetrics,
     verdict: canonicalVerdict,
-    remix_prompt: result.remix_prompt,
+    // Strip catalyst cleanse-pass status markers from the render-bound prompt.
+    // [CATALYST_CHECK_REQUIRED] / [CATALYST_CLEARED] are process signals (the LLM is
+    // instructed to append them when no banned-word list is available), NOT render
+    // content — leaving them in leaks a process marker into Suno's style field.
+    // Legitimate architecture tags ([PHONETIC_PROTECT], [INTENTIONAL_ARCH], [end],
+    // [SPECTRAL_ANCHOR], [MANIC_OVERRIDE], [ANTI_DYNAMICS_BIAS], [VOCAL_CONFLICT_FLAGGED])
+    // are intentionally preserved.
+    remix_prompt: (result.remix_prompt || '')
+      .replace(/\s*\[CATALYST_CHECK_REQUIRED\]\s*/gi, ' ')
+      .replace(/\s*\[CATALYST_CLEARED\]\s*/gi, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim(),
     remix_exclude: result.remix_exclude || '',
     lyrics: resolvedLyrics,
     delta: deltaWithBoundary,
