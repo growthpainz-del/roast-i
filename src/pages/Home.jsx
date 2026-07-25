@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import UploadZone from '../components/upload/UploadZone';
 import LyricsInput from '../components/upload/LyricsInput';
 import SunoLinkInput from '../components/upload/SunoLinkInput';
+import AutoPullSunoBanner from '../components/upload/AutoPullSunoBanner';
 import SunoPromptGenerator from '../components/upload/SunoPromptGenerator';
 import RoastDisplay from '../components/roast/RoastDisplay';
 import LoadingState from '../components/roast/LoadingState';
@@ -218,7 +219,7 @@ export default function Home() {
           vocal_style: (rec.vocal_style || []).join(', '),
           phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
           arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
-          style_spec: rec.style_spec || '', deviation_is_intentional: !!rec.deviation_is_intentional,
+          style_spec: rec.style_spec || '', suno_link: rec.suno_link || null, deviation_is_intentional: !!rec.deviation_is_intentional,
           sanctioned_collisions: Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [],
           status: rec.status || null, audit_summary: rec.audit_summary || null,
           lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
@@ -1035,6 +1036,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         ...di,
         track_name: trackName,
         style_spec: di.style_spec || roastData.remix_prompt || '',
+        suno_link: roastData.track_url || roastData.spectral_analysis?.suno_link || di.suno_link || null,
         texture_tags: Array.isArray(di.texture_tags) ? di.texture_tags : (di.texture_tags ? String(di.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
         vocal_style: Array.isArray(di.vocal_style) ? di.vocal_style : (di.vocal_style ? String(di.vocal_style).split(',').map(s => s.trim()).filter(Boolean) : []),
         lyrics: roastData.lyrics || di.lyrics || '',
@@ -1221,6 +1223,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     setOriginalData(null);
                   }
                 }} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
+                <AutoPullSunoBanner trackName={declaredIntent?.track_name} declaredIntent={declaredIntent} onPull={gateSunoRoast} />
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 <SunoPromptGenerator declaredIntent={declaredIntent} />
                 <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />

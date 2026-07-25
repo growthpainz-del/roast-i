@@ -85,6 +85,10 @@
       "type": "string",
       "description": "Suno style prompt / lock-map source"
     },
+    "suno_link": {
+      "type": "string",
+      "description": "Suno render URL associated with this intent. When the intent is loaded, the roaster auto-searches this field (and prior Analysis records) to pull the song into the roast without manual link entry."
+    },
     "lock_map": {
       "type": "array",
       "description": "Spectral lock map \u2014 frequency anchors for the Spectrogram Trainer: [{element, hz_range:[low_hz,high_hz]}]",
