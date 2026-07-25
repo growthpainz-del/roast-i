@@ -740,7 +740,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         ) : (
           <>
             <button onClick={() => goToKey('track')} className="px-4 py-3 rounded font-mono text-sm border border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10 transition-all">EDIT</button>
-            <button onClick={handleConfirm} disabled={confirming || lockMapInvalid}
+            <button onClick={handleConfirm} disabled={confirming}
               className="flex-1 flex items-center justify-center gap-2 py-3 rounded font-mono text-sm bg-[#00ff00] text-black hover:bg-[#00ff00]/90 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
               {confirming ? 'LOCKING…' : <><Lock className="w-4 h-4" /> CONFIRM + LOCK INTENT</>}
             </button>
