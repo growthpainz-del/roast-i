@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
+import LockMapReliabilityBanner from '@/components/spectral/LockMapReliabilityBanner';
 
 export default function StatusCards({ lockMap, autoSampleDone, collisionCount, sampling, trackName }) {
   return (
@@ -44,6 +45,10 @@ export default function StatusCards({ lockMap, autoSampleDone, collisionCount, s
           </>
         )}
       </div>
+
+      {autoSampleDone && collisionCount > 0 && (
+        <LockMapReliabilityBanner lockMap={lockMap} collisionCount={collisionCount} />
+      )}
     </div>
   );
 }

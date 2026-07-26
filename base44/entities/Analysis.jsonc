@@ -19,7 +19,7 @@
     },
     "lock_map": {
       "type": "array",
-      "description": "Frequency lock map derived from declared_intent.style_spec: [{element, hz_range:[low_hz,high_hz]}]",
+      "description": "Frequency lock map derived from declared_intent.style_spec. Each entry carries LMC-v1 calibration state (range_status / proposed_range / declared_estimate) so collision counts can be flagged reliable or unreliable per the calibration loop.",
       "items": {
         "type": "object",
         "properties": {
@@ -31,6 +31,30 @@
             "items": {
               "type": "number"
             }
+          },
+          "range_status": {
+            "type": "string",
+            "enum": [
+              "estimate",
+              "calibrated",
+              "locked"
+            ],
+            "default": "estimate",
+            "description": "LMC-v1 calibration state. estimate = artist's pre-scan guess; calibrated = narrowed to measured peak after a scan; locked = artist-confirmed, frozen \u2014 Roaster stops proposing changes. Legacy entries missing this field are treated as estimate. Collision counts from estimate-status ranges are flagged unreliable."
+          },
+          "proposed_range": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Roaster-proposed calibrated range \u2014 SIBLING to hz_range, never auto-overwrites (artist ears sovereign, same boundary as catalyst_check). Energy-band-clamped: the \u00b140% policy may only narrow within the 80% energy band; the band wins so the proposal can never widen past measured reality."
+          },
+          "declared_estimate": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Original artist guess, preserved alongside so you can diff runs and see how far the estimate was from the calibrated measurement."
           }
         }
       }

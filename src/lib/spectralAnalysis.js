@@ -634,3 +634,32 @@ export function detectConflicts(elements) {
   }
   return conflicts;
 }
+
+// ─── LMC-v1: Lock Map Calibration reliability (banner-first) ────────────────
+// Assess whether collision counts derived from this lock_map can be trusted.
+// Collision counts from `estimate`-status ranges are flagged unreliable — that's
+// the 114-vs-28 gap: estimate bands are pre-scan guesses, not measured peaks, so
+// collisions counted against them carry no measurement authority. Legacy entries
+// missing range_status are treated as estimate (migration stance, consistent with
+// the catalyst_check backfill). `reliable` is true only when every range is at
+// least calibrated (locked implies calibrated). Banner surfaces when unreliable
+// AND collisions exist.
+export function assessLockMapReliability(lockMap) {
+  if (!Array.isArray(lockMap) || lockMap.length === 0) {
+    return { total: 0, estimates: 0, calibrated: 0, locked: 0, reliable: true };
+  }
+  let estimates = 0, calibrated = 0, locked = 0;
+  for (const e of lockMap) {
+    const s = e?.range_status;
+    if (s === 'locked') locked++;
+    else if (s === 'calibrated') calibrated++;
+    else estimates++; // missing or 'estimate' → treated as estimate
+  }
+  return {
+    total: lockMap.length,
+    estimates,
+    calibrated,
+    locked,
+    reliable: estimates === 0,
+  };
+}
