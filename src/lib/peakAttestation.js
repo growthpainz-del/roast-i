@@ -101,6 +101,13 @@ export function checkPromotionEligibility(measurements) {
  * that carry SpecNo-verified spectral data, then check promotion eligibility
  * for each element.
  *
+ * CRITICAL FILTER: only element-level (token-matched) observations count toward
+ * an element's own promotion history. Band-level borrows (peak_precision ===
+ * 'band-level') are excluded — a kalimba that borrowed the "mid" band's peak
+ * is NOT a kalimba observation, and logging it would let band-level guesses
+ * eventually promote themselves to false confidence, the exact trap the
+ * variance gate was built to prevent.
+ *
  * @param {Array<object>} specnoAnalyses — Analysis records with spectral_analysis.source === 'specno'
  * @returns {Record<string, { status, eligible, reason, stats }>} per-element eligibility
  */
@@ -111,6 +118,8 @@ export function evaluateElementPromotions(specnoAnalyses) {
     if (!Array.isArray(elements)) continue;
     for (const el of elements) {
       if (!el?.element || typeof el.measured_peak_hz !== 'number') continue;
+      // Only element-level observations count — band-level borrows are excluded.
+      if (el.peak_precision !== 'element-level') continue;
       if (!byElement[el.element]) byElement[el.element] = [];
       byElement[el.element].push({
         track_id: analysis.track_name || analysis.id,
