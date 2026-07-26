@@ -111,6 +111,13 @@ export function checkPromotionEligibility(measurements) {
  * @param {Array<object>} specnoAnalyses — Analysis records with spectral_analysis.source === 'specno'
  * @returns {Record<string, { status, eligible, reason, stats }>} per-element eligibility
  */
+// Canonicalize element names before grouping so "Kalimba", "kalimba_pulse",
+// "KALIMBA" don't get split into separate profiles. Lowercase + trim keeps
+// the name structure intact while normalizing case.
+function canonicalize(name) {
+  return (name || '').toLowerCase().trim();
+}
+
 export function evaluateElementPromotions(specnoAnalyses) {
   const byElement = {};
   for (const analysis of specnoAnalyses || []) {
@@ -120,8 +127,9 @@ export function evaluateElementPromotions(specnoAnalyses) {
       if (!el?.element || typeof el.measured_peak_hz !== 'number') continue;
       // Only element-level observations count — band-level borrows are excluded.
       if (el.peak_precision !== 'element-level') continue;
-      if (!byElement[el.element]) byElement[el.element] = [];
-      byElement[el.element].push({
+      const key = canonicalize(el.element);
+      if (!byElement[key]) byElement[key] = [];
+      byElement[key].push({
         track_id: analysis.track_name || analysis.id,
         measured_peak_hz: el.measured_peak_hz,
         hz_range: el.declared_range || el.hz_range,
