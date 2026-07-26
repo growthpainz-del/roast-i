@@ -464,10 +464,11 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           <>
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">What BPM did you target?</h2>
             <div className="flex items-center gap-4 mb-2">
-              <input type="number" value={draft.bpm} disabled={draft.bpmSkipped}
+              <input type="number" inputMode="numeric" value={draft.bpm}
+                onFocus={() => { if (draft.bpmSkipped) set({ bpmSkipped: false }); }}
                 onChange={e => set({ bpm: e.target.value, bpmSkipped: false })}
-                className="w-32 px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none disabled:opacity-40" />
-              <input type="range" min="60" max="160" value={draft.bpm === '' ? 90 : Number(draft.bpm)} disabled={draft.bpmSkipped}
+                className="w-32 px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none" />
+              <input type="range" min="60" max="160" value={draft.bpm === '' ? 90 : Number(draft.bpm)}
                 onChange={e => set({ bpm: e.target.value, bpmSkipped: false })} className="flex-1 accent-[#00ff00]" />
             </div>
             <button onClick={() => set({ bpmSkipped: !draft.bpmSkipped, bpm: draft.bpmSkipped ? draft.bpm : '' })}
