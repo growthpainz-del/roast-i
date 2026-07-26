@@ -188,6 +188,8 @@ function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, co
       measured_energy: parseFloat((r.measured_energy || 0).toFixed(3)),
       within_lock: r.within_lock !== false,
       sample_timestamp: r.peak_timestamp,
+      peak_precision: r.peak_precision || null,
+      specno_band: r.specno_band || null,
     })),
     // Report UNIQUE collision events (clusters), not raw 250ms window flags.
     // A single 2-second collision produces 8 raw flags — reporting those as
