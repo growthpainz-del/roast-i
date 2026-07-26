@@ -22,6 +22,7 @@ export default function SpectralIngest() {
   const [sampling, setSampling] = useState(false);
   const [autoSampleResults, setAutoSampleResults] = useState([]);
   const [collisions, setCollisions] = useState([]);
+  const [clusters, setClusters] = useState([]);
   const [duration, setDuration] = useState(0);
   const [playhead, setPlayhead] = useState(0);
   const [driveResult, setDriveResult] = useState(null);
@@ -88,8 +89,9 @@ export default function SpectralIngest() {
 
       // Frontend collision detection (for immediate display)
       const flags = detectCollisions(results);
-      const clusters = clusterCollisions(flags);
+      const merged = clusterCollisions(flags);
       setCollisions(flags);
+      setClusters(merged);
 
       // Stamp intent with fresh sanctions from DB before sending to backend.
       // Without this, the backend's sanction gate gets stale/unstamped intent
@@ -124,6 +126,7 @@ export default function SpectralIngest() {
     setAudioBuffer(null);
     setAutoSampleResults([]);
     setCollisions([]);
+    setClusters([]);
     setLockMap([]);
     setDriveResult(null);
     setLlmCommentary(null);
@@ -196,7 +199,8 @@ export default function SpectralIngest() {
         <StatusCards
           lockMap={lockMap}
           autoSampleDone={hasResults}
-          collisionCount={collisions.length}
+          collisionCount={clusters.length}
+          coActivityWindowCount={collisions.length}
           sampling={sampling}
           trackName={trackName}
         />
