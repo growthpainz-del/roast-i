@@ -11,7 +11,34 @@ import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
 import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
+import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import { MessageSquare, FileJson } from 'lucide-react';
+
+// Merge SpecNo measured peaks/energies into local DSP autoSample results.
+// SpecNo provides real measured_peak_hz / measured_energy / within_lock;
+// local DSP time_series is preserved for collision windowing (hybrid mode —
+// see enforcement_log.hybrid_note in roasterAnalysis).
+function mergeSpecnoPeaks(autoSampleResults, specnoElements) {
+  if (!Array.isArray(specnoElements) || specnoElements.length === 0) return autoSampleResults;
+  const toks = (name) => (name || '').toLowerCase().split(/[_\s-]+/).filter(Boolean);
+  const matches = (a, b) => {
+    const at = toks(a), bt = toks(b);
+    if (at.length === 0 || bt.length === 0) return false;
+    const [shorter, longer] = at.length <= bt.length ? [at, bt] : [bt, at];
+    return shorter.every(t => longer.includes(t));
+  };
+  return autoSampleResults.map(r => {
+    const specno = specnoElements.find(s => matches(s.element, r.element));
+    if (!specno) return r;
+    return {
+      ...r,
+      measured_peak_hz: specno.measured_peak_hz,
+      measured_energy: specno.measured_energy,
+      within_lock: specno.within_lock,
+      specno_override: true,
+    };
+  });
+}
 
 export default function SpectralIngest() {
   const [audioBuffer, setAudioBuffer] = useState(null);
@@ -31,6 +58,7 @@ export default function SpectralIngest() {
   const [showTargetModal, setShowTargetModal] = useState(false);
   const [backendProcessing, setBackendProcessing] = useState(false);
   const [intentLoaded, setIntentLoaded] = useState(false);
+  const [specnoData, setSpecnoData] = useState(null);
 
   // ─── Resolve lock map from DeclaredIntent / Analysis / freq data ───────────
   const resolveLockMap = async (name) => {
@@ -84,14 +112,20 @@ export default function SpectralIngest() {
     // Run browser DSP
     setSampling(true);
     try {
-      const results = await autoSample(buffer, lm);
-      setAutoSampleResults(results);
+      const rawResults = await autoSample(buffer, lm);
+      // If SpecNo spectral data was ingested, override local DSP peaks/energies
+      // with real measured values. Time_series stays from local DSP for collision
+      // windowing (hybrid — peaks from SpecNo, windows from local DSP).
+      const sampleResults = specnoData
+        ? mergeSpecnoPeaks(rawResults, specnoData.elements)
+        : rawResults;
+      setAutoSampleResults(sampleResults);
 
       // Frontend collision detection (for immediate display)
-      const flags = detectCollisions(results);
-      const merged = clusterCollisions(flags);
+      const flags = detectCollisions(sampleResults);
+      const clustered = clusterCollisions(flags);
       setCollisions(flags);
-      setClusters(merged);
+      setClusters(clustered);
 
       // Stamp intent with fresh sanctions from DB before sending to backend.
       // Without this, the backend's sanction gate gets stale/unstamped intent
@@ -102,7 +136,8 @@ export default function SpectralIngest() {
         track_name: trackName,
         suno_link: url,
         lock_map: lm,
-        auto_sample_results: results,
+        auto_sample_results: sampleResults,
+        spectral_source: specnoData ? 'specno' : 'local_dsp',
         intent_metadata: stampedIntent,
         save_to_analysis: true,
         save_to_drive: true,
@@ -120,7 +155,7 @@ export default function SpectralIngest() {
       setSampling(false);
       setBackendProcessing(false);
     }
-  }, [trackName, intentMeta]);
+  }, [trackName, intentMeta, specnoData]);
 
   const handleRefresh = () => {
     setAudioBuffer(null);
@@ -133,6 +168,7 @@ export default function SpectralIngest() {
     setError('');
     setPlayhead(0);
     setIntentLoaded(false);
+    setSpecnoData(null);
   };
 
   // ─── Intent uploaded directly → set track name, lock map, intent meta ──────
@@ -141,6 +177,11 @@ export default function SpectralIngest() {
     setLockMap(lm);
     setIntentMeta(meta);
     setIntentLoaded(true);
+    setError('');
+  }, []);
+
+  const handleSpecnoIngest = useCallback((data) => {
+    setSpecnoData(data);
     setError('');
   }, []);
 
@@ -182,6 +223,37 @@ export default function SpectralIngest() {
               </div>
             ) : (
               <IntentUploadPanel onIntentLoaded={handleIntentLoaded} />
+            )}
+          </div>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 px-4 py-2">
+            <div className="flex-1 h-px bg-white/5" />
+            <span className="text-white/20 text-[10px] font-mono">OR</span>
+            <div className="flex-1 h-px bg-white/5" />
+          </div>
+
+          {/* SpecNo spectral ingest — loaded before the roaster scan so real
+              measured peaks override local DSP guesses */}
+          <div className="bg-[#0b0e14] border-t border-white/5">
+            {specnoData ? (
+              <div className="px-4 py-3 flex items-center gap-2">
+                <FileJson className="w-4 h-4 text-emerald-400" />
+                <div className="flex-1 min-w-0">
+                  <span className="text-emerald-300 text-xs font-mono font-bold">SPECNO LOADED</span>
+                  <p className="text-white/50 text-xs font-mono truncate">
+                    {specnoData.track_id} · {specnoData.elements?.length || 0} elements · peaks override local DSP
+                  </p>
+                </div>
+                <button
+                  onClick={() => setSpecnoData(null)}
+                  className="text-white/30 hover:text-white/60"
+                >
+                  <span className="text-xs font-mono px-2 py-1 border border-white/10 rounded">REPLACE</span>
+                </button>
+              </div>
+            ) : (
+              <SpectralIngestInput onIngest={handleSpecnoIngest} />
             )}
           </div>
         </>

@@ -175,9 +175,9 @@ function isSanctionedCluster(cluster, sanctionedCollisions) {
   });
 }
 
-function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, collisionCount, sunoLink) {
+function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, collisionCount, sunoLink, spectralSource) {
   return {
-    source: 'local_dsp',
+    source: spectralSource || 'local_dsp',
     track_id: trackName,
     track_name: trackName,
     suno_link: sunoLink || null,
@@ -234,7 +234,7 @@ Deno.serve(async (req) => {
     const clusters = clusterCollisions(flags);
 
     const spectralExport = buildSpectralExport(
-      track_name, parsedLockMap, auto_sample_results, clusters, flags.length, suno_link
+      track_name, parsedLockMap, auto_sample_results, clusters, flags.length, suno_link, spectral_source
     );
 
     // ─── BORN-GATED LLM commentary on clusters ──────────────────────────────
@@ -404,7 +404,7 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
             delta: {
               ...(analysis.delta || {}),
               has_spectral_data: true,
-              SPECTRAL_ANCHOR_ACTIVE: true,
+              SPECTRAL_ANCHOR_ACTIVE: spectral_source === 'specno',
               // Report unique collision EVENTS (clusters), not raw 250ms window
               // flags. A single 2-second collision produces 8 raw flags — counting
               // those as "8 collisions" inflates the delta and reads as doubled.
