@@ -61,6 +61,8 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
+import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
+import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';
 import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
@@ -166,6 +168,7 @@ export default function Home() {
   const [spectralScanning, setSpectralScanning] = useState(null);
   const [collisionCommentary, setCollisionCommentary] = useState(null);
   const [collisionError, setCollisionError] = useState(null);
+  const [specnoData, setSpecnoData] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -437,28 +440,29 @@ ${buildRoleBoundaryAddendum()}
       const audioBuffer = await decodeAudioFromUrl(audioSource);
       setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
       let sampled = await autoSample(audioBuffer, lockMap);
-      // SPECNO LOAD: if a prior Analysis record carries real SpecNo data
-      // (source: 'specno') for this track, merge those authoritative peaks
-      // into the DSP scan results. DSP collision timing is preserved in
-      // raw_results either way; source elevates to 'specno' only when real
-      // SpecNo peaks are present so downstream gates trust the peaks.
+      // SPECNO MERGE: override local DSP peaks with real measured values.
+      // Priority 1: user-uploaded SpecNo file on this page (freshest).
+      // Priority 2: prior Analysis record carrying source: 'specno' for this track.
+      // Uses mergeSpecnoPeaks (token match → range-overlap fallback) so
+      // instrument-named lock_map elements (kick_808, kalimba, …) pick up
+      // the right SpecNo band peak even without a name match.
       let specnoSource = null;
-      try {
-        const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
-        const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
-        if (specnoRec?.spectral_analysis?.elements) {
-          specnoSource = specnoRec.spectral_analysis;
-          sampled = sampled.map(e => {
-            const se = specnoSource.elements.find(t =>
-              (t.element || '').toLowerCase().includes((e.element || '').toLowerCase()) ||
-              (e.element || '').toLowerCase().includes((t.element || '').toLowerCase())
-            );
-            return se ? { ...e, measured_peak_hz: se.measured_peak_hz, measured_energy: se.measured_energy, specno_verified: true } : e;
-          });
-          console.log('[runLocalSpectralScan] SpecNo peaks applied to', sampled.filter(e => e.specno_verified).length, 'elements');
+      if (specnoData?.elements?.length > 0) {
+        specnoSource = { elements: specnoData.elements };
+        sampled = mergeSpecnoPeaks(sampled, specnoData.elements);
+        console.log('[runLocalSpectralScan] SpecNo (uploaded) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+      } else {
+        try {
+          const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
+          const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
+          if (specnoRec?.spectral_analysis?.elements) {
+            specnoSource = specnoRec.spectral_analysis;
+            sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
+            console.log('[runLocalSpectralScan] SpecNo (DB) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+          }
+        } catch (specnoErr) {
+          console.warn('[runLocalSpectralScan] SpecNo load check failed:', specnoErr.message);
         }
-      } catch (specnoErr) {
-        console.warn('[runLocalSpectralScan] SpecNo load check failed:', specnoErr.message);
       }
       spectralForRoastRef.current = {
         source: specnoSource ? 'specno' : 'local_dsp',
@@ -1219,6 +1223,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 <SunoPromptGenerator declaredIntent={declaredIntent} />
                 <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
+                {specnoData ? (
+                  <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
+                    <span className="text-emerald-300 text-xs font-mono font-bold">SPECNO LOADED</span>
+                    <span className="text-white/50 text-xs font-mono truncate flex-1">
+                      {specnoData.track_id} · {specnoData.elements?.length || 0} elements · peaks override local DSP
+                    </span>
+                    <button onClick={() => setSpecnoData(null)} className="text-white/30 hover:text-white/60 text-xs font-mono px-2 py-1 border border-white/10 rounded">REPLACE</button>
+                  </div>
+                ) : (
+                  <SpectralIngestInput onIngest={(data) => setSpecnoData(data)} />
+                )}
                 <LyricsInput onSubmit={setPendingLyrics} isLoading={isLoading} />
                 {pendingLyrics && <div className="px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/70">✓ Lyrics ready for analysis</div>}
               </div>
