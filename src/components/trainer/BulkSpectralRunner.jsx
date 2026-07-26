@@ -1,0 +1,368 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { autoSample, detectCollisions, clusterCollisions, decodeAudioFromUrl } from '@/lib/spectralAnalysis';
+import { buildLockMapFromStyleSpec, refreshSanctionsFromDB } from '@/utils/analysisEngine';
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
+import { Play, Square, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronRight, Link2 } from 'lucide-react';
+
+const STATUS = {
+  PENDING: 'pending',
+  PROCESSING: 'processing',
+  DONE: 'done',
+  ERROR: 'error',
+  SKIPPED: 'skipped',
+};
+
+export default function BulkSpectralRunner() {
+  const [tracks, setTracks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [filter, setFilter] = useState('all'); // all | no-spectral | with-audio
+  const [expanded, setExpanded] = useState(true);
+  const stopRef = useRef(false);
+
+  useEffect(() => {
+    loadTracks();
+  }, []);
+
+  const loadTracks = async () => {
+    setLoading(true);
+    try {
+      const analyses = await base44.entities.Analysis.filter({}, '-created_date', 200);
+      // Deduplicate by track_name — keep the most recent per name
+      const seen = new Map();
+      for (const a of analyses) {
+        const name = a.track_name;
+        if (!seen.has(name)) seen.set(name, a);
+      }
+      const list = Array.from(seen.values()).map(a => {
+        const sunoLink = a?.spectral_analysis?.suno_link || a?.declared_intent?.suno_link || '';
+        const spectralSource = a?.spectral_analysis?.source || '';
+        const hasLockMap = Array.isArray(a?.lock_map) && a.lock_map.length > 0;
+        const intentLockMap = Array.isArray(a?.declared_intent?.lock_map) && a.declared_intent.lock_map.length > 0;
+        return {
+          id: a.id,
+          track_name: a.track_name,
+          analysis_id: a.id,
+          suno_link: sunoLink,
+          spectral_source: spectralSource,
+          has_spectral: !!a?.spectral_analysis,
+          has_lock_map: hasLockMap || intentLockMap,
+          status: STATUS.PENDING,
+          error: '',
+          url_override: '', // user can paste a Suno URL if none stored
+        };
+      });
+      setTracks(list);
+    } catch (e) {
+      console.error('Failed to load tracks', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredTracks = tracks.filter(t => {
+    if (filter === 'no-spectral') return !t.has_spectral;
+    if (filter === 'with-audio') return !!(t.suno_link || t.url_override);
+    return true;
+  });
+
+  const selectedCount = tracks.filter(t => t.selected).length;
+  const doneCount = tracks.filter(t => t.status === STATUS.DONE).length;
+  const errorCount = tracks.filter(t => t.status === STATUS.ERROR).length;
+
+  const toggleSelect = (id) => {
+    setTracks(prev => prev.map(t => t.id === id ? { ...t, selected: !t.selected } : t));
+  };
+
+  const setUrlOverride = (id, url) => {
+    setTracks(prev => prev.map(t => t.id === id ? { ...t, url_override: url } : t));
+  };
+
+  const updateTrack = (id, updates) => {
+    setTracks(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
+  };
+
+  const resolveLockMap = async (track) => {
+    // 1. DeclaredIntent
+    try {
+      const intents = await base44.entities.DeclaredIntent.filter({ track_name: track.track_name }, '-created_date', 1);
+      if (intents?.length > 0) {
+        const intent = intents[0];
+        if (Array.isArray(intent.lock_map) && intent.lock_map.length > 0) {
+          return { lockMap: intent.lock_map, intentMeta: intent };
+        }
+        const derived = buildLockMapFromStyleSpec(intent.style_spec);
+        if (derived.length > 0) return { lockMap: derived, intentMeta: intent };
+      }
+    } catch (_) {}
+    // 2. Analysis lock_map
+    try {
+      const analyses = await base44.entities.Analysis.filter({ track_name: track.track_name }, '-created_date', 1);
+      if (analyses?.length > 0 && Array.isArray(analyses[0].lock_map) && analyses[0].lock_map.length > 0) {
+        return { lockMap: analyses[0].lock_map, intentMeta: analyses[0].declared_intent || null };
+      }
+    } catch (_) {}
+    // 3. Hardcoded maps
+    const freqMap = getFrequencyLockMap(track.track_name);
+    if (freqMap?.length > 0) return { lockMap: freqMap, intentMeta: null };
+    return { lockMap: [], intentMeta: null };
+  };
+
+  const processTrack = async (track) => {
+    const audioUrl = track.url_override.trim() || track.suno_link;
+    if (!audioUrl) {
+      updateTrack(track.id, { status: STATUS.ERROR, error: 'No audio URL — paste a Suno link or file URL' });
+      return;
+    }
+
+    updateTrack(track.id, { status: STATUS.PROCESSING, error: '' });
+
+    try {
+      // Step 1: Resolve Suno link if needed
+      let finalUrl = audioUrl;
+      if (audioUrl.includes('suno.com')) {
+        const res = await base44.functions.invoke('resolveSunoLink', { url: audioUrl });
+        finalUrl = res.data?.audioUrl;
+        if (!finalUrl) throw new Error('Could not resolve Suno audio URL');
+      }
+
+      // Step 2: Decode audio
+      const audioBuffer = await decodeAudioFromUrl(finalUrl);
+
+      // Step 3: Resolve lock map
+      const { lockMap, intentMeta } = await resolveLockMap(track);
+      if (lockMap.length === 0) {
+        throw new Error('No lock map found — create a DeclaredIntent with a lock_map first');
+      }
+
+      // Step 4: Auto-sample (browser DSP)
+      const sampleResults = await autoSample(audioBuffer, lockMap);
+
+      // Step 5: Collision detection
+      const collisions = detectCollisions(sampleResults);
+      const clusters = clusterCollisions(collisions);
+
+      // Step 6: Backend analysis
+      const stampedIntent = await refreshSanctionsFromDB(intentMeta, track.track_name);
+      const res = await base44.functions.invoke('roasterAnalysis', {
+        track_name: track.track_name,
+        suno_link: finalUrl,
+        lock_map: lockMap,
+        auto_sample_results: sampleResults,
+        spectral_source: 'local_dsp',
+        intent_metadata: stampedIntent,
+        save_to_analysis: true,
+        save_to_drive: true,
+      });
+
+      updateTrack(track.id, {
+        status: STATUS.DONE,
+        error: '',
+        result: {
+          clusters: clusters.length,
+          collisions: collisions.length,
+          elements: sampleResults.length,
+        },
+      });
+    } catch (e) {
+      const msg = e.response?.data?.error || e.message || 'Analysis failed';
+      updateTrack(track.id, { status: STATUS.ERROR, error: msg });
+    }
+  };
+
+  const runSelected = async () => {
+    const selected = tracks.filter(t => t.selected);
+    if (selected.length === 0) return;
+
+    setRunning(true);
+    stopRef.current = false;
+
+    // Reset statuses
+    const ids = new Set(selected.map(t => t.id));
+    setTracks(prev => prev.map(t => ids.has(t.id) ? { ...t, status: STATUS.PENDING, error: '', result: null } : t));
+
+    for (const track of selected) {
+      if (stopRef.current) {
+        // Mark remaining as skipped
+        const remaining = selected.filter(t => t.status === STATUS.PENDING || !ids.has(t.id));
+        setTracks(prev => prev.map(t => ids.has(t.id) && t.status === STATUS.PENDING ? { ...t, status: STATUS.SKIPPED } : t));
+        break;
+      }
+      await processTrack(track);
+    }
+
+    setRunning(false);
+  };
+
+  const stopRun = () => {
+    stopRef.current = true;
+  };
+
+  const selectAll = () => {
+    const allSelected = filteredTracks.every(t => t.selected);
+    setTracks(prev => prev.map(t => {
+      if (filteredTracks.find(ft => ft.id === t.id)) {
+        return { ...t, selected: !allSelected };
+      }
+      return t;
+    }));
+  };
+
+  if (loading) {
+    return (
+      <div className="px-4 py-6 flex items-center justify-center gap-2 text-white/40">
+        <Loader2 className="w-4 h-4 animate-spin" />
+        <span className="text-xs font-mono">Loading saved tracks…</span>
+      </div>
+    );
+  }
+
+  const allSelected = filteredTracks.length > 0 && filteredTracks.every(t => t.selected);
+
+  return (
+    <div className="bg-[#0b0e14] border-y border-white/5">
+      {/* Header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2 px-4 py-3 hover:bg-white/5 transition-colors"
+      >
+        {expanded ? <ChevronDown className="w-4 h-4 text-white/40" /> : <ChevronRight className="w-4 h-4 text-white/40" />}
+        <Play className="w-4 h-4 text-indigo-400" />
+        <span className="text-indigo-300 text-xs font-mono font-bold">BULK SPECTRAL RUNNER</span>
+        <span className="text-white/30 text-xs font-mono ml-auto">
+          {tracks.length} tracks · {selectedCount} selected
+          {doneCount > 0 && ` · ${doneCount} done`}
+          {errorCount > 0 && ` · ${errorCount} errors`}
+        </span>
+      </button>
+
+      {expanded && (
+        <>
+          {/* Controls */}
+          <div className="px-4 pb-3 flex flex-wrap items-center gap-2">
+            <div className="flex gap-1">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'no-spectral', label: 'No Spectral' },
+                { key: 'with-audio', label: 'Has Audio' },
+              ].map(f => (
+                <button
+                  key={f.key}
+                  onClick={() => setFilter(f.key)}
+                  className={`px-2 py-1 rounded text-[10px] font-mono transition-colors ${
+                    filter === f.key
+                      ? 'bg-indigo-600/20 border border-indigo-500/40 text-indigo-300'
+                      : 'bg-[#151921] border border-white/5 text-white/40 hover:text-white/60'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={selectAll}
+              className="px-2 py-1 rounded text-[10px] font-mono bg-[#151921] border border-white/5 text-white/50 hover:text-white/80"
+            >
+              {allSelected ? 'Deselect All' : 'Select All'}
+            </button>
+
+            <div className="flex-1" />
+
+            {running ? (
+              <button
+                onClick={stopRun}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600/20 border border-red-500/40 rounded-lg text-red-400 text-xs font-mono hover:bg-red-600/30"
+              >
+                <Square className="w-3 h-3" />
+                Stop
+              </button>
+            ) : (
+              <button
+                onClick={runSelected}
+                disabled={selectedCount === 0}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 rounded-lg text-white text-xs font-mono font-bold transition-colors"
+              >
+                <Play className="w-3 h-3" />
+                Run {selectedCount > 0 ? `(${selectedCount})` : 'Selected'}
+              </button>
+            )}
+          </div>
+
+          {/* Track list */}
+          <div className="max-h-80 overflow-y-auto border-t border-white/5">
+            {filteredTracks.length === 0 ? (
+              <p className="text-white/30 text-xs font-mono text-center py-6">No tracks match filter</p>
+            ) : (
+              filteredTracks.map(track => (
+                <div
+                  key={track.id}
+                  className={`flex items-center gap-2 px-4 py-2 border-b border-white/5 transition-colors ${
+                    track.status === STATUS.PROCESSING ? 'bg-indigo-600/10' : ''
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={track.selected || false}
+                    onChange={() => toggleSelect(track.id)}
+                    disabled={running}
+                    className="accent-indigo-500 w-3.5 h-3.5"
+                  />
+
+                  {/* Status icon */}
+                  <div className="w-4 flex-shrink-0">
+                    {track.status === STATUS.PROCESSING && <Loader2 className="w-4 h-4 text-indigo-400 animate-spin" />}
+                    {track.status === STATUS.DONE && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                    {track.status === STATUS.ERROR && <XCircle className="w-4 h-4 text-red-400" />}
+                    {track.status === STATUS.SKIPPED && <Square className="w-3 h-3 text-white/20" />}
+                  </div>
+
+                  {/* Track info */}
+                  <div className="flex-1 min-w-0">
+                    <span className="text-white/70 text-xs font-mono truncate block">
+                      {track.track_name}
+                    </span>
+                    {(track.error || track.result) && (
+                      <span className={`text-[10px] font-mono block truncate ${
+                        track.error ? 'text-red-400/70' : 'text-emerald-400/70'
+                      }`}>
+                        {track.error || `${track.result.clusters} clusters · ${track.result.elements} elements`}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Spectral badge */}
+                  {track.has_spectral && (
+                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-400/60 flex-shrink-0">
+                      {track.spectral_source || 'spectral'}
+                    </span>
+                  )}
+
+                  {/* Lock map badge */}
+                  <span className={`text-[9px] font-mono flex-shrink-0 ${track.has_lock_map ? 'text-white/30' : 'text-amber-400/60'}`}>
+                    {track.has_lock_map ? 'lock' : 'NO LOCK'}
+                  </span>
+
+                  {/* URL input — for tracks without audio source */}
+                  {!track.suno_link && (
+                    <div className="flex items-center gap-1 flex-shrink-0 w-40">
+                      <Link2 className="w-3 h-3 text-white/20" />
+                      <input
+                        value={track.url_override}
+                        onChange={e => setUrlOverride(track.id, e.target.value)}
+                        disabled={running}
+                        placeholder="paste Suno URL…"
+                        className="flex-1 bg-[#0a0a0c] border border-white/10 rounded px-2 py-1 text-[10px] text-white/60 placeholder-white/20 focus:outline-none focus:border-indigo-500/40"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

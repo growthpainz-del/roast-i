@@ -12,6 +12,7 @@ import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
+import BulkSpectralRunner from '@/components/trainer/BulkSpectralRunner';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import { MessageSquare, FileJson } from 'lucide-react';
 
@@ -233,6 +234,9 @@ export default function SpectralIngest() {
           </div>
         </>
       )}
+
+      {/* Bulk runner — always visible so you can queue saved tracks */}
+      {!audioBuffer && <BulkSpectralRunner />}
 
       {/* Error */}
       {error && (
