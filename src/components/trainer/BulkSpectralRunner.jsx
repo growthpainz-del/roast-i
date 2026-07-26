@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { autoSample, detectCollisions, clusterCollisions, decodeAudioFromUrl } from '@/lib/spectralAnalysis';
 import { buildLockMapFromStyleSpec, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
-import { Play, Square, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronRight, Link2 } from 'lucide-react';
+import { Play, Square, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronRight, Link2, FileJson } from 'lucide-react';
 
 const STATUS = {
   PENDING: 'pending',
@@ -18,42 +18,70 @@ export default function BulkSpectralRunner() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [filter, setFilter] = useState('all'); // all | no-spectral | with-audio
+  const [source, setSource] = useState('analysis'); // analysis | intent
   const [expanded, setExpanded] = useState(true);
   const stopRef = useRef(false);
 
   useEffect(() => {
     loadTracks();
-  }, []);
+  }, [source]);
 
   const loadTracks = async () => {
     setLoading(true);
     try {
-      const analyses = await base44.entities.Analysis.filter({}, '-created_date', 200);
-      // Deduplicate by track_name — keep the most recent per name
-      const seen = new Map();
-      for (const a of analyses) {
-        const name = a.track_name;
-        if (!seen.has(name)) seen.set(name, a);
-      }
-      const list = Array.from(seen.values()).map(a => {
-        const sunoLink = a?.spectral_analysis?.suno_link || a?.declared_intent?.suno_link || '';
-        const spectralSource = a?.spectral_analysis?.source || '';
-        const hasLockMap = Array.isArray(a?.lock_map) && a.lock_map.length > 0;
-        const intentLockMap = Array.isArray(a?.declared_intent?.lock_map) && a.declared_intent.lock_map.length > 0;
-        return {
-          id: a.id,
-          track_name: a.track_name,
-          analysis_id: a.id,
-          suno_link: sunoLink,
-          spectral_source: spectralSource,
-          has_spectral: !!a?.spectral_analysis,
-          has_lock_map: hasLockMap || intentLockMap,
+      if (source === 'intent') {
+        // Load from DeclaredIntent files
+        const intents = await base44.entities.DeclaredIntent.filter({}, '-created_date', 200);
+        // Deduplicate by track_name — keep most recent
+        const seen = new Map();
+        for (const i of intents) {
+          if (!seen.has(i.track_name)) seen.set(i.track_name, i);
+        }
+        const list = Array.from(seen.values()).map(i => ({
+          id: i.id,
+          track_name: i.track_name,
+          analysis_id: null,
+          intent_id: i.id,
+          suno_link: i?.suno_link || '',
+          spectral_source: '',
+          has_spectral: false,
+          has_lock_map: Array.isArray(i?.lock_map) && i.lock_map.length > 0,
+          is_draft: i?.is_draft || false,
+          version: i?.version || '',
           status: STATUS.PENDING,
           error: '',
-          url_override: '', // user can paste a Suno URL if none stored
-        };
-      });
-      setTracks(list);
+          url_override: '',
+        }));
+        setTracks(list);
+      } else {
+        // Load from Analysis records
+        const analyses = await base44.entities.Analysis.filter({}, '-created_date', 200);
+        const seen = new Map();
+        for (const a of analyses) {
+          const name = a.track_name;
+          if (!seen.has(name)) seen.set(name, a);
+        }
+        const list = Array.from(seen.values()).map(a => {
+          const sunoLink = a?.spectral_analysis?.suno_link || a?.declared_intent?.suno_link || '';
+          const spectralSource = a?.spectral_analysis?.source || '';
+          const hasLockMap = Array.isArray(a?.lock_map) && a.lock_map.length > 0;
+          const intentLockMap = Array.isArray(a?.declared_intent?.lock_map) && a.declared_intent.lock_map.length > 0;
+          return {
+            id: a.id,
+            track_name: a.track_name,
+            analysis_id: a.id,
+            intent_id: null,
+            suno_link: sunoLink,
+            spectral_source: spectralSource,
+            has_spectral: !!a?.spectral_analysis,
+            has_lock_map: hasLockMap || intentLockMap,
+            status: STATUS.PENDING,
+            error: '',
+            url_override: '',
+          };
+        });
+        setTracks(list);
+      }
     } catch (e) {
       console.error('Failed to load tracks', e);
     } finally {
@@ -84,7 +112,20 @@ export default function BulkSpectralRunner() {
   };
 
   const resolveLockMap = async (track) => {
-    // 1. DeclaredIntent
+    // Intent-sourced tracks already have the intent_id — load directly
+    if (track.intent_id) {
+      try {
+        const intent = await base44.entities.DeclaredIntent.get(track.intent_id);
+        if (intent && Array.isArray(intent.lock_map) && intent.lock_map.length > 0) {
+          return { lockMap: intent.lock_map, intentMeta: intent };
+        }
+        if (intent) {
+          const derived = buildLockMapFromStyleSpec(intent.style_spec);
+          if (derived.length > 0) return { lockMap: derived, intentMeta: intent };
+        }
+      } catch (_) {}
+    }
+    // 1. DeclaredIntent by track name
     try {
       const intents = await base44.entities.DeclaredIntent.filter({ track_name: track.track_name }, '-created_date', 1);
       if (intents?.length > 0) {
@@ -241,6 +282,32 @@ export default function BulkSpectralRunner() {
         <>
           {/* Controls */}
           <div className="px-4 pb-3 flex flex-wrap items-center gap-2">
+            {/* Source toggle */}
+            <div className="flex gap-1 mr-2 pr-2 border-r border-white/10">
+              {[
+                { key: 'analysis', label: 'Analysis', icon: null },
+                { key: 'intent', label: 'Intents', icon: FileJson },
+              ].map(s => {
+                const Icon = s.icon;
+                const active = source === s.key;
+                return (
+                  <button
+                    key={s.key}
+                    onClick={() => { setSource(s.key); setFilter('all'); }}
+                    disabled={running}
+                    className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono transition-colors ${
+                      active
+                        ? 'bg-indigo-600/20 border border-indigo-500/40 text-indigo-300'
+                        : 'bg-[#151921] border border-white/5 text-white/40 hover:text-white/60'
+                    }`}
+                  >
+                    {Icon && <Icon className="w-3 h-3" />}
+                    {s.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex gap-1">
               {[
                 { key: 'all', label: 'All' },
@@ -343,6 +410,18 @@ export default function BulkSpectralRunner() {
                   <span className={`text-[9px] font-mono flex-shrink-0 ${track.has_lock_map ? 'text-white/30' : 'text-amber-400/60'}`}>
                     {track.has_lock_map ? 'lock' : 'NO LOCK'}
                   </span>
+
+                  {/* Version badge (intent mode) */}
+                  {track.version && (
+                    <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-400/60 flex-shrink-0">
+                      v{track.version}
+                    </span>
+                  )}
+                  {track.is_draft && (
+                    <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400/60 flex-shrink-0">
+                      draft
+                    </span>
+                  )}
 
                   {/* URL input — for tracks without audio source */}
                   {!track.suno_link && (
