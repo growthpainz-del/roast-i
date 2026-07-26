@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Download, Activity, ChevronRight, RefreshCw, Waves, AlertCircle } from 'lucide-react';
+import { assessLockMapReliability } from '@/lib/spectralAnalysis';
 
 const STATUS_META = {
   INTENTIONAL: { label: 'INTENTIONAL', color: 'text-[#00ff00]', bg: 'bg-[#00ff00]/10', border: 'border-[#00ff00]/30' },
@@ -22,6 +23,25 @@ function deltaColor(score) {
   if (s <= 3) return 'text-[#00ff00]';
   if (s <= 8) return 'text-amber-400';
   return 'text-red-400';
+}
+
+// LMC-v1 lock-map calibration stage — per-track at-a-glance color coding.
+// Driven by the range_status distribution on Analysis.lock_map. ESTIMATE (amber)
+// = has uncalibrated ranges → collision counts unreliable; CALIBRATED (sky) =
+// all ranges measured, none frozen; LOCKED (green) = artist-confirmed, frozen.
+const CALIBRATION_META = {
+  locked: { label: 'LOCKED', color: 'text-[#00ff00]', bg: 'bg-[#00ff00]/10', border: 'border-[#00ff00]/30' },
+  calibrated: { label: 'CALIBRATED', color: 'text-sky-400', bg: 'bg-sky-500/10', border: 'border-sky-500/30' },
+  estimate: { label: 'ESTIMATE', color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30' },
+};
+
+function getCalibrationMeta(a) {
+  const lm = a.lock_map;
+  if (!Array.isArray(lm) || lm.length === 0) return null;
+  const r = assessLockMapReliability(lm);
+  if (r.estimates > 0) return CALIBRATION_META.estimate;
+  if (r.locked === r.total) return CALIBRATION_META.locked;
+  return CALIBRATION_META.calibrated;
 }
 
 export default function AnalysisDashboard() {
@@ -160,6 +180,7 @@ export default function AnalysisDashboard() {
               const hasSpectral = a.has_spectral_data;
               const isRemix = a.is_remix;
               const moody = a.moody_verdict_discarded;
+              const calibration = getCalibrationMeta(a);
               return (
                 <button
                   key={a.id}
@@ -170,6 +191,16 @@ export default function AnalysisDashboard() {
                   <div className={`shrink-0 px-2 py-1 rounded border ${status.bg} ${status.border} ${status.color} font-mono text-[9px] font-bold tracking-wider`}>
                     {status.label}
                   </div>
+
+                  {/* LMC-v1 calibration stage */}
+                  {calibration && (
+                    <div
+                      className={`shrink-0 px-2 py-1 rounded border ${calibration.bg} ${calibration.border} ${calibration.color} font-mono text-[9px] font-bold tracking-wider`}
+                      title={`Lock-map calibration: ${calibration.label}`}
+                    >
+                      {calibration.label}
+                    </div>
+                  )}
 
                   {/* Main info */}
                   <div className="flex-1 min-w-0">
