@@ -37,6 +37,15 @@ export default async function(req) {
     if (cookieHeader) headers['Cookie'] = cookieHeader;
     if (sharedSecret) headers['X-Roast-Secret'] = sharedSecret;
 
+    // When a shared secret is configured, use it ALONE — do not forward the
+    // caller's Authorization/Cookie headers.  The SpecNo app validates any
+    // Authorization header it receives and rejects cross-app session tokens
+    // before reaching the X-Roast-Secret fallback.  Sending only the shared
+    // secret avoids that false rejection.
+    const requestHeaders = sharedSecret
+      ? { 'Content-Type': 'application/json', 'X-Roast-Secret': sharedSecret }
+      : headers;
+
     // Timeout after 30s — the SpecNo spectralAnalyze function can hang on
     // large audio files or unreachable storage. Without this, the frontend
     // invoke hangs indefinitely and the user sees no fallback.
@@ -46,7 +55,7 @@ export default async function(req) {
     try {
       response = await fetch(endpoint, {
         method: 'POST',
-        headers,
+        headers: requestHeaders,
         body: JSON.stringify({
           track_id: track_id || null,
           audio_source,
