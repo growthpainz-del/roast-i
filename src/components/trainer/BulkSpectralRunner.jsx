@@ -30,14 +30,9 @@ export default function BulkSpectralRunner() {
     setLoading(true);
     try {
       if (source === 'intent') {
-        // Load from DeclaredIntent files
-        const intents = await base44.entities.DeclaredIntent.filter({}, '-created_date', 200);
-        // Deduplicate by track_name — keep most recent
-        const seen = new Map();
-        for (const i of intents) {
-          if (!seen.has(i.track_name)) seen.set(i.track_name, i);
-        }
-        const list = Array.from(seen.values()).map(i => ({
+        // Load ALL DeclaredIntent files — no dedup, every version is its own row
+        const intents = await base44.entities.DeclaredIntent.filter({}, '-created_date', 500);
+        const list = intents.map(i => ({
           id: i.id,
           track_name: i.track_name,
           analysis_id: null,
@@ -48,6 +43,7 @@ export default function BulkSpectralRunner() {
           has_lock_map: Array.isArray(i?.lock_map) && i.lock_map.length > 0,
           is_draft: i?.is_draft || false,
           version: i?.version || '',
+          is_current: i?.is_current || false,
           status: STATUS.PENDING,
           error: '',
           url_override: '',
@@ -55,7 +51,7 @@ export default function BulkSpectralRunner() {
         setTracks(list);
       } else {
         // Load from Analysis records
-        const analyses = await base44.entities.Analysis.filter({}, '-created_date', 200);
+        const analyses = await base44.entities.Analysis.filter({}, '-created_date', 500);
         const seen = new Map();
         for (const a of analyses) {
           const name = a.track_name;
@@ -420,6 +416,11 @@ export default function BulkSpectralRunner() {
                   {track.is_draft && (
                     <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400/60 flex-shrink-0">
                       draft
+                    </span>
+                  )}
+                  {track.is_current && !track.is_draft && (
+                    <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-400/60 flex-shrink-0">
+                      current
                     </span>
                   )}
 
