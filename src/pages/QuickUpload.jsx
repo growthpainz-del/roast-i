@@ -69,7 +69,6 @@ export default function QuickUpload() {
           >
             <input
               type="file"
-              accept="audio/*"
               className="absolute inset-0 opacity-0 cursor-pointer"
               onChange={(e) => handleFile(e.target.files?.[0])}
               disabled={loading}
