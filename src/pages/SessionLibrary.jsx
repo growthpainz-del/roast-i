@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import FilterDrawer from '../components/library/FilterDrawer';
 import RemixChainTimeline from '../components/remix/RemixChainTimeline';
+import IntentFileUploader from '../components/intent/IntentFileUploader';
 
 export default function SessionLibrary() {
   const navigate = useNavigate();
@@ -226,6 +227,7 @@ export default function SessionLibrary() {
               </h1>
             </div>
             <div className="flex items-center gap-2">
+              <IntentFileUploader compact onAttached={() => loadSessions()} />
               <button
                 onClick={handleDownloadAllIntents}
                 disabled={isExportingIntents}
@@ -462,6 +464,10 @@ export default function SessionLibrary() {
                         </button>
                       </div>
                     )}
+                    <div className="px-3 py-2 bg-purple-500/5 border border-purple-500/20 rounded">
+                      <p className="text-purple-400/60 font-mono text-[10px] uppercase mb-2">Attach Intent</p>
+                      <IntentFileUploader compact attachedTrackName={selectedSession.track_name} onAttached={() => loadSessions()} />
+                    </div>
                     <button
                       onClick={() => handleDownload(selectedSession)}
                       className="w-full flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
