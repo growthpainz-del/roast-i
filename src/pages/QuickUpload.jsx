@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Upload, Link as LinkIcon, Copy, Check, Loader2 } from 'lucide-react';
+import { Upload, Link as LinkIcon, Copy, Check, Loader2, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+
+const STORAGE_KEY = 'quickUpload_lastUrl';
+const STORAGE_NAME_KEY = 'quickUpload_lastName';
 
 export default function QuickUpload() {
   const [fileUrl, setFileUrl] = useState(null);
@@ -11,6 +14,27 @@ export default function QuickUpload() {
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [fileName, setFileName] = useState(null);
+
+  // Restore last upload from localStorage on mount
+  useEffect(() => {
+    const savedUrl = localStorage.getItem(STORAGE_KEY);
+    const savedName = localStorage.getItem(STORAGE_NAME_KEY);
+    if (savedUrl) {
+      setActiveUrl(savedUrl);
+      setFileUrl(savedUrl);
+      if (savedName) setFileName(savedName);
+    }
+  }, []);
+
+  const persistUrl = (url, name) => {
+    if (url) {
+      localStorage.setItem(STORAGE_KEY, url);
+      if (name) localStorage.setItem(STORAGE_NAME_KEY, name);
+    } else {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_NAME_KEY);
+    }
+  };
 
   const handleFile = async (file) => {
     if (!file) return;
@@ -23,6 +47,7 @@ export default function QuickUpload() {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setFileUrl(file_url);
       setActiveUrl(file_url);
+      persistUrl(file_url, file.name);
     } catch (err) {
       setError(err.message || 'Upload failed.');
     } finally {
@@ -42,7 +67,16 @@ export default function QuickUpload() {
     setError(null);
     setFileUrl(null);
     setActiveUrl(trimmed);
-    setFileName(trimmed.split('/').pop() || 'remote-audio');
+    const name = trimmed.split('/').pop() || 'remote-audio';
+    setFileName(name);
+    persistUrl(trimmed, name);
+  };
+
+  const clearResult = () => {
+    setFileUrl(null);
+    setActiveUrl(null);
+    setFileName(null);
+    persistUrl(null);
   };
 
   const copyUrl = () => {
@@ -122,10 +156,15 @@ export default function QuickUpload() {
               <div className="px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded">
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <span className="font-mono text-xs text-[#00ff00] font-bold">✓ AUDIO READY</span>
-                  <button onClick={copyUrl} className="flex items-center gap-1 text-[#00ff00]/60 hover:text-[#00ff00] font-mono text-xs">
-                    {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                    {copied ? 'COPIED' : 'COPY URL'}
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button onClick={copyUrl} className="flex items-center gap-1 text-[#00ff00]/60 hover:text-[#00ff00] font-mono text-xs">
+                      {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {copied ? 'COPIED' : 'COPY URL'}
+                    </button>
+                    <button onClick={clearResult} className="flex items-center gap-1 text-white/30 hover:text-red-400 font-mono text-xs" title="Clear">
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
                 <p className="font-mono text-xs text-white/70 break-all mb-3">{activeUrl}</p>
                 {fileName && <p className="font-mono text-[10px] text-white/40">{fileName}</p>}
