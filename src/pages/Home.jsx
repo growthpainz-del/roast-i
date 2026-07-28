@@ -471,12 +471,16 @@ ${buildRoleBoundaryAddendum()}
           if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
             specnoSource = res.data.spectral_analysis;
             sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
-            console.log('[runLocalSpectralScan] SpecNo (auto) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+            const appliedCount = sampled.filter(e => e.specno_override).length;
+            console.log('[runLocalSpectralScan] SpecNo (auto) peaks applied to', appliedCount, 'elements');
+            setFreshScanMsg(`SpecNo measured data applied — ${appliedCount} element${appliedCount === 1 ? '' : 's'} updated with real peaks.`);
           } else if (res.data?.error) {
             console.warn('[runLocalSpectralScan] SpecNo auto-call failed:', res.data.error);
+            setFreshScanMsg(`SpecNo auto-call failed — using local DSP only. (${res.data.error})`);
           }
         } catch (specnoErr) {
           console.warn('[runLocalSpectralScan] SpecNo auto-call error:', specnoErr.message);
+          setFreshScanMsg(`SpecNo auto-call error — using local DSP only. (${specnoErr.message})`);
         }
       }
       if (!specnoSource) {
@@ -543,6 +547,26 @@ ${buildRoleBoundaryAddendum()}
       addRecentUpload(file_url, file.name);
     } catch (uploadErr) {
       console.error('[gateUploadRoast] Pre-upload failed, proceeding without SpecNo:', uploadErr.message);
+    }
+    // READINESS CHECK: Base44 storage has eventual consistency — the file_url
+    // is returned by UploadFile immediately but may not be fetchable by an
+    // external app (SpecNo) for a moment. Without this check, the SpecNo
+    // auto-call can get a 404/empty body on re-uploads (the exact race that
+    // caused "Run 2 fell back to local_dsp" — same track, back-to-back).
+    if (file_url) {
+      let ready = false;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          const probe = await fetch(file_url, { method: 'HEAD' });
+          // 200 = ready; 405 = HEAD not supported but file exists; 404 = not propagated yet
+          if (probe.status !== 404) { ready = true; break; }
+        } catch {}
+        await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
+      }
+      if (!ready) {
+        console.warn('[gateUploadRoast] File not fetchable after readiness check — SpecNo call may fail');
+        setFreshScanMsg('Uploaded file not yet accessible to SpecNo — spectral scan may fall back to local DSP. Retry if peaks look suspicious.');
+      }
     }
     const blobUrl = URL.createObjectURL(file);
     runLocalSpectralScan(blobUrl, resolvedName, () => handleUpload(file, pendingLyricsRef.current, file_url), file_url);

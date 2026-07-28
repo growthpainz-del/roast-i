@@ -24,16 +24,43 @@ export default async function(req) {
     const specnoBaseUrl = (secrets.get('SPECNO_APP_URL') || 'https://spec-sight-lab.base44.app').replace(/\/$/, '');
     const endpoint = `${specnoBaseUrl}/functions/spectralAnalyze`;
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        track_id: track_id || null,
-        audio_source,
-        lock_map,
-        declared_bpm: declared_bpm || null,
-      }),
-    });
+    // Forward the caller's auth headers so the SpecNo endpoint accepts the
+    // request. The SpecNo spectralAnalyze requires either a valid session
+    // token (Authorization header) or an X-Roast-Secret header. We forward
+    // the incoming Authorization header first, then fall back to the shared
+    // secret if one is configured.
+    const authHeader = req.headers.get('authorization') || req.headers.get('Authorization');
+    const sharedSecret = secrets.get('SPECNO_SHARED_SECRET');
+    const headers = { 'Content-Type': 'application/json' };
+    if (authHeader) headers['Authorization'] = authHeader;
+    if (sharedSecret) headers['X-Roast-Secret'] = sharedSecret;
+
+    // Timeout after 30s — the SpecNo spectralAnalyze function can hang on
+    // large audio files or unreachable storage. Without this, the frontend
+    // invoke hangs indefinitely and the user sees no fallback.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          track_id: track_id || null,
+          audio_source,
+          lock_map,
+          declared_bpm: declared_bpm || null,
+        }),
+        signal: controller.signal,
+      });
+    } catch (fetchErr) {
+      clearTimeout(timeout);
+      const msg = fetchErr.name === 'AbortError'
+        ? 'SpecNo spectralAnalyze timed out after 30s'
+        : `SpecNo fetch error: ${fetchErr.message}`;
+      return Response.json({ error: msg }, { status: 504 });
+    }
+    clearTimeout(timeout);
 
     if (!response.ok) {
       const errorText = await response.text();
