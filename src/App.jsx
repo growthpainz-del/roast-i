@@ -16,6 +16,7 @@ import VocalDeliveryDashboard from './pages/VocalDeliveryDashboard';
 import PhoneticRecovery from './pages/PhoneticRecovery';
 import PhoneticAudit from './pages/PhoneticAudit';
 import AnalysisDashboard from './pages/AnalysisDashboard';
+import IntentHistory from './pages/IntentHistory';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -115,6 +116,11 @@ const AuthenticatedApp = () => {
       <Route path="/AnalysisDashboard" element={
         <LayoutWrapper currentPageName="AnalysisDashboard">
           <AnalysisDashboard />
+        </LayoutWrapper>
+      } />
+      <Route path="/IntentHistory" element={
+        <LayoutWrapper currentPageName="IntentHistory">
+          <IntentHistory />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
