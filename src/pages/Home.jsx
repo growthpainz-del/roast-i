@@ -430,7 +430,9 @@ ${buildRoleBoundaryAddendum()}
   // roast so the LLM scores against measured Hz/energy values — no Drive pull needed.
   // Uses the declared lock map to know which elements to scan. If no lock map or
   // decode fails, proceeds without spectral data (graceful degradation).
-  const runLocalSpectralScan = async (audioSource, resolvedName, runHandler) => {
+  // publicAudioUrl: a publicly-accessible URL the SpecNo app can fetch (Suno CDN
+  // link or Base44 file_url). Blob URLs are browser-only and NOT passed here.
+  const runLocalSpectralScan = async (audioSource, resolvedName, runHandler, publicAudioUrl = null) => {
     const lockMap = getRawLockMapForIntent(declaredIntent, resolvedName);
     if (!lockMap || lockMap.length === 0) {
       spectralForRoastRef.current = null;
@@ -443,8 +445,9 @@ ${buildRoleBoundaryAddendum()}
       setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
       let sampled = await autoSample(audioBuffer, lockMap);
       // SPECNO MERGE: override local DSP peaks with real measured values.
-      // Priority 1: user-uploaded SpecNo file on this page (freshest).
-      // Priority 2: prior Analysis record carrying source: 'specno' for this track.
+      // Priority 1: user-uploaded SpecNo file on this page (explicit override).
+      // Priority 2: auto-call to the SpecNo app's spectralAnalyze (real-time).
+      // Priority 3: prior Analysis record carrying source: 'specno' for this track.
       // Uses mergeSpecnoPeaks (token match → range-overlap fallback) so
       // instrument-named lock_map elements (kick_808, kalimba, …) pick up
       // the right SpecNo band peak even without a name match.
@@ -453,7 +456,30 @@ ${buildRoleBoundaryAddendum()}
         specnoSource = { elements: specnoData.elements };
         sampled = mergeSpecnoPeaks(sampled, specnoData.elements);
         console.log('[runLocalSpectralScan] SpecNo (uploaded) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
-      } else {
+      } else if (publicAudioUrl) {
+        // AUTO-CALL: ask the SpecNo app to analyze the audio directly — no
+        // manual SpectralIngest picker, no Drive round-trip. If the call fails,
+        // fall through to the DB lookup below (graceful degradation).
+        setSpectralScanning({ trackName: resolvedName, status: 'Fetching SpecNo analysis...' });
+        try {
+          const res = await base44.functions.invoke('fetchSpectralAnalysis', {
+            track_id: resolvedName,
+            audio_source: publicAudioUrl,
+            lock_map: lockMap,
+            declared_bpm: declaredIntent?.bpm || null,
+          });
+          if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
+            specnoSource = res.data.spectral_analysis;
+            sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
+            console.log('[runLocalSpectralScan] SpecNo (auto) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+          } else if (res.data?.error) {
+            console.warn('[runLocalSpectralScan] SpecNo auto-call failed:', res.data.error);
+          }
+        } catch (specnoErr) {
+          console.warn('[runLocalSpectralScan] SpecNo auto-call error:', specnoErr.message);
+        }
+      }
+      if (!specnoSource) {
         try {
           const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
           const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
@@ -500,13 +526,26 @@ ${buildRoleBoundaryAddendum()}
 
   const gateSunoRoast = (payload) => {
     const resolvedName = declaredIntent?.track_name || payload.trackName;
-    runLocalSpectralScan(payload.audioUrl, resolvedName, () => handleSunoTrack(payload));
+    // audioUrl is a public URL → SpecNo can fetch it directly.
+    runLocalSpectralScan(payload.audioUrl, resolvedName, () => handleSunoTrack(payload), payload.audioUrl);
   };
 
-  const gateUploadRoast = (file) => {
+  const gateUploadRoast = async (file) => {
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
-    const audioSource = URL.createObjectURL(file);
-    runLocalSpectralScan(audioSource, resolvedName, () => handleUpload(file, pendingLyricsRef.current));
+    // Upload to Base44 storage first so the SpecNo app can fetch the audio
+    // (blob URLs are browser-only and not accessible cross-app). If upload
+    // fails, proceed with local DSP only — never block the scan.
+    let file_url = null;
+    try {
+      const uploadRes = await base44.integrations.Core.UploadFile({ file });
+      file_url = uploadRes.file_url;
+      setUploadedFile({ name: resolvedName, url: file_url });
+      addRecentUpload(file_url, file.name);
+    } catch (uploadErr) {
+      console.error('[gateUploadRoast] Pre-upload failed, proceeding without SpecNo:', uploadErr.message);
+    }
+    const blobUrl = URL.createObjectURL(file);
+    runLocalSpectralScan(blobUrl, resolvedName, () => handleUpload(file, pendingLyricsRef.current, file_url), file_url);
   };
 
   const handleSunoTrack = async ({ audioUrl, trackName }) => {
@@ -636,7 +675,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
-  const handleUpload = async (file, lyricsArg = null) => {
+  const handleUpload = async (file, lyricsArg = null, preUploadedUrl = null) => {
     // Resolve lyrics from: explicit arg → pendingLyrics ref → declared intent _lyrics
     const lyrics = lyricsArg || pendingLyricsRef.current || declaredIntent?._lyrics || null;
     setIsLoading(true);
@@ -645,12 +684,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setCollisionCommentary(null);
     setCollisionError(null);
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
-    setUploadedFile({ name: resolvedName, url: null });
+    if (!preUploadedUrl) setUploadedFile({ name: resolvedName, url: null });
 
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setUploadedFile({ name: resolvedName, url: file_url });
-      addRecentUpload(file_url, file.name);
+      let file_url = preUploadedUrl;
+      if (!file_url) {
+        const uploadRes = await base44.integrations.Core.UploadFile({ file });
+        file_url = uploadRes.file_url;
+        setUploadedFile({ name: resolvedName, url: file_url });
+        addRecentUpload(file_url, file.name);
+      }
 
       let activeIntent = declaredIntent;
       let remixMeta = {};
