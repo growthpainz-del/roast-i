@@ -42,7 +42,7 @@ const LISTEN_MODE_KEY = 'home_listeningMode';
 
 export default function AnnotatedListenPanel({ commentary = [], currentTime = 0, onSeek, onCatalystCapture }) {
   const [mode, setMode] = useState(() => {
-    try { return sessionStorage.getItem(LISTEN_MODE_KEY) || 'silent'; } catch { return 'silent'; }
+    try { return sessionStorage.getItem(LISTEN_MODE_KEY) || 'annotated'; } catch { return 'annotated'; }
   });
 
   const [revealed, setRevealed] = useState([]);
@@ -75,7 +75,7 @@ export default function AnnotatedListenPanel({ commentary = [], currentTime = 0,
     if (newEntries.length > 0) {
       setRevealed(prev => [...prev, ...newEntries]);
     }
-  }, [currentTime, commentary, mode]);
+  }, [currentTime, commentary, mode, revealed]);
 
   // Auto-scroll to newest entry
   useEffect(() => {
