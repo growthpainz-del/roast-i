@@ -1113,7 +1113,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.4 }} className="mt-6">
             <button
-              onClick={() => { setStage('declare'); setDeclareMode('gate'); document.getElementById('roast-entry')?.scrollIntoView({ behavior: 'smooth' }); }}
+              onClick={() => { setStage('analyze'); document.getElementById('roast-entry')?.scrollIntoView({ behavior: 'smooth' }); }}
               className="px-8 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm md:text-base rounded-lg hover:bg-white transition-colors"
             >
               ▶ ENTER THE ROAST
@@ -1193,7 +1193,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 <button onClick={() => setFreshScanMsg(null)} className="text-amber-300/50 hover:text-amber-300">×</button>
               </div>
             )}
-            {/* INTENT GATE — fires before scan if intent is incomplete */}
+            {/* INTENT GATE — shows above upload when intent is incomplete, does not block scanning */}
             {!roastData && !isLoading && !intentLocked && (
               <IntentGate
                 intent={declaredIntent}
@@ -1202,26 +1202,28 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 onFresh={() => { setStage('declare'); setDeclareMode('wizard'); }}
               />
             )}
-            {!roastData && !isLoading && intentLocked && (
+            {!roastData && !isLoading && (
               <div className="space-y-4">
-                <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={async (cfg) => {
-                  setRemixConfig(cfg);
-                  setIsRemix(true);
-                  if (cfg.parentAnalysisId) {
-                    try {
-                      const parent = await base44.entities.Analysis.get(cfg.parentAnalysisId);
-                      setOriginalData(parent);
-                    } catch (e) {
-                      console.error('[onRemixConfigured] Failed to fetch parent analysis:', e);
+                {intentLocked && (
+                  <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={async (cfg) => {
+                    setRemixConfig(cfg);
+                    setIsRemix(true);
+                    if (cfg.parentAnalysisId) {
+                      try {
+                        const parent = await base44.entities.Analysis.get(cfg.parentAnalysisId);
+                        setOriginalData(parent);
+                      } catch (e) {
+                        console.error('[onRemixConfigured] Failed to fetch parent analysis:', e);
+                        setOriginalData(null);
+                      }
+                    } else {
                       setOriginalData(null);
                     }
-                  } else {
-                    setOriginalData(null);
-                  }
-                }} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
-                <AutoPullSunoBanner trackName={declaredIntent?.track_name} declaredIntent={declaredIntent} onPull={gateSunoRoast} />
+                  }} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
+                )}
+                {intentLocked && <AutoPullSunoBanner trackName={declaredIntent?.track_name} declaredIntent={declaredIntent} onPull={gateSunoRoast} />}
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
-                <SunoPromptGenerator declaredIntent={declaredIntent} />
+                {intentLocked && <SunoPromptGenerator declaredIntent={declaredIntent} />}
                 <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
                 {specnoData ? (
                   <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
@@ -1375,7 +1377,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 function StageStepper({ stage, setStage, intentLocked, hasRoast }) {
   const steps = [
     { key: 'declare', label: 'DECLARE', n: 1, enabled: true },
-    { key: 'analyze', label: 'ANALYZE', n: 2, enabled: intentLocked },
+    { key: 'analyze', label: 'ANALYZE', n: 2, enabled: true },
     { key: 'act', label: 'ACT', n: 3, enabled: hasRoast },
   ];
   return (
