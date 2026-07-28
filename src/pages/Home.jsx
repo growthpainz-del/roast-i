@@ -462,13 +462,20 @@ ${buildRoleBoundaryAddendum()}
         // fall through to the DB lookup below (graceful degradation).
         setSpectralScanning({ trackName: resolvedName, status: 'Fetching SpecNo analysis...' });
         try {
-          const res = await base44.functions.invoke('fetchSpectralAnalysis', {
+          // Race the SpecNo call against a 15s timeout — local DSP results are
+          // already in `sampled`, so we don't block the scan for the full 20s
+          // backend timeout. If SpecNo doesn't respond in 15s, proceed with local.
+          const specnoPromise = base44.functions.invoke('fetchSpectralAnalysis', {
             track_id: resolvedName,
             audio_source: publicAudioUrl,
             auto_sample_results: sampled,
             lock_map: lockMap,
             declared_bpm: declaredIntent?.bpm || null,
           });
+          const timeoutPromise = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('SpecNo timeout (15s) — using local DSP')), 15000)
+          );
+          const res = await Promise.race([specnoPromise, timeoutPromise]);
           if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
             specnoSource = res.data.spectral_analysis;
             sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);

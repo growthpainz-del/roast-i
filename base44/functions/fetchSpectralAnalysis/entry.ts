@@ -51,11 +51,11 @@ export default async function(req) {
       ? { 'Content-Type': 'application/json', 'X-Roast-Secret': sharedSecret }
       : headers;
 
-    // Timeout after 30s — the SpecNo spectralAnalyze function can hang on
-    // large audio files or unreachable storage. Without this, the frontend
-    // invoke hangs indefinitely and the user sees no fallback.
+    // Timeout after 20s — local DSP results are already available as a fallback,
+    // so we don't block the scan for the full 90s. SpecNo with pre-computed
+    // auto_sample_results should respond well within this window.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 90000);
+    const timeout = setTimeout(() => controller.abort(), 20000);
     let response;
     try {
       response = await fetch(endpoint, {
@@ -73,7 +73,7 @@ export default async function(req) {
     } catch (fetchErr) {
       clearTimeout(timeout);
       const msg = fetchErr.name === 'AbortError'
-        ? 'SpecNo spectralAnalyze timed out after 90s'
+        ? 'SpecNo spectralAnalyze timed out after 20s'
         : `SpecNo fetch error: ${fetchErr.message}`;
       return Response.json({ error: msg }, { status: 504 });
     }
