@@ -465,6 +465,7 @@ ${buildRoleBoundaryAddendum()}
           const res = await base44.functions.invoke('fetchSpectralAnalysis', {
             track_id: resolvedName,
             audio_source: publicAudioUrl,
+            auto_sample_results: sampled,
             lock_map: lockMap,
             declared_bpm: declaredIntent?.bpm || null,
           });

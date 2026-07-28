@@ -14,9 +14,14 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { track_id, audio_source, lock_map, declared_bpm } = body;
+    const { track_id, audio_source, lock_map, declared_bpm, auto_sample_results } = body;
 
-    if (!audio_source) return Response.json({ error: 'audio_source is required' }, { status: 400 });
+    // Prefer pre-computed browser-side DSP results — avoids the CPU-heavy
+    // server-side WAV decode + autoSample in SpecNo (which hits CPU time limits).
+    // Falls back to audio_source if auto_sample_results is not provided.
+    if (!audio_source && !auto_sample_results) {
+      return Response.json({ error: 'audio_source or auto_sample_results is required' }, { status: 400 });
+    }
     if (!Array.isArray(lock_map) || lock_map.length === 0) {
       return Response.json({ error: 'lock_map is required and must be non-empty' }, { status: 400 });
     }
@@ -50,7 +55,7 @@ export default async function(req) {
     // large audio files or unreachable storage. Without this, the frontend
     // invoke hangs indefinitely and the user sees no fallback.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    const timeout = setTimeout(() => controller.abort(), 90000);
     let response;
     try {
       response = await fetch(endpoint, {
@@ -58,7 +63,8 @@ export default async function(req) {
         headers: requestHeaders,
         body: JSON.stringify({
           track_id: track_id || null,
-          audio_source,
+          audio_source: audio_source || null,
+          auto_sample_results: auto_sample_results || null,
           lock_map,
           declared_bpm: declared_bpm || null,
         }),
@@ -67,7 +73,7 @@ export default async function(req) {
     } catch (fetchErr) {
       clearTimeout(timeout);
       const msg = fetchErr.name === 'AbortError'
-        ? 'SpecNo spectralAnalyze timed out after 30s'
+        ? 'SpecNo spectralAnalyze timed out after 90s'
         : `SpecNo fetch error: ${fetchErr.message}`;
       return Response.json({ error: msg }, { status: 504 });
     }
