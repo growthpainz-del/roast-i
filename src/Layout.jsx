@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -10,6 +10,7 @@ const TABS = [
   { key: 'spectral', label: 'SPECTRAL', icon: Waves, path: '/SpectralIngest' },
   { key: 'library', label: 'LIBRARY', icon: Library, path: '/SessionLibrary' },
   { key: 'intents', label: 'INTENTS', icon: Layers, path: '/IntentHistory' },
+  { key: 'upload', label: 'UPLOAD', icon: Upload, path: '/QuickUpload' },
   { key: 'vault', label: 'VAULT', icon: Database, path: '/VaultViewer' },
   { key: 'colisten', label: 'CO-LISTEN', icon: Headphones, path: '/CoListen' },
   { key: 'archi', label: 'ARCHI', icon: Bot, path: '/ArchiSuper' },
