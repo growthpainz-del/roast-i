@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { secrets } from 'base44:runtime';
 
 // ─── Pure logic (Deno-safe) ───────────────────────────────────────────────────
 
@@ -206,9 +207,21 @@ function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, co
 
 Deno.serve(async (req) => {
   try {
+    // Shared-secret bypass for cross-app calls (e.g. SpecNo → RoAst-I).
+    // If the X-Roast-Secret header matches the configured secret, skip session
+    // auth — cross-app calls carry no session token.
+    const sharedSecret = secrets.get('SPECNO_SHARED_SECRET');
+    const headerSecret = req.headers.get('x-roast-secret');
+    const isSharedSecretValid = sharedSecret && headerSecret && headerSecret === sharedSecret;
+
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (!isSharedSecretValid) {
+      const user = await base44.auth.me();
+      if (!user) return Response.json(
+        { error: 'Unauthorized — provide a valid session token or X-Roast-Secret header' },
+        { status: 401 }
+      );
+    }
 
     const body = await req.json();
     const {
