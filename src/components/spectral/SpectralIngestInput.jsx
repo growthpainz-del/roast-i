@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, FileJson, AlertCircle, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Upload, FileJson, AlertCircle, Loader2, ChevronDown, ChevronRight, CloudDownload, HardDrive } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 
 const SAMPLE = `{
   "source": "specno",
@@ -34,6 +35,37 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [saveToDrive, setSaveToDrive] = useState(true);
+  const [driveFiles, setDriveFiles] = useState(null);
+  const [driveLoading, setDriveLoading] = useState(false);
+
+  const fetchDriveList = async () => {
+    setDriveLoading(true);
+    try {
+      const res = await base44.functions.invoke('driveRoasterSync', { mode: 'list', kind: 'spectral' });
+      setDriveFiles(res.data?.files || []);
+    } catch (e) {
+      setError(e.message || 'Failed to list Drive files');
+    } finally {
+      setDriveLoading(false);
+    }
+  };
+
+  const pullFromDrive = async (fileId, fileName) => {
+    setDriveLoading(true);
+    try {
+      const res = await base44.functions.invoke('driveRoasterSync', { mode: 'get_file', file_id: fileId });
+      const parsed = res.data?.data;
+      if (!parsed) { setError('Drive returned empty data'); return; }
+      const err = validate(parsed);
+      if (err) { setError(err); return; }
+      onIngest(parsed);
+      setOpen(false);
+    } catch (e) {
+      setError(e.message || 'Failed to pull from Drive');
+    } finally {
+      setDriveLoading(false);
+    }
+  };
 
   const validate = (parsed) => {
     if (!parsed || typeof parsed !== 'object') return 'Invalid JSON: expected an object';
@@ -96,6 +128,47 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
                 a <span className="text-[#00ff88]">spectral_analysis</span> field. Measured energy and within_lock
                 values override LLM frequency guesses.
               </p>
+
+              {/* Pull from Drive */}
+              <div className="border border-[#00ff88]/20 bg-black/30 rounded p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <HardDrive className="w-3.5 h-3.5 text-[#00ff88]/60" />
+                    <span className="font-mono text-[10px] text-white/50">PULL FROM DRIVE</span>
+                  </div>
+                  <button
+                    onClick={fetchDriveList}
+                    disabled={driveLoading}
+                    className="flex items-center gap-1 px-2 py-1 border border-[#00ff88]/30 rounded font-mono text-[9px] text-[#00ff88] hover:bg-[#00ff88]/10 transition-all disabled:opacity-40"
+                  >
+                    {driveLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <CloudDownload className="w-3 h-3" />}
+                    {driveLoading ? 'LOADING...' : 'LIST SCANS'}
+                  </button>
+                </div>
+                {driveFiles && driveFiles.length === 0 && (
+                  <p className="font-mono text-[10px] text-white/30">No spectral scans found in Drive.</p>
+                )}
+                {driveFiles && driveFiles.length > 0 && (
+                  <div className="max-h-40 overflow-y-auto space-y-1">
+                    {driveFiles.map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => pullFromDrive(f.id, f.name)}
+                        disabled={driveLoading}
+                        className="w-full flex items-center gap-2 px-2 py-1.5 bg-black/40 border border-[#00ff88]/15 rounded hover:border-[#00ff88]/50 hover:bg-[#00ff88]/5 transition-all text-left disabled:opacity-40"
+                      >
+                        <FileJson className="w-3 h-3 text-[#00ff88]/50 shrink-0" />
+                        <span className="font-mono text-[10px] text-white/70 truncate">{f.name}</span>
+                        {f.modifiedTime && (
+                          <span className="font-mono text-[9px] text-white/30 ml-auto shrink-0">
+                            {new Date(f.modifiedTime).toLocaleDateString()}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Drag-and-drop zone */}
               <div

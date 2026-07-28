@@ -250,6 +250,15 @@ Deno.serve(async (req) => {
       return Response.json({ found: true, file: existing, data: parsed, fileName });
     }
 
+    if (mode === 'get_file') {
+      const { file_id } = body;
+      if (!file_id) return Response.json({ error: 'file_id required' }, { status: 400 });
+      const raw = await downloadFile(file_id);
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch { parsed = raw; }
+      return Response.json({ found: true, data: parsed });
+    }
+
     if (mode === 'list') {
       const { kind } = body;
       if (!folderNameFor(kind)) return Response.json({ error: 'Invalid kind' }, { status: 400 });
