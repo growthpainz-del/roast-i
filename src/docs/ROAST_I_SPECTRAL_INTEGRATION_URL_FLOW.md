@@ -31,24 +31,36 @@ Base64-embedding a 50MB+ WAV inside a function call isn't the right production p
 ### Frontend snippet (RoAst-I side)
 
 ```javascript
-import { base44 } from '@/api/base44Client';
+// RoAst-I scan flow — URL-based (primary path)
 
-async function analyzeTrackSpectral(wavFile, trackId, sunoLink) {
-  // Step 1: Upload the WAV via standard file upload
-  const { file_url } = await base44.integrations.Core.UploadFile({
-    file: wavFile,
-  });
+// 1. Upload the WAV using Base44's standard file upload
+//    (this is the normal frontend upload flow, not a custom function)
+const { file_url } = await base44.integrations.UploadFile({
+  file: wavFile  // the WAV file object from your upload UI
+});
 
-  // Step 2: Pass the URL to spectralAnalyze — it fetches server-side
-  const result = await base44.functions.invoke('spectralAnalyze', {
-    audio_source: file_url,
-    track_id: trackId,
-    suno_link: sunoLink || null,
-  });
+// 2. Validate the intent has what spectralAnalyze needs before calling
+if (!track.declared_intent?.lock_map?.length) {
+  // fail fast — matches the "no fabrication" rule from the original spec
+  throw new Error(`No lock_map for ${track.track_name} — populate intent before scanning`);
+}
 
-  // result.elements = [{ element, declared_range, measured_peak_hz,
-  //                       measured_energy, within_lock, note }]
-  return result;
+// 3. Call spectralAnalyze with the URL, not raw audio data
+const response = await specnoApp.functions.invoke("spectralAnalyze", {
+  track_id: track.track_name,
+  audio_source: file_url,       // <-- URL-based, no base64
+  lock_map: track.declared_intent.lock_map,
+  declared_bpm: track.declared_intent.bpm,
+});
+
+// 4. Store the result
+if (response.analysis_complete) {
+  track.analysis.spectral_analysis = response;
+  track.analysis.has_spectral_data = true;
+} else {
+  track.analysis.has_spectral_data = false;
+  track.analysis.lock_map_warning = "Spectral analysis unavailable — proceeding with lyric/BPM only";
+  // never fabricate element energies to fill the gap
 }
 ```
 
