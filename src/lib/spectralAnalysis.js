@@ -7,19 +7,27 @@ const COLLISION_MIN_ELEMENTS = 3;
 
 // ─── Browser-only DSP ─────────────────────────────────────────────────────────
 
-// Render audio through a bandpass biquad filter and return PCM samples.
-async function renderBandpass(audioBuffer, centerFreq, q) {
-  const offlineCtx = new OfflineAudioContext(1, audioBuffer.length, audioBuffer.sampleRate);
-
-  // Mix down to mono
-  const monoBuf = offlineCtx.createBuffer(1, audioBuffer.length, audioBuffer.sampleRate);
-  const monoData = monoBuf.getChannelData(0);
-  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
-    const chanData = audioBuffer.getChannelData(ch);
-    for (let i = 0; i < chanData.length; i++) {
-      monoData[i] += chanData[i] / audioBuffer.numberOfChannels;
+// Mix an AudioBuffer down to mono Float32Array. Computed ONCE in autoSample and
+// shared across all element renders — avoids re-mixing the full track per element.
+function mixToMono(audioBuffer) {
+  const numCh = audioBuffer.numberOfChannels;
+  const length = audioBuffer.length;
+  const out = new Float32Array(length);
+  for (let ch = 0; ch < numCh; ch++) {
+    const data = audioBuffer.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      out[i] += data[i] / numCh;
     }
   }
+  return out;
+}
+
+// Render pre-mixed mono PCM through a bandpass filter and return filtered PCM.
+// Uses copyToChannel to avoid re-mixing per element.
+async function renderBandpass(monoData, sampleRate, centerFreq, q) {
+  const offlineCtx = new OfflineAudioContext(1, monoData.length, sampleRate);
+  const monoBuf = offlineCtx.createBuffer(1, monoData.length, sampleRate);
+  monoBuf.getChannelData(0).set(monoData);
 
   const source = offlineCtx.createBufferSource();
   source.buffer = monoBuf;
@@ -133,7 +141,7 @@ function measurePeakFrequency(pcmWindow, sampleRate, lowHz, highHz) {
 }
 
 // Sample a single element: bandpass → window energy → peak detection → FFT peak Hz.
-export async function autoSampleElement(audioBuffer, element, hzRange) {
+export async function autoSampleElement(audioBuffer, element, hzRange, monoData = null, sampleRate = null) {
   const [lowHz, highHz] = hzRange;
 
   // Guard: [0,0] or degenerate ranges (low>=high) can't be bandpass-filtered or
@@ -153,12 +161,15 @@ export async function autoSampleElement(audioBuffer, element, hzRange) {
     };
   }
 
+  const sr = sampleRate || audioBuffer.sampleRate;
+  const mono = monoData || mixToMono(audioBuffer);
+
   const centerFreq = Math.max((lowHz + highHz) / 2, 1);
   const bandwidth = Math.max(highHz - lowHz, 1);
   const q = Math.max(centerFreq / bandwidth, 0.1);
 
-  const pcmData = await renderBandpass(audioBuffer, centerFreq, q);
-  const timeSeries = windowEnergy(pcmData, audioBuffer.sampleRate);
+  const pcmData = await renderBandpass(mono, sr, centerFreq, q);
+  const timeSeries = windowEnergy(pcmData, sr);
 
   const peak = Math.max(...timeSeries, 0);
   const peakIdx = timeSeries.indexOf(peak);
@@ -173,10 +184,10 @@ export async function autoSampleElement(audioBuffer, element, hzRange) {
   // attenuates frequencies away from center but does not create energy there,
   // so the spectral peak of the filtered signal reflects the element's true
   // dominant frequency within its declared range.
-  const windowSamples = Math.floor(audioBuffer.sampleRate * WINDOW_SECONDS);
+  const windowSamples = Math.floor(sr * WINDOW_SECONDS);
   const peakStartSample = peakIdx * windowSamples;
   const peakPcm = pcmData.slice(peakStartSample, peakStartSample + windowSamples);
-  const measuredPeakHz = measurePeakFrequency(peakPcm, audioBuffer.sampleRate, lowHz, highHz);
+  const measuredPeakHz = measurePeakFrequency(peakPcm, sr, lowHz, highHz);
 
   return {
     element,
@@ -280,13 +291,17 @@ function applySharedPeakWarnings(results, source) {
 }
 
 // Run autoSample for every element in the lock map.
+// Mixes to mono ONCE and parallelizes element renders to avoid sequential
+// full-length OfflineAudioContext renders (12 sequential → 1 mix + parallel).
 export async function autoSample(audioBuffer, lockMap, source) {
-  const results = [];
-  for (const entry of lockMap) {
-    const hz = entry.hz_range || entry.hzRange || [0, 0];
-    const result = await autoSampleElement(audioBuffer, entry.element, hz);
-    results.push(result);
-  }
+  const monoData = mixToMono(audioBuffer);
+  const sr = audioBuffer.sampleRate;
+  const results = await Promise.all(
+    lockMap.map(entry => {
+      const hz = entry.hz_range || entry.hzRange || [0, 0];
+      return autoSampleElement(audioBuffer, entry.element, hz, monoData, sr);
+    })
+  );
   return applySharedPeakWarnings(results, source);
 }
 
