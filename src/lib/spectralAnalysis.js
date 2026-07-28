@@ -291,17 +291,18 @@ function applySharedPeakWarnings(results, source) {
 }
 
 // Run autoSample for every element in the lock map.
-// Mixes to mono ONCE and parallelizes element renders to avoid sequential
-// full-length OfflineAudioContext renders (12 sequential → 1 mix + parallel).
+// Mixes to mono ONCE (expensive) then renders elements sequentially to avoid
+// allocating multiple full-length OfflineAudioContext buffers simultaneously —
+// that caused tab crashes on large WAV files (12 parallel contexts × 30MB+ each).
 export async function autoSample(audioBuffer, lockMap, source) {
   const monoData = mixToMono(audioBuffer);
   const sr = audioBuffer.sampleRate;
-  const results = await Promise.all(
-    lockMap.map(entry => {
-      const hz = entry.hz_range || entry.hzRange || [0, 0];
-      return autoSampleElement(audioBuffer, entry.element, hz, monoData, sr);
-    })
-  );
+  const results = [];
+  for (const entry of lockMap) {
+    const hz = entry.hz_range || entry.hzRange || [0, 0];
+    const result = await autoSampleElement(audioBuffer, entry.element, hz, monoData, sr);
+    results.push(result);
+  }
   return applySharedPeakWarnings(results, source);
 }
 
