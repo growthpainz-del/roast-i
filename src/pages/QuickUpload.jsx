@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Upload, Link as LinkIcon, Copy, Check, Loader2, Trash2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { addRecentUpload } from '@/lib/uploadHistory';
 
 const STORAGE_KEY = 'quickUpload_lastUrl';
 const STORAGE_NAME_KEY = 'quickUpload_lastName';
@@ -48,6 +49,7 @@ export default function QuickUpload() {
       setFileUrl(file_url);
       setActiveUrl(file_url);
       persistUrl(file_url, file.name);
+      addRecentUpload(file_url, file.name);
     } catch (err) {
       setError(err.message || 'Upload failed.');
     } finally {
@@ -70,6 +72,7 @@ export default function QuickUpload() {
     const name = trimmed.split('/').pop() || 'remote-audio';
     setFileName(name);
     persistUrl(trimmed, name);
+    addRecentUpload(trimmed, name);
   };
 
   const clearResult = () => {

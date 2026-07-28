@@ -72,6 +72,8 @@ import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
 import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
+import RecentUploadsList from '@/components/upload/RecentUploadsList';
+import { addRecentUpload } from '@/lib/uploadHistory';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -648,6 +650,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setUploadedFile({ name: resolvedName, url: file_url });
+      addRecentUpload(file_url, file.name);
 
       let activeIntent = declaredIntent;
       let remixMeta = {};
@@ -1225,6 +1228,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 {intentLocked && <SunoPromptGenerator declaredIntent={declaredIntent} />}
                 <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
+                <RecentUploadsList onSelect={(url, name) => gateSunoRoast({ audioUrl: url, trackName: stripAudioExt(name) })} />
                 {specnoData ? (
                   <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
                     <span className="text-emerald-300 text-xs font-mono font-bold">SPECNO LOADED</span>
