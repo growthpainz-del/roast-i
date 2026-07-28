@@ -157,6 +157,10 @@ const SECTIONS = [
       { h: 'Remix chain-break', p: 'Origin tracking, BPM locking, and chain-depth warnings prevent drift across remix-of-remix generations. The original source is always the chain root.' },
       { h: 'Catalyst interceptor', p: 'Banned words are blocked from remix prompts. The catalyst_status must read CLEARED before a prompt is finalized.' },
       { h: 'Cold-stop tracking', p: 'Tracks declaring a cold stop but detected with a fade are automatically logged as cold-stop failures for protocol review.' },
+      { h: 'Deviation classification derives from measured deltas only', p: 'The deviation_classification field (INTENTIONAL / UNINTENTIONAL) is derived exclusively from measured spectral and metric deltas. LLM commentary tone — roast, praise, analysis — can never flip the classification. The classification is a data-driven outcome, not a tone-driven opinion.' },
+      { h: 'Artist ruling is final', p: 'When deviation_is_intentional: true exists on the DeclaredIntent, the classification cannot be forced to UNINTENTIONAL for the ruled aspects. The artist ruling is sovereign — once a deviation is marked intentional, the system respects it across all subsequent passes and remixes. No downstream layer may override an artist ruling.' },
+      { h: 'Phonetic content is read-only to the Roaster', p: 'The Roaster never judges or corrects phonetic respellings. When phonetic content is encountered in commentary analysis, the entry is tagged [PHONETIC_HANDOFF] and deferred to the Phonetic Super Agent. The Roaster has no phonetic authority — respellings are sonic law, not typos, and are preserved verbatim.' },
+      { h: 'queue_rerender is a suggestion flag only', p: 'The queue_rerender flag is a suggestion to the producer, never an automatic action. The system never auto-submits a rerender. The producer reviews the suggestion and decides whether to act on it.' },
     ],
   },
   {
