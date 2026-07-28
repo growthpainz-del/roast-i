@@ -30,9 +30,11 @@ export default async function(req) {
     // the incoming Authorization header first, then fall back to the shared
     // secret if one is configured.
     const authHeader = req.headers.get('authorization') || req.headers.get('Authorization');
+    const cookieHeader = req.headers.get('cookie') || req.headers.get('Cookie');
     const sharedSecret = secrets.get('SPECNO_SHARED_SECRET');
     const headers = { 'Content-Type': 'application/json' };
     if (authHeader) headers['Authorization'] = authHeader;
+    if (cookieHeader) headers['Cookie'] = cookieHeader;
     if (sharedSecret) headers['X-Roast-Secret'] = sharedSecret;
 
     // Timeout after 30s — the SpecNo spectralAnalyze function can hang on
