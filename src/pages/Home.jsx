@@ -1101,6 +1101,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setRoastData(prev => prev ? { ...prev, spectral_analysis: spectralData, has_spectral_data: true } : prev);
   };
 
+  // ETP-v1.0 prompt persistence — when the RemixPrompt panel generates a new
+  // prompt, flow it into roastData (so ExportButton includes it) AND persist
+  // to the DB so it survives outside the live session. Without this, the rich
+  // ETP prompt only lives in the component's local state and is lost on export.
+  const handleEtpPromptUpdate = (updates) => {
+    setRoastData(prev => prev ? { ...prev, ...updates } : prev);
+    const analysisId = sessionStorage.getItem('currentAnalysisId');
+    if (analysisId) {
+      base44.entities.Analysis.update(analysisId, updates).catch(err =>
+        console.error('[etp_prompt] DB persist failed:', err)
+      );
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
@@ -1320,7 +1334,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         {stage === 'act' && roastData && !isLoading && (
           <motion.div key="act" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
             {roastData?.remix_prompt && !originalData && (
-              <RemixPrompt key={roastData.id || roastData.track_name} prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} />
+              <RemixPrompt key={roastData.id || roastData.track_name} prompt={roastData.remix_prompt} analysisData={roastData} onArchChange={(arch)=>setActiveArchDna(arch?.dna||null)} onPromptUpdate={(p) => handleEtpPromptUpdate({ etp_remix_prompt: p })} onExcludeUpdate={(e) => handleEtpPromptUpdate({ etp_remix_exclude: e })} />
             )}
             {originalData && roastData && (
               <ComparisonView original={originalData} remix={roastData} />

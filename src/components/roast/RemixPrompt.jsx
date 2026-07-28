@@ -63,7 +63,9 @@ const NEGATIVE_PROMPTS = [
 const GHOST_KEY = 'prompt_ghosting_enabled';
 
 export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTribalChromeLyrics, onPromptUpdate, onExcludeUpdate, onArchChange }) {
-  const [prompt, setPrompt] = React.useState(initialPrompt || '');
+  // Prefer a previously-generated ETP prompt if one was persisted — falls back
+  // to the generic remix_prompt from the analysis.
+  const [prompt, setPrompt] = React.useState(analysisData?.etp_remix_prompt || initialPrompt || '');
   const [copied, setCopied] = React.useState(false);
   const [ghostMode, setGhostMode] = React.useState(() => localStorage.getItem(GHOST_KEY) === 'true');
   const [showAdminToggle, setShowAdminToggle] = React.useState(false);
@@ -80,7 +82,7 @@ export default function RemixPrompt({ prompt: initialPrompt, analysisData, onTri
   const [editedLyrics, setEditedLyrics] = React.useState('');
   const [appliedTrims, setAppliedTrims] = React.useState([]);
   const [excludeCopied, setExcludeCopied] = React.useState(false);
-  const [regeneratedExclude, setRegeneratedExclude] = React.useState(null);
+  const [regeneratedExclude, setRegeneratedExclude] = React.useState(analysisData?.etp_remix_exclude || null);
   const [driftIssues, setDriftIssues] = React.useState([]);
   const [preserveCorrections, setPreserveCorrections] = React.useState([]);
   const [p6Status, setP6Status] = React.useState(null);
