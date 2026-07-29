@@ -25,7 +25,9 @@ export function validateImportIntent(raw) {
   if (!obj.track_name || typeof obj.track_name !== 'string') errors.push('Missing required field: track_name');
   if (!obj.genre || typeof obj.genre !== 'string') errors.push('Missing required field: genre');
   if (!Array.isArray(obj.lock_map) || obj.lock_map.length < 2) errors.push('lock_map must be an array with >= 2 elements');
-  if (typeof obj.lyrics !== 'string') errors.push('Missing required field: lyrics (string — empty allowed)');
+  // Instrumentals don't have lyrics — default missing/undefined to empty string
+  if (obj.lyrics == null) obj.lyrics = '';
+  else if (typeof obj.lyrics !== 'string') errors.push('lyrics must be a string (or omit for instrumental)');
 
   // Soft warnings — not hard failures
   if (obj.bpm == null || obj.bpm === 0 || obj.bpm === '') {
