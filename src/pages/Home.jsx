@@ -145,6 +145,11 @@ export default function Home() {
   const [wizardSkipToReview, setWizardSkipToReview] = useState(() => !!loadSession('home_importIntent'));
   const [freshScanMsg, setFreshScanMsg] = useState(null);
   const [lockMapWarning, setLockMapWarning] = useState(null);
+  // RE-ROAST READY: set when arriving from a library/track RE-ROAST tap. The
+  // analyze view shows the freshly-updated spectral data populated + a ROAST
+  // AGAIN button so the user confirms the data before running the roast,
+  // rather than auto-firing on mount (which hid the auto-populate step).
+  const [reRoastReady, setReRoastReady] = useState(() => sessionStorage.getItem('home_autoRoast') === '1');
   // 3-stage pipeline state — persists across navigation so intent is never lost.
   const [stage, setStageRaw] = useState(() => {
     const hasRoast = !!loadSession('home_roastData');
@@ -198,16 +203,15 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
-  // AUTO RE-ROAST: when the user taps RE-ROAST on a library card, TrackList sets
-  // home_autoRoast=1 and loads the latest Analysis record (with its updated
-  // spectral_analysis) into roastData. On mount, auto-trigger the spectral
-  // re-analysis so the roast regenerates against the new measured data without a
-  // manual button press.
+  // Consume the home_autoRoast flag set by TrackList/SessionLibrary RE-ROAST.
+  // reRoastReady (initialized from the flag) renders a ROAST AGAIN button in the
+  // analyze view so the user sees the freshly-populated spectral data and
+  // explicitly runs the roast — auto-firing on mount hid the auto-populate step
+  // and made the library→roast→output flow unverifiable.
   useEffect(() => {
-    if (sessionStorage.getItem('home_autoRoast') !== '1') return;
-    sessionStorage.removeItem('home_autoRoast');
-    if (!roastData?.spectral_analysis?.elements?.length) return;
-    handleReanalyzeWithSpectral();
+    if (sessionStorage.getItem('home_autoRoast') === '1') {
+      sessionStorage.removeItem('home_autoRoast');
+    }
   }, []);
 
   // Restore the last locked intent from the DB on mount if nothing is in session —
@@ -1349,6 +1353,22 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             {roastData && !isLoading && (
               <div className="space-y-4">
                 <AnalyzeTabBar tab={analyzeTab} setTab={setAnalyzeTab} />
+                {reRoastReady && roastData?.spectral_analysis?.elements?.length > 0 && !isLoading && (
+                  <div className="flex items-center justify-between gap-3 px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/50 rounded">
+                    <div className="min-w-0">
+                      <p className="text-[#00ff00] font-mono text-sm font-bold">✓ NEW SPECTRAL DATA LOADED</p>
+                      <p className="text-[#00ff00]/60 font-mono text-xs">
+                        {roastData.spectral_analysis.elements.length} elements · source {roastData.spectral_analysis.source || 'attached'} · Roast again to regenerate against measured peaks.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => { setReRoastReady(false); handleReanalyzeWithSpectral(); }}
+                      className="shrink-0 px-4 py-2 bg-[#00ff00] text-black font-mono text-xs font-bold rounded hover:bg-white transition-all"
+                    >
+                      ROAST AGAIN
+                    </button>
+                  </div>
+                )}
                 {(uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
