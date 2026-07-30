@@ -1,0 +1,70 @@
+{
+  "name": "RatifiedPocket",
+  "type": "object",
+  "properties": {
+    "element": {
+      "type": "string",
+      "description": "Element name (snake_case) \u2014 must match lock_map element keys"
+    },
+    "hz_range": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Ratified Hz range [low, high] \u2014 the lock the element was verified within"
+    },
+    "measured_peak_hz": {
+      "type": "number",
+      "description": "Measured peak frequency at ratification (Hz)"
+    },
+    "measured_energy": {
+      "type": "number",
+      "description": "Measured RMS energy at ratification (0-1 scale)"
+    },
+    "source_track": {
+      "type": "string",
+      "description": "Track the pocket was ratified from"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "specno",
+        "spectrogram_trainer",
+        "local_dsp"
+      ],
+      "description": "Where the measurement originated"
+    },
+    "engineering_notes": {
+      "type": "string",
+      "description": "Optional engineering note captured at ratification"
+    },
+    "ratified_by": {
+      "type": "string",
+      "description": "User who ratified this pocket"
+    },
+    "ratified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when ratified"
+    },
+    "verdict": {
+      "type": "string",
+      "default": "RATIFIED_GROUND_TRUTH",
+      "description": "Verdict stamp \u2014 always RATIFIED_GROUND_TRUTH for official registry entries"
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "LOCKED",
+        "PENDING"
+      ],
+      "default": "LOCKED",
+      "description": "LOCKED = ratified and frozen; PENDING = provisional"
+    }
+  },
+  "required": [
+    "element",
+    "hz_range",
+    "measured_peak_hz"
+  ]
+}
