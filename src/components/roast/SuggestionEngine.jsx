@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { filterSanctionedCommentary } from '@/utils/sanctionFilter';
 import { isShimmerDimmerSuppressed, messageReferencesSuppressedAir, isAirBoostSuggestion } from '@/utils/shimmerDimmer';
+import { tagPeakCollapse } from '@/utils/peakCollapse';
 
 const SUGGESTION_COLORS = {
   TONE_FIX: '#ff4444',
@@ -19,13 +20,15 @@ const SUGGESTION_COLORS = {
 async function generateSuggestions({ commentary = [], spectralAnalysis = null, metrics = null, declaredIntent = null }) {
   const elements = spectralAnalysis?.elements;
 
-  // DUPLICATE_PEAK_GUARD: exclude elements with shared_peak_warning from suggestion engine.
-  // Their energy readings are untrustworthy — a fix suggested for them is a fix for an artifact.
-  // specno-sourced elements (is_specno: true) are NOT excluded (canary mode).
-  const isSpecno = spectralAnalysis?.source === 'specno';
-  const eligibleElements = elements?.filter(el =>
-    isSpecno || !el.shared_peak_warning
-  ) || [];
+  // PEAK COLLAPSE GUARD: detect the "identical-peak-across-unrelated-elements"
+  // collapse signature (the 985Hz bug — a shared/global peak read where 3+
+  // elements report the same peak, often with a band element's peak landing
+  // OUTSIDE its own declared range). Collapse-suspect elements are ALWAYS
+  // excluded: the collapse defeats specno's canary-mode trust, and a fix
+  // suggested for a collapsed peak is a fix for a measurement artifact, not a
+  // real frequency clash.
+  const taggedElements = tagPeakCollapse(elements || []);
+  const eligibleElements = taggedElements.filter(el => !el.shared_peak_warning);
 
   // SHIMMER DIMMER — "Buried Air Is Not a Defect" standing rule.
   // Low air-band energy (<0.15) is a deliberate mix signature, ruled
