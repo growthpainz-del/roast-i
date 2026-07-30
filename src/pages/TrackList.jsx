@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
 
@@ -125,6 +125,29 @@ export default function TrackList() {
     if (rec.analysis_id) sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
     sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
     navigate('/Home');
+  };
+
+  // RE-ROAST: pull the LATEST Analysis record so the re-roast scores against the
+  // most recently updated spectral data (the library snapshot may be stale after
+  // a bulk re-scan updated the Analysis entity), then hand off to Home which
+  // auto-fires the spectral re-analysis on mount.
+  const reRoast = async (rec, e) => {
+    e.stopPropagation();
+    if (!rec.analysis_id) return;
+    try {
+      const analysis = await base44.entities.Analysis.get(rec.analysis_id);
+      const data = analysis || rec.report_data || {};
+      sessionStorage.removeItem('home_importIntent');
+      if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
+      sessionStorage.setItem('home_roastData', JSON.stringify(data));
+      if (data.track_url || data.spectral_analysis?.suno_link) sessionStorage.setItem('home_uploadedFile', JSON.stringify({ name: rec.track_name, url: data.track_url || data.spectral_analysis?.suno_link }));
+      sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
+      sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
+      sessionStorage.setItem('home_autoRoast', '1');
+      navigate('/Home');
+    } catch (_) {
+      resume(rec);
+    }
   };
 
   return (
@@ -284,6 +307,15 @@ export default function TrackList() {
                       >
                         <FileText className="w-3.5 h-3.5" /> FILE
                       </a>
+                    )}
+                    {t.analysis_id && t.report_data?.has_spectral_data && (
+                      <span
+                        onClick={(e) => reRoast(t, e)}
+                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                        title="Re-roast with updated spectral data"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" /> RE-ROAST
+                      </span>
                     )}
                     <span className="text-black/40 hover:text-[#00ff00] font-mono text-[10px]">RESUME →</span>
                   </div>

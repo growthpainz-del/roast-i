@@ -198,6 +198,18 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
+  // AUTO RE-ROAST: when the user taps RE-ROAST on a library card, TrackList sets
+  // home_autoRoast=1 and loads the latest Analysis record (with its updated
+  // spectral_analysis) into roastData. On mount, auto-trigger the spectral
+  // re-analysis so the roast regenerates against the new measured data without a
+  // manual button press.
+  useEffect(() => {
+    if (sessionStorage.getItem('home_autoRoast') !== '1') return;
+    sessionStorage.removeItem('home_autoRoast');
+    if (!roastData?.spectral_analysis?.elements?.length) return;
+    handleReanalyzeWithSpectral();
+  }, []);
+
   // Restore the last locked intent from the DB on mount if nothing is in session —
   // intent survives reload / session end. Suppressed when TrackList forced a fresh scan.
   useEffect(() => {
