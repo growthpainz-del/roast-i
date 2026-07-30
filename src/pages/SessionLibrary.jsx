@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight, GitBranch, Wand2, GitCompare } from 'lucide-react';
+import { Library, Download, Calendar, User, Music, Radio, FileText, Settings, RefreshCw, ChevronDown, X, ChevronRight, GitBranch, Wand2, GitCompare, Flame } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import FilterDrawer from '../components/library/FilterDrawer';
@@ -148,6 +148,26 @@ export default function SessionLibrary() {
     }
     setSelectedSession(null);
     navigate('/Home');
+  };
+
+  // RE-ROAST: pull the latest Analysis record (so the re-roast scores against the
+  // most recently updated spectral data, not the stale library snapshot) and hand
+  // off to Home, which auto-fires the spectral re-analysis on mount.
+  const handleReRoast = async (session) => {
+    if (!session.analysis_id) return;
+    try {
+      const analysis = await base44.entities.Analysis.get(session.analysis_id);
+      const data = analysis || session.report_data || {};
+      sessionStorage.setItem('home_roastData', JSON.stringify(data));
+      if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
+      sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
+      sessionStorage.setItem('currentAnalysisId', session.analysis_id);
+      sessionStorage.setItem('home_autoRoast', '1');
+      setSelectedSession(null);
+      navigate('/Home');
+    } catch (_) {
+      setSelectedSession(null);
+    }
   };
 
   const handleCompareInit = (session) => {
@@ -444,6 +464,17 @@ export default function SessionLibrary() {
                   <div className="space-y-3 pt-1">
                     {selectedSession.session_type === 'analysis' && selectedSession.report_data && (
                       <div className="grid grid-cols-2 gap-3">
+                        {selectedSession.analysis_id && (
+                          <button
+                            onClick={() => handleReRoast(selectedSession)}
+                            className="flex items-center justify-center gap-2 py-3 bg-[#00ff00] text-black
+                                       border border-[#00ff00] font-mono text-sm font-bold rounded
+                                       hover:bg-white transition-all col-span-2"
+                          >
+                            <Flame className="w-4 h-4" />
+                            RE-ROAST WITH UPDATED SPECTRAL
+                          </button>
+                        )}
                         <button
                           onClick={() => handleGenerateRemix(selectedSession)}
                           className="flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 
