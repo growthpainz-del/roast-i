@@ -14,6 +14,7 @@ import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import BulkSpectralRunner from '@/components/trainer/BulkSpectralRunner';
 import RatifyPocketsPanel from '@/components/trainer/RatifyPocketsPanel';
+import PeakDriftDashboard from '@/components/trainer/PeakDriftDashboard';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import { MessageSquare, FileJson } from 'lucide-react';
 
@@ -167,6 +168,9 @@ export default function SpectralIngest() {
   return (
     <div className="min-h-screen bg-[#0a0a0c] text-white">
       <TrainerHeader onRefresh={handleRefresh} />
+
+      {/* Peak Drift Dashboard — peak movement across scans for a chosen track */}
+      <PeakDriftDashboard />
 
       {/* Audio source + Intent upload — shown when no audio loaded yet */}
       {!audioBuffer && (
