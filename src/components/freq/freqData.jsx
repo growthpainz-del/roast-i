@@ -172,6 +172,13 @@ export const VALIDATED_POCKETS = [
   { element: 'snare', hz_range: [210, 220], validated_on: 'Snare wax2 (ground-truth)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 215 },
   // RATIFIED 2026-07-15 — Kick drum visibility directive. Origin: A L'ittle ADHD (project declaration)
   { element: 'kick_drum', hz_range: [40, 150], validated_on: "A L'ittle ADHD", verdict: 'INTENTIONAL' },
+  // RATIFIED 2026-07-30 v1.2 — BRASS REGISTRY. Source: isolated trainer runs, sustained-presence detection post-fix.
+  // Tuba: peak 70Hz, energy 1.0, +17.1dB steady slope. lock_map headroom range [40, 120].
+  { element: 'tuba', hz_range: [40, 120], validated_on: '-brass tax (tuba isolated)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 70 },
+  // Saxophone: two-run convergence (141Hz isolated, 140Hz full-track). lock_map headroom range [100, 300].
+  { element: 'saxophone', hz_range: [100, 300], validated_on: '-brass tax (saxophone isolated + full-track)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 140 },
+  // Trumpet: peak 656Hz, energy 0.96, sustained held-note take required for confirmation. lock_map headroom range [400, 900].
+  { element: 'trumpet', hz_range: [400, 900], validated_on: '-brass tax (trumpet isolated, sustained-note take)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 656 },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
@@ -292,6 +299,41 @@ export const RATIFIED_GROUND_TRUTH = {
       ],
       attestation: { pattern: 'emerges', deltaDb: 17.2, status: 'CONFIRMED', startDb: -20.9, peakDb: -3.7, floorDb: -34, peakTimestamp: 51.5, floorTimestamp: 3, windowCount: 242 },
       engineering_notes: 'Snare at 215Hz with 0.65 energy, +17.2dB emergence slope confirmed (peak at 51.5s). Mid-range compression +4dB calibration ratified for meaty crack.',
+    },
+    // BRASS REGISTRY — RATIFIED 2026-07-30 v1.2
+    // All three confirmed via isolated trainer runs, sustained-presence detection post-fix.
+    // Note: saxophone and trumpet only confirmed AFTER the sustained-presence fix in analyzeCurve.
+    // Trumpet required long-sustained-note Suno prompt — staccato takes landed in HYPOTHESIS (energy 0.76-0.83).
+    tuba: {
+      source: 'spectrogram_trainer',
+      ratified_hz_range: [40, 120],
+      verification_status: 'LOCKED',
+      benchmarks: [
+        { track_id: '-brass tax (tuba isolated)', measured_peak_hz: 70, measured_energy: 1.0, within_lock: true, confidence: 1, status: 'RATIFIED_GROUND_TRUTH' },
+      ],
+      attestation: { pattern: 'steady_slope', deltaDb: 17.1, status: 'CONFIRMED', peakTimestamp: 14.3 },
+      engineering_notes: 'Tuba peak at 70Hz, energy 1.0 (max), +17.1dB rise to peak at 14.3s. Natural overlap into sub_bass (59Hz) and bass (172Hz) is expected — tuba spans the full low register.',
+    },
+    saxophone: {
+      source: 'spectrogram_trainer',
+      ratified_hz_range: [100, 300],
+      verification_status: 'LOCKED',
+      benchmarks: [
+        { track_id: '-brass tax (saxophone isolated)', measured_peak_hz: 141, status: 'RATIFIED_GROUND_TRUTH' },
+        { track_id: '-brass tax (full-track layered)', measured_peak_hz: 140, status: 'RATIFIED_GROUND_TRUTH' },
+      ],
+      attestation: { pattern: 'sustained_presence', status: 'CONFIRMED', peakDb: -0.9, avgDb: -5.8, windowCount: 213 },
+      engineering_notes: 'Two-run convergence: 141Hz isolated, 140Hz full-track. Single range [100,300] confirmed — do NOT use old split-range (saxophone_low 250-900 / saxophone_high 2000-3000).',
+    },
+    trumpet: {
+      source: 'spectrogram_trainer',
+      ratified_hz_range: [400, 900],
+      verification_status: 'LOCKED',
+      benchmarks: [
+        { track_id: '-brass tax (trumpet isolated, sustained-note take)', measured_peak_hz: 656, measured_energy: 0.96, within_lock: true, confidence: 1, status: 'RATIFIED_GROUND_TRUTH' },
+      ],
+      attestation: { pattern: 'sustained_presence', status: 'CONFIRMED', peakDb: -0.4, avgDb: -5.9, windowCount: 183 },
+      engineering_notes: 'Peak at 656Hz, energy 0.96. Confirmation required long-sustained-note Suno prompt. Prior staccato takes: energy 0.76-0.83, HYPOTHESIS only, never confirmed. Borderline instruments may need a better source take, not just a better detection algorithm.',
     },
   },
 };
