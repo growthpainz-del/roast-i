@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { filterSanctionedCommentary } from '@/utils/sanctionFilter';
+import { isShimmerDimmerSuppressed, messageReferencesSuppressedAir, isAirBoostSuggestion } from '@/utils/shimmerDimmer';
 
 const SUGGESTION_COLORS = {
   TONE_FIX: '#ff4444',
@@ -26,12 +27,20 @@ async function generateSuggestions({ commentary = [], spectralAnalysis = null, m
     isSpecno || !el.shared_peak_warning
   ) || [];
 
+  // SHIMMER DIMMER — "Buried Air Is Not a Defect" standing rule.
+  // Low air-band energy (<0.15) is a deliberate mix signature, ruled
+  // INTENTIONAL across the catalog. Remove suppressed air elements from the
+  // LLM's issue context (protection by omission) so no "Boost Air Gain"
+  // suggestion is generated. Cross-track rule — persists without a fresh
+  // ruling per roast, same principle as the global trigger_word_ban list.
+  const suggestionElements = eligibleElements.filter(el => !isShimmerDimmerSuppressed(el));
+
   const maxEnergy = eligibleElements.length
     ? Math.max(...eligibleElements.map(e => typeof e.measured_energy === 'number' ? e.measured_energy : 0), 0.001)
     : 0.001;
 
-  const spectralLines = eligibleElements.length
-    ? eligibleElements.map(el => {
+  const spectralLines = suggestionElements.length
+    ? suggestionElements.map(el => {
         const relPct = typeof el.measured_energy === 'number' ? Math.round((el.measured_energy / maxEnergy) * 100) : '?';
         return `- ${el.element}: peak ${el.measured_peak_hz ?? '?'}Hz, energy ${typeof el.measured_energy === 'number' ? el.measured_energy.toFixed(2) : '?'} (${relPct}% of track max), within_lock ${el.within_lock}, declared ${el.declared_range || '?'}`;
       }).join('\n')
@@ -40,8 +49,12 @@ async function generateSuggestions({ commentary = [], spectralAnalysis = null, m
   // PROTECTION BY OMISSION: sanctioned elements never enter the LLM's context.
   // Same shared filter as RemixPrompt and CorrectionOverlay — a ruled element's
   // production flag is removed before the LLM sees it as an issue to fix.
+  // SHIMMER DIMMER also drops buried-air flags — they are informational, not
+  // actionable fixes.
   const sanctionedCommentary = filterSanctionedCommentary(commentary, declaredIntent);
-  const flagItems = (sanctionedCommentary || []).filter(c => c.flag_type === 'production_issue' && c.against_declared_intent);
+  const flagItems = (sanctionedCommentary || [])
+    .filter(c => c.flag_type === 'production_issue' && c.against_declared_intent)
+    .filter(c => !messageReferencesSuppressedAir(c.message, eligibleElements));
   const flagLines = flagItems.length
     ? flagItems.map(c => `- ${c.message}`).join('\n')
     : 'No production flags raised.';
@@ -93,11 +106,15 @@ Return 0-4 suggestions. Each suggestion needs a short uppercase label, a specifi
     }
   });
 
-  return (result.suggestions || []).map(s => ({
-    ...s,
-    color: SUGGESTION_COLORS[s.type] || '#ff4444',
-    fixedColor: '#CCFF00',
-  }));
+  // SHIMMER DIMMER safety net: drop any air-boost ENERGY_FIX that slipped
+  // through despite the context scrub.
+  return (result.suggestions || [])
+    .filter(s => !isAirBoostSuggestion(s))
+    .map(s => ({
+      ...s,
+      color: SUGGESTION_COLORS[s.type] || '#ff4444',
+      fixedColor: '#CCFF00',
+    }));
 }
 
 // Count syllables in a line (simple heuristic)
