@@ -130,10 +130,15 @@ function measurePeakFrequency(pcmWindow, sampleRate, lowHz, highHz) {
   fft(re, im);
   const numBins = paddedLen >> 1;
   const binWidth = sampleRate / paddedLen;
-  const lowBin = Math.max(Math.floor(lowHz / binWidth), 1);
-  const highBin = Math.min(Math.ceil(highHz / binWidth), numBins - 1);
+  // Clamp bins INSIDE the declared band (ceil the floor, floor the ceiling).
+  // floor(low) + ceil(high) widens past the band edges and lets a neighboring
+  // band's dominant peak leak in — the "peak outside its own range" collapse
+  // bug that stamps one bin onto every element whose range touches it.
+  const lowBin = Math.max(Math.ceil(lowHz / binWidth), 1);
+  const highBin = Math.min(Math.floor(highHz / binWidth), numBins - 1);
+  const searchHi = Math.max(highBin, lowBin);
   let maxMag = 0, peakBin = lowBin;
-  for (let b = lowBin; b <= highBin; b++) {
+  for (let b = lowBin; b <= searchHi; b++) {
     const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]);
     if (mag > maxMag) { maxMag = mag; peakBin = b; }
   }
@@ -584,8 +589,11 @@ export function computeZones(analyser) {
   const sr = analyser.context.sampleRate;
   const binWidth = sr / analyser.fftSize;
   return ZONES.map(zone => {
-    const minBin = Math.max(0, Math.floor(zone.min / binWidth));
-    const maxBin = Math.min(data.length - 1, Math.ceil(zone.max / binWidth));
+    // Clamp bins INSIDE the declared band (ceil the floor, floor the ceiling)
+    // — floor(min) + ceil(max) widens past the band edges and lets a neighboring
+    // band's peak leak in (the "peak outside its own range" collapse bug).
+    const minBin = Math.max(0, Math.ceil(zone.min / binWidth));
+    const maxBin = Math.min(data.length - 1, Math.floor(zone.max / binWidth));
     let sum = 0, count = 0;
     for (let b = minBin; b <= maxBin; b++) { sum += data[b]; count++; }
     const energy = count > 0 ? (sum / count) / 255 : 0;
@@ -601,10 +609,14 @@ export function measureRange(analyser, hzRange) {
   analyser.getByteFrequencyData(data);
   const sr = analyser.context.sampleRate;
   const binWidth = sr / analyser.fftSize;
-  const minBin = Math.max(0, Math.floor(minHz / binWidth));
-  const maxBin = Math.min(data.length - 1, Math.ceil(maxHz / binWidth));
+  // Clamp bins INSIDE the declared band (ceil the floor, floor the ceiling)
+  // — floor(min) + ceil(max) widens past the band edges and lets a neighboring
+  // band's peak leak in (the "peak outside its own range" collapse bug).
+  const minBin = Math.max(0, Math.ceil(minHz / binWidth));
+  const maxBin = Math.min(data.length - 1, Math.floor(maxHz / binWidth));
+  const searchHi = Math.max(maxBin, minBin);
   let maxVal = 0, peakBin = minBin, sum = 0, count = 0;
-  for (let b = minBin; b <= maxBin; b++) {
+  for (let b = minBin; b <= searchHi; b++) {
     if (data[b] > maxVal) { maxVal = data[b]; peakBin = b; }
     sum += data[b]; count++;
   }
