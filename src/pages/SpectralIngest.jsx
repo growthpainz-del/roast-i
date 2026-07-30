@@ -13,6 +13,7 @@ import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import BulkSpectralRunner from '@/components/trainer/BulkSpectralRunner';
+import RatifyPocketsPanel from '@/components/trainer/RatifyPocketsPanel';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import { MessageSquare, FileJson } from 'lucide-react';
 
@@ -363,6 +364,15 @@ export default function SpectralIngest() {
           playhead={playhead}
           onSeek={setPlayhead}
           intentMeta={intentMeta}
+        />
+      )}
+
+      {/* Ratify Pockets — generate Permanent Registry code from measured peaks */}
+      {hasResults && (
+        <RatifyPocketsPanel
+          autoSampleResults={autoSampleResults}
+          trackName={trackName}
+          spectralSource={specnoData ? 'specno' : 'local_dsp'}
         />
       )}
 
