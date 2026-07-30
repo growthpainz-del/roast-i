@@ -481,7 +481,9 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
           const res = await fetch(`${UPLOAD_API}/files/${existingFile.id}?uploadType=media&fields=id,name`, {
             method: 'PATCH', headers: { ...dAuth, 'Content-Type': 'application/json' }, body: content,
           });
-          driveResult = res.ok ? { fileName, overwritten: true } : { error: await res.text() };
+          driveResult = res.ok
+            ? { fileName, overwritten: true, file_id: existingFile.id, drive_link: `https://drive.google.com/file/d/${existingFile.id}/view` }
+            : { error: await res.text() };
         } else {
           const metadata = { name: fileName, parents: [spectralFolder.id] };
           const boundary = 'roaster_' + Math.random().toString(36).slice(2);
@@ -493,7 +495,10 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
           const res = await fetch(`${UPLOAD_API}/files?uploadType=multipart&fields=id,name`, {
             method: 'POST', headers: { ...dAuth, 'Content-Type': `multipart/related; boundary=${boundary}` }, body: bodyParts,
           });
-          driveResult = res.ok ? { fileName, overwritten: false } : { error: await res.text() };
+          const createdFile = res.ok ? await res.json() : null;
+          driveResult = res.ok
+            ? { fileName, overwritten: false, file_id: createdFile?.id || null, drive_link: createdFile?.id ? `https://drive.google.com/file/d/${createdFile.id}/view` : null }
+            : { error: await res.text() };
         }
       } catch (driveErr) {
         driveResult = { error: driveErr.message };

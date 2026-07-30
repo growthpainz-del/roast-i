@@ -21,6 +21,7 @@ export default function BulkSpectralRunner() {
   const [filter, setFilter] = useState('all'); // all | no-spectral | with-audio
   const [source, setSource] = useState('analysis'); // analysis | intent
   const [expanded, setExpanded] = useState(true);
+  const [currentUser, setCurrentUser] = useState(null);
   const stopRef = useRef(false);
 
   useEffect(() => {
@@ -29,6 +30,9 @@ export default function BulkSpectralRunner() {
 
   const loadTracks = async () => {
     setLoading(true);
+    if (!currentUser) {
+      try { setCurrentUser(await base44.auth.me()); } catch (_) {}
+    }
     try {
       if (source === 'intent') {
         // Load ALL DeclaredIntent files — no dedup, every version is its own row
@@ -227,6 +231,30 @@ export default function BulkSpectralRunner() {
           spectral_source: spectralSource,
         },
       });
+
+      // Step 7: Add to the Session Library so the spectral file + Suno link are
+      // reachable from the library — each entry carries the Suno link and a
+      // Drive link to the saved spectral JSON. Non-blocking: a library add
+      // failure never fails the run.
+      try {
+        await base44.entities.SessionLibrary.create({
+          session_type: 'analysis',
+          track_name: track.track_name,
+          session_date: new Date().toISOString(),
+          user_name: currentUser?.full_name || 'Anonymous',
+          analysis_id: res.data?.analysis_id || null,
+          report_data: {
+            spectral_analysis: res.data?.spectral_export || null,
+            track_url: finalUrl,
+            suno_link: track.suno_link || audioUrl,
+            declared_intent: intentMeta || null,
+            has_spectral_data: true,
+            drive_link: res.data?.drive_result?.drive_link || null,
+          },
+        });
+      } catch (libErr) {
+        console.warn('[BulkSpectralRunner] Library add failed:', libErr?.message);
+      }
     } catch (e) {
       const msg = e.response?.data?.error || e.message || 'Analysis failed';
       updateTrack(track.id, { status: STATUS.ERROR, error: msg });

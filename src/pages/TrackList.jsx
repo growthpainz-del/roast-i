@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2 } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
 
@@ -260,6 +260,30 @@ export default function TrackList() {
                       >
                         <Download className="w-3.5 h-3.5" /> SPECTRAL
                       </span>
+                    )}
+                    {(t.report_data?.suno_link || t.report_data?.spectral_analysis?.suno_link) && (
+                      <a
+                        href={t.report_data.suno_link || t.report_data.spectral_analysis.suno_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
+                        title="Open Suno link"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" /> SUNO
+                      </a>
+                    )}
+                    {t.report_data?.drive_link && (
+                      <a
+                        href={t.report_data.drive_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
+                        title="Open spectral file in Drive"
+                      >
+                        <FileText className="w-3.5 h-3.5" /> FILE
+                      </a>
                     )}
                     <span className="text-black/40 hover:text-[#00ff00] font-mono text-[10px]">RESUME →</span>
                   </div>
