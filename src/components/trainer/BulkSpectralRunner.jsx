@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { autoSample, detectCollisions, clusterCollisions, decodeAudioFromUrl } from '@/lib/spectralAnalysis';
 import { buildLockMapFromStyleSpec, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
+import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import { Play, Square, CheckCircle2, XCircle, Loader2, ChevronDown, ChevronRight, Link2, FileJson } from 'lucide-react';
 
 const STATUS = {
@@ -174,7 +175,30 @@ export default function BulkSpectralRunner() {
       }
 
       // Step 4: Auto-sample (browser DSP)
-      const sampleResults = await autoSample(audioBuffer, lockMap);
+      const localResults = await autoSample(audioBuffer, lockMap);
+
+      // Step 4.5: Cross-app SpecNo call — pull real measured peaks/energies and
+      // merge them into the local DSP results. Time_series stays local for
+      // collision windowing (hybrid: peaks from SpecNo, windows from local DSP).
+      // If the call fails or times out, local DSP is the fallback — never block
+      // the whole run on the external app.
+      let sampleResults = localResults;
+      let spectralSource = 'local_dsp';
+      try {
+        const specnoRes = await base44.functions.invoke('fetchSpectralAnalysis', {
+          track_id: track.track_name,
+          audio_source: finalUrl,
+          lock_map: lockMap,
+          declared_bpm: intentMeta?.bpm || null,
+          auto_sample_results: localResults,
+        });
+        if (specnoRes.data?.spectral_analysis?.elements?.length > 0) {
+          sampleResults = mergeSpecnoPeaks(localResults, specnoRes.data.spectral_analysis.elements);
+          spectralSource = 'specno';
+        }
+      } catch (specnoErr) {
+        console.warn('[BulkSpectralRunner] SpecNo call failed for', track.track_name, specnoErr?.message);
+      }
 
       // Step 5: Collision detection
       const collisions = detectCollisions(sampleResults);
@@ -187,7 +211,7 @@ export default function BulkSpectralRunner() {
         suno_link: finalUrl,
         lock_map: lockMap,
         auto_sample_results: sampleResults,
-        spectral_source: 'local_dsp',
+        spectral_source: spectralSource,
         intent_metadata: stampedIntent,
         save_to_analysis: true,
         save_to_drive: true,
@@ -200,6 +224,7 @@ export default function BulkSpectralRunner() {
           clusters: clusters.length,
           collisions: collisions.length,
           elements: sampleResults.length,
+          spectral_source: spectralSource,
         },
       });
     } catch (e) {
@@ -390,7 +415,7 @@ export default function BulkSpectralRunner() {
                       <span className={`text-[10px] font-mono block truncate ${
                         track.error ? 'text-red-400/70' : 'text-emerald-400/70'
                       }`}>
-                        {track.error || `${track.result.clusters} clusters · ${track.result.elements} elements`}
+                        {track.error || `${track.result.clusters} clusters · ${track.result.elements} elements${track.result.spectral_source === 'specno' ? ' · specno' : ''}`}
                       </span>
                     )}
                   </div>
