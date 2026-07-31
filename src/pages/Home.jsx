@@ -180,6 +180,10 @@ export default function Home() {
   // the server proxy couldn't rescue it either — hides the dead AudioPlayer
   // (which would otherwise sit stuck at 0:00 looking broken).
   const [audioLoadFailed, setAudioLoadFailed] = useState(false);
+  // When the browser can't play the source URL (Brave Shields / CORS) but the
+  // server proxy fetched the bytes, we hold a same-origin blob URL here so the
+  // AudioPlayer can actually play instead of defaulting to a broken 0:00 state.
+  const [proxyAudioUrl, setProxyAudioUrl] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -554,6 +558,8 @@ ${buildRoleBoundaryAddendum()}
   // link still gets real measured peaks instead of a silent no-spectral roast.
   const runLocalSpectralScan = async (audioSource, resolvedName, runHandler, publicAudioUrl = null) => {
     setAudioLoadFailed(false);
+    if (proxyAudioUrl) { try { URL.revokeObjectURL(proxyAudioUrl); } catch (_) {} }
+    setProxyAudioUrl(null);
     const lockMap = getRawLockMapForIntent(declaredIntent, resolvedName);
     if (!lockMap || lockMap.length === 0) {
       spectralForRoastRef.current = null;
@@ -587,6 +593,18 @@ ${buildRoleBoundaryAddendum()}
             try {
               const audioBuffer = await ctx.decodeAudioData(bytes.buffer);
               console.log('[runLocalSpectralScan] Proxy rescue: decoded', proxyRes.data.byte_length, 'bytes via server proxy');
+              // Build a same-origin blob URL from the proxied bytes so the
+              // AudioPlayer can actually play the track (the original Suno URL
+              // is browser-blocked by Brave Shields / CORS). Without this the
+              // player would default to a broken 0:00 display even though the
+              // scan succeeded via proxy.
+              try {
+                const mime = proxyRes.data.content_type || 'audio/mpeg';
+                const blob = new Blob([bytes], { type: mime });
+                setProxyAudioUrl(URL.createObjectURL(blob));
+              } catch (blobErr) {
+                console.warn('[runLocalSpectralScan] Could not build proxy blob URL:', blobErr.message);
+              }
               await completeScanFromBuffer(audioBuffer, lockMap, resolvedName, publicAudioUrl);
               return;
             } catch (decodeErr) {
@@ -1459,7 +1477,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     </button>
                   </div>
                 )}
-                {!audioLoadFailed && (uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
+                {!audioLoadFailed && (proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="sm" />
