@@ -457,9 +457,11 @@ ${buildRoleBoundaryAddendum()}
     if (!publicAudioUrl) return null;
     setSpectralScanning({ trackName: resolvedName, status: 'Fetching SpecNo analysis...' });
     try {
-      // Race the SpecNo call against a 15s timeout — local DSP results are
-      // already in `sampled` (or absent on CORS failure), so we don't block the
-      // scan for the full 20s backend timeout.
+      // Race the SpecNo call against a 25s timeout. This MUST exceed the backend
+      // fetchSpectralAnalysis fetch-abort of 20s — SpecNo's server-side WAV decode
+      // + autoSample takes ~18s on a full scan, and the CORS-fallback path has NO
+      // local DSP to fall back on, so a race shorter than the backend timeout
+      // guarantees a false "scan skipped" banner even when SpecNo would succeed.
       const specnoPromise = base44.functions.invoke('fetchSpectralAnalysis', {
         track_id: resolvedName,
         audio_source: publicAudioUrl,
@@ -468,7 +470,7 @@ ${buildRoleBoundaryAddendum()}
         declared_bpm: declaredIntent?.bpm || null,
       });
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('SpecNo timeout (15s) — using local DSP')), 15000)
+        setTimeout(() => reject(new Error('SpecNo timeout (25s) — server-side decode exceeded window')), 25000)
       );
       const res = await Promise.race([specnoPromise, timeoutPromise]);
       if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
