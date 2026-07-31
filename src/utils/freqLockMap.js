@@ -71,12 +71,12 @@ export function normalizeDeclaredLockMap(declaredLockMap) {
   }));
 }
 
-// Resolve the lock map for an intent: declared lock_map first (live data),
-// static TRACK_MAPS as fallback only when no declared map exists.
+// Resolve the lock map for an intent: DECLARED lock_map only. The static
+// TRACK_MAPS / 7-zone fallback is intentionally removed — the Roaster never
+// runs against an automatically substituted map. No declared lock_map = no
+// lock map; callers must hard-gate the scan on a locked custom intent.
 export function getLockMapForIntent(intent, trackName) {
-  const declared = normalizeDeclaredLockMap(intent?.lock_map);
-  if (declared) return declared;
-  return getFrequencyLockMap(intent?.track_name || trackName);
+  return normalizeDeclaredLockMap(intent?.lock_map);
 }
 
 // Resolve the lock map in RAW array format ([{element, hz_range: [low, high]}])
@@ -100,10 +100,10 @@ export function getRawLockMapForIntent(intent, trackName) {
       return deduped.map(e => ({ element: e.element, hz_range: e.hz_range }));
     }
   }
-  const lockMap = getFrequencyLockMap(intent?.track_name || trackName);
-  if (!lockMap) return null;
-  const parsed = lockMap.map(e => ({ element: e.element, hz_range: parseHzRange(e.hz_range) })).filter(e => e.hz_range);
-  return parsed.length > 0 ? parsed : null;
+  // No declared lock_map → null. Static TRACK_MAPS / 7-zone fallback removed:
+  // the Roaster never silently substitutes a map. Caller hard-gates on a
+  // locked custom intent.
+  return null;
 }
 
 // Build a prompt block for the LLM from a frequency_lock_map.

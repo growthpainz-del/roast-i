@@ -547,6 +547,12 @@ ${buildRoleBoundaryAddendum()}
         raw_results: sampled,
         lock_map: lockMap,
         elements: sampled.map(e => ({ ...e, declared_range: coerceRange(e.declared_range) })),
+        // Lock-map provenance manifest — echoes which map was used for this scan.
+        lock_map_manifest: {
+          source: 'custom_declared',
+          element_count: lockMap.length,
+          elements: lockMap.map(e => e.element),
+        },
       };
     } catch (e) {
       const code = e?.code || (e?.message?.startsWith('AUDIO_FETCH_') ? 'NETWORK/CORS' : 'UNKNOWN');
@@ -586,13 +592,26 @@ ${buildRoleBoundaryAddendum()}
   const stripAudioExt = (name) =>
     String(name || '').replace(/\.(mp3|wav|m4a|flac|ogg|webm|mp4|aac|wma|aif|aiff)$/i, '');
 
+  // HARD GATE: a locked custom intent is a hard precondition to scan. The
+  // 7-zone fallback is disabled — no scan ever runs against an automatically
+  // substituted map. No intent locked = scan refused, full stop.
+  const ensureIntentLoaded = () => {
+    if (!intentLocked || !declaredIntent) {
+      setError('INTENT REQUIRED — declare and lock a custom intent before scanning. The 7-zone fallback is disabled; the Roaster never runs without an intent.');
+      return false;
+    }
+    return true;
+  };
+
   const gateSunoRoast = (payload) => {
+    if (!ensureIntentLoaded()) return;
     const resolvedName = declaredIntent?.track_name || payload.trackName;
     // audioUrl is a public URL → SpecNo can fetch it directly.
     runLocalSpectralScan(payload.audioUrl, resolvedName, () => handleSunoTrack(payload), payload.audioUrl);
   };
 
   const gateUploadRoast = async (file) => {
+    if (!ensureIntentLoaded()) return;
     const resolvedName = stripAudioExt(file.name) || declaredIntent?.track_name;
     // Upload to Base44 storage first so the SpecNo app can fetch the audio
     // (blob URLs are browser-only and not accessible cross-app). If upload
@@ -931,6 +950,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     const spectral = roastData?.spectral_analysis;
     if (!spectral?.elements?.length) return;
     const intent = roastData?.declared_intent || declaredIntent;
+    if (!intent) { setError('INTENT REQUIRED — cannot re-analyze without a locked custom intent.'); return; }
     const resolvedName = roastData?.track_name || intent?.track_name || 'Unknown';
     const resolvedLyrics = roastData?.lyrics || null;
     setIsLoading(true);
@@ -1297,7 +1317,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
         {intentLocked && stage !== 'declare' && (
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
-            <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM</span>
+            <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM · LOCK MAP: {Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map.length : 0} elements [custom]</span>
             <button onClick={() => { setIntentLocked(false); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
           </div>
         )}
@@ -1335,16 +1355,23 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 <button onClick={() => setFreshScanMsg(null)} className="text-amber-300/50 hover:text-amber-300">×</button>
               </div>
             )}
-            {/* INTENT GATE — shows above upload when intent is incomplete, does not block scanning */}
+            {/* HARD GATE — a locked custom intent is a hard precondition to scan.
+                No intent = no scan inputs, just the IntentGate + a blocking banner.
+                The 7-zone fallback is disabled; the Roaster never runs without it. */}
             {!roastData && !isLoading && !intentLocked && (
-              <IntentGate
-                intent={declaredIntent}
-                trackName={declaredIntent?.track_name}
-                onLoad={handleLoadPriorIntent}
-                onFresh={() => { setStage('declare'); setDeclareMode('wizard'); }}
-              />
+              <div className="space-y-4">
+                <div className="flex items-start gap-2 px-4 py-3 bg-red-500/10 border border-red-500/50 rounded font-mono text-xs text-red-400">
+                  <span className="flex-1">⛔ INTENT REQUIRED — a locked custom intent is a hard precondition to scan. The 7-zone fallback is disabled. Declare or load an intent to continue.</span>
+                </div>
+                <IntentGate
+                  intent={declaredIntent}
+                  trackName={declaredIntent?.track_name}
+                  onLoad={handleLoadPriorIntent}
+                  onFresh={() => { setStage('declare'); setDeclareMode('wizard'); }}
+                />
+              </div>
             )}
-            {!roastData && !isLoading && (
+            {!roastData && !isLoading && intentLocked && (
               <div className="space-y-4">
                 {intentLocked && (
                   <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={async (cfg) => {
