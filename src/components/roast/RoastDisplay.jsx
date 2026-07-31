@@ -53,6 +53,16 @@ export default function RoastDisplay({ data, currentTime }) {
                 </span>
               </div>
 
+              {/* Source URL — the roast carries the render it scored */}
+              {data.track_url && (
+                <div className="mb-4 -mt-1 text-xs font-mono text-[#00ff00]/40 break-all">
+                  <span className="text-[#00ff00]/30">SRC &gt; </span>
+                  <a href={data.track_url} target="_blank" rel="noreferrer" className="hover:text-[#00ff00] underline decoration-dotted">
+                    {data.track_url}
+                  </a>
+                </div>
+              )}
+
               {/* Verdict content */}
               <div className="font-mono text-[#00ff00] leading-relaxed">
                 <span className="text-[#00ff00]/50">$ ./analysis --final-verdict</span>

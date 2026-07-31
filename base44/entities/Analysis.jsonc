@@ -6,6 +6,10 @@
       "type": "string",
       "description": "Name of the analyzed track"
     },
+    "track_url": {
+      "type": "string",
+      "description": "Source audio URL for this roast \u2014 the Suno CDN link or uploaded file_url. Persisted so the roast record carries the playable/render source. Previously set client-side but stripped because the field wasn't declared; the URL only survived buried inside spectral_analysis.suno_link (and was lost entirely when no spectral scan ran)."
+    },
     "previous_names": {
       "type": "array",
       "items": {
