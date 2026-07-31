@@ -37,6 +37,22 @@ Deno.serve(async (req) => {
   }
 
   const message = comment.message.toLowerCase();
+
+  // Word-boundary matcher — prevents short function words ("the", "us", "I",
+  // "in", "be") from matching as substrings inside longer words, which would
+  // fire spurious "cleared" stamps on the library. Regexes are cached per term.
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matchCache = new Map();
+  const wordMatch = (term) => {
+    if (!term) return false;
+    let re = matchCache.get(term);
+    if (!re) {
+      re = new RegExp(`\\b${escapeRe(term)}\\b`);
+      matchCache.set(term, re);
+    }
+    return re.test(message);
+  };
+
   const appliedReplacements = [];
 
   for (const entry of phoneticLibrary) {
@@ -45,9 +61,9 @@ Deno.serve(async (req) => {
 
     if (!inputWord && !override) continue;
 
-    // Check if comment message contains either the standard word or the phonetic override
-    const matchedWord = inputWord && message.includes(inputWord) ? entry.input_word : null;
-    const matchedOverride = override && message.includes(override) ? entry.phonetic_override : null;
+    // Word-boundary match so "the" doesn't hit "these", "us" doesn't hit "house", etc.
+    const matchedWord = inputWord && wordMatch(inputWord) ? entry.input_word : null;
+    const matchedOverride = override && wordMatch(override) ? entry.phonetic_override : null;
 
     if (matchedWord || matchedOverride) {
       appliedReplacements.push({
@@ -89,8 +105,8 @@ Deno.serve(async (req) => {
         const inputWord = (entry.input_word || '').toLowerCase().trim();
         const override = (entry.phonetic_override || '').toLowerCase().trim();
         return (
-          (inputWord && message.includes(inputWord)) ||
-          (override && message.includes(override))
+          (inputWord && wordMatch(inputWord)) ||
+          (override && wordMatch(override))
         );
       })
       .map((entry) => entry.id)
