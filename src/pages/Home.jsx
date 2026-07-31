@@ -75,6 +75,7 @@ import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
 import RecentUploadsList from '@/components/upload/RecentUploadsList';
 import { addRecentUpload } from '@/lib/uploadHistory';
 import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
+import { resolveProperTrackName } from '@/lib/trackNameResolver';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -703,13 +704,17 @@ ${buildRoleBoundaryAddendum()}
     runLocalSpectralScan(blobUrl, resolvedName, () => handleUpload(file, pendingLyricsRef.current, file_url), file_url);
   };
 
-  const handleSunoTrack = async ({ audioUrl, trackName }) => {
+  const handleSunoTrack = async ({ audioUrl, trackName, sunoId }) => {
     setIsLoading(true);
     setError(null);
     setRoastData(null);
     setCollisionCommentary(null);
     setCollisionError(null);
-    const resolvedName = trackName || declaredIntent?.track_name;
+    // Resolve the proper song name from the intent file instead of the
+    // 'suno_<id>' slug, so the Analysis record, sanction refresh, and phonetic
+    // context all key off the real song name.
+    const fallbackName = trackName || declaredIntent?.track_name || 'suno_track';
+    const resolvedName = await resolveProperTrackName({ sunoId, declaredIntent, fallback: fallbackName });
     setUploadedFile({ name: resolvedName, url: audioUrl });
 
     try {
