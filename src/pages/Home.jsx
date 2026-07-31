@@ -176,6 +176,10 @@ export default function Home() {
   const [collisionCommentary, setCollisionCommentary] = useState(null);
   const [collisionError, setCollisionError] = useState(null);
   const [specnoData, setSpecnoData] = useState(null);
+  // True when the browser couldn't load the track's audio (CORS/network) and
+  // the server proxy couldn't rescue it either — hides the dead AudioPlayer
+  // (which would otherwise sit stuck at 0:00 looking broken).
+  const [audioLoadFailed, setAudioLoadFailed] = useState(false);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -488,6 +492,56 @@ ${buildRoleBoundaryAddendum()}
 
   const coerceRange = (r) => Array.isArray(r) ? `${r[0]}–${r[1]}Hz` : r;
 
+  // Shared scan completion: given a decoded AudioBuffer, run autoSample, merge
+  // SpecNo peaks (uploaded → auto-call → DB prior), and set spectralForRoastRef.
+  // Used by both the direct-browser-decode path and the CORS-proxy-rescue path
+  // so the SpecNo merge + provenance manifest logic isn't duplicated.
+  const completeScanFromBuffer = async (audioBuffer, lockMap, resolvedName, publicAudioUrl) => {
+    setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
+    let sampled = await autoSample(audioBuffer, lockMap);
+    let specnoSource = null;
+    if (specnoData?.elements?.length > 0) {
+      specnoSource = { elements: specnoData.elements };
+      sampled = mergeSpecnoPeaks(sampled, specnoData.elements);
+      console.log('[runLocalSpectralScan] SpecNo (uploaded) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+    } else if (publicAudioUrl) {
+      specnoSource = await attemptSpecnoAutoCall(publicAudioUrl, lockMap, sampled, resolvedName);
+      if (specnoSource) {
+        sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
+        const appliedCount = sampled.filter(e => e.specno_override).length;
+        console.log('[runLocalSpectralScan] SpecNo (auto) peaks applied to', appliedCount, 'elements');
+        setFreshScanMsg(`SpecNo measured data applied — ${appliedCount} element${appliedCount === 1 ? '' : 's'} updated with real peaks.`);
+      } else {
+        setFreshScanMsg('SpecNo auto-call unavailable — using local DSP only.');
+      }
+    }
+    if (!specnoSource) {
+      try {
+        const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
+        const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
+        if (specnoRec?.spectral_analysis?.elements) {
+          specnoSource = specnoRec.spectral_analysis;
+          sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
+          console.log('[runLocalSpectralScan] SpecNo (DB) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
+        }
+      } catch (specnoErr) {
+        console.warn('[runLocalSpectralScan] SpecNo load check failed:', specnoErr.message);
+      }
+    }
+    spectralForRoastRef.current = {
+      source: specnoSource ? 'specno' : 'local_dsp',
+      track_id: resolvedName,
+      raw_results: sampled,
+      lock_map: lockMap,
+      elements: sampled.map(e => ({ ...e, declared_range: coerceRange(e.declared_range) })),
+      lock_map_manifest: {
+        source: 'custom_declared',
+        element_count: lockMap.length,
+        elements: lockMap.map(e => e.element),
+      },
+    };
+  };
+
   // LOCAL DSP SCAN: run the in-browser spectral analyzer on the audio BEFORE the
   // roast so the LLM scores against measured Hz/energy values — no Drive pull needed.
   // Uses the declared lock map to know which elements to scan. If no lock map or
@@ -499,6 +553,7 @@ ${buildRoleBoundaryAddendum()}
   // SpecNo server-side (no local DSP) in the catch block so a CORS-blocked Suno
   // link still gets real measured peaks instead of a silent no-spectral roast.
   const runLocalSpectralScan = async (audioSource, resolvedName, runHandler, publicAudioUrl = null) => {
+    setAudioLoadFailed(false);
     const lockMap = getRawLockMapForIntent(declaredIntent, resolvedName);
     if (!lockMap || lockMap.length === 0) {
       spectralForRoastRef.current = null;
@@ -508,66 +563,48 @@ ${buildRoleBoundaryAddendum()}
     setSpectralScanning({ trackName: resolvedName, status: 'Decoding audio...' });
     try {
       const audioBuffer = await decodeAudioFromUrl(audioSource);
-      setSpectralScanning({ trackName: resolvedName, status: `Scanning ${lockMap.length} elements...` });
-      let sampled = await autoSample(audioBuffer, lockMap);
-      // SPECNO MERGE: override local DSP peaks with real measured values.
-      // Priority 1: user-uploaded SpecNo file on this page (explicit override).
-      // Priority 2: auto-call to the SpecNo app's spectralAnalyze (real-time).
-      // Priority 3: prior Analysis record carrying source: 'specno' for this track.
-      let specnoSource = null;
-      if (specnoData?.elements?.length > 0) {
-        specnoSource = { elements: specnoData.elements };
-        sampled = mergeSpecnoPeaks(sampled, specnoData.elements);
-        console.log('[runLocalSpectralScan] SpecNo (uploaded) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
-      } else if (publicAudioUrl) {
-        specnoSource = await attemptSpecnoAutoCall(publicAudioUrl, lockMap, sampled, resolvedName);
-        if (specnoSource) {
-          sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
-          const appliedCount = sampled.filter(e => e.specno_override).length;
-          console.log('[runLocalSpectralScan] SpecNo (auto) peaks applied to', appliedCount, 'elements');
-          setFreshScanMsg(`SpecNo measured data applied — ${appliedCount} element${appliedCount === 1 ? '' : 's'} updated with real peaks.`);
-        } else {
-          setFreshScanMsg('SpecNo auto-call unavailable — using local DSP only.');
-        }
-      }
-      if (!specnoSource) {
-        try {
-          const prior = await base44.entities.Analysis.filter({ track_name: resolvedName }, '-created_date', 5);
-          const specnoRec = prior?.find(a => a.spectral_analysis?.source === 'specno');
-          if (specnoRec?.spectral_analysis?.elements) {
-            specnoSource = specnoRec.spectral_analysis;
-            sampled = mergeSpecnoPeaks(sampled, specnoSource.elements);
-            console.log('[runLocalSpectralScan] SpecNo (DB) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
-          }
-        } catch (specnoErr) {
-          console.warn('[runLocalSpectralScan] SpecNo load check failed:', specnoErr.message);
-        }
-      }
-      spectralForRoastRef.current = {
-        source: specnoSource ? 'specno' : 'local_dsp',
-        track_id: resolvedName,
-        raw_results: sampled,
-        lock_map: lockMap,
-        elements: sampled.map(e => ({ ...e, declared_range: coerceRange(e.declared_range) })),
-        // Lock-map provenance manifest — echoes which map was used for this scan.
-        lock_map_manifest: {
-          source: 'custom_declared',
-          element_count: lockMap.length,
-          elements: lockMap.map(e => e.element),
-        },
-      };
+      await completeScanFromBuffer(audioBuffer, lockMap, resolvedName, publicAudioUrl);
     } catch (e) {
       const code = e?.code || (e?.message?.startsWith('AUDIO_FETCH_') ? 'NETWORK/CORS' : 'UNKNOWN');
       const reason = e?.message || String(e);
       console.error(`[runLocalSpectralScan] DSP scan failed [${code}]:`, reason);
-      // No server-side rescue: SpecNo's decoder only accepts WAV and Suno serves
-      // MP3, so the CORS-fallback path could never succeed. Fail fast with an
-      // honest message — the roast proceeds without measured spectral data,
-      // and the user is told to upload the audio file manually.
       const fetchFailed = code === 'NETWORK/CORS' || code.startsWith('HTTP_');
+      // CORS RESCUE: when the browser can't fetch a Suno link directly (CORS or
+      // network), fetch it server-side via proxySunoAudio — server-to-server
+      // fetches aren't CORS-restricted. Decode the returned bytes in the browser
+      // and run the same autoSample pipeline. Only attempt for http(s) public
+      // URLs (blob URLs are browser-only and can't be proxied).
+      if (fetchFailed && publicAudioUrl && /^https?:\/\//i.test(publicAudioUrl)) {
+        setSpectralScanning({ trackName: resolvedName, status: 'Browser fetch blocked — retrying via server proxy...' });
+        try {
+          const proxyRes = await base44.functions.invoke('proxySunoAudio', { suno_url: publicAudioUrl });
+          if (proxyRes?.data?.success && proxyRes.data.audio_base64) {
+            const binStr = atob(proxyRes.data.audio_base64);
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            try {
+              const audioBuffer = await ctx.decodeAudioData(bytes.buffer);
+              console.log('[runLocalSpectralScan] Proxy rescue: decoded', proxyRes.data.byte_length, 'bytes via server proxy');
+              await completeScanFromBuffer(audioBuffer, lockMap, resolvedName, publicAudioUrl);
+              return;
+            } catch (decodeErr) {
+              console.warn('[runLocalSpectralScan] Proxy bytes not decodable:', decodeErr.message);
+            } finally {
+              ctx.close();
+            }
+          }
+          console.warn('[runLocalSpectralScan] Proxy rescue failed:', proxyRes?.data?.error || 'no audio returned');
+        } catch (proxyErr) {
+          console.warn('[runLocalSpectralScan] Proxy rescue error:', proxyErr.message);
+        }
+      }
+      // Browser fetch AND proxy both failed (or not applicable) — honest fail.
+      setAudioLoadFailed(true);
       setFreshScanMsg(
         fetchFailed
-          ? `Couldn't load this track's audio automatically (CORS or unreachable CDN). Download the audio and upload the file manually to get measured spectral peaks. Roast will proceed without DSP data.`
+          ? `Couldn't load this track's audio (CORS or unreachable CDN) and the server proxy couldn't fetch it either. Download the audio and upload the file manually to get measured spectral peaks. Roast will proceed without DSP data.`
           : code === 'DECODE'
             ? `Audio fetched but not decodable — try uploading the file manually. Roast will proceed without DSP data.`
             : `Spectral scan error: ${reason}. Roast will proceed without measured spectral data.`
@@ -1422,7 +1459,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     </button>
                   </div>
                 )}
-                {(uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
+                {!audioLoadFailed && (uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
                     <SpectralBadge analysisData={roastData} size="sm" />
