@@ -5,6 +5,7 @@
 import { base44 } from '@/api/base44Client';
 import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
 import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
+import { elementMatches } from '@/utils/spectralCollisionAnalysis';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -416,10 +417,27 @@ export function patchVerdictString(verdict, prodFlagCount, deltaScore) {
   return patched;
 }
 
+// Read-only sanction lookup for the [SPECTRAL] override layer. Before a DSP
+// spectral flag is stamped against_declared_intent, check whether the artist
+// already ruled that element intentional in declared_intent.sanctioned_collisions.
+// A match resolves the flag (against_declared_intent: false, flag_type:
+// 'intentional') and returns the sanction so the caller can stamp
+// resolved_by_sanction with the ruling timestamp. The sanction array itself is
+// never mutated — this is a lookup, not a migration. Uses the same token-based
+// elementMatches the collision layer uses, so a sanction on "air" gates an air
+// flag identically everywhere.
+export function findSanctionForElement(declaredIntent, elementName) {
+  const sanctions = Array.isArray(declaredIntent?.sanctioned_collisions) ? declaredIntent.sanctioned_collisions : [];
+  if (sanctions.length === 0 || !elementName) return null;
+  return sanctions.find(s => s.element && elementMatches(s.element, elementName)) || null;
+}
+
 // Apply DSP-measured spectral analysis overrides to a normalized result.
 // - within_lock: false → frequency miss flag (production issue)
 // - within_lock: true + measured_energy < threshold → buried-vocal flag
 // - LLM frequency commentary for measured zones is suppressed (ground truth replaces guesses)
+// - Sanctioned elements (declared_intent.sanctioned_collisions) resolve to
+//   intentional instead of being freshly flagged against_declared_intent.
 export function applySpectralOverrides(normalized, spectralAnalysis) {
   if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
     return normalized;
@@ -481,28 +499,38 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   const spectralFlags = [];
   for (const el of (isSpecno ? elements : [])) {
     const isDeclaredTexture = elementMatchesTexture(el);
+    // SANCTION CROSS-REFERENCE — read-only lookup into
+    // declared_intent.sanctioned_collisions. If the artist already ruled this
+    // element intentional (e.g. "air" recess is the aesthetic of an intimate
+    // ballad), the [SPECTRAL] flag is resolved by that sanction instead of being
+    // freshly stamped against_declared_intent. The sanction array is never
+    // mutated — this is a lookup, not a migration.
+    const sanction = findSanctionForElement(declaredIntent, el.element);
+    const isResolved = isDeclaredTexture || !!sanction;
     if (el.within_lock === false) {
       spectralFlags.push({
         timestamp: null,
-        message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz.${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — matches declared texture tag; classified intentional.' : ''} ${el.note || ''}`.trim(),
-        flag_type: isDeclaredTexture ? 'intentional' : 'production_issue',
-        against_declared_intent: !isDeclaredTexture,
+        message: `[SPECTRAL] ${el.element} measured OUTSIDE declared lock range (${el.declared_range}). Peak: ${el.measured_peak_hz}Hz.${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — matches declared texture tag; classified intentional.' : ''}${sanction ? ` [SANCTIONED] — artist ruled this element intentional (${sanction.ruled_at ? new Date(sanction.ruled_at).toISOString().slice(0, 10) : 'n/a'}); classified intentional.` : ''} ${el.note || ''}`.trim(),
+        flag_type: isResolved ? 'intentional' : 'production_issue',
+        against_declared_intent: !isResolved,
         source: 'spectral_analysis',
         spectral_element: el.element,
         texture_directive: isDeclaredTexture,
+        resolved_by_sanction: sanction ? sanction.ruled_at : undefined,
       });
     } else if (el.within_lock === true && typeof el.measured_energy === 'number') {
       const relEnergy = el.measured_energy / maxEnergy;
       if (relEnergy < buriedThreshold) {
         spectralFlags.push({
           timestamp: null,
-          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${buriedThreshold}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ' Buried in the mix.'} ${el.note || ''}`.trim(),
-          flag_type: isDeclaredTexture ? 'intentional' : 'production_issue',
-          against_declared_intent: !isDeclaredTexture,
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${buriedThreshold}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ''}${sanction ? ` [SANCTIONED] — artist ruled this recess intentional (${sanction.ruled_at ? new Date(sanction.ruled_at).toISOString().slice(0, 10) : 'n/a'}); not a mix error.` : ''}${!isDeclaredTexture && !sanction ? ' Buried in the mix.' : ''} ${el.note || ''}`.trim(),
+          flag_type: isResolved ? 'intentional' : 'production_issue',
+          against_declared_intent: !isResolved,
           source: 'spectral_analysis',
           spectral_element: el.element,
           buried_vocal: true,
           texture_directive: isDeclaredTexture,
+          resolved_by_sanction: sanction ? sanction.ruled_at : undefined,
         });
       }
     }
@@ -708,7 +736,11 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     remix_prompt: result.remix_prompt,
     remix_exclude: result.remix_exclude || '',
     catalyst_check: computeCatalystCheck(declaredIntent, result.remix_prompt),
-    lyrics: resolvedLyrics,
+    // Lyrics-flattening safety net: when the caller resolves lyrics to null/empty
+    // (e.g. a Suno re-roast path that didn't thread lyrics through), fall back to
+    // the declared_intent's vaulted lyrics so the top-level field is never null
+    // while the intent holds them. Per schema, lyrics is a flat top-level string.
+    lyrics: resolvedLyrics || declaredIntent?.lyrics || '',
     delta: deltaWithBoundary,
     detection: result.detection,
     declared_intent: declaredIntentWithLockMap,
