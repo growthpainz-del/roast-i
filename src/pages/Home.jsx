@@ -74,6 +74,7 @@ import DeltaTab from '@/components/analyze/DeltaTab';
 import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
 import RecentUploadsList from '@/components/upload/RecentUploadsList';
 import { addRecentUpload } from '@/lib/uploadHistory';
+import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
 
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
@@ -321,9 +322,14 @@ ROASTER FLAVOR RULES:
 
  const lockMap = getLockMapForIntent(intent, trackName);
  const lockMapPrompt = buildLockMapPrompt(lockMap);
+ // PHONETIC LIBRARY (Option 1 — context only): registered input_word→override
+ // pairs for this track, fetched before the LLM call. Lyrics are never touched;
+ // this only lets the roaster recognize locked respellings instead of flagging
+ // them as noise.
+ const phoneticLibCtx = buildPhoneticContextBlock(intent._phonetic_overrides);
 
  return `
-DECLARED INTENT (v2.0 — score against this FIRST):
+ DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
 - Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
 - BPM: ${intent.bpm || 'not declared'}
@@ -342,6 +348,7 @@ ${manicCtx}
 ${dynamicsBiasOverride}
 ${flavorCtx}
 ${lockMapPrompt}
+${phoneticLibCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
@@ -723,6 +730,12 @@ ${buildRoleBoundaryAddendum()}
       // so every downstream gate (buildIntentContext, embedded declared_intent,
       // roasterAnalysis intent_metadata, SuggestionEngine) has the ruling.
       activeIntent = await refreshSanctionsFromDB(activeIntent, resolvedName);
+      // PHONETIC LIBRARY (context only): when a custom phonetic system is
+      // declared, pull this track's registered input_word→override pairs so the
+      // roaster recognizes them. Lyrics are never mutated.
+      if (activeIntent.phonetic_system) {
+        activeIntent._phonetic_overrides = await fetchPhoneticContextPairs(resolvedName);
+      }
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
@@ -859,6 +872,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // FRESH DB READ: merge sanctioned_collisions from the DB-side DeclaredIntent
       // so every downstream gate has the ruling (same as handleSunoTrack).
       activeIntent = await refreshSanctionsFromDB(activeIntent, resolvedName);
+      if (activeIntent.phonetic_system) {
+        activeIntent._phonetic_overrides = await fetchPhoneticContextPairs(resolvedName);
+      }
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
