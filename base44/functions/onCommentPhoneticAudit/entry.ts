@@ -78,6 +78,39 @@ Deno.serve(async (req) => {
     bpm: null,
   });
 
+  // Write-back: mark every matched library entry as cleared + stamp the ruling time.
+  // This is the feedback loop that was missing — without it every audit started
+  // from zero and the clearance rate stayed flat. clearance_status is now the
+  // real freshness signal; rev_history stays a permanent source tag.
+  const nowIso = new Date().toISOString();
+  const matchedEntryIds = new Set(
+    phoneticLibrary
+      .filter((entry) => {
+        const inputWord = (entry.input_word || '').toLowerCase().trim();
+        const override = (entry.phonetic_override || '').toLowerCase().trim();
+        return (
+          (inputWord && message.includes(inputWord)) ||
+          (override && message.includes(override))
+        );
+      })
+      .map((entry) => entry.id)
+      .filter(Boolean)
+  );
+
+  let writeBackCount = 0;
+  for (const id of matchedEntryIds) {
+    try {
+      await db.entities.MasterPhoneticLibrary.update(id, {
+        last_ruled_at: nowIso,
+        clearance_status: 'cleared',
+      });
+      writeBackCount++;
+    } catch (err) {
+      // Log but never fail the whole audit on a single update error
+      console.error(`write-back failed for library entry ${id}:`, err);
+    }
+  }
+
   return Response.json({
     status: 'AUDIT_LOGGED',
     track_name: session.track_name,

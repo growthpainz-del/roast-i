@@ -54,7 +54,22 @@
     },
     "rev_history": {
       "type": "string",
-      "description": "Revision / version tag from the source DNA file"
+      "description": "Revision / version tag from the source DNA file \u2014 permanent creation-time source tag, never bumped on re-ruling"
+    },
+    "last_ruled_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp of the most recent audit ruling on this entry. Bumped by onCommentPhoneticAudit whenever a comment match is confirmed. Null = never ruled on."
+    },
+    "clearance_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "cleared",
+        "flagged"
+      ],
+      "default": "pending",
+      "description": "Clearance state of this entry. pending = never audited or flagged for review; cleared = confirmed clean by an audit ruling; flagged = audit raised an issue. This is the only freshness signal the clearance logic reads \u2014 rev_history is NOT used for this."
     }
   },
   "required": [
