@@ -6,7 +6,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
  * Triggered when a new Comment is created on a Session.
  * Looks up the parent Session, pulls the MasterPhoneticLibrary,
  * scans the comment message for phonetic override matches,
- * and writes a PhoneticAuditLog entry.
+ * and writes a PhoneticAuditLog entry. Word-boundary matching (v1.1).
  */
 
 Deno.serve(async (req) => {
