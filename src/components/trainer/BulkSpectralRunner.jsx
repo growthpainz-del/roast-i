@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { autoSample, detectCollisions, clusterCollisions, decodeAudioFromUrl } from '@/lib/spectralAnalysis';
+import { autoSample, detectCollisions, clusterCollisions, decodeAudioWithProxyRescue } from '@/lib/spectralAnalysis';
 import { buildLockMapFromStyleSpec, refreshSanctionsFromDB } from '@/utils/analysisEngine';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
@@ -169,8 +169,10 @@ export default function BulkSpectralRunner() {
         if (!finalUrl) throw new Error('Could not resolve Suno audio URL');
       }
 
-      // Step 2: Decode audio
-      const audioBuffer = await decodeAudioFromUrl(finalUrl);
+      // Step 2: Decode audio (proxy rescue when the browser blocks the fetch —
+      // Brave Shields / CORS throw AUDIO_FETCH_NETWORK on the direct fetch).
+      const audioBuffer = await decodeAudioWithProxyRescue(finalUrl, (u) =>
+        base44.functions.invoke('proxySunoAudio', { suno_url: u }));
 
       // Step 3: Resolve lock map
       const { lockMap, intentMeta } = await resolveLockMap(track);

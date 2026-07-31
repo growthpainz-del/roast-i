@@ -354,6 +354,34 @@ export async function decodeAudioFromUrl(url) {
   }
 }
 
+// Decode an audio URL, falling back to a server-side proxy when the browser
+// blocks the direct fetch (Brave Shields / CORS). `invokeProxy(url)` must call
+// the proxySunoAudio backend function and return its { data: { audio_base64,
+// content_type, byte_length } } envelope. Only NETWORK/CORS failures are
+// rescued — HTTP 404 and decode errors are re-thrown unchanged so genuine
+// failures aren't masked.
+export async function decodeAudioWithProxyRescue(url, invokeProxy) {
+  try {
+    return await decodeAudioFromUrl(url);
+  } catch (err) {
+    if (err?.code !== 'NETWORK/CORS') throw err;
+    const proxyRes = await invokeProxy(url);
+    const data = proxyRes?.data ?? proxyRes;
+    const audioB64 = data?.audio_base64;
+    if (!audioB64) throw err;
+    const binStr = atob(audioB64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    try {
+      return await ctx.decodeAudioData(bytes.buffer);
+    } finally {
+      ctx.close();
+    }
+  }
+}
+
 // ─── Pure logic (shared with backend function) ────────────────────────────────
 
 export function detectCollisions(elementTimeSeries, threshold = COLLISION_THRESHOLD, windowSec = WINDOW_SECONDS) {
