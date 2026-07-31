@@ -1,5 +1,7 @@
 // Browser DSP for spectral analysis using Web Audio API (OfflineAudioContext).
 // Pure logic functions are also exported for frontend timeline rendering.
+// build: 2026-07-31 — bin-clamp fix (ceil(min)/floor(max)) confirmed in source;
+// this marker forces a fresh content-hashed bundle so cached pre-fix chunks bust.
 
 const WINDOW_SECONDS = 0.250;
 const COLLISION_THRESHOLD = 0.70;
