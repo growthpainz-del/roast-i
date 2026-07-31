@@ -560,29 +560,19 @@ ${buildRoleBoundaryAddendum()}
       const code = e?.code || (e?.message?.startsWith('AUDIO_FETCH_') ? 'NETWORK/CORS' : 'UNKNOWN');
       const reason = e?.message || String(e);
       console.error(`[runLocalSpectralScan] DSP scan failed [${code}]:`, reason);
-      // CORS FALLBACK: browser fetch of the Suno CDN link was blocked, but
-      // SpecNo fetches server-side and can still measure. Try the auto-call
-      // with no local DSP (SpecNo does its own analysis) so the roast still
-      // gets real measured peaks instead of running blind.
-      let specnoSource = null;
-      if (publicAudioUrl) {
-        specnoSource = await attemptSpecnoAutoCall(publicAudioUrl, lockMap, null, resolvedName);
-      }
-      if (specnoSource?.elements?.length > 0) {
-        const elements = specnoSource.elements.map(e => ({ ...e, declared_range: coerceRange(e.declared_range) }));
-        spectralForRoastRef.current = {
-          source: 'specno',
-          track_id: resolvedName,
-          raw_results: elements,
-          lock_map: lockMap,
-          elements,
-        };
-        const n = elements.length;
-        setFreshScanMsg(`Spectral scan via SpecNo — browser fetch was CORS-blocked, ${n} element${n === 1 ? '' : 's'} measured server-side.`);
-      } else {
-        setFreshScanMsg(`Spectral scan skipped — ${code === 'NETWORK/CORS' ? 'Suno audio fetch blocked (CORS or unreachable)' : code.startsWith('HTTP_') ? `Suno returned ${code.replace('HTTP_', 'HTTP ')}` : code === 'DECODE' ? 'audio fetched but not decodable' : 'scan error'}. Roast will run without measured spectral data. Try uploading the mp3 directly to get DSP measurements.`);
-        spectralForRoastRef.current = null;
-      }
+      // No server-side rescue: SpecNo's decoder only accepts WAV and Suno serves
+      // MP3, so the CORS-fallback path could never succeed. Fail fast with an
+      // honest message — the roast proceeds without measured spectral data,
+      // and the user is told to upload the audio file manually.
+      const fetchFailed = code === 'NETWORK/CORS' || code.startsWith('HTTP_');
+      setFreshScanMsg(
+        fetchFailed
+          ? `Couldn't load this track's audio automatically (CORS or unreachable CDN). Download the audio and upload the file manually to get measured spectral peaks. Roast will proceed without DSP data.`
+          : code === 'DECODE'
+            ? `Audio fetched but not decodable — try uploading the file manually. Roast will proceed without DSP data.`
+            : `Spectral scan error: ${reason}. Roast will proceed without measured spectral data.`
+      );
+      spectralForRoastRef.current = null;
     } finally {
       setSpectralScanning(null);
       runHandler();
