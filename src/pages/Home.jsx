@@ -1515,15 +1515,6 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 {!audioLoadFailed && (proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
-                    <SpectralBadge analysisData={roastData} size="sm" />
-                    <RoastDisplay data={roastData} currentTime={currentTime} />
-                    {collisionError && (
-                      <div className="flex items-start gap-2 px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
-                        <span className="flex-1">⚠ {collisionError}</span>
-                        <button onClick={() => setCollisionError(null)} className="text-red-400/50 hover:text-red-400">×</button>
-                      </div>
-                    )}
-                    <CollisionVerdicts commentary={collisionCommentary} />
                     {roastData?.spectral_analysis?.elements?.length > 0 && (
                       <>
                         <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
@@ -1536,13 +1527,22 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                             id: declaredIntent?._intent_id || roastData?.declared_intent?.id || sessionStorage.getItem('currentIntentId') || null,
                             track_name: roastData?.track_name,
                             lyrics: roastData?.lyrics || declaredIntent?._lyrics || declaredIntent?.lyrics || roastData?.declared_intent?.lyrics || '',
-                            bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? null,
+                            bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? roastData?.metrics?.detected_bpm ?? roastData?.bpm ?? null,
                             arrangement_structure: declaredIntent?.arrangement_structure || roastData?.declared_intent?.arrangement_structure || [],
                             delivery_anchors: declaredIntent?.delivery_anchors || roastData?.declared_intent?.delivery_anchors || [],
                           }}
                         />
                       </>
                     )}
+                    <SpectralBadge analysisData={roastData} size="sm" />
+                    <RoastDisplay data={roastData} currentTime={currentTime} />
+                    {collisionError && (
+                      <div className="flex items-start gap-2 px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
+                        <span className="flex-1">⚠ {collisionError}</span>
+                        <button onClick={() => setCollisionError(null)} className="text-red-400/50 hover:text-red-400">×</button>
+                      </div>
+                    )}
+                    <CollisionVerdicts commentary={collisionCommentary} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onCatalystCapture={async (capture) => { try { await base44.entities.PendingRuling.create({ analysis_id: sessionStorage.getItem('currentAnalysisId'), track_name: roastData?.track_name, flag_ref: capture.flag_ref, artist_text: capture.artist_text, captured_at: capture.captured_at, render_id: roastData?.spectral_analysis?.suno_link || roastData?.id, status: 'pending', origin: 'catalyst' }); } catch (err) { console.error('[catalyst] capture failed:', err); } }} />
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
