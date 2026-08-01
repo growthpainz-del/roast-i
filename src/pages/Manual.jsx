@@ -473,9 +473,19 @@ DON'T use the 💩 SPECTRAL_ANCHOR unless your style_spec intentionally includes
   },
   {
     id: 'timing_phonetics_inventory',
-    title: 'Timing Audit & Phonetics Inventory (Aug 2026)',
+    title: 'Timing Audit & Phonetics Inventory (2026-08-01)',
     color: '#ffaa00',
     content: [
+      {
+        heading: 'Audit date & version',
+        body: `AUDIT RUN: 2026-08-01 (local: America/Toronto, Sat 17:55)
+MANUAL SECTION: v2.1-aug01 · first inserted into Operator Manual v2.1
+SOURCE DOC: src/docs/AUDIT_TIMING_PHONETICS_2026-08-01.md (full source-cited inventory)
+VERIFIED AGAINST: live codebase at audit time — syllableMath.js, phoneticsEngine.js, LyricEditor.jsx, LyricsTab.jsx, TimingAuditPanel.jsx, BeatTimelineView.jsx, RhythmGridPlot.jsx, DialTab.jsx, phoneticRoasterData.js, PhoneticsTab.jsx
+SCOPE: timing-audit + phonetics systems only. Excludes AGTL, SpectralIngest, Catalyst, and Co-Listen paths.
+
+This is an inventory section, not an operational rule. It documents what EXISTS in the code as of the audit date so the PSDS build has a known starting point. Re-run the audit and bump the version stamp when the cited line numbers / findings drift.`
+      },
       {
         heading: 'Two separate timing audits',
         body: `There are TWO independent timing-audit implementations with different output shapes, feeding different UIs. They are not cross-referenced and share no code.
