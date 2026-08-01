@@ -245,7 +245,7 @@ export function buildAnalysisPrompt(trackName, intentCtx, isSuno = false) {
   const trackLabel = isSuno ? 'Suno track' : 'track';
   return `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a ${trackLabel} called "${trackName}".
 ${intentCtx}
-Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches, respelling integrity), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message.
+Generate DETAILED, TIMESTAMP-BASED live commentary (8-12 moments at 0s, 15s, 30s, 45s, 60s, 75s, 90s, 105s, etc.). For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches, respelling integrity), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. When you flag a phonetic handoff, the message MUST name the exact word(s) it refers to — format as '[PHONETIC_HANDOFF] "<word>": <observation>' (e.g. '[PHONETIC_HANDOFF] "argue": terminal consonant integrity holds through the phrase transition'). Never emit a phonetic handoff without quoting the specific word(s).
 
 Mix types: technical analysis, savage roasts, occasional genuine praise, vibe checks. Be EXTREMELY SPECIFIC: frequencies, stereo width, compression, reverb, melodic patterns, drum programming. Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
 
