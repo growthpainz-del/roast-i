@@ -15,7 +15,6 @@ import AudioPlayer from '../components/audio/AudioPlayer';
 import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
 import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
-import BpmConfirmBar from '@/components/roast/BpmConfirmBar';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
@@ -63,7 +62,7 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
-import { detectBpm } from '@/lib/bpmDetection';
+import { detectBpm } from '@/lib/bpmDetect';
 import { buildArrangementTable, renderArrangementVerdict } from '@/lib/arrangementVerifier';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
@@ -190,10 +189,6 @@ export default function Home() {
   // server proxy fetched the bytes, we hold a same-origin blob URL here so the
   // AudioPlayer can actually play instead of defaulting to a broken 0:00 state.
   const [proxyAudioUrl, setProxyAudioUrl] = useState(null);
-  // Essentia.js ML-measured BPM (proposal only — artist confirms before it
-  // writes declaredIntent.bpm). Set in completeScanFromBuffer; consumed by the
-  // Vocal DAWgI graph (better bpm fallback than the LLM guess) + BpmConfirmBar.
-  const [measuredBpm, setMeasuredBpm] = useState(null);
 
   // Persisted setters
   const setRoastData = (v) => { const val = typeof v === 'function' ? v(roastData) : v; saveSession('home_roastData', val); setRoastDataRaw(val); };
@@ -221,38 +216,50 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
-  // LYRIC BACKFILL — historical Analysis records created before lyrics were
-  // persisted on the entity load with an empty lyrics field. The Vocal DAWgI
-  // graph, lyrics tab, and phonetics tab all gate on roastData.lyrics, so a
-  // null field blanks the whole prediction layer ("no lyrics/BPM"). Backfill
-  // from the DeclaredIntent DB record (by intent id, then by track name) so
-  // the artist sees their lyrics against the timeline regardless of when the
-  // analysis was created. Idempotent — returns early once lyrics are present.
+  // LYRIC BACKFILL — historical Analysis records created before the lyrics-
+  // persistence fix show null lyrics, which blocks the Vocal DAWgI graph (it
+  // rebuilds the delivery prediction from intentMeta.lyrics). When a roast is
+  // loaded with empty lyrics, pull the vaulted lyrics from the DeclaredIntent
+  // DB record (by intent id, currentIntentId, or track-name match) and persist
+  // them onto the Analysis record so the text field is populated going forward.
   useEffect(() => {
     if (!roastData) return;
-    if (roastData.lyrics && roastData.lyrics.trim().length > 0) return;
-    const intentId = roastData?.declared_intent?._intent_id || declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
+    if (roastData.lyrics && String(roastData.lyrics).trim()) return;
+    const intentId =
+      roastData?.declared_intent?._intent_id ||
+      declaredIntent?._intent_id ||
+      sessionStorage.getItem('currentIntentId');
     const trackName = roastData?.track_name || declaredIntent?.track_name;
     if (!intentId && !trackName) return;
     let cancelled = false;
     (async () => {
-      let lyrics = null;
       try {
+        let rec = null;
         if (intentId) {
-          const rec = await base44.entities.DeclaredIntent.get(intentId);
-          if (!cancelled) lyrics = rec?.lyrics || null;
+          try { rec = await base44.entities.DeclaredIntent.get(intentId); } catch (_) {}
         }
-        if (!lyrics && trackName) {
-          const recs = await base44.entities.DeclaredIntent.filter({ track_name: trackName }, '-updated_date', 10);
-          if (!cancelled) lyrics = recs?.find(r => r.lyrics && r.lyrics.trim())?.lyrics || null;
+        if (!rec && trackName) {
+          const list = await base44.entities.DeclaredIntent.filter({ track_name: trackName }, '-updated_date', 5);
+          rec = list?.find(r => r.lyrics && String(r.lyrics).trim()) || null;
+        }
+        if (cancelled || !rec) return;
+        const lyrics = rec.lyrics || '';
+        if (!lyrics.trim()) return;
+        setRoastData(prev => prev ? {
+          ...prev,
+          lyrics,
+          declared_intent: { ...(prev.declared_intent || {}), lyrics },
+        } : prev);
+        const analysisId = sessionStorage.getItem('currentAnalysisId');
+        if (analysisId) {
+          base44.entities.Analysis.update(analysisId, { lyrics }).catch(e =>
+            console.warn('[lyric-backfill] persist failed:', e.message)
+          );
         }
       } catch (_) {}
-      if (!cancelled && lyrics) {
-        setRoastData(prev => (prev ? { ...prev, lyrics } : prev));
-      }
     })();
     return () => { cancelled = true; };
-  }, [roastData?.track_name, roastData?.lyrics, declaredIntent?._intent_id]);
+  }, [roastData?.track_name, declaredIntent?._intent_id]);
 
   // Consume the home_autoRoast flag set by TrackList/SessionLibrary RE-ROAST.
   // reRoastReady (initialized from the flag) renders a ROAST AGAIN button in the
@@ -605,15 +612,21 @@ ${buildRoleBoundaryAddendum()}
         if (verdictStr) spectralForRoastRef.current.arrangement_verdict = verdictStr;
       }
     } catch (_) { /* arrangement verifier is advisory — never fatal */ }
-    // MEASURED BPM (Essentia.js ML tempo extraction) — runs on the same decoded
-    // buffer as autoSample. Non-blocking: the scan/roast proceeds regardless;
-    // the result surfaces as a PROPOSAL (artist confirms, never auto-written)
-    // via BpmConfirmBar and feeds the Vocal DAWgI graph's bpm fallback as a
-    // better estimate than the LLM's detected_bpm. Lazy dynamic import keeps
-    // the WASM out of the main bundle; a load failure logs + no-ops.
-    detectBpm(audioBuffer)
-      .then(res => { if (res) setMeasuredBpm(res); })
-      .catch(e => console.warn('[bpmDetection] non-blocking:', e?.message || e));
+
+    // Essentia.js measured BPM — accurate tempo from the decoded audio. Stored
+    // on the spectral snapshot so the roast overrides the LLM's guessed
+    // detected_bpm with a real measurement (and the Vocal DAWgI graph uses it
+    // for delivery timing when the artist skipped declaring a BPM).
+    try {
+      const { bpm: measuredBpm, confidence } = await detectBpm(audioBuffer);
+      if (measuredBpm) {
+        spectralForRoastRef.current.measured_bpm = measuredBpm;
+        spectralForRoastRef.current.measured_bpm_confidence = confidence;
+        console.log('[completeScanFromBuffer] Essentia measured BPM:', measuredBpm, 'confidence', confidence);
+      }
+    } catch (bpmErr) {
+      console.warn('[completeScanFromBuffer] BPM detection failed:', bpmErr.message);
+    }
   };
 
   // LOCAL DSP SCAN: run the in-browser spectral analyzer on the audio BEFORE the
@@ -827,6 +840,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: audioUrl || null };
+      // Essentia measured BPM overrides the LLM's guessed detected_bpm — the
+      // roaster scores against a real tempo, not an estimate.
+      if (spectralForRoast?.measured_bpm) {
+        analysisData.metrics = { ...analysisData.metrics, detected_bpm: spectralForRoast.measured_bpm };
+        analysisData.bpm = spectralForRoast.measured_bpm;
+      }
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
       if (variance.final_patch) {
@@ -968,6 +987,11 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: file_url || null };
+      // Essentia measured BPM overrides the LLM's guessed detected_bpm.
+      if (spectralForRoast?.measured_bpm) {
+        analysisData.metrics = { ...analysisData.metrics, detected_bpm: spectralForRoast.measured_bpm };
+        analysisData.bpm = spectralForRoast.measured_bpm;
+      }
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
       if (variance.final_patch) {
@@ -1390,26 +1414,6 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
-  // CONFIRM MEASURED BPM — propose-never-auto-write. The artist taps a ½/1×/2×
-  // candidate to resolve the half/double-time octave ambiguity; that
-  // confirmation writes declaredIntent.bpm (+ bpm_skipped:false) to session
-  // state AND the DB record. The measurement itself never overwrites the
-  // declared value. Same boundary as proposed_range on hz_range — the PSDS
-  // prediction layer derives all onsets from BPM, so a 2× error would shift
-  // every line.
-  const handleConfirmBpm = async (bpm) => {
-    const next = { ...declaredIntent, bpm: Number(bpm), bpm_skipped: false };
-    setDeclaredIntent(next);
-    const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
-    if (intentId) {
-      try {
-        await base44.entities.DeclaredIntent.update(intentId, { bpm: Number(bpm), bpm_skipped: false });
-      } catch (e) {
-        console.warn('[bpmConfirm] DB update failed:', e?.message || e);
-      }
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
@@ -1595,18 +1599,11 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                             id: declaredIntent?._intent_id || roastData?.declared_intent?.id || sessionStorage.getItem('currentIntentId') || null,
                             track_name: roastData?.track_name,
                             lyrics: roastData?.lyrics || declaredIntent?._lyrics || declaredIntent?.lyrics || roastData?.declared_intent?.lyrics || '',
-                            bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? measuredBpm?.bpm ?? roastData?.metrics?.detected_bpm ?? roastData?.bpm ?? null,
+                            bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? roastData?.metrics?.detected_bpm ?? roastData?.bpm ?? null,
                             arrangement_structure: declaredIntent?.arrangement_structure || roastData?.declared_intent?.arrangement_structure || [],
                             delivery_anchors: declaredIntent?.delivery_anchors || roastData?.declared_intent?.delivery_anchors || [],
                           }}
                         />
-                        {measuredBpm && (
-                          <BpmConfirmBar
-                            measuredBpm={measuredBpm}
-                            declaredBpm={declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? null}
-                            onConfirm={handleConfirmBpm}
-                          />
-                        )}
                       </>
                     )}
                     <SpectralBadge analysisData={roastData} size="sm" />
