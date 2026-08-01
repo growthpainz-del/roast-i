@@ -215,6 +215,51 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
+  // LYRIC BACKFILL — historical Analysis records created before the lyrics-
+  // persistence fix show null lyrics, which blocks the Vocal DAWgI graph (it
+  // rebuilds the delivery prediction from intentMeta.lyrics). When a roast is
+  // loaded with empty lyrics, pull the vaulted lyrics from the DeclaredIntent
+  // DB record (by intent id, currentIntentId, or track-name match) and persist
+  // them onto the Analysis record so the text field is populated going forward.
+  useEffect(() => {
+    if (!roastData) return;
+    if (roastData.lyrics && String(roastData.lyrics).trim()) return;
+    const intentId =
+      roastData?.declared_intent?._intent_id ||
+      declaredIntent?._intent_id ||
+      sessionStorage.getItem('currentIntentId');
+    const trackName = roastData?.track_name || declaredIntent?.track_name;
+    if (!intentId && !trackName) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        let rec = null;
+        if (intentId) {
+          try { rec = await base44.entities.DeclaredIntent.get(intentId); } catch (_) {}
+        }
+        if (!rec && trackName) {
+          const list = await base44.entities.DeclaredIntent.filter({ track_name: trackName }, '-updated_date', 5);
+          rec = list?.find(r => r.lyrics && String(r.lyrics).trim()) || null;
+        }
+        if (cancelled || !rec) return;
+        const lyrics = rec.lyrics || '';
+        if (!lyrics.trim()) return;
+        setRoastData(prev => prev ? {
+          ...prev,
+          lyrics,
+          declared_intent: { ...(prev.declared_intent || {}), lyrics },
+        } : prev);
+        const analysisId = sessionStorage.getItem('currentAnalysisId');
+        if (analysisId) {
+          base44.entities.Analysis.update(analysisId, { lyrics }).catch(e =>
+            console.warn('[lyric-backfill] persist failed:', e.message)
+          );
+        }
+      } catch (_) {}
+    })();
+    return () => { cancelled = true; };
+  }, [roastData?.track_name, declaredIntent?._intent_id]);
+
   // Consume the home_autoRoast flag set by TrackList/SessionLibrary RE-ROAST.
   // reRoastReady (initialized from the flag) renders a ROAST AGAIN button in the
   // analyze view so the user sees the freshly-populated spectral data and
