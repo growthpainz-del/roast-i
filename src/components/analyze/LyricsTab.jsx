@@ -124,13 +124,9 @@ export default function LyricsTab({ roastData, suggestions, onLyricsSaved }) {
         onLyricsChange={onLyricsSaved}
       />
 
-      {/* Footer actions */}
+      {/* Footer actions — dead APPLY FIXES stub removed; LyricEditor's guarded
+          APPLY FIXES (plan → confirm, phonetic-protected skip) is the single path. */}
       <div className="flex gap-2 flex-wrap">
-        {hasArrangementFlags && (
-          <button className="px-3 py-2 bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 font-mono text-xs rounded hover:bg-yellow-500/20 transition-all">
-            APPLY FIXES
-          </button>
-        )}
         <button onClick={handleVaultLyrics} disabled={vaulting || vaulted || !lyrics}
           className="flex items-center gap-1.5 px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/30 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/20 transition-all disabled:opacity-40">
           <Lock className="w-3 h-3" />

@@ -1,0 +1,263 @@
+// Delivery Prediction — the prediction half of PSDS (Phonetic Style Delivery
+// Signature). Pure logic, derived ONLY from lyric text + BPM + arrangement_structure
+// sections. Assembles existing pieces that were previously computed-and-discarded:
+//
+//   - BPM → seconds  (phoneticsEngine.timingAuditV2 computed secondsPerLine then threw it away)
+//   - per-word pacing (analyzeLinePhonetics computed wordAnalysis then collapsed to dominant)
+//   - syllable counts (syllableMath.lineWeight)
+//   - onset placement (explicitly marked future work at syllableMath.js:243)
+//
+// Mirrors the vocalDeliveryCurve / arrangementVerifier pattern: extract → compute →
+// table → summary. Persisted alongside the analysis (attached in normalizeResult) so
+// it survives to re-roast — same approach as the arrangement verdict.
+//
+// Time positions are PREDICTIONS, named predicted_* so nothing downstream mistakes
+// them for ground truth. confidence: 'estimated' — onsets derive from even bar
+// division, not measured anchors.
+//
+// Onsets are SECTION-ANCHORED: each section's lines are positioned relative to that
+// section's anchor (declared start_sec hint if present, else cumulative from prior
+// sections' declared bar-durations). A line whose actual duration differs from its
+// prediction only shifts lines within its own section — error does not compound into
+// the next section's anchor. (Open question resolved: section-anchored, not
+// track-absolute.)
+//
+// PSDS telemetry: where this prediction and the measured vocal energy curve diverge,
+// that divergence is the signal worth logging. The prediction is NEVER auto-corrected
+// toward the measurement — same artist-sovereign principle as hz_range proposals:
+// propose, never auto-write.
+
+import { lineWeight, syllableCapacityPerBar, severityBand } from '@/utils/syllableMath';
+import { detectPacing, detectStress } from '@/utils/phoneticsEngine';
+import { pacingRank, hasVowelStretch } from '@/lib/pacingLadder';
+
+const SCHEMA_VERSION = 'psds-v1';
+const DEFAULT_BEATS_PER_BAR = 4;
+const DEFAULT_BARS_PER_LINE = 1;
+
+function secondsPerBar(bpm, beatsPerBar = DEFAULT_BEATS_PER_BAR) {
+  return bpm > 0 ? (60 / bpm) * beatsPerBar : 0.5 * beatsPerBar;
+}
+
+function round2(n) { return Math.round(n * 100) / 100; }
+function round3(n) { return Math.round(n * 1000) / 1000; }
+
+// Split a word into syllable tokens using its pacing marker, when possible.
+// "Brew'zens" (tight)   → ["Brew","zens"]
+// "ah-may-zing" (hyphen) → ["ah","may","zing"]
+// "ah … zing" (drawn_out)→ ["ah","zing"]
+// Falls back to a single-token whole word when no separator is present.
+function splitSyllables(word, rungKey) {
+  if (!word) return [''];
+  const stripped = String(word).replace(/[-!.,;:?]+$/, '');
+  if (rungKey === 'hyphen') return stripped.split('-').filter(Boolean);
+  if (rungKey === 'drawn_out') return stripped.split(/[….\s]{2,}|…/).map(s => s.trim()).filter(Boolean);
+  if (rungKey === 'tight') return stripped.split("'").filter(Boolean);
+  return [stripped];
+}
+
+function hasTrailingConsonant(word) {
+  return /[bcdfghjklmnpqrstvwxyz]{2,}$/i.test((word || '').trim());
+}
+
+// Predicted signature — what this spelling should LOOK LIKE in the energy curve.
+// Priority: sustained (stretch plateau) > drawn_out (ellipsis gap) > broken (hyphen
+// dip) > compressed_elided (apostrophe/tight, no inter-syllable dip) > stressed_peak
+// (forceful cap) > terminal_landed (trailing consonant) > normal.
+function deriveSignature({ rungKey, stretch, hasStress, trailing, emphasis }) {
+  if (stretch) return 'sustained';
+  if (rungKey === 'drawn_out') return 'drawn_out';
+  if (rungKey === 'hyphen') return 'broken';
+  if (rungKey === 'tight') return 'compressed_elided';
+  if (hasStress && emphasis === 'forceful') return 'stressed_peak';
+  if (trailing) return 'terminal_landed';
+  return 'normal';
+}
+
+// Parse lyric text into ordered content lines, tracking the active [section header].
+function parseLines(lyricsText) {
+  const out = [];
+  let section = null;
+  for (const raw of (lyricsText || '').split('\n')) {
+    const trimmed = raw.trim();
+    if (/^\[.+\]$/.test(trimmed)) {
+      section = trimmed.replace(/[\[\]]/g, '');
+      continue;
+    }
+    if (!trimmed) continue;
+    const lyricOnly = trimmed.replace(/\[[^\]]*\]/g, '').trim();
+    if (!lyricOnly) continue;
+    out.push({ text: lyricOnly, section });
+  }
+  return out;
+}
+
+// Group consecutive lines sharing the same [header] into section groups.
+function groupLinesBySection(lines) {
+  const groups = [];
+  let current = null;
+  for (const line of lines) {
+    if (!current || current.section !== line.section) {
+      current = { section: line.section, lines: [] };
+      groups.push(current);
+    }
+    current.lines.push(line);
+  }
+  return groups;
+}
+
+function buildLine({ line, lineIndex, ordinal, section, lineStart, lineEnd, bpm, barsPerLine }) {
+  const text = line.text;
+  const wordsRaw = text.split(/\s+/).filter(Boolean);
+
+  const wordAnalysis = wordsRaw.map(w => {
+    const pacing = detectPacing(w);
+    const stress = detectStress(w);
+    const stretch = hasVowelStretch(w);
+    const trailing = hasTrailingConsonant(w);
+    const cleaned = w.replace(/[-!.,;:?…]+$/, '');
+    const emphasis = stress.hasStress && /[A-Z]{2,}/.test(cleaned) ? 'forceful' : 'normal';
+    const sylls = splitSyllables(w, pacing.rung);
+    return {
+      word: w,
+      syllables: sylls,
+      pacing: pacing.rung,
+      pacing_rung: pacingRank(pacing.rung),
+      stress_syllable: stress.hasStress ? Math.max(0, (stress.syllable || 1) - 1) : null,
+      emphasis,
+      flags: [
+        ...(pacing.flag === 'apostrophe_ambiguity' ? ['APOSTROPHE_AMB'] : []),
+        ...(stretch ? ['VOWEL_STRETCH'] : []),
+      ],
+      predicted_signature: deriveSignature({
+        rungKey: pacing.rung,
+        stretch,
+        hasStress: stress.hasStress,
+        trailing,
+        emphasis,
+      }),
+    };
+  });
+
+  const syllableCount = Math.round(lineWeight(text));
+  const capacity = syllableCapacityPerBar(bpm) * barsPerLine;
+  const delta = syllableCount - capacity;
+  const state = severityBand(delta).label;
+
+  const lineDuration = Math.max(0, lineEnd - lineStart);
+  // Even syllable spacing within the line window — flagged 'estimated'.
+  const totalWordSyllables = wordAnalysis.reduce((s, w) => s + Math.max(1, w.syllables.length), 0) || 1;
+  let cursor = lineStart;
+  const words = wordAnalysis.map(wa => {
+    const wSyl = Math.max(1, wa.syllables.length);
+    const dur = (wSyl / totalWordSyllables) * lineDuration;
+    const onset = cursor;
+    cursor += dur;
+    return {
+      ...wa,
+      predicted_onset_sec: round3(onset),
+      predicted_duration_sec: round3(dur),
+    };
+  });
+
+  // Line-level dominant pacing rung (most restrictive). Per-word pacing is preserved
+  // in `words` above — this is the summary, not a collapse that loses data.
+  let dominant = 'normal';
+  for (const w of wordAnalysis) {
+    if (pacingRank(w.pacing) > pacingRank(dominant)) dominant = w.pacing;
+  }
+
+  return {
+    line_index: lineIndex,
+    ordinal,
+    section: section || null,
+    text,
+    syllable_count: syllableCount,
+    capacity,
+    delta,
+    state,
+    dominant_pacing: dominant,
+    predicted_start_sec: round3(lineStart),
+    predicted_end_sec: round3(lineEnd),
+    words,
+  };
+}
+
+function buildSummary(lines) {
+  if (!lines.length) {
+    return { totalLines: 0, totalWords: 0, signatureDistribution: {}, stretchWords: 0, flaggedWords: 0 };
+  }
+  const sigCounts = {};
+  let stretchWords = 0;
+  let flaggedWords = 0;
+  let totalWords = 0;
+  for (const l of lines) {
+    for (const w of l.words) {
+      totalWords++;
+      sigCounts[w.predicted_signature] = (sigCounts[w.predicted_signature] || 0) + 1;
+      if (w.flags.includes('VOWEL_STRETCH')) stretchWords++;
+      if (w.flags.length) flaggedWords++;
+    }
+  }
+  return {
+    totalLines: lines.length,
+    totalWords,
+    signatureDistribution: sigCounts,
+    stretchWords,
+    flaggedWords,
+  };
+}
+
+// Build the full delivery prediction object.
+//   lyrics              — string
+//   bpm                 — number (declared or detected)
+//   arrangementStructure — DeclaredIntent.arrangement_structure (optional)
+//   trackName           — string (optional, for identification)
+//   barsPerLine         — default 1
+export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE }) {
+  if (!lyrics || !String(lyrics).trim() || !bpm) return null;
+  const spb = secondsPerBar(bpm);
+  const lines = parseLines(lyrics);
+  if (!lines.length) return null;
+
+  const sections = Array.isArray(arrangementStructure) ? arrangementStructure : [];
+  const byName = new Map();
+  sections.forEach(s => { if (s?.name) byName.set(String(s.name).toLowerCase(), s); });
+
+  const groups = groupLinesBySection(lines);
+  let cumulativeSec = 0;
+  const outLines = [];
+  let lineIndex = 0;
+
+  for (const group of groups) {
+    const declared = group.section ? byName.get(group.section.toLowerCase()) : null;
+    // Section anchor: declared start_sec hint wins; otherwise accumulate from prior
+    // groups' declared bar-durations. This is the section-anchoring — a group's
+    // internal line positions are relative to this anchor.
+    const anchorSec = (declared && declared.start_sec != null) ? declared.start_sec : cumulativeSec;
+    const groupDuration = group.lines.length * barsPerLine * spb;
+
+    group.lines.forEach((line, j) => {
+      const lineStart = anchorSec + j * barsPerLine * spb;
+      const lineEnd = lineStart + barsPerLine * spb;
+      outLines.push(buildLine({
+        line, lineIndex, ordinal: lineIndex + 1, section: group.section,
+        lineStart, lineEnd, bpm, barsPerLine,
+      }));
+      lineIndex++;
+    });
+
+    cumulativeSec = anchorSec + groupDuration;
+  }
+
+  return {
+    schema_version: SCHEMA_VERSION,
+    track_name: trackName || null,
+    bpm,
+    bars_per_line: barsPerLine,
+    seconds_per_bar: round3(spb),
+    confidence: 'estimated',
+    lines: outLines,
+    summary: buildSummary(outLines),
+  };
+}

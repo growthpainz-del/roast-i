@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Pencil, Eye, RotateCcw, Copy, Check } from 'lucide-react';
+import { Pencil, Eye, RotateCcw, Copy, Check, ShieldAlert, X } from 'lucide-react';
+import { detectPacing } from '@/utils/phoneticsEngine';
+import { hasVowelStretch } from '@/lib/pacingLadder';
 
 /** Transform stored lyrics into clean paste-ready text for Suno */
 function cleanLyricsForSuno(raw) {
@@ -86,12 +88,29 @@ function DiffView({ original, current }) {
   );
 }
 
+// Phonetic-protect guard for APPLY FIXES. A suggestion.original is protected when
+// ANY token carries a phonetic-system marker (internal apostrophe, hyphen, ellipsis,
+// mid-word capitalization, or repeated-letter vowel/consonant stretch). Protected
+// suggestions are SKIPPED and surfaced, never auto-substituted — respellings are never
+// auto-corrected (standing rule). Brew'zens / an'hour / Hardt'oo stay byte-identical.
+function isPhoneticProtected(token) {
+  if (!token) return false;
+  return String(token).split(/\s+/).filter(Boolean).some(p => {
+    const pacing = detectPacing(p);
+    if (pacing.rung !== 'normal' || pacing.flag === 'apostrophe_ambiguity') return true;
+    if (hasVowelStretch(p)) return true;
+    if (/[a-z][A-Z]/.test(p)) return true; // mid-word capitalization
+    return false;
+  });
+}
+
 export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '', onLyricsSaved, suggestions = [] }) {
   const [lyrics, setLyrics] = useState(initialLyrics);
   const [originalLyrics, setOriginalLyrics] = useState(initialLyrics);
   const [editMode, setEditMode] = useState(false);
   const [saved, setSaved] = useState(false);
   const [sunoCopied, setSunoCopied] = useState(false);
+  const [review, setReview] = useState(null);
 
   const handleCopyForSuno = () => {
     const clean = cleanLyricsForSuno(lyrics);
@@ -125,18 +144,36 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
     return count;
   }, [lyrics, originalLyrics]);
 
-  const handleApplySuggestions = () => {
+  // APPLY FIXES — two-phase: PLAN → CONFIRM. Nothing is rewritten sight-unseen.
+  // Phonetic-protected suggestions are surfaced as skipped, never applied.
+  const handlePlanSuggestions = () => {
     if (suggestions.length === 0) return;
-    let updated = lyrics;
-    suggestions.forEach(suggestion => {
-      if (suggestion.original && suggestion.replacement) {
-        const escaped = suggestion.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        updated = updated.replace(new RegExp(escaped, 'g'), suggestion.replacement);
+    const applied = [];
+    const skipped = [];
+    suggestions.forEach(s => {
+      if (!s.original || !s.replacement) return;
+      if (isPhoneticProtected(s.original)) {
+        skipped.push({ original: s.original, replacement: s.replacement, reason: 'phonetic-protected respelling — skipped' });
+      } else {
+        applied.push(s);
       }
+    });
+    setReview({ applied, skipped });
+  };
+
+  const handleConfirmApply = () => {
+    if (!review) return;
+    let updated = lyrics;
+    review.applied.forEach(s => {
+      const escaped = s.original.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      updated = updated.replace(new RegExp(escaped, 'g'), s.replacement);
     });
     setLyrics(updated);
     setSaved(false);
+    setReview(null);
   };
+
+  const handleCancelReview = () => setReview(null);
 
   const handleRevert = () => {
     setLyrics(originalLyrics);
@@ -257,6 +294,61 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
         </AnimatePresence>
       </div>
 
+      {/* APPLY FIXES review — plan + confirm, phonetic-protected items skipped */}
+      <AnimatePresence>
+        {review && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="border-t border-purple-500/30 bg-purple-950/10 overflow-hidden"
+          >
+            <div className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] text-purple-300 tracking-widest uppercase flex items-center gap-1.5">
+                  <ShieldAlert className="w-3.5 h-3.5" /> Review substitutions before applying
+                </span>
+                <button onClick={handleCancelReview} className="text-white/40 hover:text-white/70">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              {review.applied.length > 0 && (
+                <div className="space-y-1">
+                  <p className="font-mono text-[9px] text-[#00ff00]/50 uppercase">Will apply ({review.applied.length})</p>
+                  {review.applied.map((s, i) => (
+                    <div key={i} className="font-mono text-[11px] text-white/70 flex items-center gap-2 flex-wrap">
+                      <span className="text-white/40 line-through">{s.original}</span>
+                      <span className="text-[#00ff00]/60">→</span>
+                      <span className="text-[#c8ff00]">{s.replacement}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {review.skipped.length > 0 && (
+                <div className="space-y-1">
+                  <p className="font-mono text-[9px] text-yellow-400/70 uppercase">Skipped — phonetic-protected ({review.skipped.length})</p>
+                  {review.skipped.map((s, i) => (
+                    <div key={i} className="font-mono text-[11px] text-yellow-400/60 flex items-center gap-2 flex-wrap">
+                      <span className="text-white/50">{s.original}</span>
+                      <span className="text-yellow-400/40">kept as-is · {s.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {review.applied.length === 0 && review.skipped.length > 0 && (
+                <p className="font-mono text-[10px] text-yellow-400/60">All suggestions are phonetic-protected — nothing will be changed.</p>
+              )}
+              <div className="flex gap-2 justify-end pt-1">
+                <button onClick={handleCancelReview} className="px-3 py-1.5 font-mono text-[10px] rounded border border-white/20 text-white/50 hover:bg-white/5">CANCEL</button>
+                {review.applied.length > 0 && (
+                  <button onClick={handleConfirmApply} className="px-3 py-1.5 font-mono text-[10px] rounded tracking-widest bg-purple-500/20 border border-purple-500/50 text-purple-200 hover:bg-purple-500/30">[ CONFIRM APPLY ]</button>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Footer */}
       <div className="px-4 pb-4 flex gap-2 justify-end flex-wrap items-center">
         {changedLineCount > 0 && (
@@ -268,9 +360,9 @@ export default function LyricEditor({ commentary = [], lyrics: initialLyrics = '
             <RotateCcw className="w-3 h-3" /> REVERT
           </button>
         )}
-        {suggestions.length > 0 && (
+        {suggestions.length > 0 && !review && (
           <button
-            onClick={handleApplySuggestions}
+            onClick={handlePlanSuggestions}
             className="px-4 py-2 font-mono text-xs rounded tracking-widest transition-all
                        bg-purple-500/10 border border-purple-500/40 text-purple-400 
                        hover:bg-purple-500/20"

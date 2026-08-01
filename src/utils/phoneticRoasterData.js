@@ -214,6 +214,11 @@ export const GLOBAL_RULES = {
     measured_by: "lyric-to-audio text match (future)",
     validated: false,
   },
+  vowel_stretch: {
+    definition: "Sustained vowel/consonant via repeated letters (drummm, Linnnnger, crrreek, goh-ohstLee) — a plateau, not a spike. The most distinctive shape in an energy curve.",
+    measured_by: "energy plateau (sustained high energy, low volatility) at the stretched syllable",
+    validated: false,
+  },
   phrase_handoff_stagger: {
     definition: "Controls the runway/boundary-gap timing before the next phrase lands, independent of the phrase's own internal pacing markers",
     mechanism: "Extending a phrase's syllable count or weight (e.g., 'Both-Yoh'oreers' vs 'your ears') shifts the arrival timing of the following phrase without altering that following phrase's own spelling",
@@ -223,13 +228,11 @@ export const GLOBAL_RULES = {
   },
 };
 
-// Pacing rungs — fastest to slowest, with syllable separator.
-export const PACING_RUNGS = [
-  { key: "NORMAL", label: "NORMAL", sep: "·", desc: "standard syllable dot" },
-  { key: "TIGHT", label: "TIGHT", sep: "", desc: "squeezed, no separator" },
-  { key: "HYPHEN", label: "HYPHEN", sep: "-", desc: "explicit hyphen" },
-  { key: "DRAWN_OUT", label: "DRAWN OUT", sep: "—", desc: "stretched em-dash" },
-];
+// Pacing rungs — re-exported from the shared ladder so the standalone dial and
+// phoneticsEngine.detectPacing share ONE definition (canonical lowercase keys;
+// .label/.sep/.desc preserved for the DialTab UI). Single source of truth:
+// src/lib/pacingLadder.js. Reordering/renaming a rung there propagates to both.
+export { PACING_RUNGS } from '@/lib/pacingLadder';
 
 // Parse an MPL override ("ree-MEM-buh") into lowercase syllables + stress index.
 function parseOverride(ov) {

@@ -5,6 +5,7 @@
  */
 
 import { lineWeight } from './syllableMath.js';
+import { dominantPacingRung } from '@/lib/pacingLadder';
 
 // Syllable count for a single word via the shared engine
 function countSyllables(word) {
@@ -105,11 +106,8 @@ export function analyzeLinePhonetics(line) {
     stress: detectStress(w),
   }));
 
-  // Line-level pacing: most restrictive rung wins
-  const pacingRanking = { normal: 0, tight: 1, hyphen: 2, drawn_out: 3 };
-  const dominantPacing = wordAnalysis.reduce((best, wa) => {
-    return (pacingRanking[wa.pacing.rung] > pacingRanking[best.rung]) ? wa.pacing : best;
-  }, { rung: 'normal', flag: null });
+  // Line-level pacing: most restrictive rung wins (shared ladder — src/lib/pacingLadder)
+  const dominantPacing = dominantPacingRung(wordAnalysis.map(wa => wa.pacing));
 
   // Apostrophe ambiguity flags
   const ambiguityFlags = wordAnalysis.filter(wa => wa.pacing.flag === 'apostrophe_ambiguity').map(wa => wa.word);

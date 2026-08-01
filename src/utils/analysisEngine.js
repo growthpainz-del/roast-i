@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
 import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { elementMatches } from '@/utils/spectralCollisionAnalysis';
+import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -756,6 +757,15 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     declared_intent: declaredIntentWithLockMap,
     role_boundary_enforced: true,
     schema_version: 'v2',
+    // PSDS prediction layer — derived purely from lyrics + BPM + arrangement_structure.
+    // Persisted so it survives to re-roast (same approach as the arrangement verdict).
+    // Time positions are PREDICTIONS (predicted_*), confidence: 'estimated'.
+    delivery_prediction: buildDeliveryPrediction({
+      lyrics: resolvedLyrics || declaredIntent?.lyrics || '',
+      bpm: declaredIntent?.bpm || normMetrics.detected_bpm || 0,
+      arrangementStructure: declaredIntent?.arrangement_structure,
+      trackName: resolvedName,
+    }),
   };
   return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
 }
