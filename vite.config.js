@@ -5,6 +5,12 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   logLevel: 'error', // Suppress warnings, only show errors
+  optimizeDeps: {
+    // essentia.js ships a WASM backend that Vite's dep optimizer can choke on;
+    // exclude it so the dev server stays up. It's loaded lazily via dynamic
+    // import in src/lib/bpmDetection.js, so it never enters the main bundle.
+    exclude: ['essentia.js'],
+  },
   plugins: [
     base44({
       // Support for legacy code that imports the base44 SDK with @/integrations, @/entities, etc.
