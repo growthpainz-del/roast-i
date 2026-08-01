@@ -6,7 +6,7 @@
 // kick + snare + hats + vocal all firing at once). We measure kick-to-kick
 // intervals, derive a BPM candidate, and cross-check it against Essentia's
 // RhythmExtractor2013 output:
-//   - match (within ±2 BPM)            → high confidence, auto-fill detected_bpm
+//   - match (within ~3%)              → high confidence, auto-fill detected_bpm
 //   - Essentia = 2× or ½ the kick figure → classic half/double octave error;
 //                                        the isolated kick train is more likely
 //                                        right → propose the kick-derived value
@@ -22,7 +22,14 @@
 // with parabolic interpolation (sub-window precision) before interval math.
 
 const WINDOW_SEC = 0.25;
-const MATCH_TOL = 2; // BPM — Essentia/kick agreement window
+const MATCH_PCT = 0.03; // relative agreement window — Essentia/kick match within ~3%
+
+// Relative agreement: |a-b| within MATCH_PCT of the larger value. 3% of 120 BPM
+// is ~3.6 BPM — loose enough to confirm a real match, tight enough that a 2×/½
+// octave split still reads as half_double, not match.
+function withinPct(a, b, pct = MATCH_PCT) {
+  return Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * pct;
+}
 
 // Is this lock-map element a kick-class transient source?
 // Matches declared element names like 'kick', 'kick_drum', 'sub_bass',
@@ -114,24 +121,24 @@ export function crossCheckBpm(essentiaBpm, kickResult) {
   if (k == null) {
     return { status: 'essentia_only', primaryBpm: e, essentiaBpm: e, kickBpm: null, kickPeakCount: 0,
       note: 'No kick/sub_bass/808 element in the lock map — kick cross-check unavailable, Essentia whole-mix only.',
-      source: 'essentia_rhythm_extractor' };
+      source: 'essentia' };
   }
   if (e == null) {
     return { status: 'kick_only', primaryBpm: k, essentiaBpm: null, kickBpm: k, kickPeakCount,
       note: 'Essentia unavailable — kick periodicity only.', source: 'kick_periodicity' };
   }
-  // Both present — compare.
-  if (Math.abs(e - k) <= MATCH_TOL) {
+  // Both present — compare (relative ~3% tolerance).
+  if (withinPct(e, k)) {
     return { status: 'match', primaryBpm: Math.round((e + k) / 2), essentiaBpm: e, kickBpm: k, kickPeakCount,
-      note: `Essentia ${e} and kick ${k} agree (±${MATCH_TOL} BPM) — high confidence.`,
-      source: 'essentia + kick (match)' };
+      note: `Essentia ${e} and kick ${k} agree (within 3%) — high confidence.`,
+      source: 'essentia_confirmed_by_kick' };
   }
-  if (Math.abs(e - k * 2) <= MATCH_TOL || Math.abs(e - k / 2) <= MATCH_TOL) {
+  if (withinPct(e, k * 2) || withinPct(e, k / 2)) {
     return { status: 'half_double', primaryBpm: k, essentiaBpm: e, kickBpm: k, kickPeakCount,
       note: `Essentia ${e} is 2×/½ the kick ${k} — classic half/double octave error. Proposing the kick-derived value (isolated transients are more reliable).`,
-      source: 'essentia + kick (octave corrected)' };
+      source: 'kick_periodicity' };
   }
   return { status: 'disagree', primaryBpm: null, essentiaBpm: e, kickBpm: k, kickPeakCount,
     note: `Essentia ${e} and kick ${k} disagree — artist picks.`,
-    source: 'essentia + kick (disagree)' };
+    source: 'disputed' };
 }

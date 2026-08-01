@@ -1440,7 +1440,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     const confirmed = Math.round(bpm);
     if (!confirmed || confirmed < 30 || confirmed > 300) return;
     setDeclaredIntent(prev => ({ ...(prev || {}), bpm: confirmed, bpm_skipped: false }));
-    setRoastData(prev => prev ? { ...prev, declared_intent: { ...(prev.declared_intent || {}), bpm: confirmed, bpm_skipped: false } } : prev);
+    // Mark the cross-check provenance 'artist_confirmed' so the record shows the
+    // artist ruled on the tempo (same provenance discipline as range_status).
+    setRoastData(prev => {
+      if (!prev) return prev;
+      const cc = prev.metrics?.bpm_cross_check;
+      return {
+        ...prev,
+        declared_intent: { ...(prev.declared_intent || {}), bpm: confirmed, bpm_skipped: false },
+        metrics: cc ? { ...prev.metrics, bpm_cross_check: { ...cc, source: 'artist_confirmed' } } : prev.metrics,
+      };
+    });
     const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
     if (intentId) {
       base44.entities.DeclaredIntent.update(intentId, { bpm: confirmed, bpm_skipped: false }).catch(err =>
