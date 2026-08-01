@@ -197,6 +197,7 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 - Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
 - Energy Type: ${intent.energy_type}
 - Vocal Style: ${intent.vocal_style || 'not declared'}
+- Flavor: ${Array.isArray(intent.flavor_tags) && intent.flavor_tags.length ? intent.flavor_tags.join(', ') : 'not declared'}${intent.flavor_free_text ? ` — ${intent.flavor_free_text}` : ''}
 ${textureTags.length ? `- Texture Tags: ${textureTags.join(', ')}\n- TEXTURE DIRECTIVE: These are declared sonic textures. Do NOT flag them as production issues. Bone-dry vocals, no reverb, gated percussion, etc. are intentional architecture.` : ''}
 - Phonetic System: ${intent.phonetic_system ? 'YES' : 'NO'}${phoneticProtect ? ' — [PHONETIC_PROTECT] active' : ''}
 - Spectral Anchor: ${spectralAnchor ? 'CONFIRMED — declared overlap zones are intentional' : 'NOT CONFIRMED — evaluate normally'}
@@ -494,6 +495,17 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     return textureTags.some(tag => aliases.some(a => tag.includes(a) || tag.includes(elemName)));
   };
 
+  // DYNAMIC THRESHOLD — declared dynamic intent gates energy-based burial.
+  // 'low_energy_allowed' means low element energy is intentional architecture
+  // (ambient/sparse arrangements); the relative-energy burial flag would
+  // false-positive on every quiet element. When set, low-energy elements
+  // resolve to intentional (audit trail preserved, no manual override needed).
+  // 'full_dynamics_expected' keeps the standard threshold. Track-wide
+  // directive from declared_intent.engineering_directives — previously
+  // declared, documented, collected, and never read.
+  const dynamicThreshold = declaredIntent?.engineering_directives?.dynamic_threshold || null;
+  const lowEnergyAllowed = dynamicThreshold === 'low_energy_allowed';
+
   // Peak-dependent flags only when SpecNo-verified — iterate empty array
   // when local_dsp so no burial or frequency-lock-miss flags are generated.
   const spectralFlags = [];
@@ -521,16 +533,22 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
     } else if (el.within_lock === true && typeof el.measured_energy === 'number') {
       const relEnergy = el.measured_energy / maxEnergy;
       if (relEnergy < buriedThreshold) {
+        // dynamic_threshold 'low_energy_allowed' resolves energy-only burial
+        // to intentional — low element energy is declared architecture, not a
+        // mix error. Does NOT resolve frequency lock-miss (different axis).
+        const energyExempt = lowEnergyAllowed;
+        const resolved = isResolved || energyExempt;
         spectralFlags.push({
           timestamp: null,
-          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${buriedThreshold}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ''}${sanction ? ` [SANCTIONED] — artist ruled this recess intentional (${sanction.ruled_at ? new Date(sanction.ruled_at).toISOString().slice(0, 10) : 'n/a'}); not a mix error.` : ''}${!isDeclaredTexture && !sanction ? ' Buried in the mix.' : ''} ${el.note || ''}`.trim(),
-          flag_type: isResolved ? 'intentional' : 'production_issue',
-          against_declared_intent: !isResolved,
+          message: `[SPECTRAL] ${el.element} is within lock range but measured energy (${el.measured_energy.toFixed(2)}, ${Math.round(relEnergy * 100)}% of track max) is below threshold (${buriedThreshold}).${isDeclaredTexture ? ' [TEXTURE_DIRECTIVE] — declared as intentional texture (e.g. bone-dry/no reverb); buried presence is architecture, not a mix error.' : ''}${sanction ? ` [SANCTIONED] — artist ruled this recess intentional (${sanction.ruled_at ? new Date(sanction.ruled_at).toISOString().slice(0, 10) : 'n/a'}); not a mix error.` : ''}${energyExempt ? ' [DYNAMIC_THRESHOLD] — low energy allowed by declared dynamic intent; quiet presence is architecture, not a mix error.' : ''}${!resolved ? ' Buried in the mix.' : ''} ${el.note || ''}`.trim(),
+          flag_type: resolved ? 'intentional' : 'production_issue',
+          against_declared_intent: !resolved,
           source: 'spectral_analysis',
           spectral_element: el.element,
           buried_vocal: true,
           texture_directive: isDeclaredTexture,
           resolved_by_sanction: sanction ? sanction.ruled_at : undefined,
+          resolved_by_dynamic_threshold: energyExempt || undefined,
         });
       }
     }
