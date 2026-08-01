@@ -671,9 +671,15 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   // Step 2: commentary suppression safety net — filter flags the LLM should have
   // suppressed based on spectral_anchor and phonetic_protect evaluation modifiers.
   let suppressedCommentary = result.commentary || [];
-  // (declared spectral_anchor FREQ_CONFLICT suppression pruned — field was never
-  // collected, so this branch never fired. Spectral gating now runs via the
-  // computed SPECTRAL_ANCHOR_ACTIVE from lock_map length / SpecNo source.)
+  // FREQ_CONFLICT suppression: when a spectral anchor is active (lock_map has
+  // ≥2 declared elements), declared overlaps are intentional architecture —
+  // filter roaster FREQ_CONFLICT jabs so the artist isn't nagged about them.
+  // Previously gated on the declared spectral_anchor ghost field, which Home
+  // derived from this same lock_map.length check — now driven by the source.
+  const anchorActive = Array.isArray(declaredIntent?.lock_map) && declaredIntent.lock_map.length >= 2;
+  if (anchorActive) {
+    suppressedCommentary = suppressedCommentary.filter(c => !/FREQ_CONFLICT/i.test(c.message || ''));
+  }
   if (phoneticProtect) {
     suppressedCommentary = suppressedCommentary.filter(c => {
       if (c.flag_type !== 'production_issue') return true;
