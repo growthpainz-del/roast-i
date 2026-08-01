@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { resolveRoasterSubfolder, findFile, uploadJsonFile, snakeName } from '../../shared/driveFolders.ts';
 
 // Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
 const ENERGY_THRESHOLD_LOW = 0.30;
@@ -126,66 +127,15 @@ Deno.serve(async (req) => {
       try {
         const { accessToken } = await base44.asServiceRole.connectors.getConnection('googledrive');
         const dAuth = { Authorization: `Bearer ${accessToken}` };
-        const DRIVE_API = 'https://www.googleapis.com/drive/v3';
-        const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 
-        const findFolder = async (name, parentId) => {
-          const q = parentId
-            ? `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false and '${parentId}' in parents`
-            : `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-          const res = await fetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1`, { headers: dAuth });
-          const data = await res.json();
-          return data.files && data.files[0] ? data.files[0] : null;
-        };
-        const createFolder = async (name, parentId) => {
-          const res = await fetch(`${DRIVE_API}/files?fields=id,name`, {
-            method: 'POST',
-            headers: { ...dAuth, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : undefined }),
-          });
-          return await res.json();
-        };
-        const findOrCreateFolder = async (name, parentId) => {
-          const existing = await findFolder(name, parentId);
-          return existing || await createFolder(name, parentId);
-        };
-
-        // Resolve GrowthpAInz/Roaster/Spectral tree
-        const root = await findOrCreateFolder('GrowthpAInz', null);
-        const roaster = await findOrCreateFolder('Roaster', root.id);
-        const spectralFolder = await findOrCreateFolder('Spectral', roaster.id);
-
-        // Build filename
-        const snakeName = String(analysis.track_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'untitled';
-        const fileName = `spectral_${snakeName}.json`;
-
-        // Find existing file by name
-        const fq = `name='${fileName}' and trashed=false and '${spectralFolder.id}' in parents`;
-        const fRes = await fetch(`${DRIVE_API}/files?q=${encodeURIComponent(fq)}&fields=files(id,name)&pageSize=1`, { headers: dAuth });
-        const fData = await fRes.json();
-        const existing = fData.files && fData.files[0] ? fData.files[0] : null;
-
+        const spectralFolder = await resolveRoasterSubfolder(dAuth, 'Spectral');
+        const fileName = `spectral_${snakeName(analysis.track_name)}.json`;
+        const existing = await findFile(dAuth, fileName, spectralFolder.id);
         const dataToSave = { ...spectralAnalysis, track_name: analysis.track_name, previous_names: analysis.previous_names || [] };
-        const content = JSON.stringify(dataToSave, null, 2);
-
-        if (existing) {
-          const res = await fetch(`${UPLOAD_API}/files/${existing.id}?uploadType=media&fields=id,name`, {
-            method: 'PATCH', headers: { ...dAuth, 'Content-Type': 'application/json' }, body: content,
-          });
-          driveResult = res.ok ? { ...await res.json(), fileName, overwritten: true } : { error: await res.text(), fileName };
-        } else {
-          const metadata = { name: fileName, parents: [spectralFolder.id] };
-          const boundary = 'roaster_' + Math.random().toString(36).slice(2);
-          const bodyParts = [
-            `--${boundary}`, 'Content-Type: application/json; charset=UTF-8', '', JSON.stringify(metadata),
-            `--${boundary}`, 'Content-Type: application/json', '', content,
-            `--${boundary}--`, '',
-          ].join('\r\n');
-          const res = await fetch(`${UPLOAD_API}/files?uploadType=multipart&fields=id,name`, {
-            method: 'POST', headers: { ...dAuth, 'Content-Type': `multipart/related; boundary=${boundary}` }, body: bodyParts,
-          });
-          driveResult = res.ok ? { ...await res.json(), fileName, overwritten: false } : { error: await res.text(), fileName };
-        }
+        const uploaded = await uploadJsonFile(dAuth, fileName, spectralFolder.id, dataToSave, existing ? existing.id : null);
+        driveResult = uploaded.error
+          ? { error: uploaded.error, fileName }
+          : { ...uploaded, fileName, overwritten: !!existing };
       } catch (driveErr) {
         driveResult = { error: driveErr.message };
       }
