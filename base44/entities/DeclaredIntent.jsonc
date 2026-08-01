@@ -38,6 +38,10 @@
       },
       "description": "Ordered emotional stages"
     },
+    "emotional_stage": {
+      "type": "number",
+      "description": "Emotional intensity stage 1-3. Stage 1 = tension/dread/survival (suppress euphoric energy expectations \u2014 low energy is intentional architecture). Stage 2 = endurance/resolve (quiet intensity is intentional). Stage 3 = dominance/precision (high energy expected, execution must be surgical). Drives the stage-weighted scoring block in the roast prompt \u2014 deviations from the declared stage baseline flag as delta_mismatch, not production_issue. Null/omitted = standard scoring."
+    },
     "flavor_tags": {
       "type": "array",
       "items": {
@@ -306,7 +310,7 @@
       "properties": {
         "dynamic_threshold": {
           "type": "string",
-          "description": "Energy expectation for this track's elements (e.g. 'low_energy_allowed', 'full_dynamics_expected'). Overrides the default 'low energy = burial' assumption."
+          "description": "Energy expectation for this track's elements (e.g. 'low_energy_allowed', 'full_dynamics_expected'). Overrides the default 'low energy = burial' assumption. Read by applySpectralOverrides \u2014 when 'low_energy_allowed', in-lock elements below the burial threshold resolve to intentional (audit trail preserved) instead of flagging as production_issue."
         },
         "attack_profile": {
           "type": "string",

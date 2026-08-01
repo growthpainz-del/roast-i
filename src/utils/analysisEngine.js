@@ -139,7 +139,8 @@ FREQUENCY EVALUATION RULES:
 export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
   if (!intent) return '';
   // Step 2: first-class evaluation modifier flags
-  const spectralAnchor = intent.spectral_anchor ?? false;
+  // (declared spectral_anchor pruned — computed SPECTRAL_ANCHOR_ACTIVE from
+  // lock_map length / SpecNo source drives burial/anchor gating downstream)
   const phoneticProtect = intent.phonetic_protect ?? !!intent.phonetic_system ?? detectPhoneticRespelling(intent.lyrics);
   const textureTags = Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []);
   // Step 3: track-specific frequency lock map (from freqData TRACK_MAPS or intent)
@@ -169,20 +170,9 @@ MANIC_OVERRIDE ACTIVE (Stage ${stage} + PHONETIC_PROTECT):
 - DO NOT auto-flag syllable overload. Flag dense lines for HUMAN_REVIEW instead.
 - Tag such commentary items as flag_type: intentional, with note [MANIC_OVERRIDE].` : '';
 
-  const dynamicsBiasOverride = intent.anti_dynamics_bias_override ? `
-ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
-- DO NOT generate commentary about "dynamics", "dynamic range", "lack of variation", or "monotone energy."
-- DO NOT flag flat energy curves, sustained loudness, or absence of build/drop structures as production issues.
-- These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
-- [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
-
-  // Step 2: spectral anchor + phonetic protect evaluation modifiers
-  const spectralAnchorCtx = spectralAnchor ? `
-SPECTRAL_ANCHOR CONFIRMED:
-- Frequency locks are landing. SUPPRESS all [FREQ_CONFLICT] flags on declared overlap zones.
-- Declared spectral tensions (e.g. airy reverb + bone dry vocal) are intentional architecture, NOT production errors.
-- Do not penalize frequency collisions that match the declared style_spec overlap map.` : '';
-
+  // Step 2: phonetic protect evaluation modifier (declared spectral_anchor +
+  // anti_dynamics_bias_override branches pruned — neither was ever collected;
+  // computed SPECTRAL_ANCHOR_ACTIVE drives the anchor downstream)
   const phoneticProtectCtx = phoneticProtect ? `
 PHONETIC_PROTECT ACTIVE:
 - SUPPRESS any commentary flagging phonetic spelling, apostrophe slurring, intentional misspellings, or mid-word capitalization as errors.
@@ -195,12 +185,10 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 - BPM: ${intent.bpm || 'not declared'}
 - Feel: ${intent.feel}
 - Emotional Target: ${intent.emotional_target || 'not declared'}${hasStage ? ` [STAGE ${stage}]` : ''}
-- Energy Type: ${intent.energy_type}
 - Vocal Style: ${intent.vocal_style || 'not declared'}
 - Flavor: ${Array.isArray(intent.flavor_tags) && intent.flavor_tags.length ? intent.flavor_tags.join(', ') : 'not declared'}${intent.flavor_free_text ? ` — ${intent.flavor_free_text}` : ''}
 ${textureTags.length ? `- Texture Tags: ${textureTags.join(', ')}\n- TEXTURE DIRECTIVE: These are declared sonic textures. Do NOT flag them as production issues. Bone-dry vocals, no reverb, gated percussion, etc. are intentional architecture.` : ''}
 - Phonetic System: ${intent.phonetic_system ? 'YES' : 'NO'}${phoneticProtect ? ' — [PHONETIC_PROTECT] active' : ''}
-- Spectral Anchor: ${spectralAnchor ? 'CONFIRMED — declared overlap zones are intentional' : 'NOT CONFIRMED — evaluate normally'}
 - Arrangement Intent: ${intent.arrangement_intent || 'not declared'}
 - Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
 - Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
@@ -208,8 +196,6 @@ ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup 
 - Style Spec: ${intent.style_spec || 'not provided'}
 ${stageScoring}
 ${manicCtx}
-${dynamicsBiasOverride}
-${spectralAnchorCtx}
 ${phoneticProtectCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
@@ -229,7 +215,6 @@ ${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_promp
 ${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
 ${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
 ${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
-${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
 
 SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
 
@@ -647,7 +632,8 @@ export function computeCatalystCheck(declaredIntent, remixPrompt) {
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
 export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
   // Step 2: read first-class evaluation modifier flags
-  const spectralAnchor = declaredIntent?.spectral_anchor ?? false;
+  // (declared spectral_anchor pruned — computed SPECTRAL_ANCHOR_ACTIVE from
+  // lock_map length / SpecNo source drives the delta; see lock_map gate below)
   const phoneticProtect = declaredIntent?.phonetic_protect ?? !!declaredIntent?.phonetic_system ?? detectPhoneticRespelling(declaredIntent?.lyrics);
   const canonicalDeltaScore = result.delta?.delta_score ?? result.metrics?.delta_score ?? 0;
   // ROLE BOUNDARY: phonetic_integrity is READ-ONLY — the Roaster must never set it.
@@ -659,14 +645,13 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     valence: norm01(result.metrics?.valence),
     energy_level: norm01(result.metrics?.energy_level),
     declared_bpm: declaredIntent?.bpm ? Number(declaredIntent.bpm) : undefined,
-    energy_type: declaredIntent?.energy_type,
     phonetic_integrity: null, // READ-ONLY — set by Phonetic Super Agent, never Roaster
   };
   const canonicalDelta = result.delta ? {
     ...result.delta,
     delta_score: canonicalDeltaScore,
     phonetic_protect: phoneticProtect,
-    SPECTRAL_ANCHOR_ACTIVE: spectralAnchor,
+    SPECTRAL_ANCHOR_ACTIVE: false,
   } : result.delta;
   // UNCLEAR delta handling — treat as UNINTENTIONAL for workflow purposes.
   // Preserves original classification, queues for rerender, notes insufficient confidence.

@@ -47,7 +47,7 @@ function freshLockMap() {
 
 const DEFAULT_DRAFT = {
   track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
-  emotional_arc: [], flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
+  emotional_arc: [], emotional_stage: null, flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
   texture_tags: [], phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
   deviation_is_intentional: false, lyrics: '',
   lock_map: freshLockMap(),
@@ -64,6 +64,7 @@ function fromIntent(intent) {
     bpmSkipped: intent.bpm == null,
     feel: intent.feel || '',
     emotional_arc: intent.emotional_arc || (intent.emotional_target ? intent.emotional_target.split(' → ') : []),
+    emotional_stage: intent.emotional_stage ?? null,
     flavor_tags: intent.flavor_tags || [],
     flavor_free_text: intent.flavor_free_text || '',
     vocal_style: intent.vocal_style_tags || (intent.vocal_style ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean) : []),
@@ -320,6 +321,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       feel: draft.feel,
       emotional_target: draft.emotional_arc.join(' → '),
       emotional_arc: draft.emotional_arc,
+      emotional_stage: draft.emotional_stage ?? null,
       flavor_tags: draft.flavor_tags,
       flavor_free_text: draft.flavor_free_text.trim(),
       vocal_style: vocalArr.join(', '),
@@ -334,7 +336,6 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       lyrics: draft.lyrics,
       _lyrics: draft.lyrics,
       lock_map: draft.lock_map,
-      energy_type: '',
     };
   };
 
@@ -387,7 +388,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       const payload = {
         track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
-        emotional_arc: intent.emotional_arc, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
+        emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
         vocal_style: intent.vocal_style_tags, texture_tags: intent.texture_tags,
         phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
         arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
@@ -518,6 +519,22 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {EMOTIONS.map(e => <Tile key={e} active={draft.emotional_arc.includes(e)} onClick={() => toggleOrdered('emotional_arc', e)}>{e}</Tile>)}
             </div>
+            <div className="mt-5 pt-4 border-t border-[#00ff00]/10">
+              <div className="font-mono text-sm text-white/80 mb-1">Emotional intensity stage <span className="text-[#00ff00]/40 text-xs">(drives stage-weighted scoring — optional)</span></div>
+              <p className="text-[#00ff00]/50 font-mono text-xs mb-3">Pick the dominant intensity tier. This tells the roaster what energy baseline to score against — so low energy in a dread track isn't flagged as a mix error.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[{ n: 1, t: 'Tension / Dread', d: 'low energy is architecture' },
+                  { n: 2, t: 'Endurance / Resolve', d: 'quiet intensity is intentional' },
+                  { n: 3, t: 'Dominance / Precision', d: 'high energy expected, surgical' }].map(s => (
+                  <button key={s.n} onClick={() => set({ emotional_stage: draft.emotional_stage === s.n ? null : s.n })}
+                    className={`text-left px-3 py-2.5 rounded border font-mono transition-all ${draft.emotional_stage === s.n ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/20 text-white/80 hover:border-[#00ff00]/50'}`}>
+                    <div className="text-sm">Stage {s.n}</div>
+                    <div className="text-[10px] text-[#00ff00]/60 mt-0.5">{s.t}</div>
+                    <div className="text-[9px] text-white/40 mt-0.5">{s.d}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         );
       case 'flavor':
@@ -646,6 +663,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Version" value={versionPreview} onClick={() => goToKey('track')} />
             <SummaryRow label="BPM + Feel" value={`${draft.bpmSkipped ? 'detect' : draft.bpm} BPM · ${draft.feel}`} onClick={() => goToKey('bpm')} />
             <SummaryRow label="Emotional Arc" value={draft.emotional_arc.join(' → ') || '—'} onClick={() => goToKey('arc')} />
+            <SummaryRow label="Emotional Stage" value={draft.emotional_stage ? `Stage ${draft.emotional_stage} · ${['', 'Tension/Dread', 'Endurance/Resolve', 'Dominance/Precision'][draft.emotional_stage] || ''}` : '—'} onClick={() => goToKey('arc')} />
             <SummaryRow label="Flavor" value={draft.flavor_tags.length ? `FLAVOR: ${draft.flavor_tags.join(' · ')}` : '—'} onClick={() => goToKey('flavor')} />
             {draft.flavor_free_text && <SummaryRow label="Flavor (free text)" value={draft.flavor_free_text} onClick={() => goToKey('flavor')} />}
             <SummaryRow label="Vocal Style" value={[...draft.vocal_style, draft.vocal_notes.trim()].filter(Boolean).join(', ') || '—'} onClick={() => goToKey('vocal')} />
