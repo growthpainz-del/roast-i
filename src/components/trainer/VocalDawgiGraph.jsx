@@ -1,0 +1,361 @@
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { base44 } from '@/api/base44Client';
+import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
+import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
+import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
+import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X } from 'lucide-react';
+
+// Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
+// The input tool the artist uses to set real timing anchors on the vocal curve.
+//
+// Reads: vocal energy time-series (live autoSample results) + the declared intent
+//        (lyrics, bpm, arrangement_structure, delivery_anchors).
+// Shows: single dedicated lead_vocal energy lane, lyric lines positioned by
+//        predicted_onset_sec (dashed = predicted), measured phrase windows as
+//        filled bands (the reality check), divergence flags where predicted
+//        onsets sit outside their nearest phrase window.
+// Input: tap a lyric line → tap the curve → anchor persists to
+//        DeclaredIntent.delivery_anchors; the prediction interpolates between
+//        anchors and per-line confidence upgrades (estimated → interpolated → anchored).
+
+const LANE_H = 170;
+const LABEL_H = 58;
+const WORD_ROW_H = 26;
+const WORD_LABEL_THRESHOLD_SEC = 30; // per-word labels only when zoom window < this
+const DIVERGENCE_SEC = 1.0;
+
+const CONFIDENCE_STYLE = {
+  anchored:     { color: '#22d3ee', dash: '0',    label: 'ANCHORED' },
+  interpolated: { color: '#60a5fa', dash: '4 3',  label: 'INTERP' },
+  estimated:   { color: 'rgba(255,255,255,0.35)', dash: '2 3', label: 'EST' },
+};
+
+function fmt(sec) {
+  if (sec == null || !isFinite(sec)) return '--';
+  const m = Math.floor(sec / 60);
+  const s = sec - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, '0')}`;
+}
+
+export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta }) {
+  const containerRef = useRef(null);
+  const [zoom, setZoom] = useState(null);     // { start, end } or null = full
+  const [placing, setPlacing] = useState(null); // line_index being placed
+  const [anchors, setAnchors] = useState([]);
+  const [saving, setSaving] = useState(null);   // 'saving' | 'saved' | 'error' | null
+  const [hoverPct, setHoverPct] = useState(null);
+
+  const intentId = intentMeta?.id;
+  useEffect(() => {
+    setAnchors(Array.isArray(intentMeta?.delivery_anchors) ? intentMeta.delivery_anchors : []);
+    setZoom(null);
+    setPlacing(null);
+  }, [intentId]);
+
+  const vocalSeries = useMemo(() => extractVocalEnergySeries(autoSampleResults), [autoSampleResults]);
+  const hasVocal = !!vocalSeries && vocalSeries.timeSeries.length > 0;
+
+  const zStart = zoom?.start ?? 0;
+  const zEnd = zoom?.end ?? (duration || 0);
+  const zSpan = Math.max(0.001, zEnd - zStart);
+
+  const prediction = useMemo(() => {
+    if (!intentMeta?.lyrics || !intentMeta?.bpm) return null;
+    return buildDeliveryPrediction({
+      lyrics: intentMeta.lyrics,
+      bpm: intentMeta.bpm,
+      arrangementStructure: intentMeta.arrangement_structure,
+      trackName: intentMeta.track_name,
+      anchors,
+    });
+  }, [intentMeta, anchors]);
+
+  const phrases = useMemo(() => {
+    if (!hasVocal || !duration) return [];
+    const gaps = detectVocalGaps(vocalSeries, 0, duration);
+    return gapsToPhrases(gaps, duration);
+  }, [vocalSeries, duration, hasVocal]);
+
+  const divergences = useMemo(() => {
+    if (!prediction || !phrases.length) return [];
+    return computeAllDivergences(prediction.lines, phrases);
+  }, [prediction, phrases]);
+
+  // Energy area path (viewBox 0..1000 wide, preserveAspectRatio none).
+  // Computed BEFORE the no-vocal early return so hook order stays stable
+  // across every render (rules-of-hooks). Guarded for null vocalSeries.
+  const energyPath = useMemo(() => {
+    const series = vocalSeries?.timeSeries || [];
+    const winSec = vocalSeries?.windowSeconds || 0.25;
+    const pts = [];
+    for (let i = 0; i < series.length; i++) {
+      const t = i * winSec;
+      if (t < zStart || t > zEnd) continue;
+      const x = ((t - zStart) / zSpan) * 1000;
+      const y = LANE_H - (series[i] * (LANE_H - 6)) - 3;
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    if (pts.length < 2) return null;
+    return `M0,${LANE_H} L` + pts.join(' L') + ` L1000,${LANE_H} Z`;
+  }, [vocalSeries, zStart, zSpan, zEnd]);
+
+  if (!hasVocal) {
+    return (
+      <div className="mx-4 mt-3 p-4 rounded-lg bg-[#0b0e14] border border-white/10">
+        <p className="font-mono text-[11px] text-white/50">
+          Vocal DAWgI graph needs a vocal element in the lock map — no vocal/voice/lead element found in the spectral results.
+        </p>
+      </div>
+    );
+  }
+
+  const secToPct = (sec) => ((sec - zStart) / zSpan) * 100;
+  const pctToSec = (pct) => zStart + (pct / 100) * zSpan;
+
+  const persistAnchors = async (next) => {
+    setAnchors(next);
+    if (!intentId) { setSaving('error'); return; }
+    setSaving('saving');
+    try {
+      await base44.entities.DeclaredIntent.update(intentId, { delivery_anchors: next });
+      setSaving('saved');
+      setTimeout(() => setSaving(null), 1400);
+    } catch (e) {
+      setSaving('error');
+      setTimeout(() => setSaving(null), 2200);
+    }
+  };
+
+  const setAnchor = (lineIndex, sec) => {
+    const existing = anchors.filter(a => a.line_index !== lineIndex);
+    const next = [...existing, {
+      line_index: lineIndex,
+      anchored_start_sec: Math.round(sec * 100) / 100,
+      set_by: 'artist',
+      set_at: new Date().toISOString(),
+      method: 'graph_tap',
+    }].sort((a, b) => a.line_index - b.line_index);
+    persistAnchors(next);
+    setPlacing(null);
+  };
+
+  const removeAnchor = (lineIndex, e) => {
+    e.stopPropagation();
+    persistAnchors(anchors.filter(a => a.line_index !== lineIndex));
+  };
+
+  const handleCanvasClick = (e) => {
+    const rect = containerRef.current.getBoundingClientRect();
+    const pct = ((e.clientX - rect.left) / rect.width) * 100;
+    const sec = Math.max(0, Math.min(duration, pctToSec(pct)));
+    if (placing != null) {
+      setAnchor(placing, sec);
+    } else if (onSeek) {
+      onSeek(sec);
+    }
+  };
+
+  const handleMove = (e) => {
+    if (placing == null) { setHoverPct(null); return; }
+    const rect = containerRef.current.getBoundingClientRect();
+    setHoverPct(Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)));
+  };
+
+  const showWords = (zSpan < WORD_LABEL_THRESHOLD_SEC) && prediction;
+  const sections = Array.isArray(intentMeta?.arrangement_structure)
+    ? intentMeta.arrangement_structure.slice().sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0))
+    : [];
+  const playheadPct = (playhead != null && playhead >= zStart && playhead <= zEnd) ? secToPct(playhead) : null;
+  const divByLine = new Map(divergences.map(d => [d.line_index, d]));
+  const anchorLines = new Set(anchors.map(a => a.line_index));
+
+  const totalH = LANE_H + LABEL_H + (showWords ? WORD_ROW_H : 0);
+
+  return (
+    <div className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden">
+      {/* header */}
+      <div className="flex items-center justify-between px-3 py-2 border-b border-white/5">
+        <div className="flex items-center gap-2 min-w-0">
+          <Anchor className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <span className="font-mono text-[10px] text-white/70 uppercase tracking-widest shrink-0">Vocal DAWgI — Delivery Graph</span>
+          {prediction && (
+            <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/60 shrink-0">
+              {prediction.confidence.toUpperCase()} · {prediction.summary.anchored} anch · {prediction.summary.interpolated} interp · {prediction.summary.estimated} est
+            </span>
+          )}
+          {prediction == null && (
+            <span className="font-mono text-[9px] text-yellow-400/70 shrink-0">no lyrics/BPM on intent — predicted placement unavailable</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {saving && (
+            <span className={`font-mono text-[9px] ${saving === 'saving' ? 'text-white/40' : saving === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
+              {saving === 'saving' ? 'saving…' : saving === 'saved' ? 'anchored ✓' : 'save failed'}
+            </span>
+          )}
+          {zoom && (
+            <button onClick={() => setZoom(null)} className="flex items-center gap-1 font-mono text-[9px] px-1.5 py-1 rounded border border-white/15 text-white/60 hover:bg-white/5">
+              <Maximize2 className="w-3 h-3" /> FULL
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* section zoom buttons */}
+      {sections.length > 0 && (
+        <div className="flex gap-1 px-3 py-1.5 border-b border-white/5 overflow-x-auto">
+          {sections.map(s => {
+            const w = deriveSectionWindow(s, sections, duration);
+            const active = zoom && zoom.start === w.startSec && zoom.end === w.endSec;
+            return (
+              <button
+                key={s.ordinal}
+                onClick={() => setZoom({ start: w.startSec, end: w.endSec })}
+                className={`font-mono text-[9px] px-2 py-1 rounded border whitespace-nowrap ${active ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300' : 'border-white/10 text-white/50 hover:bg-white/5'}`}
+              >
+                {s.name || `§${s.ordinal}`} · {s.energy || '?'}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* the lane */}
+      <div
+        ref={containerRef}
+        className={`relative ${placing != null ? 'cursor-crosshair' : 'cursor-pointer'}`}
+        style={{ height: LANE_H }}
+        onClick={handleCanvasClick}
+        onMouseMove={handleMove}
+        onMouseLeave={() => setHoverPct(null)}
+      >
+        {/* SVG: energy area + measured phrase bands (stretched, no text) */}
+        <svg width="100%" height={LANE_H} viewBox={`0 0 1000 ${LANE_H}`} preserveAspectRatio="none" className="absolute inset-0">
+          {phrases.map((p, i) => {
+            if (p.endSec < zStart || p.startSec > zEnd) return null;
+            const x = ((Math.max(p.startSec, zStart) - zStart) / zSpan) * 1000;
+            const w = ((Math.min(p.endSec, zEnd) - Math.max(p.startSec, zStart)) / zSpan) * 1000;
+            return <rect key={i} x={x} y={0} width={Math.max(0.5, w)} height={LANE_H} fill="rgba(16,185,129,0.12)" />;
+          })}
+          {energyPath && (
+            <path d={energyPath} fill="rgba(34,211,238,0.16)" stroke="#22d3ee" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          )}
+        </svg>
+
+        {/* predicted line markers (HTML overlay so text stays crisp) */}
+        {prediction?.lines.map(l => {
+          if (l.predicted_start_sec < zStart || l.predicted_start_sec > zEnd) return null;
+          const pct = secToPct(l.predicted_start_sec);
+          const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
+          const div = divByLine.get(l.line_index);
+          const isPlacing = placing === l.line_index;
+          const isAnchored = anchorLines.has(l.line_index);
+          return (
+            <div key={l.line_index} className="absolute top-0" style={{ left: `${pct}%`, height: LANE_H }}>
+              <div style={{
+                width: 0,
+                height: '100%',
+                borderLeft: `${isPlacing ? 2 : 1}px ${isAnchored ? 'solid' : 'dashed'} ${isPlacing ? '#ffffff' : st.color}`,
+                opacity: isPlacing ? 1 : 0.75,
+              }} />
+              {div && div.status === 'divergent' && (
+                <AlertTriangle className="absolute -top-0 -translate-x-1/2 w-3 h-3 text-red-400" />
+              )}
+            </div>
+          );
+        })}
+
+        {/* hover cursor while placing */}
+        {placing != null && hoverPct != null && (
+          <div className="absolute top-0 w-px h-full bg-cyan-400/70 pointer-events-none" style={{ left: `${hoverPct}%` }}>
+            <span className="absolute -top-0 translate-x-1 font-mono text-[9px] text-cyan-300 whitespace-nowrap">
+              {fmt(pctToSec(hoverPct))}
+            </span>
+          </div>
+        )}
+
+        {/* playhead */}
+        {playheadPct != null && (
+          <div className="absolute top-0 w-px h-full bg-white/70 pointer-events-none" style={{ left: `${playheadPct}%` }} />
+        )}
+      </div>
+
+      {/* lyric label strip */}
+      <div className="relative border-t border-white/5 bg-black/20" style={{ height: LABEL_H }}>
+        <div className="absolute inset-0">
+          {prediction?.lines.map(l => {
+            if (l.predicted_start_sec < zStart || l.predicted_start_sec > zEnd) return null;
+            const pct = secToPct(l.predicted_start_sec);
+            const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
+            const isAnchored = anchorLines.has(l.line_index);
+            const isPlacing = placing === l.line_index;
+            return (
+              <div key={l.line_index} className="absolute top-1" style={{ left: `${pct}%`, maxWidth: 130, transform: 'translateX(-2px)' }}>
+                <button
+                  onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                  className="block text-left"
+                  style={{
+                    background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.3)'),
+                    border: `1px solid ${isPlacing ? '#22d3ee' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.12)')}`,
+                    borderRadius: 3,
+                    padding: '1px 4px',
+                  }}
+                >
+                  <span className="font-mono text-[8px]" style={{ color: st.color }}>#{l.line_index}</span>
+                  {isAnchored && <Anchor className="inline-block w-2.5 h-2.5 text-cyan-400 ml-0.5 -translate-y-0.5" />}
+                  {isAnchored && (
+                    <X onClick={(e) => removeAnchor(l.line_index, e)} className="inline-block w-2.5 h-2.5 text-white/40 hover:text-red-400 ml-0.5 -translate-y-0.5" />
+                  )}
+                  <span className="block font-mono text-[9px] text-white/65 truncate" style={{ maxWidth: 116 }}>{l.text.slice(0, 22)}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {placing != null && (
+          <div className="absolute right-2 top-1 font-mono text-[9px] text-cyan-400">
+            <Crosshair className="inline w-3 h-3 mr-1" />tap curve to place line {placing}
+          </div>
+        )}
+      </div>
+
+      {/* per-word ticks (only when zoomed in) */}
+      {showWords && (
+        <div className="relative border-t border-white/5 bg-black/30" style={{ height: WORD_ROW_H }}>
+          {prediction?.lines.map(l => {
+            const visibleWords = (l.words || []).filter(w => w.predicted_onset_sec >= zStart && w.predicted_onset_sec <= zEnd);
+            return visibleWords.map((w, wi) => {
+              const pct = secToPct(w.predicted_onset_sec);
+              const sigColor = {
+                sustained: '#f59e0b', drawn_out: '#a78bfa', broken: '#60a5fa',
+                compressed_elided: '#22d3ee', stressed_peak: '#ef4444',
+                terminal_landed: '#34d399', normal: 'rgba(255,255,255,0.5)',
+              }[w.predicted_signature] || 'rgba(255,255,255,0.5)';
+              return (
+                <div key={`${l.line_index}-${wi}`} className="absolute top-1" style={{ left: `${pct}%`, transform: 'translateX(-50%)' }}>
+                  <div style={{ width: 0, height: 6, borderLeft: `1px solid ${sigColor}` }} />
+                  <span className="font-mono text-[8px] whitespace-nowrap" style={{ color: sigColor }}>{w.word.slice(0, 8)}</span>
+                </div>
+              );
+            });
+          })}
+        </div>
+      )}
+
+      {/* legend + divergence summary */}
+      <div className="flex items-center gap-3 px-3 py-1.5 border-t border-white/5 text-[9px] font-mono flex-wrap">
+        <span className="text-cyan-400">━ anchored</span>
+        <span className="text-blue-400">┄ interpolated</span>
+        <span className="text-white/40">┄ estimated (bar-math)</span>
+        <span className="text-emerald-400">▮ measured phrase</span>
+        <span className="text-red-400 flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> divergent (&gt;{DIVERGENCE_SEC}s)</span>
+        {divergences.length > 0 && (
+          <span className="ml-auto text-white/50">
+            {divergences.filter(d => d.status === 'aligned').length} aligned · {divergences.filter(d => d.status === 'near').length} near · {divergences.filter(d => d.status === 'divergent').length} divergent
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -199,13 +199,90 @@ function buildSummary(lines) {
       if (w.flags.length) flaggedWords++;
     }
   }
+  let anchored = 0, interpolated = 0, estimated = 0;
+  for (const l of lines) {
+    if (l.confidence_status === 'anchored') anchored++;
+    else if (l.confidence_status === 'interpolated') interpolated++;
+    else estimated++;
+  }
   return {
     totalLines: lines.length,
     totalWords,
     signatureDistribution: sigCounts,
     stretchWords,
     flaggedWords,
+    anchored,
+    interpolated,
+    estimated,
   };
+}
+
+// Apply artist anchors to the bar-math line onsets. Mirrors the lock-map
+// range_status progression (estimate → calibrated → locked):
+//   anchored     — this exact line was pinned by the artist
+//   interpolated  — sits between two artist anchors (derived from real endpoints)
+//   estimated    — outside any anchor pair (bar-math extrapolation from nearest anchor)
+// Interpolating linearly between two anchors kills accumulated drift — error
+// can't propagate past an anchor. Before the first / after the last anchor,
+// fall back to bar-math spacing anchored at the nearest anchor.
+function applyAnchors(lines, anchors, barDuration) {
+  if (!anchors || anchors.length === 0) {
+    return lines.map(l => ({ ...l, confidence_status: 'estimated' }));
+  }
+  const sorted = [...anchors].sort((a, b) => a.line_index - b.line_index);
+  const anchorByLine = new Map(sorted.map(a => [a.line_index, a]));
+  const out = lines.map((l, i) => {
+    const a = anchorByLine.get(i);
+    if (a) {
+      const dur = l.predicted_end_sec - l.predicted_start_sec;
+      return {
+        ...l,
+        predicted_start_sec: round3(a.anchored_start_sec),
+        predicted_end_sec: round3(a.anchored_start_sec + dur),
+        confidence_status: 'anchored',
+      };
+    }
+    return { ...l, confidence_status: 'estimated' };
+  });
+  // Interpolate between consecutive anchors — linear across the real span.
+  for (let k = 0; k < sorted.length - 1; k++) {
+    const a = sorted[k], b = sorted[k + 1];
+    const la = a.line_index, lb = b.line_index;
+    if (lb - la <= 1) continue;
+    const span = b.anchored_start_sec - a.anchored_start_sec;
+    const step = span / (lb - la);
+    for (let i = la + 1; i < lb; i++) {
+      if (i < 0 || i >= out.length) continue;
+      const onset = a.anchored_start_sec + (i - la) * step;
+      out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + step), confidence_status: 'interpolated' };
+    }
+  }
+  // Extrapolate before the first anchor (bar-math spacing backward from it).
+  const first = sorted[0];
+  for (let i = first.line_index - 1; i >= 0; i--) {
+    const onset = out[i + 1].predicted_start_sec - barDuration;
+    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'estimated' };
+  }
+  // Extrapolate after the last anchor.
+  const last = sorted[sorted.length - 1];
+  for (let i = last.line_index + 1; i < out.length; i++) {
+    const onset = out[i - 1].predicted_start_sec + barDuration;
+    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'estimated' };
+  }
+  return out;
+}
+
+function rollupConfidence(lines) {
+  if (!lines.length) return 'estimated';
+  let anchored = 0, interpolated = 0, estimated = 0;
+  for (const l of lines) {
+    if (l.confidence_status === 'anchored') anchored++;
+    else if (l.confidence_status === 'interpolated') interpolated++;
+    else estimated++;
+  }
+  if (anchored === lines.length) return 'anchored';
+  if (estimated === 0) return 'interpolated';
+  return 'estimated';
 }
 
 // Build the full delivery prediction object.
@@ -214,9 +291,10 @@ function buildSummary(lines) {
 //   arrangementStructure — DeclaredIntent.arrangement_structure (optional)
 //   trackName           — string (optional, for identification)
 //   barsPerLine         — default 1
-export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE }) {
+export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors }) {
   if (!lyrics || !String(lyrics).trim() || !bpm) return null;
   const spb = secondsPerBar(bpm);
+  const barDuration = barsPerLine * spb;
   const lines = parseLines(lyrics);
   if (!lines.length) return null;
 
@@ -250,14 +328,18 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
     cumulativeSec = anchorSec + groupDuration;
   }
 
+  const anchored = anchors && Array.isArray(anchors)
+    ? applyAnchors(outLines, anchors, barDuration)
+    : outLines.map(l => ({ ...l, confidence_status: 'estimated' }));
+
   return {
     schema_version: SCHEMA_VERSION,
     track_name: trackName || null,
     bpm,
     bars_per_line: barsPerLine,
     seconds_per_bar: round3(spb),
-    confidence: 'estimated',
-    lines: outLines,
-    summary: buildSummary(outLines),
+    confidence: rollupConfidence(anchored),
+    lines: anchored,
+    summary: buildSummary(anchored),
   };
 }

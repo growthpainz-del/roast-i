@@ -159,6 +159,40 @@
         ]
       }
     },
+    "delivery_anchors": {
+      "type": "array",
+      "description": "Artist-pinned timing anchors for lyric lines \u2014 the INPUT half of the Vocal DAWgI graph. Each anchor pins a known lyric line to a real measured time, upgrading that line's predicted onset from bar-math (estimated) to artist-anchored. Lives on the intent file (not session state) so anchors persist across re-roasts and travel with the track \u2014 same category as arrangement_structure and lock_map: artist-declared truth about the track. The delivery prediction layer interpolates line onsets linearly between two anchors (kills accumulated drift \u2014 error can't propagate past an anchor) and extrapolates bar-math outward from the nearest anchor before the first / after the last. Per-line confidence_status mirrors the lock-map range_status progression: estimated \u2192 interpolated (between two anchors) \u2192 anchored (this exact line). Artist-sovereign: the system may PROPOSE an anchor but never auto-write one (same rule as proposed_range on hz_range).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "line_index": {
+            "type": "number",
+            "description": "Index into delivery_prediction.lines (0-based) of the anchored line."
+          },
+          "anchored_start_sec": {
+            "type": "number",
+            "description": "Measured time (seconds) the artist pinned this line's start to."
+          },
+          "set_by": {
+            "type": "string",
+            "description": "Always 'artist' \u2014 anchors are never AI-generated."
+          },
+          "set_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO timestamp when the anchor was set."
+          },
+          "method": {
+            "type": "string",
+            "description": "How the anchor was set (e.g. 'graph_tap')."
+          }
+        },
+        "required": [
+          "line_index",
+          "anchored_start_sec"
+        ]
+      }
+    },
     "ending_type": {
       "type": "string",
       "description": "How the track ends"
