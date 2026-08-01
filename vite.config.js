@@ -6,10 +6,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   logLevel: 'error', // Suppress warnings, only show errors
   optimizeDeps: {
-    // essentia.js ships a WASM backend that Vite's dep optimizer can choke on;
-    // exclude it so the dev server stays up. It's loaded lazily via dynamic
-    // import in src/lib/bpmDetection.js, so it never enters the main bundle.
-    exclude: ['essentia.js'],
+    // Essentia.js (WASM) is loaded via a dynamic import() in src/lib/bpmDetect.js.
+    // Pre-bundle it so the chunk exists on first scan instead of being lazily
+    // discovered mid-scan (which can race the spectral decode).
+    include: ['essentia.js'],
   },
   plugins: [
     base44({
