@@ -56,8 +56,23 @@ function splitSyllables(word, rungKey) {
   return [stripped];
 }
 
+// Standard English words ending in a doubled stop consonant — the only natural
+// false positives to the doubled-stop regex. Excluded so terminal_landed stays an
+// artist-only marker (stopp/hitt/clipp/dogg/kicc), never plain English.
+const DOUBLED_STOP_STANDARD_WORDS = new Set(['add', 'egg', 'butt']);
+
 function hasTrailingConsonant(word) {
-  return /[bcdfghjklmnpqrstvwxyz]{2,}$/i.test((word || '').trim());
+  if (!word) return false;
+  const stripped = String(word).replace(/[-!.,;:?]+$/, '').trim();
+  // terminal_landed = a deliberately DOUBLED hard-STOP consonant at the word's end —
+  // the artist weighted the landing (stopp, hitt, clipp, dogg, kicc). Natural English
+  // almost never doubles a final stop consonant, so this is a distinctive artist
+  // marker, not a phonotactic property. Liquid/nasal/fricative doubles that occur
+  // throughout English (all/wish/miss/well/will/off) and single trailing consonants
+  // do NOT count. 3+ repeats are already caught by hasVowelStretch → 'sustained'
+  // (higher priority), so this only needs the exact-pair case.
+  if (DOUBLED_STOP_STANDARD_WORDS.has(stripped.toLowerCase())) return false;
+  return /([ptkbdgc])\1$/i.test(stripped);
 }
 
 // Predicted signature — what this spelling should LOOK LIKE in the energy curve.
