@@ -759,7 +759,7 @@ ${buildRoleBoundaryAddendum()}
       spectralForRoastRef.current = null;
       if (spectralForRoast) console.log('[handleSunoTrack] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
-      const intentCtx = buildIntentContext(activeIntent, resolvedName);
+      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '');
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
@@ -898,7 +898,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       spectralForRoastRef.current = null;
       if (spectralForRoast) console.log('[handleUpload] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
-      const intentCtx = buildIntentContext(activeIntent, resolvedName);
+      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '');
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
@@ -1040,7 +1040,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // FRESH DB READ — same as handleSunoTrack/handleUpload: merge sanctions
       // from the DB-side DeclaredIntent so the re-analyze gate enforces them.
       const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
-      const intentCtx = buildIntentContext(intentFresh, resolvedName);
+      const intentCtx = buildIntentContext(intentFresh, resolvedName, 0, spectral?.arrangement_verdict || '');
       const spectralCtx = buildSpectralGroundTruthContext(spectral);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
