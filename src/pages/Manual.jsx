@@ -470,6 +470,125 @@ DON'T use anti_dynamics_bias_override unless the architecture genuinely calls fo
 DON'T use the 💩 SPECTRAL_ANCHOR unless your style_spec intentionally includes it. It suppresses all mix polish suggestions and appends [SPECTRAL_ANCHOR] to the remix prompt. Intentional for Dark Appalachian Folk-Noir. Destructive for everything else.`
       }
     ]
+  },
+  {
+    id: 'timing_phonetics_inventory',
+    title: 'Timing Audit & Phonetics Inventory (Aug 2026)',
+    color: '#ffaa00',
+    content: [
+      {
+        heading: 'Two separate timing audits',
+        body: `There are TWO independent timing-audit implementations with different output shapes, feeding different UIs. They are not cross-referenced and share no code.
+
+1) syllableMath.timingAudit (syllableMath.js:204) — powers the "TIMING AUDIT v2" panel (TimingAuditPanel.jsx + BeatTimelineView + RhythmGridPlot). It has severity bands (green/amber/red) and flags (LOCKED/TIGHT/LOOSE/SPILLOVER/DEAD ZONE) but NO pacing ladder and NO time positions. Per-line output: { idx, n, raw, text, syllables, capacity, barsForThis, delta, band, flag, prescription, intentional }. Prescription is a single string — "ACCELERATE + BREAK (Machete)" for delta>0, "DECELERATE + BOND" for delta<0.
+
+2) phoneticsEngine.timingAuditV2 (phoneticsEngine.js:165, via buildPhoneticsReport:227) — powers the PHONETICS tab (PhoneticsTab.jsx). It has the 4-rung pacing ladder (normal/tight/hyphen/drawn_out) and the metrics (Pocket Locks, Stressed Lines, Friction Flags) but also NO time positions. Per-line output: { lineIndex, text, syllableCount, targetSyllables, delta, pacing, stress, frictionScore, pocketScore, flags }.`
+      },
+      {
+        heading: 'No time positions anywhere',
+        body: `Both audits are purely ordinal/structural. No seconds, no bar-and-beat-convertible-to-seconds.
+
+syllableMath has line order (n), bars-per-line (barsForThis), and syllable count — none carry a time anchor. The author explicitly marked onset/time placement as "future anchor work" at syllableMath.js:243: "Grid resolution (16 slots) is kept separately for onset placement (future anchor work)."
+
+phoneticsEngine computes secondsPerLine (line 169) but DISCARDS it — it is not in the returned per-line object. secondsPerBeat and secondsPerLine are computed and unused.
+
+This is the critical PSDS input: the prediction layer has no time axis.`
+      },
+      {
+        heading: 'Pacing is per-word internally, per-line in output',
+        body: `detectPacing (phoneticsEngine.js:19) runs per word, parsing separators directly from the text:
+  • ellipsis (… or ...) → drawn_out
+  • internal hyphen → hyphen
+  • internal apostrophe → tight (with a common-contraction whitelist that demotes it's/don't/can't/etc back to normal)
+  • else → normal
+
+analyzeLinePhonetics (line 93) rolls up to a per-line DOMINANT rung (most-restrictive wins). The per-word pacing array is computed internally (wordAnalysis, line 101) but NOT exposed in the returned output — only the dominant line-level rung survives.
+
+Pacing distribution (the "normal: 49 · tight: 11 · hyphen: 2 · drawn out: 0" line) counts per-line dominant rungs. Computed fresh each render inside useMemo. Never persisted.`
+      },
+      {
+        heading: 'Metrics meanings',
+        body: `POCKET LOCKS (phoneticsEngine:204) = lines where pocketScore >= 8. pocketScore = max(0, 10 - abs(delta)) against targetSyllables = round((bpm/90)*12). A pocket lock = a line within ~2 syllables of the BPM-scaled target.
+
+STRESSED LINES (line 207) = lines where stress !== 'none' — i.e. mixed-case capitalization was detected by detectStress (line 54).
+
+FRICTION FLAGS (line 203) = MISLEADING NAME. It counts lines with OVER_SYLLABLED or STRESS_PACING_CONFLICT flags — NOT lines where the consonant-cluster frictionScore is high. frictionScore is computed and displayed per-line but does not contribute to this summary count.
+
+Δ DRIFT ribbon (BeatTimelineView) = a per-line delta sparkline, NOT cumulative. Each bar is one content line's delta from syllableMath.timingAudit. Positive bars point up (overflow), negative point down (dead zone), zero line = capacity match.`
+      },
+      {
+        heading: 'APPLY FIXES — three buttons, mixed wiring',
+        body: `LyricEditor APPLY FIXES (LyricEditor.jsx:271) — WIRED. handleApplySuggestions applies suggestion.original→replacement string substitutions on the lyric text, rewriting the locked string. ⚠️ NO phonetic-protect guard: if any suggestion pair is a respelling "correction" it will normalize a deliberate respelling — a violation risk. Do not use until the suggestion source is confirmed phonetic-safe.
+
+LyricsTab APPLY FIXES (LyricsTab.jsx:130) — DEAD STUB. No onClick handler. Renders only when commentary mentions "arrangement" or "structure". Clicking does nothing.
+
+TimingAuditPanel — NO APPLY FIXES button. Editing is inline: click a line's text → input → commitEdit → onLyricsChange.`
+      },
+      {
+        heading: 'VAULT LYRICS and COPY FOR SUNO',
+        body: `Both wired, both safe (preservation-only).
+
+VAULT LYRICS — two instances:
+  • LyricEditor (LyricEditor.jsx:293): handleSave → onLyricsSaved(lyrics), pushes to parent.
+  • LyricsTab (LyricsTab.jsx:134): handleVaultLyrics → Analysis.update(currentId, { lyrics }). Persists to the entity.
+Both vault the lyric STRING only — no audit data is saved.
+
+COPY FOR SUNO — two instances:
+  • LyricsTab CopyForSunoBox (LyricsTab.jsx:32): cleanForSuno + clipboard.
+  • LyricEditor (LyricEditor.jsx:282): cleanLyricsForSuno + clipboard.
+Both clean (strip JSON wrappers, convert literal \\n, collapse 3+ blank lines, trim) and preserve bracket tags, parentheticals, and ALL phonetic spellings byte-for-byte.`
+      },
+      {
+        heading: 'PHONETICS tab is isolated',
+        body: `PhoneticsTab displays buildPhoneticsReport output — input is lyrics + BPM ONLY.
+
+It never reads MasterPhoneticLibrary (the MPL entity or the phoneticRoasterData.js MPL table).
+It never reads the syllableMath timing audit.
+It is NOT connected to the [PHONETIC_HANDOFF] commentary flow — those live in Analysis.commentary / phonetic_handoffs, a separate path routed to PendingRuling / onCommentPhoneticAudit.
+
+All syllable counts come from syllableMath.lineWeight (CMUdict + heuristic), not from the MPL.`
+      },
+      {
+        heading: 'Flags are display-only',
+        body: `APOSTROPHE_AMB — defined in phoneticsEngine.js:38 (detectPacing) and pushed at line 198 (timingAuditV2). Fires on internal apostrophes that are not common contractions. Screenshot examples (Brew'zens, an'hour, Hardt'oo, sumhardt'two, what'in, knee'dz) all match — coined phonetic spellings with internal apostrophes.
+
+UNDER_SYLLABLED — defined at phoneticsEngine.js:181,197. Fires when delta < -4 against the BPM-scaled target.
+
+Neither feeds the roast prompt (analysisEngine.js doesn't read phoneticsEngine output), the onCommentPhoneticAudit backend (which reads commentary text), or the SuggestionEngine. Both are computed fresh each render and discarded. Display-only.`
+      },
+      {
+        heading: 'Three pacing/severity systems',
+        body: `1) Standalone dial — PACING_RUNGS (phoneticRoasterData.js:227): 4 rungs with separator chars (NORMAL ·, TIGHT empty, HYPHEN -, DRAWN_OUT —). User-selected. Consumed by DialTab.jsx + respell().
+
+2) PhoneticsTab — detectPacing (phoneticsEngine.js:19): 4 rungs derived from text separators (apostrophe/hyphen/ellipsis). Detection-only.
+
+3) TimingAuditPanel — severityBand (syllableMath.js:153): a 3-band severity scale (green/amber/red) from delta magnitude. Unrelated to pacing.
+
+#1 and #2 are conceptually aligned (same 4 rungs, same fastest→slowest order) but are SEPARATE CODE with no shared constant — they could drift. The separator characters differ (#1 uses ·/empty/-/—; #2 detects apostrophe/hyphen/ellipsis). #3 is unrelated.`
+      },
+      {
+        heading: 'Stress/emphasis dial is standalone-only',
+        body: `The two-axis dial (stress position × emphasis) exists ONLY in DialTab.jsx (the SVG drag pad), backed by phoneticRoasterData.respell (line 271).
+
+The Roaster side — detectStress (phoneticsEngine.js:54) — READS existing capitalization in the lyric text to detect which syllable carries a capital. It has NO dial input and no way to SET stress/emphasis. Detection-only vs authoring-only; the two are not connected.`
+      },
+      {
+        heading: 'Nothing is persisted',
+        body: `Neither timing audit is saved to Analysis or DeclaredIntent. Both are computed live in useMemo from the lyric string + BPM. Only the lyric string itself is vaulted (Analysis.lyrics).
+
+No field on either entity stores timing-audit or phonetics-report output (verified against both schemas). Every render recomputes from scratch.`
+      },
+      {
+        heading: 'PSDS implication',
+        body: `PSDS (Phonetic Style Delivery Signature) — checking whether declared phonetic spellings actually produce their predicted acoustic effect in the measured vocal energy curve — is "build the prediction layer first," NOT "compare two existing datasets."
+
+The raw ingredients exist (BPM→seconds conversion, per-word pacing detection, syllable counts, separator-based rung inference) but they are not assembled into a time-positioned per-word prediction. To compare predicted spelling-driven pacing against measured vocal energy, PSDS must:
+  1. Surface per-word pacing — currently computed in wordAnalysis then discarded (only dominant rung returned).
+  2. Build the time-position layer — currently absent entirely. secondsPerLine is computed and thrown away; syllableMath has no onset placement.
+
+Full source-cited inventory: src/docs/AUDIT_TIMING_PHONETICS_2026-08-01.md`
+      }
+    ]
   }
 ];
 
