@@ -6,6 +6,7 @@ import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBui
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
+import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
 const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
 const FLAVORS = [
@@ -37,7 +38,7 @@ const STEPS = [
   { num: 1, key: 'track' }, { num: 2, key: 'genre' }, { num: 3, key: 'subgenre' },
   { num: 4, key: 'bpm' }, { num: 5, key: 'feel' }, { num: 6, key: 'arc' },
   { num: 6.5, key: 'flavor' }, { num: 7, key: 'vocal' }, { num: 8, key: 'phonetic' },
-  { num: 9, key: 'arrangement' }, { num: 10, key: 'ending' }, { num: 11, key: 'style' },
+  { num: 9, key: 'arrangement' }, { num: 9.5, key: 'arrangement_structure' }, { num: 10, key: 'ending' }, { num: 11, key: 'style' },
   { num: 11.5, key: 'lockmap' }, { num: 12, key: 'deviation' }, { num: 13, key: 'lyrics' }, { num: 'Review', key: 'summary' },
 ];
 
@@ -48,7 +49,7 @@ function freshLockMap() {
 const DEFAULT_DRAFT = {
   track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], emotional_stage: null, flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
-  texture_tags: [], phonetic_system: false, arrangement_intent: '', ending_type: '', style_spec: '',
+  texture_tags: [], phonetic_system: false, arrangement_intent: '', arrangement_structure: [], ending_type: '', style_spec: '',
   deviation_is_intentional: false, lyrics: '',
   lock_map: freshLockMap(),
 };
@@ -71,6 +72,7 @@ function fromIntent(intent) {
     texture_tags: Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
     phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect) || detectPhoneticRespelling(intent.lyrics || intent._lyrics || ''),
     arrangement_intent: intent.arrangement_intent || '',
+    arrangement_structure: Array.isArray(intent.arrangement_structure) ? intent.arrangement_structure : [],
     ending_type: intent.ending_type || '',
     style_spec: intent.style_spec || '',
     deviation_is_intentional: !!intent.deviation_is_intentional,
@@ -154,6 +156,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           texture_tags: dbDraft.texture_tags || [],
           phonetic_system: !!dbDraft.phonetic_system,
           arrangement_intent: dbDraft.arrangement_intent || '',
+          arrangement_structure: dbDraft.arrangement_structure || [],
           ending_type: dbDraft.ending_type || '',
           style_spec: dbDraft.style_spec || '',
           deviation_is_intentional: !!dbDraft.deviation_is_intentional,
@@ -201,6 +204,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         texture_tags: draft.texture_tags || [],
         phonetic_system: draft.phonetic_system,
         arrangement_intent: draft.arrangement_intent.trim(),
+        arrangement_structure: draft.arrangement_structure || [],
         ending_type: draft.ending_type,
         style_spec: draft.style_spec.trim(),
         deviation_is_intentional: draft.deviation_is_intentional,
@@ -243,6 +247,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       case 'vocal': return draft.vocal_style.length > 0 || draft.vocal_notes.trim().length > 0;
       case 'phonetic': return true;
       case 'arrangement': return draft.arrangement_intent.trim().length > 0;
+      case 'arrangement_structure': return true; // optional checkable map — never blocks the wizard
       case 'ending': return !!draft.ending_type;
       case 'style': return draft.style_spec.trim().length > 0;
       case 'lockmap': return Array.isArray(draft.lock_map) && draft.lock_map.length >= 2;
@@ -330,6 +335,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       phonetic_system: draft.phonetic_system,
       phonetic_protect: draft.phonetic_system,
       arrangement_intent: draft.arrangement_intent.trim(),
+      arrangement_structure: draft.arrangement_structure || [],
       ending_type: draft.ending_type,
       style_spec: draft.style_spec.trim(),
       deviation_is_intentional: draft.deviation_is_intentional,
@@ -391,7 +397,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
         vocal_style: intent.vocal_style_tags, texture_tags: intent.texture_tags,
         phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
-        arrangement_intent: intent.arrangement_intent, ending_type: intent.ending_type,
+        arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
         sanctioned_collisions: keptSanctions.length ? keptSanctions : undefined,
@@ -598,6 +604,10 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
               className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
           </>
         );
+      case 'arrangement_structure':
+        return (
+          <ArrangementStructureBuilder sections={draft.arrangement_structure} onChange={lm => set({ arrangement_structure: lm })} lockMap={draft.lock_map} />
+        );
       case 'ending':
         return (
           <>
@@ -669,6 +679,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Vocal Style" value={[...draft.vocal_style, draft.vocal_notes.trim()].filter(Boolean).join(', ') || '—'} onClick={() => goToKey('vocal')} />
             <SummaryRow label="Phonetic Protect" value={draft.phonetic_system ? 'ON' : 'OFF'} onClick={() => goToKey('phonetic')} />
             <SummaryRow label="Arrangement" value={draft.arrangement_intent} onClick={() => goToKey('arrangement')} />
+            <SummaryRow label="Arrangement Structure" value={(draft.arrangement_structure || []).length ? `${(draft.arrangement_structure).length} sections · ${(draft.arrangement_structure).flatMap(s => s.gap_slots || []).length} gap slots` : '—'} onClick={() => goToKey('arrangement_structure')} />
             <SummaryRow label="Ending" value={draft.ending_type} onClick={() => goToKey('ending')} />
             <SummaryRow label="Deviation" value={draft.deviation_is_intentional ? 'Intentional' : 'Not intentional'} onClick={() => goToKey('deviation')} />
             <SummaryRow label="Texture Tags" value={(draft.texture_tags || []).join(', ') || '—'} onClick={() => goToKey('style')} />

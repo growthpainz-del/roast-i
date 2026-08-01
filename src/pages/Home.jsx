@@ -61,6 +61,7 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
+import { buildArrangementTable, renderArrangementVerdict } from '@/lib/arrangementVerifier';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
@@ -552,6 +553,18 @@ ${buildRoleBoundaryAddendum()}
         elements: lockMap.map(e => e.element),
       },
     };
+    // Deterministic Arrangement Verifier — runs against the live 250ms
+    // time-series (autoSample output) and attaches a compact verdict string so
+    // it travels with the spectral snapshot into the roast prompt AND survives
+    // to re-roast (applySpectralOverrides persists the whole spectral object).
+    // Verifier failure must never block the roast — wrap defensively.
+    try {
+      const sections = declaredIntent?.arrangement_structure;
+      if (Array.isArray(sections) && sections.length > 0 && sampled.length > 0) {
+        const verdictStr = renderArrangementVerdict(buildArrangementTable(sections, sampled));
+        if (verdictStr) spectralForRoastRef.current.arrangement_verdict = verdictStr;
+      }
+    } catch (_) { /* arrangement verifier is advisory — never fatal */ }
   };
 
   // LOCAL DSP SCAN: run the in-browser spectral analyzer on the audio BEFORE the

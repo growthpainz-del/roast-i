@@ -79,7 +79,85 @@
     },
     "arrangement_intent": {
       "type": "string",
-      "description": "Narrative / concept intent"
+      "description": "Narrative / concept intent \u2014 the WHY (emotional/conceptual shape, e.g. 'walked in on the wrong moment' or a build\u2192simmer\u2192settle\u2192explode\u2192drift arc). Unstructured LLM-context material; never structured into the checkable map."
+    },
+    "arrangement_structure": {
+      "type": "array",
+      "description": "FIELD 8 \u2014 Checkable section timeline + gap slots. Each section is an ordinal-ordered declaration of what that part of the track does, plus the gaps that should be filled. The deterministic Arrangement Verifier compares this against measured per-element 250ms time-series: gap slots check that the fill element's energy peaks land in the vocal low-energy windows of that section; section energy checks the section's measured density against its declared energy character. Ordinal position is REQUIRED and stable across remixes; start_sec/end_sec are OPTIONAL approximate hints (Suno render lengths drift between takes, so the verifier derives windows from order + detected boundaries when timestamps are absent). Distinct from arrangement_intent: that is the narrative why, this is the checkable what.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "ordinal": {
+            "type": "number",
+            "description": "Order in the song (1 = first). Required \u2014 stable across remixes even when render length drifts."
+          },
+          "name": {
+            "type": "string",
+            "description": "Section label (e.g. 'verse 1', 'chorus', 'build', 'drop', 'outro')"
+          },
+          "energy": {
+            "type": "string",
+            "enum": [
+              "sparse",
+              "simmer",
+              "full",
+              "build",
+              "explode",
+              "breakdown",
+              "drift"
+            ],
+            "description": "Declared energy character for this section. The verifier compares measured mean element energy against the expected band for this character."
+          },
+          "gap_slots": {
+            "type": "array",
+            "description": "Gaps in this section that should be filled by a declared element. The verifier checks the fill element's energy peaks land in the section's vocal low-energy windows (brass punches land in the gaps).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fill_element": {
+                  "type": "string",
+                  "description": "Element name (should match a lock_map element) that fills this gap, e.g. 'brass', 'hat roll', 'guitar pluck'."
+                },
+                "character": {
+                  "type": "string",
+                  "enum": [
+                    "punch",
+                    "roll",
+                    "stab",
+                    "sweep",
+                    "pluck",
+                    "sustain"
+                  ],
+                  "description": "Expected hit character of the fill."
+                },
+                "density": {
+                  "type": "string",
+                  "enum": [
+                    "sparse",
+                    "steady",
+                    "dense"
+                  ],
+                  "description": "Expected hit density of the fill within the section."
+                }
+              },
+              "required": [
+                "fill_element"
+              ]
+            }
+          },
+          "start_sec": {
+            "type": "number",
+            "description": "Optional approximate section start (seconds). Used as a hint; the verifier falls back to ordinal-proportional windowing when absent."
+          },
+          "end_sec": {
+            "type": "number",
+            "description": "Optional approximate section end (seconds)."
+          }
+        },
+        "required": [
+          "ordinal"
+        ]
+      }
     },
     "ending_type": {
       "type": "string",

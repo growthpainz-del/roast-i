@@ -136,7 +136,7 @@ FREQUENCY EVALUATION RULES:
 
 // Build the declared-intent context string injected into the LLM prompt.
 // coldStopFailures is passed explicitly (was a closure var in Home).
-export function buildIntentContext(intent, trackName, coldStopFailures = 0) {
+export function buildIntentContext(intent, trackName, coldStopFailures = 0, arrangementVerdict = '') {
   if (!intent) return '';
   // Step 2: first-class evaluation modifier flags
   // (declared spectral_anchor pruned — computed SPECTRAL_ANCHOR_ACTIVE from
@@ -190,7 +190,8 @@ DECLARED INTENT (v2.0 — score against this FIRST):
 ${textureTags.length ? `- Texture Tags: ${textureTags.join(', ')}\n- TEXTURE DIRECTIVE: These are declared sonic textures. Do NOT flag them as production issues. Bone-dry vocals, no reverb, gated percussion, etc. are intentional architecture.` : ''}
 - Phonetic System: ${intent.phonetic_system ? 'YES' : 'NO'}${phoneticProtect ? ' — [PHONETIC_PROTECT] active' : ''}
 - Arrangement Intent: ${intent.arrangement_intent || 'not declared'}
-- Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
+- Arrangement Structure: ${Array.isArray(intent.arrangement_structure) && intent.arrangement_structure.length ? intent.arrangement_structure.map(s => `${s.ordinal}.${s.name || '?'}(${s.energy || '?'})${(s.gap_slots || []).length ? ` gaps:${(s.gap_slots || []).map(g => g.fill_element).join('+')}` : ''}`).join(' | ') : 'not declared'}${Array.isArray(intent.arrangement_structure) && intent.arrangement_structure.length ? '\n- ARRANGEMENT DIRECTIVE: The section timeline above is a checkable declaration. Section energy character and gap-slot fills are verified deterministically (see the ARRANGEMENT VERIFIER block below when measured data exists). Score section behavior against the declared energy character; flag a section that does not do what it was declared to do as production_issue.' : ''}
+${arrangementVerdict ? arrangementVerdict + '\n' : ''}- Ending Type: ${intent.ending_type}${intent.ending_type === 'cold_stop' ? ' — COLD STOP DOCTRINE: verify hard cut, flag if graceful fade detected instead. NEVER praise graceful resolution.' : ''}
 - Deviation Intentional: ${intent.deviation_is_intentional ? 'YES — [INTENTIONAL_ARCH]' : 'NO'}
 ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup or polish. Flag type: intentional.' : ''}
 - Style Spec: ${intent.style_spec || 'not provided'}
