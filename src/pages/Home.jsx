@@ -63,11 +63,13 @@ import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from 
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import { detectBpm } from '@/lib/bpmDetect';
+import { isKickElement, detectKickBpm, crossCheckBpm } from '@/lib/kickBpmCrossCheck';
 import { buildArrangementTable, renderArrangementVerdict } from '@/lib/arrangementVerifier';
 import { mergeSpecnoPeaks } from '@/lib/specnoMerge';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
 import SpectralBadge from '@/components/spectral/SpectralBadge';
 import SpectralBarGraph from '@/components/spectral/SpectralBarGraph';
+import BpmConfirmBar from '@/components/roast/BpmConfirmBar';
 import CollisionVerdicts from '@/components/roast/CollisionVerdicts';
 import CollisionSanctionPanel from '@/components/roast/CollisionSanctionPanel';
 import PendingRulingCard from '@/components/roast/PendingRulingCard';
@@ -618,12 +620,30 @@ ${buildRoleBoundaryAddendum()}
     // detected_bpm with a real measurement (and the Vocal DAWgI graph uses it
     // for delivery timing when the artist skipped declaring a BPM).
     try {
-      const { bpm: measuredBpm, confidence } = await detectBpm(audioBuffer);
-      if (measuredBpm) {
-        spectralForRoastRef.current.measured_bpm = measuredBpm;
-        spectralForRoastRef.current.measured_bpm_confidence = confidence;
-        console.log('[completeScanFromBuffer] Essentia measured BPM:', measuredBpm, 'confidence', confidence);
+      const { bpm: essentiaBpm, confidence } = await detectBpm(audioBuffer);
+      // KICK PERIODICITY CROSS-CHECK: the kick/sub_bass/808 element's time_series
+      // is a bandpass-isolated transient train — the interval between its peaks
+      // IS the beat period, a cleaner tempo signal than Essentia's whole-mix
+      // onset detection (kick+snare+hats+vocal all fire at once). No kick-class
+      // element in the lock map → crossCheckBpm resolves to 'essentia_only' with
+      // a visible note (fails clearly, not silently — e.g. a track scanned with
+      // only trumpet + lead_vocal has no kick element and falls back to Essentia).
+      const kickEl = sampled.find(e => isKickElement(e.element));
+      let kickResult = null;
+      if (kickEl?.time_series?.length) {
+        kickResult = detectKickBpm(kickEl.time_series);
       }
+      const crossCheck = crossCheckBpm(essentiaBpm, kickResult);
+      crossCheck.essentiaConfidence = confidence ?? null;
+      crossCheck.kickElement = kickEl?.element || null;
+      // primaryBpm is null when the two signals disagree (artist picks via
+      // BpmConfirmBar) — in that case detected_bpm keeps the LLM's guess.
+      spectralForRoastRef.current.measured_bpm = crossCheck.primaryBpm;
+      spectralForRoastRef.current.measured_bpm_confidence = confidence;
+      spectralForRoastRef.current.bpm_cross_check = crossCheck;
+      console.log('[completeScanFromBuffer] BPM cross-check:', crossCheck.status,
+        '| essentia', essentiaBpm, '| kick', kickResult?.bpm ?? null,
+        '→ primary', crossCheck.primaryBpm);
     } catch (bpmErr) {
       console.warn('[completeScanFromBuffer] BPM detection failed:', bpmErr.message);
     }
@@ -840,11 +860,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: audioUrl || null };
-      // Essentia measured BPM overrides the LLM's guessed detected_bpm — the
-      // roaster scores against a real tempo, not an estimate.
+      // Measured BPM (Essentia + kick cross-check) overrides the LLM's guessed
+      // detected_bpm. primaryBpm is null when the cross-check disagreed (artist
+      // picks via BpmConfirmBar), so the LLM's guess is kept in that case. The
+      // full cross-check is persisted on metrics so BpmConfirmBar renders the
+      // Essentia/kick verdict after the roast.
       if (spectralForRoast?.measured_bpm) {
         analysisData.metrics = { ...analysisData.metrics, detected_bpm: spectralForRoast.measured_bpm };
         analysisData.bpm = spectralForRoast.measured_bpm;
+      }
+      if (spectralForRoast?.bpm_cross_check) {
+        analysisData.metrics = { ...analysisData.metrics, bpm_cross_check: spectralForRoast.bpm_cross_check };
       }
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
@@ -987,10 +1013,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
       const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: file_url || null };
-      // Essentia measured BPM overrides the LLM's guessed detected_bpm.
+      // Measured BPM (Essentia + kick cross-check) overrides the LLM's guessed
+      // detected_bpm. primaryBpm is null on disagreement (artist picks via
+      // BpmConfirmBar); the full cross-check persists on metrics for the bar.
       if (spectralForRoast?.measured_bpm) {
         analysisData.metrics = { ...analysisData.metrics, detected_bpm: spectralForRoast.measured_bpm };
         analysisData.bpm = spectralForRoast.measured_bpm;
+      }
+      if (spectralForRoast?.bpm_cross_check) {
+        analysisData.metrics = { ...analysisData.metrics, bpm_cross_check: spectralForRoast.bpm_cross_check };
       }
       const variance = await detectVariance(resolvedName, analysisData);
       if (analysisData.delta) { analysisData.delta.moody = variance.moody; analysisData.delta.variance_flag = variance.variance_flag; }
@@ -1400,6 +1431,24 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setRoastData(prev => prev ? { ...prev, spectral_analysis: spectralData, has_spectral_data: true } : prev);
   };
 
+  // BpmConfirmBar confirmation — the propose-never-auto-write boundary. The
+  // measured tempo (Essentia + kick cross-check) is a PROPOSAL; tapping a
+  // candidate writes declaredIntent.bpm + bpm_skipped:false and persists to the
+  // DB record so future roasts score against the artist-confirmed tempo. Never
+  // auto-fires — same boundary as proposed_range on hz_range.
+  const handleConfirmBpm = (bpm) => {
+    const confirmed = Math.round(bpm);
+    if (!confirmed || confirmed < 30 || confirmed > 300) return;
+    setDeclaredIntent(prev => ({ ...(prev || {}), bpm: confirmed, bpm_skipped: false }));
+    setRoastData(prev => prev ? { ...prev, declared_intent: { ...(prev.declared_intent || {}), bpm: confirmed, bpm_skipped: false } } : prev);
+    const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
+    if (intentId) {
+      base44.entities.DeclaredIntent.update(intentId, { bpm: confirmed, bpm_skipped: false }).catch(err =>
+        console.warn('[bpm-confirm] DB persist failed:', err.message)
+      );
+    }
+  };
+
   // ETP-v1.0 prompt persistence — when the RemixPrompt panel generates a new
   // prompt, flow it into roastData (so ExportButton includes it) AND persist
   // to the DB so it survives outside the live session. Without this, the rich
@@ -1585,6 +1634,9 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                   </div>
                 )}
                 {!audioLoadFailed && (proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
+                {roastData?.metrics?.bpm_cross_check && roastData.metrics.bpm_cross_check.status !== 'none' && (
+                  <BpmConfirmBar crossCheck={roastData.metrics.bpm_cross_check} declaredBpm={declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? null} onConfirm={handleConfirmBpm} />
+                )}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
                     {roastData?.spectral_analysis?.elements?.length > 0 && (
