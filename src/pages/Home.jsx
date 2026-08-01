@@ -14,6 +14,7 @@ import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
 import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
 import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
+import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
@@ -1524,7 +1525,23 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     )}
                     <CollisionVerdicts commentary={collisionCommentary} />
                     {roastData?.spectral_analysis?.elements?.length > 0 && (
-                      <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
+                      <>
+                        <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
+                        <VocalDawgiGraph
+                          autoSampleResults={roastData.spectral_analysis.elements}
+                          duration={Math.max(...roastData.spectral_analysis.elements.map(e => (e.time_series || []).length), 0) * 0.25}
+                          playhead={currentTime}
+                          onSeek={seekFunction}
+                          intentMeta={{
+                            id: declaredIntent?._intent_id || roastData?.declared_intent?.id || sessionStorage.getItem('currentIntentId') || null,
+                            track_name: roastData?.track_name,
+                            lyrics: roastData?.lyrics || declaredIntent?._lyrics || declaredIntent?.lyrics || roastData?.declared_intent?.lyrics || '',
+                            bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? null,
+                            arrangement_structure: declaredIntent?.arrangement_structure || roastData?.declared_intent?.arrangement_structure || [],
+                            delivery_anchors: declaredIntent?.delivery_anchors || roastData?.declared_intent?.delivery_anchors || [],
+                          }}
+                        />
+                      </>
                     )}
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onCatalystCapture={async (capture) => { try { await base44.entities.PendingRuling.create({ analysis_id: sessionStorage.getItem('currentAnalysisId'), track_name: roastData?.track_name, flag_ref: capture.flag_ref, artist_text: capture.artist_text, captured_at: capture.captured_at, render_id: roastData?.spectral_analysis?.suno_link || roastData?.id, status: 'pending', origin: 'catalyst' }); } catch (err) { console.error('[catalyst] capture failed:', err); } }} />
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
