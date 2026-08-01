@@ -18,6 +18,7 @@ import PhoneticAudit from './pages/PhoneticAudit';
 import AnalysisDashboard from './pages/AnalysisDashboard';
 import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
+import VocalDawgi from './pages/VocalDawgi';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -127,6 +128,11 @@ const AuthenticatedApp = () => {
       <Route path="/QuickUpload" element={
         <LayoutWrapper currentPageName="QuickUpload">
           <QuickUpload />
+        </LayoutWrapper>
+      } />
+      <Route path="/VocalDawgi" element={
+        <LayoutWrapper currentPageName="VocalDawgi">
+          <VocalDawgi />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />

@@ -1,0 +1,184 @@
+import React, { useState, useCallback } from 'react';
+import { base44 } from '@/api/base44Client';
+import { autoSample } from '@/lib/spectralAnalysis';
+import { getFrequencyLockMap } from '@/utils/freqLockMap';
+import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
+import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
+import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
+import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
+import { RefreshCw, Mic, FileJson } from 'lucide-react';
+
+// Dedicated Vocal DAWgI anchoring page — a lightweight standalone entry to the
+// graph that doesn't require running the full roaster scan. Loads audio + intent,
+// runs the local vocal-energy auto-sample, and renders the VocalDawgiGraph for
+// tap-to-anchor timing calibration. No backend roast call (the graph only needs
+// measured vocal energy + declared intent).
+export default function VocalDawgi() {
+  const [audioBuffer, setAudioBuffer] = useState(null);
+  const [trackName, setTrackName] = useState('');
+  const [lockMap, setLockMap] = useState([]);
+  const [intentMeta, setIntentMeta] = useState(null);
+  const [intentLoaded, setIntentLoaded] = useState(false);
+  const [autoSampleResults, setAutoSampleResults] = useState([]);
+  const [duration, setDuration] = useState(0);
+  const [playhead, setPlayhead] = useState(0);
+  const [sampling, setSampling] = useState(false);
+  const [error, setError] = useState('');
+
+  const resolveLockMap = async (name) => {
+    try {
+      const intents = await base44.entities.DeclaredIntent.filter({ track_name: name }, '-created_date', 1);
+      if (intents && intents.length > 0) {
+        const intent = intents[0];
+        setIntentMeta(intent);
+        if (Array.isArray(intent.lock_map) && intent.lock_map.length > 0) return intent.lock_map;
+        const derived = buildLockMapFromStyleSpec(intent.style_spec);
+        if (derived.length > 0) return derived;
+      }
+    } catch (_) {}
+    try {
+      const analyses = await base44.entities.Analysis.filter({ track_name: name }, '-created_date', 1);
+      if (analyses && analyses.length > 0) {
+        const a = analyses[0];
+        if (Array.isArray(a.lock_map) && a.lock_map.length > 0) return a.lock_map;
+        if (a.declared_intent) setIntentMeta(a.declared_intent);
+      }
+    } catch (_) {}
+    const freqMap = getFrequencyLockMap(name);
+    if (freqMap && freqMap.length > 0) return freqMap;
+    return [];
+  };
+
+  const handleAudioReady = useCallback(async (buffer) => {
+    setAudioBuffer(buffer);
+    setDuration(buffer.duration);
+    setError('');
+    const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(trackName);
+    if (lm.length === 0) {
+      setError(`No lock map found for "${trackName}". Upload a DeclaredIntent with a lock_map (incl. a vocal element) first.`);
+      return;
+    }
+    if (!intentLoaded) setLockMap(lm);
+    setSampling(true);
+    try {
+      const results = await autoSample(buffer, lm);
+      setAutoSampleResults(results);
+    } catch (e) {
+      setError(e.message || 'Vocal scan failed');
+    } finally {
+      setSampling(false);
+    }
+  }, [trackName, intentLoaded, lockMap]);
+
+  const handleIntentLoaded = useCallback(({ trackName: name, lockMap: lm, intentMeta: meta }) => {
+    setTrackName(name);
+    setLockMap(lm);
+    setIntentMeta(meta);
+    setIntentLoaded(true);
+    setError('');
+  }, []);
+
+  const handleRefresh = () => {
+    setAudioBuffer(null);
+    setAutoSampleResults([]);
+    setLockMap([]);
+    setIntentMeta(null);
+    setIntentLoaded(false);
+    setTrackName('');
+    setPlayhead(0);
+    setError('');
+  };
+
+  const hasResults = autoSampleResults.length > 0;
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0c] text-white">
+      {/* Header */}
+      <header className="sticky top-12 z-30 bg-black/90 backdrop-blur-sm border-b border-[#00ff00]/20">
+        <div className="px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Mic className="w-5 h-5 text-[#d4ff00]" />
+            <div>
+              <h1 className="text-[#d4ff00] font-mono font-bold text-sm">VOCAL DAWgI</h1>
+              <p className="text-white/40 font-mono text-[10px]">tap-to-anchor vocal timing calibration</p>
+            </div>
+          </div>
+          {audioBuffer && (
+            <button onClick={handleRefresh} className="flex items-center gap-1 text-white/60 hover:text-white text-xs font-mono px-2 py-1 border border-white/15 rounded">
+              <RefreshCw className="w-3.5 h-3.5" /> NEW
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Intent loaded badge */}
+      {intentLoaded && (
+        <div className="mx-4 mt-3 px-3 py-2 flex items-center gap-2 bg-[#0b0e14] border border-indigo-500/25 rounded">
+          <FileJson className="w-4 h-4 text-indigo-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <span className="text-indigo-300 text-[10px] font-mono font-bold">INTENT</span>
+            <p className="text-white/50 text-[11px] font-mono truncate">
+              {trackName} · {lockMap.length} elements
+              {intentMeta?.lyrics ? ' · lyrics ✓' : ' · no lyrics'}
+              {intentMeta?.bpm ? ` · ${intentMeta.bpm} BPM` : ''}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Audio + intent entry — shown until audio loads */}
+      {!audioBuffer && (
+        <>
+          <AudioSourceSelector onAudioReady={handleAudioReady} onTrackName={setTrackName} />
+          <div className="flex items-center gap-3 px-4 py-2">
+            <div className="flex-1 h-px bg-white/5" />
+            <span className="text-white/20 text-[10px] font-mono">OR LOAD INTENT FIRST</span>
+            <div className="flex-1 h-px bg-white/5" />
+          </div>
+          <div className="bg-[#0b0e14] border-t border-white/5">
+            <IntentUploadPanel onIntentLoaded={handleIntentLoaded} />
+          </div>
+        </>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="mx-4 mt-3 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs font-mono">
+          {error}
+        </div>
+      )}
+
+      {/* Sampling indicator */}
+      {sampling && (
+        <div className="mx-4 mt-3 px-3 py-2 bg-[#0b0e14] border border-[#d4ff00]/20 rounded">
+          <p className="font-mono text-[11px] text-[#d4ff00]/80 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#d4ff00] animate-pulse" />
+            Sampling vocal energy…
+          </p>
+        </div>
+      )}
+
+      {/* The graph */}
+      {hasResults && (
+        <VocalDawgiGraph
+          autoSampleResults={autoSampleResults}
+          duration={duration}
+          playhead={playhead}
+          onSeek={setPlayhead}
+          intentMeta={intentMeta}
+        />
+      )}
+
+      {/* Hint when no results yet */}
+      {!hasResults && !sampling && !error && (
+        <div className="mx-4 mt-4 p-4 rounded-lg bg-[#0b0e14] border border-white/10">
+          <p className="font-mono text-[11px] text-white/45 leading-relaxed">
+            Load audio (or a DeclaredIntent with a vocal element in its lock map) to render the vocal energy lane.
+            The graph needs lyrics + BPM in the intent to predict lyric placement; tap a lyric line, then tap the
+            curve to pin an anchor that persists to the intent.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

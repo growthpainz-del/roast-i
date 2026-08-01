@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -13,6 +13,7 @@ const TABS = [
   { key: 'upload', label: 'UPLOAD', icon: Upload, path: '/QuickUpload' },
   { key: 'vault', label: 'VAULT', icon: Database, path: '/VaultViewer' },
   { key: 'colisten', label: 'CO-LISTEN', icon: Headphones, path: '/CoListen' },
+  { key: 'dawgi', label: 'DAWgI', icon: Mic, path: '/VocalDawgi' },
   { key: 'archi', label: 'ARCHI', icon: Bot, path: '/ArchiSuper' },
 ];
 
