@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveRoasterSubfolder, uploadJsonNew, snakeName } from '../../shared/driveFolders.ts';
+import { buildRoastArchivePayload } from '../../shared/roastArchive.ts';
 
 // Archives every generated roast report to a permanent Google Drive folder:
 //   GrowthpAInz/Roaster/Roasts/roast_<snake_name>_<timestamp>.json
@@ -34,45 +35,14 @@ export default async function(req) {
 
     const roastsFolder = await resolveRoasterSubfolder(auth, 'Roasts');
 
-    // Permanent archive payload — carries the full roast report: verdict,
-    // commentary, metrics, delta, remix prompts, declared intent, spectral
-    // analysis, lyrics, timestamps. Wrapped with archive provenance.
-    const archivePayload = {
-      archive: {
-        archived_at: new Date().toISOString(),
-        archive_source: 'archiveRoastToDrive automation (Analysis create)',
-        analysis_id: analysis.id,
-        drive_folder: 'GrowthpAInz/Roaster/Roasts',
-      },
-      track_name: trackName,
-      track_url: analysis.track_url || null,
-      bpm: analysis.bpm ?? null,
-      verdict: analysis.verdict || null,
-      commentary: analysis.commentary || [],
-      phonetic_handoffs: analysis.phonetic_handoffs || [],
-      metrics: analysis.metrics || {},
-      delta: analysis.delta || {},
-      detection: analysis.detection || {},
-      declared_intent: analysis.declared_intent || {},
-      remix_prompt: analysis.remix_prompt || null,
-      remix_exclude: analysis.remix_exclude || null,
-      etp_remix_prompt: analysis.etp_remix_prompt || null,
-      etp_remix_exclude: analysis.etp_remix_exclude || null,
-      catalyst_check: analysis.catalyst_check || null,
-      lock_map: analysis.lock_map || [],
-      spectral_analysis: analysis.spectral_analysis || null,
-      has_spectral_data: analysis.has_spectral_data ?? false,
-      lyrics: analysis.lyrics || null,
-      is_remix: analysis.is_remix ?? false,
-      original_analysis_id: analysis.original_analysis_id || null,
-      remix_chain_depth: analysis.remix_chain_depth ?? 0,
-      pass_history: analysis.pass_history || [],
-      notes: analysis.notes || [],
-      schema_version: analysis.schema_version || null,
-      role_boundary_enforced: analysis.role_boundary_enforced ?? false,
-      created_date: analysis.created_date || null,
-      updated_date: analysis.updated_date || null,
-    };
+    // Permanent archive payload — full roast report (verdict, commentary,
+    // metrics, delta, remix prompts, declared intent, spectral data, lyrics)
+    // wrapped with archive provenance. Built by the shared payload builder so
+    // live archives and the historical backfill emit identical shapes.
+    const archivePayload = buildRoastArchivePayload(
+      analysis,
+      `archiveRoastToDrive automation (Analysis ${body?.event?.type || 'create'})`
+    );
 
     const created = await uploadJsonNew(auth, fileName, roastsFolder.id, archivePayload);
     if (created.error) {

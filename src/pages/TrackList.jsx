@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
 
@@ -11,6 +11,8 @@ export default function TrackList() {
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillMsg, setBackfillMsg] = useState('');
 
   useEffect(() => {
     const load = async () => {
@@ -101,6 +103,33 @@ export default function TrackList() {
       URL.revokeObjectURL(url);
     } catch (_) {}
     setDownloadingAll(false);
+  };
+
+  const runBackfill = async () => {
+    setBackfilling(true);
+    setBackfillMsg('Archiving…');
+    let before = null;
+    let totalArchived = 0;
+    let totalSkipped = 0;
+    let hasMore = true;
+    let guard = 0;
+    try {
+      while (hasMore && guard < 500) {
+        guard++;
+        const res = await base44.functions.invoke('backfillRoastsToDrive', { batch_size: 10, before });
+        const d = res.data || {};
+        totalArchived += d.archived || 0;
+        totalSkipped += d.skipped || 0;
+        hasMore = !!d.has_more;
+        before = d.next_cursor;
+        setBackfillMsg(`Archived ${totalArchived} · skipped ${totalSkipped}…`);
+        if (!hasMore) break;
+      }
+      setBackfillMsg(`Done — ${totalArchived} archived, ${totalSkipped} already filed.`);
+    } catch (e) {
+      setBackfillMsg('Backfill failed: ' + (e?.message || 'unknown'));
+    }
+    setBackfilling(false);
   };
 
   const downloadSpectral = (rec, e) => {
@@ -219,6 +248,14 @@ export default function TrackList() {
               <Download className="w-3.5 h-3.5" /> {downloadingAll ? 'PACKING…' : 'EXPORT ALL'}
             </button>
           </div>
+
+          <button
+            onClick={runBackfill}
+            disabled={backfilling}
+            className="w-full mt-3 flex items-center justify-center gap-2 py-3 bg-black/50 border border-[#00ff00]/30 text-[#00ff00]/80 font-mono text-xs rounded-lg hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all disabled:opacity-40"
+          >
+            <Archive className="w-3.5 h-3.5" /> {backfilling ? backfillMsg : 'BACKFILL ROAST ARCHIVE'}
+          </button>
 
           {showImport && (
             <div className="mt-4 p-4 bg-black/60 border border-[#00ff00]/30 rounded-lg">
