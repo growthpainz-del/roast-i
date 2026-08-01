@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { autoSample } from '@/lib/spectralAnalysis';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
@@ -6,6 +6,7 @@ import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
 import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
+import AudioPlayer from '@/components/audio/AudioPlayer';
 import { RefreshCw, Mic, FileJson } from 'lucide-react';
 
 // Dedicated Vocal DAWgI anchoring page — a lightweight standalone entry to the
@@ -24,6 +25,8 @@ export default function VocalDawgi() {
   const [playhead, setPlayhead] = useState(0);
   const [sampling, setSampling] = useState(false);
   const [error, setError] = useState('');
+  const [audioUrl, setAudioUrl] = useState(null);
+  const playerRef = useRef(null);
 
   const resolveLockMap = async (name) => {
     try {
@@ -49,8 +52,9 @@ export default function VocalDawgi() {
     return [];
   };
 
-  const handleAudioReady = useCallback(async (buffer) => {
+  const handleAudioReady = useCallback(async (buffer, url) => {
     setAudioBuffer(buffer);
+    setAudioUrl(url || null);
     setDuration(buffer.duration);
     setError('');
     const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(trackName);
@@ -86,8 +90,19 @@ export default function VocalDawgi() {
     setIntentLoaded(false);
     setTrackName('');
     setPlayhead(0);
+    setAudioUrl(null);
     setError('');
   };
+
+  // Seek from the graph → drives the audio element so the status bar + playhead move together.
+  const handleSeek = useCallback((sec) => {
+    setPlayhead(sec);
+    if (playerRef.current?.seekTo) playerRef.current.seekTo(sec);
+  }, []);
+
+  const handleTimeUpdate = useCallback((sec) => {
+    setPlayhead(sec);
+  }, []);
 
   const hasResults = autoSampleResults.length > 0;
 
@@ -158,13 +173,26 @@ export default function VocalDawgi() {
         </div>
       )}
 
+      {/* Audio player — play status bar moves with playback time; seeking from
+          the graph drives this element so bar + playhead stay in sync. */}
+      {audioBuffer && audioUrl && (
+        <div className="mx-4 mt-3">
+          <AudioPlayer
+            ref={playerRef}
+            fileUrl={audioUrl}
+            fileName={trackName || 'Audio Track'}
+            onTimeUpdate={handleTimeUpdate}
+          />
+        </div>
+      )}
+
       {/* The graph */}
       {hasResults && (
         <VocalDawgiGraph
           autoSampleResults={autoSampleResults}
           duration={duration}
           playhead={playhead}
-          onSeek={setPlayhead}
+          onSeek={handleSeek}
           intentMeta={intentMeta}
         />
       )}
