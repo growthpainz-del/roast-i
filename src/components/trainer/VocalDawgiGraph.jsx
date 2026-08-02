@@ -343,6 +343,13 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
               const d = Math.abs(l.predicted_start_sec - refSec);
               if (d < bestD) { bestD = d; cur = l; }
             }
+            // While placing an anchor, freeze the readable label on the line being
+            // placed so it doesn't jump away with the playhead and stays clickable to
+            // cancel / reselect.
+            if (placing != null) {
+              const p = vis.find(l => l.line_index === placing);
+              if (p) cur = p;
+            }
             return vis.map(l => {
               const pct = secToPct(l.predicted_start_sec);
               const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
@@ -376,9 +383,9 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                 <button
                   key={l.line_index}
                   onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
-                  className="absolute bottom-0 flex flex-col items-center justify-end"
+                  className="absolute bottom-0 flex flex-col items-center justify-end hover:bg-white/10"
                   title={`#${l.line_index} ${l.text}`}
-                  style={{ left: `${pct}%`, transform: 'translateX(-50%)', height: '100%' }}
+                  style={{ left: `${pct}%`, transform: 'translateX(-50%)', height: '100%', minWidth: 28, padding: '0 4px' }}
                 >
                   <span className="font-mono text-[7px] leading-none" style={{ color: st.color }}>#{l.line_index}</span>
                   <div style={{ width: 0, height: 10, borderLeft: `1px solid ${isAnchored ? '#22d3ee' : (isPlacing ? '#ffffff' : 'rgba(255,255,255,0.35)')}` }} />
