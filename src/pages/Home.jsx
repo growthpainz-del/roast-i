@@ -373,7 +373,7 @@ ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
 - DO NOT generate commentary about "dynamics", "dynamic range", "lack of variation", or "monotone energy."
 - DO NOT flag flat energy curves, sustained loudness, or absence of build/drop structures as production issues.
 - These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
-- [ANTI_DYNAMICS_BIAS] tag must be appended to remix_prompt output.` : '';
+- This is intentional architecture — noted in commentary, never as a bracket tag in remix_prompt.` : '';
 
   const flavorCtx = intent.flavor_tags?.length ? `
 FLAVOR PROFILE (ground-truth check layer):
@@ -436,12 +436,8 @@ SCORING RULES:
 1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
 2. Detection divergence from declared intent = flag_type: delta_mismatch, NOT a production failure
 3. Remix prompt MUST be derived from the declared style_spec above, NOT from detected genre baseline
-${intent.phonetic_system ? '4. Append [PHONETIC_PROTECT] to remix_prompt output' : ''}
-${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_prompt output' : ''}
-${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
-${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
-${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
-${intent.anti_dynamics_bias_override ? '9. Append [ANTI_DYNAMICS_BIAS] to remix_prompt output' : ''}
+${intent.ending_type === 'cold_stop' ? `4. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
+5. NEVER append internal process markers to remix_prompt — not [PHONETIC_PROTECT], [INTENTIONAL_ARCH], [SPECTRAL_ANCHOR], [MANIC_OVERRIDE], [ANTI_DYNAMICS_BIAS], [VOCAL_CONFLICT_FLAGGED], [CATALYST_*], [FREQ_CONFLICT], [TAGS_STABLE_INTENT], nor any invented [BRACKET_TAG]. Those live in their own dedicated fields. remix_prompt is PURE render content: genre tags, groove, kick/bass, vocal character, one atmosphere cue. Suno control tags like [end] are the ONLY bracket tags allowed.
 
 SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
 
@@ -456,7 +452,7 @@ SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude outpu
 
 4. NO NO-OP MIX DESCRIPTORS. Drop from remix_prompt: "sleek modern mix", "professional master", "polished production", "glossy finish". These waste token weight without changing Suno output.
 
-5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, append [VOCAL_CONFLICT_FLAGGED] to remix_prompt.
+5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, note it in the verdict commentary — NEVER append a bracket tag to remix_prompt.
 
 6. TIGHT TAG COUNT. After the genre anchor, include ONLY: groove/rhythm character, kick/bass character, vocal character (matching declared vocal_style), and at most ONE atmosphere cue. 5–9 tags total beats a long prose sentence.
 

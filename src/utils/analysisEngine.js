@@ -212,11 +212,8 @@ SCORING RULES:
 1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
 2. Detection divergence from declared intent = flag_type: delta_mismatch, NOT a production failure
 3. Remix prompt MUST be derived from the declared style_spec above, NOT from detected genre baseline
-${intent.phonetic_system ? '4. Append [PHONETIC_PROTECT] to remix_prompt output' : ''}
-${intent.deviation_is_intentional ? '5. Append [INTENTIONAL_ARCH] to remix_prompt output' : ''}
-${intent.ending_type === 'cold_stop' ? `6. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
-${hasMuddyAnchor ? '7. Append [SPECTRAL_ANCHOR] to remix_prompt output' : ''}
-${manicOverride ? '8. Append [MANIC_OVERRIDE] to remix_prompt output' : ''}
+${intent.ending_type === 'cold_stop' ? `4. Append [end] to remix_prompt output${coldStopBoost ? ' — COLD STOP ENFORCEMENT ACTIVE: triple-strength [end] signal. Hard cut doctrine enforced, 3 consecutive prior failures logged.' : ''}` : ''}
+5. NEVER append internal process markers to remix_prompt — not [PHONETIC_PROTECT], [INTENTIONAL_ARCH], [SPECTRAL_ANCHOR], [MANIC_OVERRIDE], [ANTI_DYNAMICS_BIAS], [VOCAL_CONFLICT_FLAGGED], [CATALYST_*], [FREQ_CONFLICT], [TAGS_STABLE_INTENT], nor any invented [BRACKET_TAG]. Those live in their own dedicated fields. remix_prompt is PURE render content: genre tags, groove, kick/bass, vocal character, one atmosphere cue. Suno control tags like [end] are the ONLY bracket tags allowed.
 
 SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude output:
 
@@ -231,7 +228,7 @@ SUNO PROMPT BUILDER RULES — MANDATORY for remix_prompt and remix_exclude outpu
 
 4. NO NO-OP MIX DESCRIPTORS. Drop from remix_prompt: "sleek modern mix", "professional master", "polished production", "glossy finish". These waste token weight without changing Suno output.
 
-5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, append [VOCAL_CONFLICT_FLAGGED] to remix_prompt.
+5. HONOR DECLARED VOCAL INTENT. Check declared_intent.vocal_style. If it says "dry" or "forward", DO NOT add "airy", "ethereal", "lush reverb" vocal cues that contradict it. Cross-check and resolve toward declared intent. If there is a genuine unresolvable conflict, note it in the verdict commentary — NEVER append a bracket tag to remix_prompt.
 
 6. TIGHT TAG COUNT. After the genre anchor, include ONLY: groove/rhythm character, kick/bass character, vocal character (matching declared vocal_style), and at most ONE atmosphere cue. 5–9 tags total beats a long prose sentence.
 
@@ -621,7 +618,12 @@ export function computeCatalystCheck(declaredIntent, remixPrompt) {
   const track = Array.isArray(bans?.track) ? bans.track : [];
   const allBans = [...global, ...track].filter(Boolean);
   if (allBans.length === 0) {
-    return { status: 'REQUIRED', reason: 'no_banned_word_list_available', triggered_at: 'normalizeResult', resolved: false };
+    // No banned words declared → nothing to catalyst-check against. The prompt
+    // is trivially clean of declared bans. Resolve to CLEARED (not stuck at
+    // REQUIRED) so the clearance rate isn't 0% by default and the field isn't
+    // perpetually unresolved. The artist can add trigger_word_bans later; until
+    // then there is no list to cleanse, so the check resolves.
+    return { status: 'CLEARED', reason: 'no_banned_words_declared', triggered_at: 'normalizeResult', resolved: true };
   }
   const lower = (remixPrompt || '').toLowerCase();
   const hit = allBans.find(w => w && lower.includes(String(w).toLowerCase()));
@@ -629,6 +631,25 @@ export function computeCatalystCheck(declaredIntent, remixPrompt) {
     return { status: 'REQUIRED', reason: `banned_term_detected:${hit}`, triggered_at: 'normalizeResult', resolved: false };
   }
   return { status: 'CLEARED', reason: null, triggered_at: 'normalizeResult', resolved: true };
+}
+
+// Strip internal Roaster process markers from a prompt string. These bracket
+// tags ([PHONETIC_PROTECT], [INTENTIONAL_ARCH], [CATALYST_*], [TAGS_STABLE_INTENT],
+// etc.) are process state, not Suno style content — they leaked into Suno's style
+// field when the LLM was instructed to append them, and the LLM generalized to
+// inventing its own ([TAGS_STABLE_INTENT]). This is the defensive net: even if a
+// process marker slips through (instructed or hallucinated), it never reaches the
+// persisted remix_prompt. Real Suno control tags ([end], [Verse], [Chorus],
+// [Beat drop]) are NOT stripped — only the known internal Roaster markers.
+const PROCESS_TAG_RE = /\s*\[(?:PHONETIC_PROTECT|INTENTIONAL_ARCH|SPECTRAL_ANCHOR|MANIC_OVERRIDE|ANTI_DYNAMICS_BIAS|VOCAL_CONFLICT_FLAGGED|TAGS_STABLE_INTENT|CATALYST_CHECK_REQUIRED|CATALYST_CLEARED|FREQ_CONFLICT)\]\s*/gi;
+export function stripProcessTags(s) {
+  if (!s || typeof s !== 'string') return s;
+  return s
+    .replace(PROCESS_TAG_RE, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/,\s*$/g, '')
+    .trim();
 }
 
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
@@ -756,6 +777,14 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     bpmSource = 'llm_guess';
   }
 
+  // PURE RENDER CONTENT — strip any internal process markers (bracket tags the
+  // LLM was trained to append, or hallucinated ones like [TAGS_STABLE_INTENT])
+  // from remix_prompt / remix_exclude. These fields feed Suno's style box and
+  // must contain only genre/instrumentation/vocal descriptors. Catalyst-check
+  // and intent-stability state live in their own dedicated fields, never here.
+  const cleanRemixPrompt = stripProcessTags(result.remix_prompt);
+  const cleanRemixExclude = stripProcessTags(result.remix_exclude || '');
+
   const normalized = {
     track_name: resolvedName,
     bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
@@ -765,9 +794,9 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     phonetic_handoffs: phoneticHandoffs,
     metrics: normMetrics,
     verdict: canonicalVerdict,
-    remix_prompt: result.remix_prompt,
-    remix_exclude: result.remix_exclude || '',
-    catalyst_check: computeCatalystCheck(declaredIntent, result.remix_prompt),
+    remix_prompt: cleanRemixPrompt,
+    remix_exclude: cleanRemixExclude,
+    catalyst_check: computeCatalystCheck(declaredIntent, cleanRemixPrompt),
     // Lyrics-flattening safety net: when the caller resolves lyrics to null/empty
     // (e.g. a Suno re-roast path that didn't thread lyrics through), fall back to
     // the declared_intent's vaulted lyrics so the top-level field is never null
