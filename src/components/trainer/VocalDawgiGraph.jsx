@@ -444,7 +444,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                 return (
                   <div key={l.line_index} className="absolute top-1 z-10" style={{ left: `${pct}%`, maxWidth: `${maxWPct}%` }}>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                      onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                       className="block text-left"
                       title={l.text}
                       style={{
@@ -466,7 +466,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
               return (
                 <button
                   key={l.line_index}
-                  onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                  onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                   className="absolute bottom-0 flex flex-col items-center justify-end hover:bg-white/10"
                   title={`#${l.line_index} ${l.text}`}
                   style={{ left: `${pct}%`, transform: 'translateX(-50%)', height: '100%', minWidth: 28, padding: '0 4px' }}
@@ -499,7 +499,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             return (
               <div key={l.line_index} className="absolute" style={{ left: `${pct}%`, top: row * rowH + 2, maxWidth: maxW }}>
                 <button
-                  onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                  onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                   className="block text-left"
                   title={l.text}
                   style={{
