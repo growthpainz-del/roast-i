@@ -14,6 +14,7 @@ import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
 import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
 import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
+import SpecNoCollisionReport from '../components/roast/SpecNoCollisionReport';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
@@ -584,7 +585,7 @@ ${buildRoleBoundaryAddendum()}
     let sampled = await autoSample(audioBuffer, lockMap);
     let specnoSource = null;
     if (specnoData?.elements?.length > 0) {
-      specnoSource = { elements: specnoData.elements };
+      specnoSource = { elements: specnoData.elements, collision_report: specnoData.collision_report || null };
       sampled = mergeSpecnoPeaks(sampled, specnoData.elements);
       console.log('[runLocalSpectralScan] SpecNo (uploaded) peaks applied to', sampled.filter(e => e.specno_override).length, 'elements');
     } else if (publicAudioUrl) {
@@ -616,6 +617,7 @@ ${buildRoleBoundaryAddendum()}
       track_id: resolvedName,
       raw_results: sampled,
       lock_map: lockMap,
+      collision_report: specnoSource?.collision_report || null,
       elements: sampled.map(e => ({ ...e, declared_range: coerceRange(e.declared_range) })),
       lock_map_manifest: {
         source: 'custom_declared',
@@ -953,6 +955,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           auto_sample_results: spectralForRoast.raw_results,
           intent_metadata: activeIntent,
           spectral_source: spectralForRoast.source,
+          collision_report: spectralForRoast?.collision_report || null,
           save_to_analysis: true,
           save_to_drive: true,
         }).then(res => {
@@ -1104,6 +1107,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           auto_sample_results: spectralForRoast.raw_results,
           intent_metadata: activeIntent,
           spectral_source: spectralForRoast.source,
+          collision_report: spectralForRoast?.collision_report || null,
           save_to_analysis: true,
           save_to_drive: true,
         }).then(res => {
@@ -1247,6 +1251,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             auto_sample_results: fresh.raw_results,
             intent_metadata: intentFresh,
             spectral_source: fresh.source,
+            collision_report: fresh?.collision_report || null,
             save_to_analysis: true,
             save_to_drive: true,
           }).then(res => {
@@ -1770,6 +1775,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     {roastData?.spectral_analysis?.elements?.length > 0 && (
                       <>
                         <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
+                        <SpecNoCollisionReport collisionReport={roastData?.spectral_analysis?.collision_report} />
                         <VocalDawgiGraph
                           autoSampleResults={roastData.spectral_analysis.elements}
                           duration={Math.max(...roastData.spectral_analysis.elements.map(e => (e.time_series || []).length), 0) * 0.25}

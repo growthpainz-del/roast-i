@@ -236,6 +236,7 @@ Deno.serve(async (req) => {
       auto_sample_results,
       intent_metadata,
       analysis_id,
+      collision_report = null,
       spectral_source = 'local_dsp',
       save_to_analysis = true,
       save_to_drive = true,
@@ -256,6 +257,10 @@ Deno.serve(async (req) => {
     const spectralExport = buildSpectralExport(
       track_name, parsedLockMap, auto_sample_results, clusters, flags.length, suno_link, spectral_source
     );
+    // Attach SpecNo's RI-00x collision report onto the persisted spectral_analysis
+    // so it survives reload. buildSpectralExport rebuilds from local auto_sample
+    // results and would otherwise drop the report SpecNo already returned.
+    if (collision_report) spectralExport.collision_report = collision_report;
 
     // ─── BORN-GATED LLM commentary on clusters ──────────────────────────────
     // This is phrase/verdict SOURCE #5. It was born gated — unlike sources 1-4
