@@ -14,6 +14,7 @@
 
 let essentiaInstance = null;
 let loadPromise = null;
+let lastLoadError = null;
 
 async function loadEssentia() {
   if (essentiaInstance) return essentiaInstance;
@@ -21,17 +22,27 @@ async function loadEssentia() {
   loadPromise = (async () => {
     try {
       const mod = await import('essentia.js');
-      const Essentia = mod.Essentia;
-      const EssentiaWASM = mod.EssentiaWASM;
-      if (!Essentia || !EssentiaWASM) throw new Error('Essentia exports missing');
-      essentiaInstance = new Essentia(EssentiaWASM);
+      const Essentia = mod.Essentia || mod.default?.Essentia;
+      let WASM = mod.EssentiaWASM || mod.default?.EssentiaWASM;
+      if (!Essentia || !WASM) throw new Error('Essentia/WASM exports not found in essentia.js');
+      // EssentiaWASM may be a factory returning a promise (web/ESM build) or a
+      // ready emscripten module (UMD/CJS). Handle both — a build mismatch here
+      // was silently disabling detection (returned null with no reason).
+      if (typeof WASM === 'function') {
+        try { WASM = await WASM(); } catch (_) { /* already a module instance */ }
+      }
+      essentiaInstance = new Essentia(WASM);
+      lastLoadError = null;
       return essentiaInstance;
     } catch (err) {
-      console.warn('[bpmDetect] Essentia.js failed to load — BPM detection disabled:', err.message);
+      lastLoadError = { phase: 'load_failed', message: err?.message || String(err) };
+      console.warn('[bpmDetect] Essentia.js failed to load — BPM detection disabled:', lastLoadError.message);
       return null;
-    } finally {
-      loadPromise = null;
     }
+    // NOTE: loadPromise is intentionally NOT cleared in finally. Clearing it
+    // mid-flight let a concurrent caller start a duplicate load and, on failure,
+    // overwrite lastLoadError. The cached instance (or null) short-circuits the
+    // next call once the first load settles.
   })();
   return loadPromise;
 }
@@ -50,19 +61,31 @@ function mixToMonoFloat32(audioBuffer) {
 // Returns { bpm: number|null, confidence: number|null }. bpm is null when
 // Essentia is unavailable or detection produces nothing usable — callers must
 // treat null as "no measurement, keep the existing detected_bpm".
+// Returns { bpm, confidence, error }. error is null on success, or
+// { phase: 'load_failed' | 'detection_failed' | 'no_input', message } so callers
+// can tell a WASM load failure from a detection failure — the cross-check note
+// surfaces the actual reason instead of a generic "unavailable".
 export async function detectBpm(audioBuffer) {
+  if (!audioBuffer) return { bpm: null, confidence: null, error: { phase: 'no_input', message: 'no audio buffer' } };
   const essentia = await loadEssentia();
-  if (!essentia) return { bpm: null, confidence: null };
+  if (!essentia) {
+    return { bpm: null, confidence: null, error: lastLoadError || { phase: 'load_failed', message: 'unknown' } };
+  }
+  let vector = null;
   try {
     const mono = mixToMonoFloat32(audioBuffer);
     // Essentia's JS binding needs its own VectorFloat, not a plain Float32Array.
-    const sigVec = essentia.arrayToVector(mono);
-    const result = essentia.RhythmExtractor2013(sigVec);
+    vector = essentia.arrayToVector(mono);
+    const result = essentia.RhythmExtractor2013(vector);
     const bpm = Math.round(result.bpm);
     const confidence = typeof result.confidence === 'number' ? result.confidence : null;
-    return { bpm: bpm > 0 ? bpm : null, confidence };
+    return { bpm: bpm > 0 ? bpm : null, confidence, error: null };
   } catch (err) {
-    console.warn('[bpmDetect] RhythmExtractor2013 failed:', err.message);
-    return { bpm: null, confidence: null };
+    const msg = err?.message || String(err);
+    console.warn('[bpmDetect] RhythmExtractor2013 failed:', msg);
+    return { bpm: null, confidence: null, error: { phase: 'detection_failed', message: msg } };
+  } finally {
+    // Free the emscripten allocation so repeated scans don't leak WASM memory.
+    try { vector?.delete?.(); } catch (_) {}
   }
 }

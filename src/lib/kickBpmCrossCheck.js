@@ -31,16 +31,43 @@ function withinPct(a, b, pct = MATCH_PCT) {
   return Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * pct;
 }
 
-// Is this lock-map element a kick-class transient source?
-// Matches declared element names like 'kick', 'kick_drum', 'sub_bass',
-// '808', 'bd', 'bass_drum'. Does NOT match a plain 'bass' element (sustained
-// bass band, not a transient train) — the user scoped this to kick/sub_bass.
-export function isKickElement(elementName) {
+// Strict kick-class transient sources — elements that fire a discrete transient
+// ON the beat (kick, 808, bass_drum). These are reliable beat-period proxies.
+export function isStrictKickElement(elementName) {
   const n = String(elementName || '').toLowerCase().replace(/[\s-]+/g, '_');
   if (!n) return false;
-  if (n === 'kick' || n === 'kick_drum' || n === 'sub_bass' || n === 'subbass' ||
-      n === '808' || n === 'bd' || n === 'kik' || n === 'bass_drum' || n === 'sub') return true;
-  return n.includes('kick') || n.includes('808') || n.includes('sub_bass') || n.includes('subbass');
+  if (n === 'kick' || n === 'kick_drum' || n === 'kickdrum' || n === 'kicks' ||
+      n === '808' || n === 'bd' || n === 'kik' || n === 'bass_drum') return true;
+  return n.includes('kick') || n.includes('808');
+}
+
+// sub_bass is a NON-TRANSIENT proxy — it holds sustained notes and moves at the
+// harmonic rhythm (how fast the bassline changes notes), NOT the beat rate. Its
+// periodicity is a musically real number but is NOT the tempo. Only used as a
+// last resort, explicitly flagged low-confidence.
+export function isSubBassProxy(elementName) {
+  const n = String(elementName || '').toLowerCase().replace(/[\s-]+/g, '_');
+  if (!n) return false;
+  if (n === 'sub_bass' || n === 'subbass' || n === 'sub') return true;
+  return n.includes('sub_bass') || n.includes('subbass');
+}
+
+// Back-compat: strict kick OR sub_bass proxy. Does NOT match a plain 'bass'
+// element (sustained bass band, not a transient train).
+export function isKickElement(elementName) {
+  return isStrictKickElement(elementName) || isSubBassProxy(elementName);
+}
+
+// Select the best kick-class element from a sampled list. Prefers strict kick
+// transients; falls back to sub_bass as a NAMED low-confidence proxy. Returns
+// { element, isProxy, ref } or null when no kick-class element exists at all.
+export function findKickElement(elements) {
+  if (!Array.isArray(elements)) return null;
+  const strict = elements.find(e => isStrictKickElement(e.element));
+  if (strict) return { element: strict.element, isProxy: false, ref: strict };
+  const proxy = elements.find(e => isSubBassProxy(e.element));
+  if (proxy) return { element: proxy.element, isProxy: true, ref: proxy };
+  return null;
 }
 
 // Sub-window peak position via parabolic interpolation of the energy curve.
@@ -105,40 +132,72 @@ export function detectKickBpm(timeSeries, windowSec = WINDOW_SEC) {
 }
 
 // Cross-check Essentia's whole-mix BPM against the kick-derived candidate.
-// Returns { status, primaryBpm, essentiaBpm, kickBpm, kickPeakCount, note, source }.
+//   opts.lowConfidenceProxy — the kick element is a non-transient proxy (sub_bass).
+//     A proxy measures harmonic-rhythm periodicity, NOT the beat rate, so its
+//     2×/½ reads are likely half-time/double-time misreads. When true:
+//       - half_double: keep Essentia as primary (do NOT propose the proxy value)
+//       - kick_only:   primaryBpm null — do NOT auto-fill (artist must confirm)
+//   opts.kickElement — element name, surfaced on the result for the UI.
+// Returns { status, primaryBpm, essentiaBpm, kickBpm, kickPeakCount, kickElement,
+//           low_confidence_proxy, sanity_flag, note, source }.
 //   status: 'match' | 'half_double' | 'disagree' | 'essentia_only' | 'kick_only' | 'none'
 //   primaryBpm: the value to auto-fill into detected_bpm (null = no auto-fill;
-//               for 'disagree' the artist must pick via BpmConfirmBar)
-export function crossCheckBpm(essentiaBpm, kickResult) {
+//               for 'disagree' / low-confidence-proxy-only the artist must pick)
+export function crossCheckBpm(essentiaBpm, kickResult, opts = {}) {
+  const { lowConfidenceProxy = false, kickElement = null } = opts;
   const e = essentiaBpm != null ? Math.round(essentiaBpm) : null;
   const k = kickResult?.bpm != null ? Math.round(kickResult.bpm) : null;
   const kickPeakCount = kickResult?.peakCount ?? 0;
+  const proxyTag = lowConfidenceProxy ? `[${kickElement || 'sub_bass'} — non-transient proxy, low confidence]` : '';
+  // Sanity range: a kick-derived tempo outside 50-200 is almost certainly a
+  // misread (sub-harmonic, double-counted decay). Flagged, not returned as primary.
+  const sanity_flag = (k != null && (k < 50 || k > 200)) ? 'out_of_range' : null;
 
   if (e == null && k == null) {
     return { status: 'none', primaryBpm: null, essentiaBpm: null, kickBpm: null, kickPeakCount,
+      kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
       note: 'No tempo measured.', source: 'none' };
   }
   if (k == null) {
     return { status: 'essentia_only', primaryBpm: e, essentiaBpm: e, kickBpm: null, kickPeakCount: 0,
-      note: 'No kick/sub_bass/808 element in the lock map — kick cross-check unavailable, Essentia whole-mix only.',
+      kickElement, low_confidence_proxy: false, sanity_flag: null,
+      note: 'No kick/808/sub_bass element in the lock map — kick cross-check unavailable, Essentia whole-mix only.',
       source: 'essentia' };
   }
   if (e == null) {
+    if (lowConfidenceProxy) {
+      return { status: 'kick_only', primaryBpm: null, essentiaBpm: null, kickBpm: k, kickPeakCount,
+        kickElement, low_confidence_proxy: true, sanity_flag,
+        note: `${proxyTag} Essentia unavailable; ${kickElement} reads ${k} BPM but is a non-transient proxy (harmonic rhythm, not beat rate) — NOT auto-filled; artist confirms.`,
+        source: 'kick_periodicity_proxy' };
+    }
     return { status: 'kick_only', primaryBpm: k, essentiaBpm: null, kickBpm: k, kickPeakCount,
+      kickElement, low_confidence_proxy: false, sanity_flag,
       note: 'Essentia unavailable — kick periodicity only.', source: 'kick_periodicity' };
   }
   // Both present — compare (relative ~3% tolerance).
   if (withinPct(e, k)) {
     return { status: 'match', primaryBpm: Math.round((e + k) / 2), essentiaBpm: e, kickBpm: k, kickPeakCount,
-      note: `Essentia ${e} and kick ${k} agree (within 3%) — high confidence.`,
+      kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
+      note: `${proxyTag ? proxyTag + ' ' : ''}Essentia ${e} and ${kickElement || 'kick'} ${k} agree (within 3%) — high confidence.`,
       source: 'essentia_confirmed_by_kick' };
   }
   if (withinPct(e, k * 2) || withinPct(e, k / 2)) {
+    if (lowConfidenceProxy) {
+      // The proxy is half/double of Essentia — the proxy almost certainly
+      // half-timed (it measures note changes, not beats). Trust Essentia.
+      return { status: 'half_double', primaryBpm: e, essentiaBpm: e, kickBpm: k, kickPeakCount,
+        kickElement, low_confidence_proxy: true, sanity_flag,
+        note: `${proxyTag} ${kickElement} reads ${k}, ~2×/½ Essentia ${e} — proxy likely half-time; keeping Essentia ${e} as primary.`,
+        source: 'essentia' };
+    }
     return { status: 'half_double', primaryBpm: k, essentiaBpm: e, kickBpm: k, kickPeakCount,
+      kickElement, low_confidence_proxy: false, sanity_flag,
       note: `Essentia ${e} is 2×/½ the kick ${k} — classic half/double octave error. Proposing the kick-derived value (isolated transients are more reliable).`,
       source: 'kick_periodicity' };
   }
   return { status: 'disagree', primaryBpm: null, essentiaBpm: e, kickBpm: k, kickPeakCount,
-    note: `Essentia ${e} and kick ${k} disagree — artist picks.`,
+    kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
+    note: `${proxyTag ? proxyTag + ' ' : ''}Essentia ${e} and ${kickElement || 'kick'} ${k} disagree — artist picks.`,
     source: 'disputed' };
 }

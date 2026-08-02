@@ -735,6 +735,27 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     variance_flag: 'PENDING',
   };
 
+  // --- BPM provenance for the PSDS prediction layer ---
+  // Resolve the BPM the delivery prediction will use, WITH a source tag so an
+  // unexplained BPM can never silently corrupt every predicted onset. Priority:
+  //   1. declared intent bpm (artist sovereign) → 'declared', or
+  //      'artist_confirmed' when the cross-check was artist-confirmed
+  //   2. cross-check primaryBpm (essentia / kick_periodicity / confirmed) → its source
+  //   3. LLM's detected_bpm → 'llm_guess' (traced, never silent)
+  const crossCheck = spectralAnalysis?.bpm_cross_check || null;
+  let predBpm = 0;
+  let bpmSource = null;
+  if (declaredIntent?.bpm != null && Number(declaredIntent.bpm) > 0) {
+    predBpm = Number(declaredIntent.bpm);
+    bpmSource = crossCheck?.source === 'artist_confirmed' ? 'artist_confirmed' : 'declared';
+  } else if (crossCheck?.primaryBpm != null) {
+    predBpm = crossCheck.primaryBpm;
+    bpmSource = crossCheck.source; // essentia | kick_periodicity | essentia_confirmed_by_kick | kick_periodicity_proxy | disputed
+  } else if (normMetrics.detected_bpm) {
+    predBpm = normMetrics.detected_bpm;
+    bpmSource = 'llm_guess';
+  }
+
   const normalized = {
     track_name: resolvedName,
     bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
@@ -762,7 +783,9 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     // Time positions are PREDICTIONS (predicted_*), confidence: 'estimated'.
     delivery_prediction: buildDeliveryPrediction({
       lyrics: resolvedLyrics || declaredIntent?.lyrics || '',
-      bpm: declaredIntent?.bpm || normMetrics.detected_bpm || 0,
+      bpm: predBpm || 0,
+      bpmSource,
+      crossCheck,
       arrangementStructure: declaredIntent?.arrangement_structure,
       trackName: resolvedName,
     }),

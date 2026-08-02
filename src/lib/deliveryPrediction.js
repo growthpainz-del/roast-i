@@ -306,7 +306,7 @@ function rollupConfidence(lines) {
 //   arrangementStructure — DeclaredIntent.arrangement_structure (optional)
 //   trackName           — string (optional, for identification)
 //   barsPerLine         — default 1
-export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors }) {
+export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors, bpmSource = null, crossCheck = null }) {
   if (!lyrics || !String(lyrics).trim() || !bpm) return null;
   const spb = secondsPerBar(bpm);
   const barDuration = barsPerLine * spb;
@@ -351,6 +351,8 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
     schema_version: SCHEMA_VERSION,
     track_name: trackName || null,
     bpm,
+    bpm_source: bpmSource,
+    cross_check: crossCheck,
     bars_per_line: barsPerLine,
     seconds_per_bar: round3(spb),
     confidence: rollupConfidence(anchored),
