@@ -195,7 +195,7 @@
     },
     "anchor_history": {
       "type": "array",
-      "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_index, action, the pinned time, the previous time it replaced (prev_start_sec, null if none), and full provenance (set_by='artist', set_at, method, track_name snapshot). Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE of how the sync got there, so every timestamp+match survives re-pins and re-loads for later audit. Never trimmed by the system \u2014 only appended to.",
+      "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_index, action, the pinned time, the previous time it replaced (prev_start_sec), the prediction's onset AT apply time (predicted_start_sec) and the drift (delta_sec = anchored - predicted), plus full provenance (set_by='artist', set_at, method, track_name snapshot). Capturing predicted_start_sec at apply time \u2014 BEFORE the new anchor re-interpolates the prediction around it \u2014 turns every anchor into a labelled drift datum (predicted X, actual Y, delta Z) for the PSDS study, accumulated as a byproduct of normal work. Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE so the sync can be re-loaded or audited later. Never trimmed by the system \u2014 only appended to.",
       "items": {
         "type": "object",
         "properties": {
@@ -218,6 +218,14 @@
           "prev_start_sec": {
             "type": "number",
             "description": "The previous pinned time this line held, if any. Null = no prior anchor (first set) or N/A (remove)."
+          },
+          "predicted_start_sec": {
+            "type": "number",
+            "description": "The prediction's onset for this line at the moment of the change (BEFORE the new anchor re-interpolates the prediction). For a first pin this is the bar-math / interpolated estimate \u2014 the drift datum. For a re-pin it equals the prior anchor (the prediction already reflected it). Null when no prediction existed (no lyrics/BPM)."
+          },
+          "delta_sec": {
+            "type": "number",
+            "description": "anchored_start_sec - predicted_start_sec for 'set' actions \u2014 how far the ear moved the line from the prediction. The PSDS drift signal captured at apply time. Null for 'remove' or when no prediction existed."
           },
           "set_by": {
             "type": "string",

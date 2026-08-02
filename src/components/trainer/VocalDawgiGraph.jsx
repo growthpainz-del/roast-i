@@ -90,6 +90,15 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     });
   }, [intentMeta, anchors]);
 
+  // Per-line predicted onset at the current anchor state — captured into each
+  // audit entry at apply time so the drift (predicted vs anchored) is frozen
+  // before the new anchor re-interpolates the prediction around it.
+  const predictedByLine = useMemo(() => {
+    const m = new Map();
+    for (const l of (prediction?.lines || [])) m.set(l.line_index, l.predicted_start_sec);
+    return m;
+  }, [prediction]);
+
   const phrases = useMemo(() => {
     if (!hasVocal || !duration) return [];
     const gaps = detectVocalGaps(vocalSeries, 0, duration);
@@ -150,22 +159,31 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // Build append-only audit entries for the transition from `from` → `to`.
   // One entry per line that was added, removed, or had its time changed — with
   // the previous value preserved so the full sync timeline survives overwrites.
-  const auditEntriesFor = (from, to, now) => {
+  // Build append-only audit entries for the transition from `from` → `to`.
+  // Each 'set' entry freezes the prediction's onset for that line at apply
+  // time (predicted_start_sec) and the drift (delta_sec = anchored - predicted)
+  // BEFORE the new anchor re-interpolates the prediction around it — so the
+  // PSDS drift datum is captured as a byproduct of normal anchoring, not
+  // recomputed (unrecoverably) later.
+  const auditEntriesFor = (from, to, now, predictedByLine) => {
     const fromMap = new Map((from || []).map(a => [a.line_index, a]));
     const toMap = new Map((to || []).map(a => [a.line_index, a]));
     const trackName = intentMeta?.track_name || '';
     const entries = [];
     for (const a of (from || [])) {
       if (!toMap.has(a.line_index)) {
-        entries.push({ line_index: a.line_index, action: 'remove', anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+        const pred = predictedByLine?.get(a.line_index);
+        entries.push({ line_index: a.line_index, action: 'remove', anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null, predicted_start_sec: pred ?? null, delta_sec: null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
       }
     }
     for (const a of (to || [])) {
       const f = fromMap.get(a.line_index);
-      if (!f) {
-        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
-      } else if ((f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null)) {
-        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: f.anchored_start_sec ?? null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+      const isNew = !f;
+      const isChanged = !!f && (f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null);
+      if (isNew || isChanged) {
+        const pred = predictedByLine?.get(a.line_index);
+        const delta = (pred != null && a.anchored_start_sec != null) ? Math.round((a.anchored_start_sec - pred) * 1000) / 1000 : null;
+        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: f ? (f.anchored_start_sec ?? null) : null, predicted_start_sec: pred ?? null, delta_sec: delta, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
       }
     }
     return entries.sort((a, b) => a.line_index - b.line_index);
@@ -177,7 +195,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // losing the trail to overwrites.
   const persistAnchors = async (next, now, pushUndo = true) => {
     const ts = now || new Date().toISOString();
-    const entries = auditEntriesFor(anchors, next, ts);
+    const entries = auditEntriesFor(anchors, next, ts, predictedByLine);
     if (pushUndo) setUndoStack(s => [...s, anchors]);
     setAnchors(next);
     let nextHistory = history;
