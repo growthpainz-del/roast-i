@@ -6,10 +6,13 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   logLevel: 'error', // Suppress warnings, only show errors
   optimizeDeps: {
-    // Essentia.js (WASM) is loaded via a dynamic import() in src/lib/bpmDetect.js.
-    // Pre-bundle it so the chunk exists on first scan instead of being lazily
-    // discovered mid-scan (which can race the spectral decode).
-    include: ['essentia.js'],
+    // Essentia.js BPM detection loads the browser WEB wasm build directly
+    // (essentia.js/dist/essentia-wasm.web.js + essentia.js-core.es.js) with the
+    // .wasm served via Vite's ?url asset pipeline. We do NOT pre-bundle the
+    // emscripten web factory here — pre-bundling rewrites its internal wasm
+    // path and breaks locateFile. The dynamic import() in src/lib/bpmDetect.js
+    // resolves them on first use; it's awaited so there's no scan race.
+    exclude: ['essentia.js'],
   },
   plugins: [
     base44({

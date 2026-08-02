@@ -16,22 +16,33 @@ let essentiaInstance = null;
 let loadPromise = null;
 let lastLoadError = null;
 
+// essentia.js 0.1.3's package main (index.js) requires the UMD wasm build, whose
+// EssentiaJS class isn't available synchronously → `new Essentia(WASM)` throws
+// "EssentiaWASM.EssentiaJS is not a constructor". The browser-correct path is
+// the WEB wasm factory + the ES core class, with the .wasm binary located via a
+// Vite-served URL (emscripten's default relative fetch breaks under a bundler).
+// This is the known essentia.js + Vite integration pattern.
 async function loadEssentia() {
   if (essentiaInstance) return essentiaInstance;
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     try {
-      const mod = await import('essentia.js');
-      const Essentia = mod.Essentia || mod.default?.Essentia;
-      let WASM = mod.EssentiaWASM || mod.default?.EssentiaWASM;
-      if (!Essentia || !WASM) throw new Error('Essentia/WASM exports not found in essentia.js');
-      // EssentiaWASM may be a factory returning a promise (web/ESM build) or a
-      // ready emscripten module (UMD/CJS). Handle both — a build mismatch here
-      // was silently disabling detection (returned null with no reason).
-      if (typeof WASM === 'function') {
-        try { WASM = await WASM(); } catch (_) { /* already a module instance */ }
-      }
-      essentiaInstance = new Essentia(WASM);
+      // WEB wasm factory (module.exports = EssentiaWASM). Calling it with a
+      // locateFile override returns its `ready` promise → the instantiated
+      // module whose .EssentiaJS the core class constructs.
+      const wasmMod = await import('essentia.js/dist/essentia-wasm.web.js');
+      const EssentiaWASM = wasmMod.default || wasmMod.EssentiaWASM || wasmMod;
+      if (typeof EssentiaWASM !== 'function') throw new Error('essentia-wasm.web.js did not export a factory');
+      // The .wasm binary, served by Vite as a hashed asset URL. Without this,
+      // emscripten fetches 'essentia-wasm.web.wasm' relative to the document and 404s.
+      const wasmUrlMod = await import('essentia.js/dist/essentia-wasm.web.wasm?url');
+      const wasmUrl = wasmUrlMod.default;
+      const wasm = await EssentiaWASM({ locateFile: () => wasmUrl });
+      // ES core class (export default Essentia). Its constructor does
+      // `new EssentiaWASM.EssentiaJS(isDebug)` — only valid after the factory resolved.
+      const coreMod = await import('essentia.js/dist/essentia.js-core.es.js');
+      const Essentia = coreMod.default || coreMod.Essentia || coreMod;
+      essentiaInstance = new Essentia(wasm);
       lastLoadError = null;
       return essentiaInstance;
     } catch (err) {
