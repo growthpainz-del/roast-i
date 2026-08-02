@@ -6,13 +6,22 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   logLevel: 'error', // Suppress warnings, only show errors
   optimizeDeps: {
-    // Essentia.js BPM detection loads the browser WEB wasm build directly
-    // (essentia.js/dist/essentia-wasm.web.js + essentia.js-core.es.js) with the
-    // .wasm served via Vite's ?url asset pipeline. We do NOT pre-bundle the
-    // emscripten web factory here — pre-bundling rewrites its internal wasm
-    // path and breaks locateFile. The dynamic import() in src/lib/bpmDetect.js
-    // resolves them on first use; it's awaited so there's no scan race.
-    exclude: ['essentia.js'],
+    // Essentia.js BPM detection loads the browser WEB wasm factory
+    // (essentia.js/dist/essentia-wasm.web.js) + the ES core class
+    // (essentia.js-core.es.js), with the .wasm binary served via Vite's ?url
+    // asset pipeline and fed through locateFile(). The factory file is UMD/CJS
+    // (`module.exports = EssentiaWASM`); if it is NOT pre-bundled, Vite serves
+    // it raw to the browser, where the `typeof module === 'object'` branch never
+    // fires (module/exports are undefined in ESM) → the default export is
+    // undefined → "essentia-wasm.web.js did not export a factory" → BPM
+    // detection silently falls back to the sub_bass kick proxy. Pre-bundling
+    // converts the CJS factory to a proper ESM default export; esbuild does NOT
+    // rewrite the `wasmBinaryFile` string literal (only real imports), and
+    // locateFile still overrides it, so the ?url wasm path keeps working.
+    include: [
+      'essentia.js/dist/essentia-wasm.web.js',
+      'essentia.js/dist/essentia.js-core.es.js',
+    ],
   },
   plugins: [
     base44({
