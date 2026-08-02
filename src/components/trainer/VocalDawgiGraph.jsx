@@ -4,7 +4,7 @@ import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X } from 'lucide-react';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -49,6 +49,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [labelMode, setLabelMode] = useState('current'); // 'current' = one readable line + ticks; 'all' = staggered rows
   const stripRef = useRef(null);
   const [stripW, setStripW] = useState(0);
+  const [undoStack, setUndoStack] = useState([]); // pre-change anchor snapshots, for UNDO
 
   const intentId = intentMeta?.id;
   useEffect(() => {
@@ -145,6 +146,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   };
 
   const persistAnchors = async (next) => {
+    setUndoStack(s => [...s, anchors]); // snapshot pre-change state for UNDO
     setAnchors(next);
     if (!intentId) { setSaving('error'); return; }
     setSaving('saving');
@@ -176,22 +178,35 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     persistAnchors(anchors.filter(a => a.line_index !== lineIndex));
   };
 
+  // Revert the most recent anchor change (set or remove) and re-persist it.
+  const undoAnchor = () => {
+    if (!undoStack.length) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack(undoStack.slice(0, -1));
+    setAnchors(prev);
+    setPlacing(null);
+    if (intentId) {
+      base44.entities.DeclaredIntent.update(intentId, { delivery_anchors: prev }).catch(() => {});
+    }
+  };
+
+  // APPLY: anchor the currently-active line at the playhead — scrub/play to
+  // where you hear the lyric start, then hit APPLY.
+  const applyAnchor = () => {
+    if (placing == null) return;
+    const sec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : (zStart + zEnd) / 2;
+    setAnchor(placing, sec);
+  };
+
   const handleCanvasClick = (e) => {
     const rect = containerRef.current.getBoundingClientRect();
     const pct = ((e.clientX - rect.left) / rect.width) * 100;
     const sec = Math.max(0, Math.min(duration, pctToSec(pct)));
-    if (placing != null) {
-      setAnchor(placing, sec);
-    } else if (onSeek) {
-      onSeek(sec);
-    }
+    // Curve clicks always seek (scrub to where you hear the lyric), then APPLY.
+    if (onSeek) onSeek(sec);
   };
 
-  const handleMove = (e) => {
-    if (placing == null) { setHoverPct(null); return; }
-    const rect = containerRef.current.getBoundingClientRect();
-    setHoverPct(Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)));
-  };
+  const handleMove = () => { setHoverPct(null); };
 
   const showWords = (zSpan < WORD_LABEL_THRESHOLD_SEC) && prediction;
   const sections = Array.isArray(intentMeta?.arrangement_structure)
@@ -263,7 +278,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       {/* the lane */}
       <div
         ref={containerRef}
-        className={`relative ${placing != null ? 'cursor-crosshair' : 'cursor-pointer'}`}
+        className="relative cursor-pointer"
         style={{ height: LANE_H }}
         onClick={handleCanvasClick}
         onMouseMove={handleMove}
@@ -298,15 +313,6 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             </div>
           );
         })}
-
-        {/* hover cursor while placing */}
-        {placing != null && hoverPct != null && (
-          <div className="absolute top-0 w-px h-full bg-cyan-400/70 pointer-events-none" style={{ left: `${hoverPct}%` }}>
-            <span className="absolute -top-0 translate-x-1 font-mono text-[9px] text-cyan-300 whitespace-nowrap">
-              {fmt(pctToSec(hoverPct))}
-            </span>
-          </div>
-        )}
 
         {/* playhead */}
         {playheadPct != null && (
@@ -435,8 +441,31 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         })()}
         {placing != null && (
           <div className="absolute right-2 top-1 font-mono text-[9px] text-cyan-400 pointer-events-none z-20">
-            <Crosshair className="inline w-3 h-3 mr-1" />tap curve to place line {placing}
+            <Crosshair className="inline w-3 h-3 mr-1" />hit APPLY to anchor line {placing}
           </div>
+        )}
+      </div>
+
+      {/* APPLY / UNDO action bar */}
+      <div className="flex items-center gap-2 px-3 py-2 border-t border-white/5 bg-black/30">
+        <button
+          onClick={applyAnchor}
+          disabled={placing == null}
+          className={`flex items-center gap-1.5 font-mono text-[11px] font-bold px-4 py-2 rounded-md transition ${placing != null ? 'bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.6)]' : 'bg-white/5 text-white/30 cursor-not-allowed'}`}
+        >
+          <Check className="w-4 h-4" /> APPLY
+        </button>
+        <button
+          onClick={undoAnchor}
+          disabled={!undoStack.length}
+          className={`flex items-center gap-1.5 font-mono text-[10px] px-3 py-2 rounded-md border ${undoStack.length ? 'border-white/20 text-white/70 hover:bg-white/5' : 'border-white/10 text-white/25 cursor-not-allowed'}`}
+        >
+          <Undo2 className="w-3.5 h-3.5" /> UNDO
+        </button>
+        {placing != null ? (
+          <span className="font-mono text-[9px] text-cyan-400">active: line {placing} · anchor at playhead</span>
+        ) : (
+          <span className="font-mono text-[9px] text-white/40">click a lyric line, scrub to where you hear it, then APPLY</span>
         )}
       </div>
 
