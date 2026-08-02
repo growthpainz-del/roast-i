@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
+import { downloadTimedLyricsSrt } from '@/lib/timedLyricsExport';
 
 export default function TrackList() {
   const navigate = useNavigate();
@@ -13,6 +14,8 @@ export default function TrackList() {
   const [downloadingAll, setDownloadingAll] = useState(false);
   const [backfilling, setBackfilling] = useState(false);
   const [backfillMsg, setBackfillMsg] = useState('');
+  const [lyricsBusy, setLyricsBusy] = useState(null);   // track name currently building
+  const [lyricsMsg, setLyricsMsg] = useState('');        // last timed-lyrics result line
 
   useEffect(() => {
     const load = async () => {
@@ -143,6 +146,34 @@ export default function TrackList() {
     a.download = `spectral_${rec.track_name || 'untitled'}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  // Timed-lyric (.SRT) export — builds the delivery prediction from the track's
+  // latest anchored DeclaredIntent and downloads the caption file. Only anchored
+  // + interpolated lines ship by default (estimated bar-math lines are skipped).
+  const downloadTimedLyrics = async (rec, e) => {
+    e.stopPropagation();
+    if (lyricsBusy) return;
+    setLyricsBusy(rec.track_name);
+    setLyricsMsg('');
+    try {
+      const res = await downloadTimedLyricsSrt(rec.track_name);
+      if (res.ok) {
+        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''} → .srt downloaded`);
+      } else if (res.reason === 'no-intent') {
+        setLyricsMsg(`No DeclaredIntent found for "${rec.track_name}".`);
+      } else if (res.reason === 'no-lyrics-or-bpm') {
+        setLyricsMsg(`"${rec.track_name}" intent has no lyrics/BPM — can't predict timing.`);
+      } else if (res.reason === 'no-usable-lines') {
+        setLyricsMsg(`"${rec.track_name}": no anchored lines — anchor lines in Vocal DAWgI first (all ${res.total} estimated).`);
+      } else {
+        setLyricsMsg(`Couldn't build timed lyrics for "${rec.track_name}" (${res.reason}).`);
+      }
+    } catch (err) {
+      setLyricsMsg(`Error: ${err?.message || 'unknown'}`);
+    } finally {
+      setLyricsBusy(null);
+    }
   };
 
   const resume = (rec) => {
@@ -301,6 +332,11 @@ export default function TrackList() {
               <span className="text-[#00ff00]/40 font-mono text-[10px]">{tracks.length} track{tracks.length !== 1 ? 's' : ''}</span>
             </div>
             <div className="space-y-2">
+              {lyricsMsg && (
+                <div className="px-3 py-2 bg-[#00ff00]/5 border border-[#00ff00]/25 rounded text-[#00ff00] font-mono text-[10px] leading-relaxed">
+                  {lyricsMsg}
+                </div>
+              )}
               {tracks.map(t => (
                 <button
                   key={t.id}
@@ -321,6 +357,13 @@ export default function TrackList() {
                         <Download className="w-3.5 h-3.5" /> SPECTRAL
                       </span>
                     )}
+                    <span
+                      onClick={(e) => downloadTimedLyrics(t, e)}
+                      className={`font-mono text-[10px] flex items-center gap-1 cursor-pointer ${lyricsBusy === t.track_name ? 'text-black/30' : 'text-black/40 hover:text-[#00ff00]'}`}
+                      title="Download timed-lyric .SRT from the delivery prediction"
+                    >
+                      <Captions className="w-3.5 h-3.5" /> {lyricsBusy === t.track_name ? '…' : 'LYRICS'}
+                    </span>
                     {(t.report_data?.suno_link || t.report_data?.spectral_analysis?.suno_link) && (
                       <a
                         href={t.report_data.suno_link || t.report_data.spectral_analysis.suno_link}
