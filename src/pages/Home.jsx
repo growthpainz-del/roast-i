@@ -619,43 +619,49 @@ ${buildRoleBoundaryAddendum()}
     // on the spectral snapshot so the roast overrides the LLM's guessed
     // detected_bpm with a real measurement (and the Vocal DAWgI graph uses it
     // for delivery timing when the artist skipped declaring a BPM).
+    // BPM CROSS-CHECK — always persisted. Essentia.js is best-effort (its WASM
+    // can fail to load under Vite's bundler); the kick periodicity cross-check
+    // runs independently and is the reliable measured source when Essentia is
+    // unavailable. The previous version wrapped this whole block in a try/catch
+    // that swallowed any throw and left bpm_cross_check UNSET — every Suno
+    // record ended up with no cross-check at all. Now each step is guarded so
+    // the cross-check always lands on the spectral snapshot.
+    let essentiaBpm = null, essentiaConfidence = null, essentiaError = null;
     try {
-      const { bpm: essentiaBpm, confidence, error: essentiaError } = await detectBpm(audioBuffer);
-      // KICK PERIODICITY CROSS-CHECK: the kick/sub_bass/808 element's time_series
-      // is a bandpass-isolated transient train — the interval between its peaks
-      // IS the beat period, a cleaner tempo signal than Essentia's whole-mix
-      // onset detection (kick+snare+hats+vocal all fire at once). No kick-class
-      // element in the lock map → crossCheckBpm resolves to 'essentia_only' with
-      // a visible note (fails clearly, not silently — e.g. a track scanned with
-      // only trumpet + lead_vocal has no kick element and falls back to Essentia).
-      const kickSel = findKickElement(sampled);
-      let kickResult = null;
+      ({ bpm: essentiaBpm, confidence: essentiaConfidence, error: essentiaError } = await detectBpm(audioBuffer));
+    } catch (e) {
+      essentiaError = { phase: 'detection_failed', message: e?.message || String(e) };
+    }
+    // KICK PERIODICITY CROSS-CHECK: the kick/808/sub_bass element's time_series
+    // is a bandpass-isolated transient train — the interval between its peaks
+    // IS the beat period, a cleaner tempo signal than Essentia's whole-mix
+    // onset detection. sub_bass is a non-transient proxy (harmonic rhythm, not
+    // beat rate) → flagged low-confidence, never auto-filled.
+    const kickSel = findKickElement(sampled);
+    let kickResult = null;
+    try {
       if (kickSel?.ref?.time_series?.length) {
         kickResult = detectKickBpm(kickSel.ref.time_series);
       }
-      const crossCheck = crossCheckBpm(essentiaBpm, kickResult, {
-        lowConfidenceProxy: kickSel?.isProxy || false,
-        kickElement: kickSel?.element || null,
-      });
-      crossCheck.essentiaConfidence = confidence ?? null;
-      crossCheck.kickElement = kickSel?.element || null;
-      // Surface WHY Essentia didn't run (load failure vs detection failure) so
-      // the result is never a generic "unavailable" — the note carries the reason.
-      if (essentiaBpm == null && essentiaError) {
-        crossCheck.essentia_error = essentiaError;
-        crossCheck.note = `${crossCheck.note} Essentia ${essentiaError.phase}: ${essentiaError.message}`;
-      }
-      // primaryBpm is null when the two signals disagree (artist picks via
-      // BpmConfirmBar) — in that case detected_bpm keeps the LLM's guess.
-      spectralForRoastRef.current.measured_bpm = crossCheck.primaryBpm;
-      spectralForRoastRef.current.measured_bpm_confidence = confidence;
-      spectralForRoastRef.current.bpm_cross_check = crossCheck;
-      console.log('[completeScanFromBuffer] BPM cross-check:', crossCheck.status,
-        '| essentia', essentiaBpm, '| kick', kickResult?.bpm ?? null,
-        '→ primary', crossCheck.primaryBpm);
-    } catch (bpmErr) {
-      console.warn('[completeScanFromBuffer] BPM detection failed:', bpmErr.message);
+    } catch (kickErr) {
+      console.warn('[completeScanFromBuffer] kick periodicity failed:', kickErr.message);
     }
+    const crossCheck = crossCheckBpm(essentiaBpm, kickResult, {
+      lowConfidenceProxy: kickSel?.isProxy || false,
+      kickElement: kickSel?.element || null,
+    });
+    crossCheck.essentiaConfidence = essentiaConfidence ?? null;
+    crossCheck.kickElement = kickSel?.element || null;
+    if (essentiaBpm == null && essentiaError) {
+      crossCheck.essentia_error = essentiaError;
+      crossCheck.note = `${crossCheck.note} Essentia ${essentiaError.phase}: ${essentiaError.message}`;
+    }
+    spectralForRoastRef.current.measured_bpm = crossCheck.primaryBpm;
+    spectralForRoastRef.current.measured_bpm_confidence = essentiaConfidence;
+    spectralForRoastRef.current.bpm_cross_check = crossCheck;
+    console.log('[completeScanFromBuffer] BPM cross-check:', crossCheck.status,
+      '| essentia', essentiaBpm, '| kick', kickResult?.bpm ?? null,
+      '→ primary', crossCheck.primaryBpm);
   };
 
   // LOCAL DSP SCAN: run the in-browser spectral analyzer on the audio BEFORE the
