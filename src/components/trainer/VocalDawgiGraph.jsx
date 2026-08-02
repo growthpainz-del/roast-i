@@ -50,10 +50,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const stripRef = useRef(null);
   const [stripW, setStripW] = useState(0);
   const [undoStack, setUndoStack] = useState([]); // pre-change anchor snapshots, for UNDO
+  const [history, setHistory] = useState([]); // append-only audit log of every anchor change
 
   const intentId = intentMeta?.id;
   useEffect(() => {
     setAnchors(Array.isArray(intentMeta?.delivery_anchors) ? intentMeta.delivery_anchors : []);
+    setHistory(Array.isArray(intentMeta?.anchor_history) ? intentMeta.anchor_history : []);
     setZoom(null);
     setPlacing(null);
   }, [intentId]);
@@ -145,13 +147,50 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     setZoom({ start: s, end: s + newSpan });
   };
 
-  const persistAnchors = async (next) => {
-    setUndoStack(s => [...s, anchors]); // snapshot pre-change state for UNDO
+  // Build append-only audit entries for the transition from `from` → `to`.
+  // One entry per line that was added, removed, or had its time changed — with
+  // the previous value preserved so the full sync timeline survives overwrites.
+  const auditEntriesFor = (from, to, now) => {
+    const fromMap = new Map((from || []).map(a => [a.line_index, a]));
+    const toMap = new Map((to || []).map(a => [a.line_index, a]));
+    const trackName = intentMeta?.track_name || '';
+    const entries = [];
+    for (const a of (from || [])) {
+      if (!toMap.has(a.line_index)) {
+        entries.push({ line_index: a.line_index, action: 'remove', anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+      }
+    }
+    for (const a of (to || [])) {
+      const f = fromMap.get(a.line_index);
+      if (!f) {
+        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+      } else if ((f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null)) {
+        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: f.anchored_start_sec ?? null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+      }
+    }
+    return entries.sort((a, b) => a.line_index - b.line_index);
+  };
+
+  // Persist the new anchor set + append audit entries to anchor_history on the
+  // intent. delivery_anchors holds the current state; anchor_history holds the
+  // append-only timeline so the sync can be re-loaded or audited later without
+  // losing the trail to overwrites.
+  const persistAnchors = async (next, now, pushUndo = true) => {
+    const ts = now || new Date().toISOString();
+    const entries = auditEntriesFor(anchors, next, ts);
+    if (pushUndo) setUndoStack(s => [...s, anchors]);
     setAnchors(next);
+    let nextHistory = history;
+    if (entries.length) {
+      nextHistory = [...history, ...entries];
+      setHistory(nextHistory);
+    }
     if (!intentId) { setSaving('error'); return; }
     setSaving('saving');
     try {
-      await base44.entities.DeclaredIntent.update(intentId, { delivery_anchors: next });
+      const update = { delivery_anchors: next };
+      if (entries.length) update.anchor_history = nextHistory;
+      await base44.entities.DeclaredIntent.update(intentId, update);
       setSaving('saved');
       setTimeout(() => setSaving(null), 1400);
     } catch (e) {
@@ -161,33 +200,34 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   };
 
   const setAnchor = (lineIndex, sec) => {
+    const now = new Date().toISOString();
     const existing = anchors.filter(a => a.line_index !== lineIndex);
     const next = [...existing, {
       line_index: lineIndex,
       anchored_start_sec: Math.round(sec * 100) / 100,
       set_by: 'artist',
-      set_at: new Date().toISOString(),
+      set_at: now,
       method: 'graph_tap',
     }].sort((a, b) => a.line_index - b.line_index);
-    persistAnchors(next);
+    persistAnchors(next, now);
     setPlacing(null);
   };
 
   const removeAnchor = (lineIndex, e) => {
     e.stopPropagation();
-    persistAnchors(anchors.filter(a => a.line_index !== lineIndex));
+    const now = new Date().toISOString();
+    persistAnchors(anchors.filter(a => a.line_index !== lineIndex), now);
   };
 
-  // Revert the most recent anchor change (set or remove) and re-persist it.
+  // Revert the most recent anchor change and re-persist it (the reversal itself
+  // is logged as audit entries so undo is part of the history).
   const undoAnchor = () => {
     if (!undoStack.length) return;
+    const now = new Date().toISOString();
     const prev = undoStack[undoStack.length - 1];
     setUndoStack(undoStack.slice(0, -1));
-    setAnchors(prev);
+    persistAnchors(prev, now, false);
     setPlacing(null);
-    if (intentId) {
-      base44.entities.DeclaredIntent.update(intentId, { delivery_anchors: prev }).catch(() => {});
-    }
   };
 
   // APPLY: anchor the currently-active line at the playhead — scrub/play to

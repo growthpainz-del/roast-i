@@ -193,6 +193,57 @@
         ]
       }
     },
+    "anchor_history": {
+      "type": "array",
+      "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_index, action, the pinned time, the previous time it replaced (prev_start_sec, null if none), and full provenance (set_by='artist', set_at, method, track_name snapshot). Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE of how the sync got there, so every timestamp+match survives re-pins and re-loads for later audit. Never trimmed by the system \u2014 only appended to.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "line_index": {
+            "type": "number",
+            "description": "Index into delivery_prediction.lines (0-based) of the affected line."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "set",
+              "remove"
+            ],
+            "description": "set = line pinned to a time; remove = anchor cleared."
+          },
+          "anchored_start_sec": {
+            "type": "number",
+            "description": "The pinned time (seconds) for 'set' actions. Null for 'remove'."
+          },
+          "prev_start_sec": {
+            "type": "number",
+            "description": "The previous pinned time this line held, if any. Null = no prior anchor (first set) or N/A (remove)."
+          },
+          "set_by": {
+            "type": "string",
+            "description": "Always 'artist' \u2014 anchors are never AI-generated."
+          },
+          "set_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO timestamp when this change was made."
+          },
+          "method": {
+            "type": "string",
+            "description": "How the change was made (e.g. 'graph_tap')."
+          },
+          "track_name": {
+            "type": "string",
+            "description": "Snapshot of track name for quick display / cross-track audit."
+          }
+        },
+        "required": [
+          "line_index",
+          "action",
+          "set_at"
+        ]
+      }
+    },
     "ending_type": {
       "type": "string",
       "description": "How the track ends"
