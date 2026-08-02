@@ -45,7 +45,7 @@ export async function downloadTimedLyricsSrt(trackName) {
     captions = buildCaptions(prediction, { includeEstimated: true });
     usedEstimated = true;
   }
-  if (!captions.cues.length) return { ok: false, reason: 'no-usable-lines', skipped: captions.skipped, total: captions.total, dropped: captions.dropped || [] };
+  if (!captions.cues.length) return { ok: false, reason: 'no-usable-lines', skipped: captions.skipped, total: captions.total, audit: captions.audit || [] };
 
   const srt = toSRT(captions);
   const base = (trackName || 'track').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() || 'track';
@@ -56,7 +56,8 @@ export async function downloadTimedLyricsSrt(trackName) {
     usable: captions.cues.filter(c => c.usable).length,
     skipped: captions.skipped,
     estimated: usedEstimated,
-    dropped: captions.dropped || [],
+    flagged: captions.flagged || [],
+    audit: captions.audit || [],
     version: usable.version,
   };
 }

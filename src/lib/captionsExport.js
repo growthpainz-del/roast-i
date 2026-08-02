@@ -12,7 +12,10 @@
 const DEFAULT_MAX_LINE_DURATION_SEC = 8;
 
 export function usableForCaptions(status) {
-  return status === 'anchored' || status === 'interpolated';
+  // extrapolated = projected from a real anchor (before-first / after-last) —
+  // ships with a flag. estimated = pure bar-math, no anchor behind it — excluded
+  // by default. Keeping these distinct is the whole point of the tiering.
+  return status === 'anchored' || status === 'interpolated' || status === 'extrapolated';
 }
 
 // Build caption cues from a delivery prediction.
@@ -24,7 +27,7 @@ export function usableForCaptions(status) {
 //                                 flagged usable:false. Default false (skip).
 export function buildCaptions(prediction, options = {}) {
   if (!prediction || !Array.isArray(prediction.lines) || prediction.lines.length === 0) {
-    return { cues: [], skipped: 0, total: 0 };
+    return { cues: [], skipped: 0, total: 0, audit: [], flagged: [] };
   }
   const maxDur = options.maxLineDurationSec ?? DEFAULT_MAX_LINE_DURATION_SEC;
   const includeEstimated = !!options.includeEstimated;
@@ -35,41 +38,34 @@ export function buildCaptions(prediction, options = {}) {
 
   const cues = [];
   let skipped = 0;
-  const dropped = []; // lines excluded with reason — surfaced so a missing line
-                      // is reported, not silently gone (e.g. an estimated line
-                      // skipped because the next line is anchored but this one
-                      // isn't, or a line with no finite predicted onset).
+  const audit = []; // every line NOT shipped is recorded here with a reason —
+                    // nothing is silently dropped. Estimated lines (bar-math
+                    // only, no anchor behind them) stay excluded by default;
+                    // extrapolated lines (projected from a real anchor) ship
+                    // and are listed in `flagged` so the report can call them
+                    // out for an ear spot-check.
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const status = l.confidence_status || 'estimated';
     const usable = usableForCaptions(status);
     if (!usable && !includeEstimated) {
       skipped++;
-      dropped.push({ line_index: l.line_index, text: l.text, reason: 'estimated_excluded' });
+      audit.push({ line_index: l.line_index, text: l.text, status, reason: status === 'estimated' ? 'estimated_excluded' : 'not_included' });
       continue;
     }
     const start = l.predicted_start_sec;
     if (start == null || !isFinite(start)) {
       skipped++;
-      dropped.push({ line_index: l.line_index, text: l.text, reason: 'no_onset' });
+      audit.push({ line_index: l.line_index, text: l.text, status, reason: 'no_onset' });
       continue;
     }
-    const nextStart = (i + 1 < lines.length
-      && lines[i + 1].predicted_start_sec != null
-      && isFinite(lines[i + 1].predicted_start_sec))
-      ? lines[i + 1].predicted_start_sec : null;
-    // End preference: the line's own predicted_end_sec (per-line duration)
-    // first; fall back to the next line's onset; then to max duration. Then
-    // ALWAYS clamp to the next line's start so a cue can never overrun the
-    // next one (overlap stacked/dropped one line in some players). Cap last.
     let end;
     if (l.predicted_end_sec != null && isFinite(l.predicted_end_sec) && l.predicted_end_sec > start) {
       end = l.predicted_end_sec;
     } else {
-      end = nextStart != null ? nextStart : start + maxDur;
+      end = start + maxDur;
     }
     if (end - start > maxDur) end = start + maxDur;
-    if (nextStart != null && end > nextStart) end = nextStart;
     if (end <= start) end = start + 0.4; // minimum visible duration
     cues.push({
       index: cues.length,
@@ -81,7 +77,30 @@ export function buildCaptions(prediction, options = {}) {
       usable,
     });
   }
-  return { cues, skipped, total, dropped };
+
+  // Overlap clamp — end time is ALWAYS min(start + cap, next_cue_start).
+  // Clamping against the next *shipped* cue (not the next line in the input)
+  // kills every overlap case: a skipped/no-onset line between two included
+  // cues used to leave no reference and the cue overran the next included
+  // cue (cues 3/4, 13/14, 14/15 stacked in some players).
+  for (let i = 0; i < cues.length; i++) {
+    const nextCueStart = (i + 1 < cues.length) ? cues[i + 1].start : null;
+    if (nextCueStart != null && cues[i].end > nextCueStart) {
+      cues[i].end = nextCueStart;
+    }
+    if (cues[i].end <= cues[i].start) {
+      cues[i].end = cues[i].start + 0.4;
+    }
+  }
+
+  // Extrapolated cues ship but are the spot-check list — surface them so the
+  // report can name the 2-3 lines worth verifying by ear (same discipline as
+  // the audit: never lose the information, flag it).
+  const flagged = cues
+    .filter(c => c.confidence_status === 'extrapolated')
+    .map(c => ({ line_index: c.line_index, text: c.text, start: c.start }));
+
+  return { cues, skipped, total, audit, flagged };
 }
 
 // HH:MM:SS,mmm (SRT)  or  HH:MM:SS.mmm (VTT)

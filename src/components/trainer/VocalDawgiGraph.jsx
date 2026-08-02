@@ -29,6 +29,7 @@ const PHRASE_H = 14; // dedicated measured-phrase band strip (Lane A) — separa
 const CONFIDENCE_STYLE = {
   anchored:     { color: '#22d3ee', dash: '0',    label: 'ANCHORED' },
   interpolated: { color: '#60a5fa', dash: '4 3',  label: 'INTERP' },
+  extrapolated: { color: '#fbbf24', dash: '6 2',  label: 'EXTRAP' },
   estimated:   { color: 'rgba(255,255,255,0.35)', dash: '2 3', label: 'EST' },
 };
 

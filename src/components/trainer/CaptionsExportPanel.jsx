@@ -36,8 +36,11 @@ export default function CaptionsExportPanel({ prediction, trackName }) {
       {/* Export report */}
       <p className="font-mono text-[10px] text-white/55 mb-2 leading-relaxed">
         Exported <span className="text-[#d4ff00] font-bold">{usable}</span> of {total} lines.
+        {(captions.flagged?.length || 0) > 0 ? (
+          <> <span className="text-amber-300/90">{captions.flagged.length} extrapolated</span> (projected from nearest anchor — spot-check by ear).</>
+        ) : null}
         {skipped > 0 ? (
-          <> {skipped} skipped <span className="text-amber-300/80">(estimated confidence — anchor them for accurate placement).</span></>
+          <> {skipped} excluded <span className="text-amber-300/80">(estimated — no anchor behind them; anchor to include).</span></>
         ) : null}
       </p>
 

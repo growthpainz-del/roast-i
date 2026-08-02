@@ -5,6 +5,7 @@ import { Captions } from 'lucide-react';
 const CONF_STYLE = {
   anchored:     { text: 'text-white',            tag: 'text-cyan-300',     dot: 'bg-cyan-400',     label: 'ANCHORED' },
   interpolated: { text: 'text-white/90',          tag: 'text-blue-300',     dot: 'bg-blue-400',     label: 'INTERP' },
+  extrapolated: { text: 'text-amber-100/80',     tag: 'text-amber-300',    dot: 'bg-amber-400',    label: 'EXTRAP' },
   estimated:    { text: 'text-white/35 italic',   tag: 'text-amber-300/70', dot: 'bg-amber-400/70', label: 'EST' },
 };
 

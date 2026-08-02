@@ -160,10 +160,13 @@ export default function TrackList() {
       const res = await downloadTimedLyricsSrt(rec.track_name);
       if (res.ok) {
         const est = res.estimated ? ` · all ${res.total} lines are bar-math estimates (no anchors set)` : '';
-        const droppedList = (res.dropped && res.dropped.length)
-          ? ` · DROPPED ${res.dropped.length}: ` + res.dropped.slice(0, 4).map(d => `"${String(d.text || '').slice(0, 28)}"`).join(', ') + (res.dropped.length > 4 ? '…' : '') + ' (anchor them in Vocal DAWgI to include)'
+        const flaggedList = (res.flagged && res.flagged.length)
+          ? ` · SPOT-CHECK ${res.flagged.length}: ` + res.flagged.slice(0, 4).map(d => `"${String(d.text || '').slice(0, 28)}"`).join(', ') + (res.flagged.length > 4 ? '…' : '') + ' (extrapolated — verify by ear)'
           : '';
-        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''}${est}${droppedList} → .srt downloaded`);
+        const auditList = (res.audit && res.audit.length)
+          ? ` · EXCLUDED ${res.audit.length}: ` + res.audit.slice(0, 4).map(d => `"${String(d.text || '').slice(0, 28)}"`).join(', ') + (res.audit.length > 4 ? '…' : '')
+          : '';
+        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} excluded` : ''}${est}${flaggedList}${auditList} → .srt downloaded`);
       } else if (res.reason === 'no-intent') {
         setLyricsMsg(`No DeclaredIntent found for "${rec.track_name}".`);
       } else if (res.reason === 'no-lyrics-or-bpm') {

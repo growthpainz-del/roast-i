@@ -214,10 +214,11 @@ function buildSummary(lines) {
       if (w.flags.length) flaggedWords++;
     }
   }
-  let anchored = 0, interpolated = 0, estimated = 0;
+  let anchored = 0, interpolated = 0, extrapolated = 0, estimated = 0;
   for (const l of lines) {
     if (l.confidence_status === 'anchored') anchored++;
     else if (l.confidence_status === 'interpolated') interpolated++;
+    else if (l.confidence_status === 'extrapolated') extrapolated++;
     else estimated++;
   }
   return {
@@ -228,6 +229,7 @@ function buildSummary(lines) {
     flaggedWords,
     anchored,
     interpolated,
+    extrapolated,
     estimated,
   };
 }
@@ -276,27 +278,29 @@ function applyAnchors(lines, anchors, barDuration) {
   const first = sorted[0];
   for (let i = first.line_index - 1; i >= 0; i--) {
     const onset = out[i + 1].predicted_start_sec - barDuration;
-    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'estimated' };
+    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
   }
   // Extrapolate after the last anchor.
   const last = sorted[sorted.length - 1];
   for (let i = last.line_index + 1; i < out.length; i++) {
     const onset = out[i - 1].predicted_start_sec + barDuration;
-    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'estimated' };
+    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
   }
   return out;
 }
 
 function rollupConfidence(lines) {
   if (!lines.length) return 'estimated';
-  let anchored = 0, interpolated = 0, estimated = 0;
+  let anchored = 0, interpolated = 0, extrapolated = 0, estimated = 0;
   for (const l of lines) {
     if (l.confidence_status === 'anchored') anchored++;
     else if (l.confidence_status === 'interpolated') interpolated++;
+    else if (l.confidence_status === 'extrapolated') extrapolated++;
     else estimated++;
   }
   if (anchored === lines.length) return 'anchored';
-  if (estimated === 0) return 'interpolated';
+  if (interpolated + anchored === lines.length) return 'interpolated';
+  if (estimated === 0) return 'extrapolated';
   return 'estimated';
 }
 
