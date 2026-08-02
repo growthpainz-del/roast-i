@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Download, AlertTriangle, Captions } from 'lucide-react';
+import { Download, AlertTriangle, Captions, Info } from 'lucide-react';
 import { buildCaptions, toSRT, toVTT, downloadCaptions } from '@/lib/captionsExport';
 
 // Caption export — the payoff side of the PSDS captions build. Generates an
-// .srt / .vtt file straight from the delivery prediction. Lines still flagged
-// 'estimated' (bar-math only) are skipped by default — shipping a caption that
-// lands in the wrong place is worse than a gap. A toggle lets you include them
-// (flagged) if you want to eyeball the full timing map.
+// .srt / .vtt file straight from the delivery prediction, verbatim lyric
+// text (phonetic respellings preserved — the system never transcribes, it
+// only places text it was given). Lines still flagged 'estimated' (bar-math
+// only) are skipped by default — a caption landing in the wrong place is
+// worse than a missing one. Same gate as the collision layer refusing to act
+// on range_status:'estimate'.
 export default function CaptionsExportPanel({ prediction, trackName }) {
   const [includeEstimated, setIncludeEstimated] = useState(false);
 
@@ -22,21 +24,28 @@ export default function CaptionsExportPanel({ prediction, trackName }) {
   const handleVTT = () => downloadCaptions(toVTT(captions), `${base}.vtt`, 'text/vtt');
   const skipped = captions.skipped || 0;
   const usable = captions.cues.filter(c => c.usable).length;
+  const total = captions.total || 0;
 
   return (
     <div className="mx-4 mt-2 px-3 py-3 rounded bg-[#0b0e14] border border-white/10">
       <div className="flex items-center gap-2 mb-2">
         <Captions className="w-4 h-4 text-[#d4ff00]/70" />
         <h3 className="font-mono text-[11px] font-bold text-white/80">CAPTIONS</h3>
-        <span className="ml-auto font-mono text-[9px] text-white/30">{usable} cues · {skipped} skipped</span>
       </div>
+
+      {/* Export report */}
+      <p className="font-mono text-[10px] text-white/55 mb-2 leading-relaxed">
+        Exported <span className="text-[#d4ff00] font-bold">{usable}</span> of {total} lines.
+        {skipped > 0 ? (
+          <> {skipped} skipped <span className="text-amber-300/80">(estimated confidence — anchor them for accurate placement).</span></>
+        ) : null}
+      </p>
 
       {skipped > 0 && (
         <div className="flex items-start gap-2 mb-2 px-2 py-1.5 rounded bg-amber-500/10 border border-amber-500/25">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
           <p className="font-mono text-[10px] text-amber-300/90 leading-relaxed">
-            {skipped} line{skipped === 1 ? '' : 's'} skipped — still estimated (bar-math only, could be seconds off).
-            Anchor at least one line before and after those regions to interpolate them.
+            {skipped} line{skipped === 1 ? '' : 's'} still estimated — bar-math only, could land seconds off. Anchor at least one line before and after those regions to interpolate them into usable confidence.
           </p>
         </div>
       )}
@@ -65,6 +74,14 @@ export default function CaptionsExportPanel({ prediction, trackName }) {
           />
           include estimated
         </label>
+      </div>
+
+      {/* Known limitation — alignment is capped by lyric/render match */}
+      <div className="flex items-start gap-2 mt-2 px-2 py-1.5 rounded bg-white/[0.03] border border-white/10">
+        <Info className="w-3.5 h-3.5 text-white/40 shrink-0 mt-0.5" />
+        <p className="font-mono text-[10px] text-white/45 leading-relaxed">
+          Caption accuracy depends on the intent lyrics matching the render. If the vocal differs from the declared lyrics, update the intent's lyric field to match what was actually sung — alignment needs "what came back," not "what was asked for."
+        </p>
       </div>
     </div>
   );

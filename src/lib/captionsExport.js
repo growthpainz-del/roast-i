@@ -48,10 +48,19 @@ export function buildCaptions(prediction, options = {}) {
       skipped++;
       continue;
     }
-    const nextStart = i + 1 < lines.length && lines[i + 1].predicted_start_sec != null
-      ? lines[i + 1].predicted_start_sec
-      : null;
-    let end = nextStart != null ? nextStart : start + maxDur;
+    // End preference: the line's own predicted_end_sec (its predicted duration)
+    // first — it's per-line, so it handles instrumental gaps naturally (the
+    // caption ends when the line ends, not when the next line begins). Fall
+    // back to the next line's onset, then to max duration. Capped either way.
+    let end;
+    if (l.predicted_end_sec != null && isFinite(l.predicted_end_sec) && l.predicted_end_sec > start) {
+      end = l.predicted_end_sec;
+    } else {
+      const nextStart = i + 1 < lines.length && lines[i + 1].predicted_start_sec != null
+        ? lines[i + 1].predicted_start_sec
+        : null;
+      end = nextStart != null ? nextStart : start + maxDur;
+    }
     if (end - start > maxDur) end = start + maxDur;
     if (end <= start) end = start + 0.4; // minimum visible duration
     cues.push({
