@@ -61,14 +61,19 @@ export default function VocalDawgi() {
     return [];
   };
 
-  const handleAudioReady = useCallback(async (buffer, url) => {
+  const handleAudioReady = useCallback(async (buffer, url, name) => {
     setAudioBuffer(buffer);
     setAudioUrl(url || null);
     setDuration(buffer.duration);
     setError('');
-    const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(trackName);
+    // The name is passed straight through from the loader (Library/Suno/upload)
+    // so the lock-map lookup doesn't read a stale `trackName` from this closure —
+    // setTrackName is async and wouldn't have flushed before resolveLockMap runs.
+    const tn = name || trackName;
+    if (tn) setTrackName(tn);
+    const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(tn);
     if (lm.length === 0) {
-      setError(`No lock map found for "${trackName}". Upload a DeclaredIntent with a lock_map (incl. a vocal element) first.`);
+      setError(`No lock map found for "${tn}". Upload a DeclaredIntent with a lock_map (incl. a vocal element) first.`);
       return;
     }
     if (!intentLoaded) setLockMap(lm);

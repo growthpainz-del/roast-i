@@ -25,7 +25,7 @@ export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
     const { decodeAudioFromUrl } = await import('@/lib/spectralAnalysis');
     const audioBuffer = await decodeAudioFromUrl(url);
     onTrackName(name);
-    onAudioReady(audioBuffer, url);
+    onAudioReady(audioBuffer, url, name);
   };
 
   const handleSuno = async () => {
