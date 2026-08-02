@@ -66,24 +66,57 @@ export function deriveSectionWindow(section, sections, durationSec, transcriptSt
   return { startSec: (idx / n) * durationSec, endSec: ((idx + 1) / n) * durationSec, timingSource: 'estimated' };
 }
 
+// Normalize a section name for matching: lowercase, strip non-alphanumerics.
+function normSection(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+// Base name with trailing ordinal number stripped, so "chorus" / "chorus 2" /
+// "pre-chorus 3" share the base "chorus" / "prechorus" for occurrence matching.
+function baseSectionName(s) {
+  return normSection(s).replace(/\d+$/, '');
+}
+
 // Map declared arrangement sections to real per-line onsets from a synced
-// transcript (delivery_prediction.lines). A section's transcript start = the
-// predicted_start_sec of the first transcript line whose [header] matches the
-// section name — but ONLY when that line is anchored or interpolated (a real
-// timestamp). Estimated/extrapolated lines carry the same drift as the declared
-// structure, so they don't upgrade the timing source.
+// transcript (delivery_prediction.lines), using OCCURRENCE-BASED matching so
+// repeated sections line up correctly even when the lyrics reuse the same
+// [header]. The Nth transcript group whose base name matches maps to the Nth
+// arrangement section with that base (by ordinal order) — so the 1st lyric
+// [CHORUS] maps to arrangement "chorus" and the 2nd to "chorus 2", even though
+// the lyrics say [CHORUS] both times. Only anchored/interpolated lines (real
+// timestamps) upgrade the timing source; estimated/extrapolated lines carry
+// the same drift as the declared structure and are skipped.
 export function buildTranscriptSectionMap(sections, transcriptLines) {
   const map = new Map();
   if (!Array.isArray(sections) || !Array.isArray(transcriptLines) || !transcriptLines.length) return map;
-  for (const s of sections) {
-    if (!s?.name) continue;
-    const key = String(s.name).toLowerCase();
-    const match = transcriptLines.find(l =>
-      l && l.section && String(l.section).toLowerCase() === key &&
-      (l.confidence_status === 'anchored' || l.confidence_status === 'interpolated') &&
-      Number.isFinite(l.predicted_start_sec)
-    );
-    if (match) map.set(key, match.predicted_start_sec);
+
+  // Arrangement sections grouped by base name, each group ordered by ordinal so
+  // occurrence index maps to ordinal order.
+  const arrByBase = new Map();
+  sections.forEach(s => {
+    if (!s?.name) return;
+    const base = baseSectionName(s.name);
+    if (!arrByBase.has(base)) arrByBase.set(base, []);
+    arrByBase.get(base).push(s);
+  });
+  for (const arr of arrByBase.values()) arr.sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0));
+
+  // Walk transcript lines; a group boundary = the section string changes. The
+  // first line of each group carries that group's onset.
+  let curSection = null;
+  const occByBase = new Map();
+  for (const l of transcriptLines) {
+    if (!l || l.section == null) continue;
+    if (l.section !== curSection) {
+      curSection = l.section;
+      const base = baseSectionName({ name: l.section });
+      const occ = (occByBase.get(base) || 0) + 1;
+      occByBase.set(base, occ);
+      const arr = arrByBase.get(base);
+      const arrSection = arr && arr[occ - 1];
+      if (arrSection && (l.confidence_status === 'anchored' || l.confidence_status === 'interpolated') && Number.isFinite(l.predicted_start_sec)) {
+        map.set(String(arrSection.name).toLowerCase(), l.predicted_start_sec);
+      }
+    }
   }
   return map;
 }
