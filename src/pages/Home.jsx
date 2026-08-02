@@ -1524,6 +1524,19 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
+  // CollisionVerdicts explanation: the live `collisionCommentary` state is only
+  // set during the roasterAnalysis call and is null on reload/resume — so a
+  // resumed track shows the DAWgI Timeline's 73 collisions but no verdict cards.
+  // The verdict data is ALSO persisted on roastData.spectral_analysis (as
+  // collision_verdicts / skipped_clusters / overall_assessment / enforcement_log
+  // — note the key-name difference vs the live envelope), so fall back to that.
+  const collisionCommentaryForView = collisionCommentary || (roastData?.spectral_analysis?.collision_verdicts ? {
+    cluster_verdicts: roastData.spectral_analysis.collision_verdicts,
+    skipped_clusters: roastData.spectral_analysis.skipped_clusters || [],
+    overall_assessment: roastData.spectral_analysis.overall_assessment || '',
+    enforcement_log: roastData.spectral_analysis.enforcement_log || null,
+  } : null);
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
@@ -1727,7 +1740,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                         <button onClick={() => setCollisionError(null)} className="text-red-400/50 hover:text-red-400">×</button>
                       </div>
                     )}
-                    <CollisionVerdicts commentary={collisionCommentary} />
+                    <CollisionVerdicts commentary={collisionCommentaryForView} />
                     <AnnotatedListenPanel commentary={roastData?.commentary||[]} currentTime={Math.floor(currentTime)} onSeek={seekFunction} onCatalystCapture={async (capture) => { try { await base44.entities.PendingRuling.create({ analysis_id: sessionStorage.getItem('currentAnalysisId'), track_name: roastData?.track_name, flag_ref: capture.flag_ref, artist_text: capture.artist_text, captured_at: capture.captured_at, render_id: roastData?.spectral_analysis?.suno_link || roastData?.id, status: 'pending', origin: 'catalyst' }); } catch (err) { console.error('[catalyst] capture failed:', err); } }} />
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
