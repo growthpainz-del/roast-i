@@ -37,17 +37,22 @@ export default function LoadingState() {
               🤖
             </motion.div>
 
-            {/* Progress bar */}
+            {/* Indeterminate progress bar — a glowing pulse travels across
+                continuously so the screen never looks frozen on long files.
+                (A determinate 0→100% fill would hit 100% and sit, which reads
+                as "stuck" while the engine is still working.) */}
             <div className="w-full max-w-md">
-              <div className="h-2 bg-[#00ff00]/20 rounded overflow-hidden">
+              <div className="h-2 bg-[#00ff00]/15 rounded-full overflow-hidden relative">
                 <motion.div
-                  className="h-full bg-[#00ff00]"
-                  initial={{ width: '0%' }}
-                  animate={{ width: '100%' }}
-                  transition={{ duration: 8, ease: "linear" }}
+                  className="absolute top-0 bottom-0 rounded-full"
                   style={{
-                    boxShadow: '0 0 20px rgba(0, 255, 0, 0.8)',
+                    width: '40%',
+                    background: 'linear-gradient(90deg, rgba(0,255,0,0) 0%, #00ff00 50%, rgba(0,255,0,0) 100%)',
+                    boxShadow: '0 0 16px rgba(0, 255, 0, 0.9)',
                   }}
+                  initial={{ left: '-40%' }}
+                  animate={{ left: '100%' }}
+                  transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
                 />
               </div>
             </div>
