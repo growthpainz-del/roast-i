@@ -160,7 +160,10 @@ export default function TrackList() {
       const res = await downloadTimedLyricsSrt(rec.track_name);
       if (res.ok) {
         const est = res.estimated ? ` · all ${res.total} lines are bar-math estimates (no anchors set)` : '';
-        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''}${est} → .srt downloaded`);
+        const droppedList = (res.dropped && res.dropped.length)
+          ? ` · DROPPED ${res.dropped.length}: ` + res.dropped.slice(0, 4).map(d => `"${String(d.text || '').slice(0, 28)}"`).join(', ') + (res.dropped.length > 4 ? '…' : '') + ' (anchor them in Vocal DAWgI to include)'
+          : '';
+        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''}${est}${droppedList} → .srt downloaded`);
       } else if (res.reason === 'no-intent') {
         setLyricsMsg(`No DeclaredIntent found for "${rec.track_name}".`);
       } else if (res.reason === 'no-lyrics-or-bpm') {

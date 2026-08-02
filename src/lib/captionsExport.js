@@ -35,33 +35,41 @@ export function buildCaptions(prediction, options = {}) {
 
   const cues = [];
   let skipped = 0;
+  const dropped = []; // lines excluded with reason — surfaced so a missing line
+                      // is reported, not silently gone (e.g. an estimated line
+                      // skipped because the next line is anchored but this one
+                      // isn't, or a line with no finite predicted onset).
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     const status = l.confidence_status || 'estimated';
     const usable = usableForCaptions(status);
     if (!usable && !includeEstimated) {
       skipped++;
+      dropped.push({ line_index: l.line_index, text: l.text, reason: 'estimated_excluded' });
       continue;
     }
     const start = l.predicted_start_sec;
     if (start == null || !isFinite(start)) {
       skipped++;
+      dropped.push({ line_index: l.line_index, text: l.text, reason: 'no_onset' });
       continue;
     }
-    // End preference: the line's own predicted_end_sec (its predicted duration)
-    // first — it's per-line, so it handles instrumental gaps naturally (the
-    // caption ends when the line ends, not when the next line begins). Fall
-    // back to the next line's onset, then to max duration. Capped either way.
+    const nextStart = (i + 1 < lines.length
+      && lines[i + 1].predicted_start_sec != null
+      && isFinite(lines[i + 1].predicted_start_sec))
+      ? lines[i + 1].predicted_start_sec : null;
+    // End preference: the line's own predicted_end_sec (per-line duration)
+    // first; fall back to the next line's onset; then to max duration. Then
+    // ALWAYS clamp to the next line's start so a cue can never overrun the
+    // next one (overlap stacked/dropped one line in some players). Cap last.
     let end;
     if (l.predicted_end_sec != null && isFinite(l.predicted_end_sec) && l.predicted_end_sec > start) {
       end = l.predicted_end_sec;
     } else {
-      const nextStart = i + 1 < lines.length && lines[i + 1].predicted_start_sec != null
-        ? lines[i + 1].predicted_start_sec
-        : null;
       end = nextStart != null ? nextStart : start + maxDur;
     }
     if (end - start > maxDur) end = start + maxDur;
+    if (nextStart != null && end > nextStart) end = nextStart;
     if (end <= start) end = start + 0.4; // minimum visible duration
     cues.push({
       index: cues.length,
@@ -73,7 +81,7 @@ export function buildCaptions(prediction, options = {}) {
       usable,
     });
   }
-  return { cues, skipped, total };
+  return { cues, skipped, total, dropped };
 }
 
 // HH:MM:SS,mmm (SRT)  or  HH:MM:SS.mmm (VTT)
