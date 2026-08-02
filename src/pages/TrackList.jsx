@@ -159,7 +159,8 @@ export default function TrackList() {
     try {
       const res = await downloadTimedLyricsSrt(rec.track_name);
       if (res.ok) {
-        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''} → .srt downloaded`);
+        const est = res.estimated ? ` · all ${res.total} lines are bar-math estimates (no anchors set)` : '';
+        setLyricsMsg(`✓ ${rec.track_name}: ${res.usable} timed lines${res.skipped ? ` · ${res.skipped} estimated skipped` : ''}${est} → .srt downloaded`);
       } else if (res.reason === 'no-intent') {
         setLyricsMsg(`No DeclaredIntent found for "${rec.track_name}".`);
       } else if (res.reason === 'no-lyrics-or-bpm') {

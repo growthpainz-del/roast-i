@@ -35,7 +35,16 @@ export async function downloadTimedLyricsSrt(trackName) {
   });
   if (!prediction) return { ok: false, reason: 'prediction-failed' };
 
-  const captions = buildCaptions(prediction);
+  // Default pass ships anchored/interpolated lines only. When the track has no
+  // anchors yet, that yields 0 cues and no file downloads — frustrating for a
+  // user who just wants the timed lyrics. Fall back to including estimated
+  // (bar-math) lines so an SRT always lands; the caller notes they're estimates.
+  let captions = buildCaptions(prediction);
+  let usedEstimated = false;
+  if (!captions.cues.length) {
+    captions = buildCaptions(prediction, { includeEstimated: true });
+    usedEstimated = true;
+  }
   if (!captions.cues.length) return { ok: false, reason: 'no-usable-lines', skipped: captions.skipped, total: captions.total };
 
   const srt = toSRT(captions);
@@ -46,6 +55,7 @@ export async function downloadTimedLyricsSrt(trackName) {
     lines: captions.total,
     usable: captions.cues.filter(c => c.usable).length,
     skipped: captions.skipped,
+    estimated: usedEstimated,
     version: usable.version,
   };
 }
