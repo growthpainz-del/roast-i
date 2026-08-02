@@ -274,6 +274,30 @@ export default function Home() {
     }
   }, []);
 
+  // SYNC LOCK MAP FROM DB — the in-memory declaredIntent is cached in sessionStorage
+  // and only re-read on mount when absent. DB-side lock_map edits (e.g. adding a
+  // vocal element so the Vocal DAWgI graph can extract a vocal lane) would never
+  // reach the in-memory copy otherwise, so a re-roast would still scan the stale
+  // element set. Pull the latest lock_map for the locked intent and merge it in
+  // when the DB has more elements than the cached copy.
+  useEffect(() => {
+    const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
+    if (!intentId || !declaredIntent) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const rec = await base44.entities.DeclaredIntent.get(intentId);
+        if (cancelled || !rec) return;
+        const dbMap = Array.isArray(rec.lock_map) ? rec.lock_map : [];
+        const memMap = Array.isArray(declaredIntent.lock_map) ? declaredIntent.lock_map : [];
+        if (dbMap.length > memMap.length) {
+          setDeclaredIntent(prev => prev ? { ...prev, lock_map: dbMap, spectral_anchor: dbMap.length >= 2 } : prev);
+        }
+      } catch (_) {}
+    })();
+    return () => { cancelled = true; };
+  }, [declaredIntent?._intent_id]);
+
   // Restore the last locked intent from the DB on mount if nothing is in session —
   // intent survives reload / session end. Suppressed when TrackList forced a fresh scan.
   useEffect(() => {
