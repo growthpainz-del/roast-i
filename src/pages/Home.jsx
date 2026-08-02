@@ -1183,22 +1183,30 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   };
 
   const handleReanalyzeWithSpectral = async () => {
-    const spectral = roastData?.spectral_analysis;
-    if (!spectral?.elements?.length) return;
+    const existing = roastData?.spectral_analysis;
     const intent = roastData?.declared_intent || declaredIntent;
     if (!intent) { setError('INTENT REQUIRED — cannot re-analyze without a locked custom intent.'); return; }
     const resolvedName = roastData?.track_name || intent?.track_name || 'Unknown';
     const resolvedLyrics = roastData?.lyrics || null;
+    const audioUrl = roastData?.track_url || existing?.suno_link || null;
     setIsLoading(true);
     setError(null);
-    try {
-      // FRESH DB READ — same as handleSunoTrack/handleUpload: merge sanctions
-      // from the DB-side DeclaredIntent so the re-analyze gate enforces them.
-      const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
-      const intentCtx = buildIntentContext(intentFresh, resolvedName, 0, spectral?.arrangement_verdict || '');
-      const spectralCtx = buildSpectralGroundTruthContext(spectral);
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A new DSP-measured spectral sheet has been attached — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
+
+    // RE-ROAST RE-SCANS: a re-roast must decode the audio and run a fresh
+    // spectral pass (autoSample + SpecNo merge + BPM cross-check) so the LLM
+    // scores against current measured peaks — not the cached snapshot from the
+    // prior roast. Falls back to the attached spectral only when no audio URL
+    // is available to decode.
+    const runReanalyzeLLM = async () => {
+      const fresh = spectralForRoastRef.current;
+      spectralForRoastRef.current = null;
+      const spectral = fresh || existing;
+      try {
+        const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
+        const intentCtx = buildIntentContext(intentFresh, resolvedName, 0, spectral?.arrangement_verdict || '');
+        const spectralCtx = buildSpectralGroundTruthContext(spectral);
+        const result = await base44.integrations.Core.InvokeLLM({
+          prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A fresh DSP-measured spectral scan has just been run — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
 ${intentCtx}
 ${spectralCtx}
 Generate COMPREHENSIVE, TIMESTAMP-BASED live commentary (18-25 moments — one every ~8-10 seconds: 0s, 8s, 16s, 24s, 32s, 40s, 48s, 56s, 64s, 72s, 80s, 88s, 96s, 104s, 112s, 120s, 128s, 136s, 144s, 152s, 160s, etc.). Cover EVERY section: intro, verses, pre-chorus, chorus drops, bridge, breakdown, build, outro. Each moment must be SPECIFIC: cite exact measured frequencies and energy levels from the spectral ground truth, stereo width, dynamic shifts, drum programming details, and how each observation relates to the declared intent. Do NOT repeat the same observation — each moment covers a new timestamp or aspect. For each commentary item, set against_declared_intent and flag_type per the scoring rules above. If a commentary item touches phonetic delivery (slurs, holds, terminal consonants, vowel stretches), set phonetic_handoff: true and prepend [PHONETIC_HANDOFF] to the message. When you flag a phonetic handoff, the message MUST name the exact word(s) it refers to — format as '[PHONETIC_HANDOFF] "<word>": <observation>' (e.g. '[PHONETIC_HANDOFF] "argue": terminal consonant integrity holds through the phrase transition'). Never emit a phonetic handoff without quoting the specific word(s). Your vibe commentary is free rein — but deviation_classification MUST pin to measured deltas only, never to editorial flavor.
@@ -1211,32 +1219,67 @@ Generate a v2.0 verdict that separates real production flags (against_declared_i
 For the remix_prompt: use the declared style_spec as PRIMARY source. Append architecture tags as instructed.
 
 Generate detection confidence. Trigger unconventional_architecture if BPM diverges >10, genre diverges, or conflicting classifiers detected.`,
-        response_json_schema: buildV2Schema()
-      });
+          response_json_schema: buildV2Schema()
+        });
 
-      // Preserve remix chain metadata from the current roast so the chain stays intact
-      const remixMeta = roastData?.is_remix ? {
-        is_remix: true,
-        original_analysis_id: roastData?.original_analysis_id || null,
-        remix_chain_depth: roastData?.remix_chain_depth || 0,
-        origin_reference: roastData?.origin_reference || null,
-      } : {};
-      const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta, track_url: roastData?.track_url || roastData?.spectral_analysis?.suno_link || null };
-      analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: intentFresh, remixMeta, spectral });
-      const analysis = await base44.entities.Analysis.create(analysisData);
-      let user = null;
-      try { user = await base44.auth.me(); } catch (_) {}
-      await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
-      setRoastData(analysisData);
-      setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
-      setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
-      sessionStorage.setItem('currentAnalysisId', analysis.id);
-      const betaSession = await base44.entities.BetaSession.create({ tester_email: user?.email || '', tester_name: user?.full_name || 'Anonymous', track_name: resolvedName, verdict: result.overall_verdict, metrics: result.metrics });
-      setBetaSessionId(betaSession.id);
-    } catch (err) {
-      setError(err.message || 'Spectral re-analysis failed.');
-    } finally {
-      setIsLoading(false);
+        const remixMeta = roastData?.is_remix ? {
+          is_remix: true,
+          original_analysis_id: roastData?.original_analysis_id || null,
+          remix_chain_depth: roastData?.remix_chain_depth || 0,
+          origin_reference: roastData?.origin_reference || null,
+        } : {};
+        const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta, track_url: roastData?.track_url || roastData?.spectral_analysis?.suno_link || null };
+        if (fresh?.measured_bpm) {
+          analysisData.metrics = { ...analysisData.metrics, detected_bpm: fresh.measured_bpm };
+          analysisData.bpm = fresh.measured_bpm;
+        }
+        if (fresh?.bpm_cross_check) {
+          analysisData.metrics = { ...analysisData.metrics, bpm_cross_check: fresh.bpm_cross_check };
+        }
+        analysisData.previous_names = await resolvePreviousNames(resolvedName, { intent: intentFresh, remixMeta, spectral });
+        const analysis = await base44.entities.Analysis.create(analysisData);
+        if (fresh?.raw_results && fresh?.lock_map) {
+          base44.functions.invoke('roasterAnalysis', {
+            track_name: resolvedName,
+            analysis_id: analysis.id,
+            suno_link: audioUrl || null,
+            lock_map: fresh.lock_map,
+            auto_sample_results: fresh.raw_results,
+            intent_metadata: intentFresh,
+            spectral_source: fresh.source,
+            save_to_analysis: true,
+            save_to_drive: true,
+          }).then(res => {
+            if (res.data?.llm_commentary) setCollisionCommentary(res.data.llm_commentary);
+            if (!res.data?.analysis_updated) {
+              console.warn('[roasterAnalysis] Backend did not persist to Analysis entity:', res.data);
+              setCollisionError('Collision analysis ran but did not persist — check console for details.');
+            }
+          }).catch(err => {
+            console.error('[roasterAnalysis] Non-blocking collision analysis failed:', err);
+            setCollisionError(`Collision analysis failed: ${err?.message || 'unknown error'}`);
+          });
+        }
+        let user = null;
+        try { user = await base44.auth.me(); } catch (_) {}
+        await base44.entities.SessionLibrary.create({ session_type: 'analysis', track_name: resolvedName, session_date: new Date().toISOString(), user_name: user?.full_name || 'Anonymous', analysis_id: analysis.id, report_data: analysisData });
+        setRoastData(analysisData);
+        setAnalyses(prev => [{ ...analysisData, id: analysis.id, created_date: new Date().toISOString() }, ...prev]);
+        setSuggestions(parseSuggestionsForLyrics(analysisData?.commentary || [], analysisData?.lyrics));
+        sessionStorage.setItem('currentAnalysisId', analysis.id);
+        const betaSession = await base44.entities.BetaSession.create({ tester_email: user?.email || '', tester_name: user?.full_name || 'Anonymous', track_name: resolvedName, verdict: result.overall_verdict, metrics: result.metrics });
+        setBetaSessionId(betaSession.id);
+      } catch (err) {
+        setError(err.message || 'Spectral re-analysis failed.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (audioUrl) {
+      runLocalSpectralScan(audioUrl, resolvedName, runReanalyzeLLM, audioUrl);
+    } else {
+      runReanalyzeLLM();
     }
   };
 
