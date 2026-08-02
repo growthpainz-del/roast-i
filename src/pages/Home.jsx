@@ -62,6 +62,7 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
+import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { detectBpm } from '@/lib/bpmDetect';
 import { detectKickBpm, crossCheckBpm, findKickElement } from '@/lib/kickBpmCrossCheck';
 import { buildArrangementTable, renderArrangementVerdict } from '@/lib/arrangementVerifier';
@@ -630,7 +631,22 @@ ${buildRoleBoundaryAddendum()}
     try {
       const sections = declaredIntent?.arrangement_structure;
       if (Array.isArray(sections) && sections.length > 0 && sampled.length > 0) {
-        const verdictStr = renderArrangementVerdict(buildArrangementTable(sections, sampled));
+        // Build the delivery prediction here so the arrangement verifier can
+        // pin section windows to real per-line onsets from the synced transcript
+        // (delivery_anchors → anchored/interpolated lines) instead of the
+        // declared start_sec, which drifts across the track when the render
+        // length doesn't match the declared structure.
+        let transcript = null;
+        try {
+          transcript = buildDeliveryPrediction({
+            lyrics: declaredIntent?.lyrics || declaredIntent?._lyrics || '',
+            bpm: Number(declaredIntent?.bpm) || 0,
+            arrangementStructure: sections,
+            trackName: resolvedName,
+            anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+          });
+        } catch (_) { /* transcript is advisory — fall back to declared/estimated windows */ }
+        const verdictStr = renderArrangementVerdict(buildArrangementTable(sections, sampled, transcript));
         if (verdictStr) spectralForRoastRef.current.arrangement_verdict = verdictStr;
       }
     } catch (_) { /* arrangement verifier is advisory — never fatal */ }

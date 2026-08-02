@@ -34,19 +34,58 @@ export function findElementSeries(autoSampleResults, elementName) {
   return { element: direct.element, timeSeries: direct.time_series || [], windowSeconds: WINDOW_SECONDS };
 }
 
-// Derive a section's time window (seconds). Timestamps optional — when absent,
-// split the track duration proportionally across sections by ordinal order.
-export function deriveSectionWindow(section, sections, durationSec) {
+// Derive a section's time window (seconds). Three timing sources, in priority
+// order, so the verdict never silently inherits drift from a declared structure
+// that doesn't match the rendered audio:
+//   1. transcript_verified — a synced lyric transcript gave this section a REAL
+//      per-line onset (anchored/interpolated line). Ground truth.
+//   2. declared            — the artist's start_sec/end_sec hint. An estimate that
+//      drifts when the render length differs from what was declared.
+//   3. estimated           — no hint; split the measured audio duration
+//      proportionally across sections by ordinal order.
+export function deriveSectionWindow(section, sections, durationSec, transcriptStart = null) {
+  if (transcriptStart != null && Number.isFinite(transcriptStart)) {
+    const end = section.end_sec != null && Number.isFinite(section.end_sec)
+      ? Math.min(section.end_sec, durationSec)
+      : durationSec;
+    return {
+      startSec: transcriptStart,
+      endSec: Math.max(end, transcriptStart + WINDOW_SECONDS),
+      timingSource: 'transcript_verified',
+    };
+  }
   if (
     section.start_sec != null && section.end_sec != null &&
     section.end_sec > section.start_sec
   ) {
-    return { startSec: section.start_sec, endSec: Math.min(section.end_sec, durationSec) };
+    return { startSec: section.start_sec, endSec: Math.min(section.end_sec, durationSec), timingSource: 'declared' };
   }
   const sorted = [...sections].sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0));
   const idx = Math.max(0, sorted.findIndex(s => s.ordinal === section.ordinal));
   const n = sorted.length || 1;
-  return { startSec: (idx / n) * durationSec, endSec: ((idx + 1) / n) * durationSec };
+  return { startSec: (idx / n) * durationSec, endSec: ((idx + 1) / n) * durationSec, timingSource: 'estimated' };
+}
+
+// Map declared arrangement sections to real per-line onsets from a synced
+// transcript (delivery_prediction.lines). A section's transcript start = the
+// predicted_start_sec of the first transcript line whose [header] matches the
+// section name — but ONLY when that line is anchored or interpolated (a real
+// timestamp). Estimated/extrapolated lines carry the same drift as the declared
+// structure, so they don't upgrade the timing source.
+export function buildTranscriptSectionMap(sections, transcriptLines) {
+  const map = new Map();
+  if (!Array.isArray(sections) || !Array.isArray(transcriptLines) || !transcriptLines.length) return map;
+  for (const s of sections) {
+    if (!s?.name) continue;
+    const key = String(s.name).toLowerCase();
+    const match = transcriptLines.find(l =>
+      l && l.section && String(l.section).toLowerCase() === key &&
+      (l.confidence_status === 'anchored' || l.confidence_status === 'interpolated') &&
+      Number.isFinite(l.predicted_start_sec)
+    );
+    if (match) map.set(key, match.predicted_start_sec);
+  }
+  return map;
 }
 
 function seriesWindowIndices(series, startSec, endSec) {
@@ -164,19 +203,28 @@ export function assessSectionEnergy(section, allSeries, startSec, endSec) {
 }
 
 // Build the full arrangement table: per-section energy + per-gap-slot fill landing.
-export function buildArrangementTable(sections, autoSampleResults) {
+// `transcript` is an optional delivery_prediction object (or its `lines` array).
+// When its lines carry real (anchored/interpolated) per-line onsets, section
+// boundaries are derived from those onsets instead of the declared start_sec —
+// killing the drift that grows across the track when the render length doesn't
+// match the declared structure. Each row carries a `timing_source` flag so
+// downstream consumers know which windows to trust.
+export function buildArrangementTable(sections, autoSampleResults, transcript = null) {
   if (!Array.isArray(sections) || sections.length === 0 || !autoSampleResults || autoSampleResults.length === 0) return [];
   const durationSec = (autoSampleResults[0]?.time_series?.length || 0) * WINDOW_SECONDS;
   if (durationSec <= 0) return [];
+  const transcriptLines = transcript?.lines || (Array.isArray(transcript) ? transcript : null);
+  const transcriptStartBySection = buildTranscriptSectionMap(sections, transcriptLines);
   const vocal = extractVocalEnergySeries(autoSampleResults);
   const allSeries = autoSampleResults
     .map(r => ({ element: r.element, timeSeries: r.time_series || [] }))
     .filter(s => s.timeSeries.length);
-  return sections
+  const table = sections
     .slice()
     .sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0))
     .map(section => {
-      const { startSec, endSec } = deriveSectionWindow(section, sections, durationSec);
+      const tStart = transcriptStartBySection.get(String(section.name || '').toLowerCase()) ?? null;
+      const { startSec, endSec, timingSource } = deriveSectionWindow(section, sections, durationSec, tStart);
       const energy = assessSectionEnergy(section, allSeries, startSec, endSec);
       const gaps = vocal ? detectVocalGaps(vocal, startSec, endSec) : [];
       const gapChecks = (section.gap_slots || []).map(slot => {
@@ -189,21 +237,30 @@ export function buildArrangementTable(sections, autoSampleResults) {
         name: section.name || `Section ${section.ordinal}`,
         energy: section.energy || null,
         window: { startSec: round(startSec), endSec: round(endSec) },
+        timing_source: timingSource || 'estimated',
+        declared_end_sec: (section.end_sec != null && Number.isFinite(section.end_sec)) ? round(section.end_sec) : null,
         energyCheck: energy,
         gapCount: gaps.length,
         gapChecks,
       };
     });
+  return table;
 }
 
-// Aggregate summary for header cards.
+// Aggregate summary for header cards. Includes the runtime mismatch block
+// (declared total vs measured audio duration) and an overall timing_source so
+// downstream consumers know whether the section windows are transcript-verified
+// or estimated.
 export function buildArrangementSummary(table) {
   if (!table || table.length === 0) {
-    return { sections: 0, energyPass: 0, gapPass: 0, gapFail: 0, gapWarn: 0, gapNA: 0 };
+    return { sections: 0, energyPass: 0, gapPass: 0, gapFail: 0, gapWarn: 0, gapNA: 0, timing_source: 'estimated', runtime: null };
   }
   let energyPass = 0, gapPass = 0, gapWarn = 0, gapFail = 0, gapNA = 0;
+  let verifiedCount = 0, declaredCount = 0;
   for (const s of table) {
     if (s.energyCheck?.status === 'PASS') energyPass++;
+    if (s.timing_source === 'transcript_verified') verifiedCount++;
+    else if (s.timing_source === 'declared') declaredCount++;
     for (const g of s.gapChecks) {
       const st = g.landing?.status;
       if (st === 'PASS') gapPass++;
@@ -212,7 +269,23 @@ export function buildArrangementSummary(table) {
       else gapNA++;
     }
   }
-  return { sections: table.length, energyPass, gapPass, gapWarn, gapFail, gapNA };
+  const measuredTotal = Math.max(...table.map(s => s.window?.endSec ?? 0));
+  const declaredTotal = Math.max(0, ...table.map(s => s.declared_end_sec ?? 0));
+  const mismatch = declaredTotal - measuredTotal;
+  const timing_source = verifiedCount === table.length
+    ? 'transcript_verified'
+    : (verifiedCount > 0 ? 'mixed' : (declaredCount === table.length ? 'declared' : 'estimated'));
+  return {
+    sections: table.length,
+    energyPass, gapPass, gapWarn, gapFail, gapNA,
+    timing_source,
+    runtime: {
+      declared_total_sec: round(declaredTotal),
+      measured_total_sec: round(measuredTotal),
+      mismatch_sec: round(mismatch),
+      mismatch_flag: Math.abs(mismatch) > 2,
+    },
+  };
 }
 
 // Render a compact verdict string for the roast prompt (deterministic ground truth).
@@ -221,17 +294,22 @@ export function renderArrangementVerdict(table) {
   const sum = buildArrangementSummary(table);
   const lines = table.map(s => {
     const e = s.energyCheck;
+    const ts = s.timing_source === 'transcript_verified' ? ' [TRANSCRIPT-VERIFIED]'
+      : s.timing_source === 'declared' ? ' [DECLARED-ESTIMATE]'
+      : ' [ESTIMATED]';
     const gaps = s.gapChecks
       .map(g => `    • ${g.fill_element}${g.character ? ` (${g.character})` : ''}: ${g.landing.status} — ${g.landing.note}`)
       .join('\n');
-    return `  [${s.ordinal}] ${s.name} (${s.energy || '?'}) window ${s.window.startSec}-${s.window.endSec}s | energy ${e.status} — ${e.note}${s.gapChecks.length ? '\n' + gaps : ''}`;
+    return `  [${s.ordinal}] ${s.name} (${s.energy || '?'}) window ${s.window.startSec}-${s.window.endSec}s${ts} | energy ${e.status} — ${e.note}${s.gapChecks.length ? '\n' + gaps : ''}`;
   });
+  const runtimeLine = sum.runtime ? `
+- RUNTIME: declared ${sum.runtime.declared_total_sec}s vs measured ${sum.runtime.measured_total_sec}s (mismatch ${sum.runtime.mismatch_sec > 0 ? '+' : ''}${sum.runtime.mismatch_sec}s${sum.runtime.mismatch_flag ? ' — DRIFT > 2s, declared structure does not match rendered audio; section windows above use measured timing' : ''}). timing_source: ${sum.timing_source}` : '';
   return `DETERMINISTIC ARRANGEMENT VERIFIER (measured against 250ms per-element time-series):
-- Sections checked: ${sum.sections} | section-energy PASS: ${sum.energyPass}
-- Gap-slot fill landing → PASS: ${sum.gapPass} · WARN: ${sum.gapWarn} · FAIL: ${sum.gapFail} · N/A: ${sum.gapNA}
+- Sections checked: ${sum.sections} | section-energy PASS: ${sum.energyPass} | timing_source: ${sum.timing_source}
+- Gap-slot fill landing → PASS: ${sum.gapPass} · WARN: ${sum.gapWarn} · FAIL: ${sum.gapFail} · N/A: ${sum.gapNA}${runtimeLine}
 - Per section:
 ${lines.join('\n')}
-VERIFIER DIRECTIVE: These are deterministic measurements, not LLM estimates. A FAIL on a gap slot means the fill element's measured energy peaks do NOT land in the section's vocal low-energy windows — flag as production_issue with against_declared_intent: true, citing the measured peak/gap ratio. A PASS means the fill lands correctly — do not flag it. Do not contradict these measurements with editorial guesses.`;
+VERIFIER DIRECTIVE: These are deterministic measurements, not LLM estimates. Section windows marked [TRANSCRIPT-VERIFIED] are pinned to real lyric onsets from a synced transcript — trust them. Windows marked [DECLARED-ESTIMATE] or [ESTIMATED] derive from the declared structure or proportional split and may drift from the render; weigh flags from those windows accordingly. A FAIL on a gap slot means the fill element's measured energy peaks do NOT land in the section's vocal low-energy windows — flag as production_issue with against_declared_intent: true, citing the measured peak/gap ratio. A PASS means the fill lands correctly — do not flag it. Do not contradict these measurements with editorial guesses.`;
 }
 
 function round(n) {

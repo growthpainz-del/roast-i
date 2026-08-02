@@ -652,6 +652,63 @@ export function stripProcessTags(s) {
     .trim();
 }
 
+// Re-anchor [PHONETIC_HANDOFF] commentary timestamps to the REAL line onset
+// where the handoff's target word occurs, using the delivery prediction's
+// per-line timing. The LLM assigns handoffs evenly-spaced placeholder timestamps
+// (0s, 15s, 30s, …) that have no relation to the actual render — so a handoff
+// for "hope" logged at 0:24 lands nowhere near the line that actually contains
+// "hope". This extracts the quoted word from the handoff message, finds the
+// delivery-prediction line(s) containing it, and snaps the timestamp to that
+// line's predicted_start_sec. When the word occurs on multiple lines, the
+// occurrence nearest the original (placeholder) timestamp wins. Each handoff
+// carries a timing_source so downstream consumers know whether the timestamp is
+// transcript-verified (anchored/interpolated line) or still estimated.
+export function anchorPhoneticHandoffs(handoffs, deliveryPrediction) {
+  if (!Array.isArray(handoffs) || handoffs.length === 0) return handoffs;
+  const lines = Array.isArray(deliveryPrediction?.lines) ? deliveryPrediction.lines : [];
+  if (lines.length === 0) {
+    return handoffs.map(h => ({ ...h, timing_source: 'estimated', line_index: null, word: extractHandoffWord(h.message) }));
+  }
+  return handoffs.map(h => {
+    const word = extractHandoffWord(h.message);
+    const origTs = typeof h.timestamp === 'number' ? h.timestamp : null;
+    if (!word) {
+      return { ...h, timing_source: 'estimated', line_index: null, word: null };
+    }
+    const wordLower = word.toLowerCase();
+    const matches = lines
+      .map((l, i) => ({ l, i, text: (l.text || '').toLowerCase() }))
+      .filter(x => x.text.includes(wordLower));
+    if (matches.length === 0) {
+      return { ...h, timing_source: 'estimated', line_index: null, word };
+    }
+    // Nearest occurrence to the original timestamp; if no original ts, take first.
+    let best = matches[0];
+    if (origTs != null && matches.length > 1) {
+      best = matches.reduce((a, b) =>
+        Math.abs((a.l.predicted_start_sec ?? 0) - origTs) <= Math.abs((b.l.predicted_start_sec ?? 0) - origTs) ? a : b
+      );
+    }
+    const conf = best.l.confidence_status;
+    const timingSource = (conf === 'anchored' || conf === 'interpolated') ? 'transcript_verified' : 'estimated';
+    return {
+      ...h,
+      timestamp: Number.isFinite(best.l.predicted_start_sec) ? Math.round(best.l.predicted_start_sec * 10) / 10 : h.timestamp,
+      timing_source: timingSource,
+      line_index: best.i,
+      word,
+    };
+  });
+}
+
+// Extract the quoted target word/phrase from a phonetic handoff message.
+// Format: '[PHONETIC_HANDOFF] "hope": ...' → 'hope'.
+function extractHandoffWord(message) {
+  if (!message) return null;
+  const m = String(message).match(/\[PHONETIC_HANDOFF\]\s*"([^"]+)"/i);
+  return m ? m[1] : null;
+}
+
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
 export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
   // Step 2: read first-class evaluation modifier flags
@@ -777,6 +834,27 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     bpmSource = 'llm_guess';
   }
 
+  // --- Delivery prediction (built early so phonetic handoffs can anchor to it) ---
+  // PSDS prediction layer — derived purely from lyrics + BPM + arrangement_structure
+  // + artist anchors. Per-line predicted_start_sec is a REAL timestamp when the
+  // line is anchored/interpolated; that's what lets phonetic_handoffs and the
+  // arrangement verifier snap to the render instead of the drifted declared
+  // structure. Persisted below as delivery_prediction.
+  const deliveryPrediction = buildDeliveryPrediction({
+    lyrics: resolvedLyrics || declaredIntent?.lyrics || '',
+    bpm: predBpm || 0,
+    bpmSource,
+    crossCheck,
+    arrangementStructure: declaredIntent?.arrangement_structure,
+    trackName: resolvedName,
+    anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+  });
+
+  // Anchor phonetic handoff timestamps to the real line onset where each
+  // handoff's target word occurs, instead of the LLM's evenly-spaced
+  // placeholder timestamps. Each handoff gains timing_source + line_index.
+  const phoneticHandoffsAnchored = anchorPhoneticHandoffs(phoneticHandoffs, deliveryPrediction);
+
   // PURE RENDER CONTENT — strip any internal process markers (bracket tags the
   // LLM was trained to append, or hallucinated ones like [TAGS_STABLE_INTENT])
   // from remix_prompt / remix_exclude. These fields feed Suno's style box and
@@ -791,7 +869,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     lock_map,
     lock_map_warning,
     commentary: suppressedCommentary,
-    phonetic_handoffs: phoneticHandoffs,
+    phonetic_handoffs: phoneticHandoffsAnchored,
     metrics: normMetrics,
     verdict: canonicalVerdict,
     remix_prompt: cleanRemixPrompt,
@@ -810,14 +888,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     // PSDS prediction layer — derived purely from lyrics + BPM + arrangement_structure.
     // Persisted so it survives to re-roast (same approach as the arrangement verdict).
     // Time positions are PREDICTIONS (predicted_*), confidence: 'estimated'.
-    delivery_prediction: buildDeliveryPrediction({
-      lyrics: resolvedLyrics || declaredIntent?.lyrics || '',
-      bpm: predBpm || 0,
-      bpmSource,
-      crossCheck,
-      arrangementStructure: declaredIntent?.arrangement_structure,
-      trackName: resolvedName,
-    }),
+    delivery_prediction: deliveryPrediction,
   };
   return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
 }
