@@ -191,6 +191,11 @@ function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, co
       sample_timestamp: r.peak_timestamp,
       peak_precision: r.peak_precision || null,
       specno_band: r.specno_band || null,
+      // DUPLICATE_PEAK_GUARD output — computed browser-side in autoSample's
+      // applySharedPeakWarnings pass. Persisted here so the warning survives to
+      // the stored record and reaches CollisionVerdicts on reload, not just the
+      // SpectralIngest screen. null when no other element shares this peak.
+      shared_peak_warning: r.shared_peak_warning || null,
     })),
     // Report UNIQUE collision events (clusters), not raw 250ms window flags.
     // A single 2-second collision produces 8 raw flags — reporting those as

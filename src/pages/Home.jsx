@@ -1530,12 +1530,23 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // The verdict data is ALSO persisted on roastData.spectral_analysis (as
   // collision_verdicts / skipped_clusters / overall_assessment / enforcement_log
   // — note the key-name difference vs the live envelope), so fall back to that.
-  const collisionCommentaryForView = collisionCommentary || (roastData?.spectral_analysis?.collision_verdicts ? {
-    cluster_verdicts: roastData.spectral_analysis.collision_verdicts,
-    skipped_clusters: roastData.spectral_analysis.skipped_clusters || [],
-    overall_assessment: roastData.spectral_analysis.overall_assessment || '',
-    enforcement_log: roastData.spectral_analysis.enforcement_log || null,
-  } : null);
+  // DUPLICATE_PEAK_GUARD: shared_peak_warning lives per-element on
+  // spectral_analysis.elements (persisted by roasterAnalysis). Surface it here
+  // so "is this a leak or legitimate overlap" is read off the card, not
+  // reconstructed by hand. Derived from roastData so it works on reload too.
+  const sharedPeakWarnings = (roastData?.spectral_analysis?.elements || [])
+    .filter(e => e?.shared_peak_warning)
+    .map(e => ({ element: e.element, ...e.shared_peak_warning }));
+  const collisionCommentaryForView = (() => {
+    const base = collisionCommentary || (roastData?.spectral_analysis?.collision_verdicts ? {
+      cluster_verdicts: roastData.spectral_analysis.collision_verdicts,
+      skipped_clusters: roastData.spectral_analysis.skipped_clusters || [],
+      overall_assessment: roastData.spectral_analysis.overall_assessment || '',
+      enforcement_log: roastData.spectral_analysis.enforcement_log || null,
+    } : null);
+    if (!base && sharedPeakWarnings.length === 0) return null;
+    return { ...(base || {}), shared_peak_warnings: sharedPeakWarnings };
+  })();
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">

@@ -90,6 +90,40 @@ export default function CollisionVerdicts({ commentary }) {
         </div>
       ))}
 
+      {/* Duplicate-peak guard — DUPLICATE_PEAK_GUARD output. Elements whose
+          measured_peak_hz is identical to another element's across
+          non-identical declared ranges. ARTIFACT LIKELY = ranges barely overlap
+          → suspect a leaked/inherited peak (don't calibrate off it). SHARED
+          BAND = ranges substantially overlap → expected, but still review. */}
+      {commentary.shared_peak_warnings?.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 pt-1">
+            <AlertTriangle className="w-3 h-3 text-amber-400" />
+            <span className="text-amber-400 font-mono text-[9px] font-bold tracking-wider">DUPLICATE PEAK — REVIEW BEFORE CALIBRATING</span>
+          </div>
+          {commentary.shared_peak_warnings.map((w, i) => {
+            const others = (w.shared_with || []).filter(e => e !== w.element);
+            return (
+              <div key={`sp-${i}`} className="bg-[#151921] rounded-lg px-3 py-2 flex items-start gap-2 border border-amber-500/20">
+                <span className={`text-[10px] font-mono font-bold shrink-0 ${w.severity === 'artifact_likely' ? 'text-red-400' : 'text-amber-400'}`}>
+                  {w.severity === 'artifact_likely' ? 'ARTIFACT LIKELY' : 'SHARED BAND'}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white/60 text-xs leading-relaxed">
+                    <span className="text-white font-mono">{w.element}</span> measured{' '}
+                    <span className="text-amber-300 font-mono">{w.hz}Hz</span>
+                    {others.length > 0 ? <> — identical to <span className="text-white/80 font-mono">{others.join(', ')}</span></> : ' — identical to another element'}.
+                    {w.severity === 'artifact_likely'
+                      ? ' Ranges barely overlap — likely inheriting a neighbor\u2019s peak, not its own content. Do not calibrate off this value.'
+                      : ' Ranges overlap by design — expected, but confirm before tightening.'}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Overall assessment */}
       {commentary.overall_assessment && (
         <div className="bg-[#151921] rounded-lg px-3 py-2">
