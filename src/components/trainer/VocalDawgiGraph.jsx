@@ -24,6 +24,7 @@ const LABEL_H = 58;
 const WORD_ROW_H = 26;
 const WORD_LABEL_THRESHOLD_SEC = 30; // per-word labels only when zoom window < this
 const DIVERGENCE_SEC = 1.0;
+const PHRASE_H = 14; // dedicated measured-phrase band strip (Lane A) — separate from the energy curve and lyric text
 
 const CONFIDENCE_STYLE = {
   anchored:     { color: '#22d3ee', dash: '0',    label: 'ANCHORED' },
@@ -45,6 +46,9 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [anchors, setAnchors] = useState([]);
   const [saving, setSaving] = useState(null);   // 'saving' | 'saved' | 'error' | null
   const [hoverPct, setHoverPct] = useState(null);
+  const [labelMode, setLabelMode] = useState('current'); // 'current' = one readable line + ticks; 'all' = staggered rows
+  const stripRef = useRef(null);
+  const [stripW, setStripW] = useState(0);
 
   const intentId = intentMeta?.id;
   useEffect(() => {
@@ -52,6 +56,18 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     setZoom(null);
     setPlacing(null);
   }, [intentId]);
+
+  // Measure the lyric strip width so 'all' (staggered) mode can assign rows
+  // without label overlap. ResizeObserver keeps it current across zoom/resize.
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el) return;
+    const update = () => setStripW(el.getBoundingClientRect().width || 0);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const vocalSeries = useMemo(() => extractVocalEnergySeries(autoSampleResults), [autoSampleResults]);
   const hasVocal = !!vocalSeries && vocalSeries.timeSeries.length > 0;
@@ -113,6 +129,21 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const secToPct = (sec) => ((sec - zStart) / zSpan) * 100;
   const pctToSec = (pct) => zStart + (pct / 100) * zSpan;
 
+  // Continuous zoom — same +/- pattern as the main DAWgI timeline. Narrows /
+  // widens the window around the playhead (or window center when the playhead
+  // is outside the view), clamped to the track bounds. Zooming out past the
+  // full span resets to full-track.
+  const fullSpan = duration || 0;
+  const zoomLevel = fullSpan > 0 ? fullSpan / zSpan : 1;
+  const zoomBy = (factor) => {
+    const center = (playhead != null && playhead >= zStart && playhead <= zEnd) ? playhead : (zStart + zEnd) / 2;
+    const newSpan = Math.max(2, zSpan * factor);
+    if (!fullSpan || newSpan >= fullSpan) { setZoom(null); return; }
+    let s = center - newSpan / 2;
+    s = Math.max(0, Math.min(s, fullSpan - newSpan));
+    setZoom({ start: s, end: s + newSpan });
+  };
+
   const persistAnchors = async (next) => {
     setAnchors(next);
     if (!intentId) { setSaving('error'); return; }
@@ -170,7 +201,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const divByLine = new Map(divergences.map(d => [d.line_index, d]));
   const anchorLines = new Set(anchors.map(a => a.line_index));
 
-  const totalH = LANE_H + LABEL_H + (showWords ? WORD_ROW_H : 0);
+  const totalH = LANE_H + PHRASE_H + LABEL_H + (showWords ? WORD_ROW_H : 0);
 
   return (
     <div className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden">
@@ -188,12 +219,20 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             <span className="font-mono text-[9px] text-yellow-400/70 shrink-0">no lyrics/BPM on intent — predicted placement unavailable</span>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {saving && (
             <span className={`font-mono text-[9px] ${saving === 'saving' ? 'text-white/40' : saving === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
               {saving === 'saving' ? 'saving…' : saving === 'saved' ? 'anchored ✓' : 'save failed'}
             </span>
           )}
+          <button onClick={() => setLabelMode(m => m === 'current' ? 'all' : 'current')} className="font-mono text-[9px] px-1.5 py-1 rounded border border-white/15 text-white/60 hover:bg-white/5" title="Lyric label mode: current line only / all staggered">
+            {labelMode === 'current' ? 'CURRENT' : 'ALL'}
+          </button>
+          <div className="flex items-center gap-0.5">
+            <button onClick={() => zoomBy(1 / 0.6)} className="font-mono text-[11px] w-5 h-5 rounded border border-white/15 text-white/60 hover:bg-white/5" title="Zoom out">−</button>
+            <span className="font-mono text-[9px] text-white/50 w-7 text-center">{zoomLevel.toFixed(1)}×</span>
+            <button onClick={() => zoomBy(0.6)} className="font-mono text-[11px] w-5 h-5 rounded border border-white/15 text-white/60 hover:bg-white/5" title="Zoom in">+</button>
+          </div>
           {zoom && (
             <button onClick={() => setZoom(null)} className="flex items-center gap-1 font-mono text-[9px] px-1.5 py-1 rounded border border-white/15 text-white/60 hover:bg-white/5">
               <Maximize2 className="w-3 h-3" /> FULL
@@ -232,12 +271,6 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       >
         {/* SVG: energy area + measured phrase bands (stretched, no text) */}
         <svg width="100%" height={LANE_H} viewBox={`0 0 1000 ${LANE_H}`} preserveAspectRatio="none" className="absolute inset-0">
-          {phrases.map((p, i) => {
-            if (p.endSec < zStart || p.startSec > zEnd) return null;
-            const x = ((Math.max(p.startSec, zStart) - zStart) / zSpan) * 1000;
-            const w = ((Math.min(p.endSec, zEnd) - Math.max(p.startSec, zStart)) / zSpan) * 1000;
-            return <rect key={i} x={x} y={0} width={Math.max(0.5, w)} height={LANE_H} fill="rgba(16,185,129,0.12)" />;
-          })}
           {energyPath && (
             <path d={energyPath} fill="rgba(34,211,238,0.16)" stroke="#22d3ee" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           )}
@@ -281,40 +314,120 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         )}
       </div>
 
-      {/* lyric label strip */}
-      <div className="relative border-t border-white/5 bg-black/20" style={{ height: LABEL_H }}>
-        <div className="absolute inset-0">
-          {prediction?.lines.map(l => {
-            if (l.predicted_start_sec < zStart || l.predicted_start_sec > zEnd) return null;
+      {/* Lane A: measured phrase bands — own strip, separate from the energy curve and the lyric text */}
+      <div className="relative border-t border-white/5 bg-emerald-950/10" style={{ height: PHRASE_H }}>
+        {phrases.map((p, i) => {
+          if (p.endSec < zStart || p.startSec > zEnd) return null;
+          const x = ((Math.max(p.startSec, zStart) - zStart) / zSpan) * 100;
+          const w = ((Math.min(p.endSec, zEnd) - Math.max(p.startSec, zStart)) / zSpan) * 100;
+          return <div key={i} className="absolute top-0 h-full bg-emerald-500/25 border-x border-emerald-500/40" style={{ left: `${x}%`, width: `${Math.max(0.3, w)}%` }} />;
+        })}
+      </div>
+
+      {/* Lane B: lyric text — clean, nothing drawn over it */}
+      <div ref={stripRef} className="relative border-t border-white/5 bg-black/20" style={{ height: LABEL_H }}>
+        {(() => {
+          const vis = (prediction?.lines || [])
+            .filter(l => l.predicted_start_sec >= zStart && l.predicted_start_sec <= zEnd)
+            .sort((a, b) => a.predicted_start_sec - b.predicted_start_sec);
+          if (!vis.length) return null;
+
+          if (labelMode === 'current') {
+            // Current-line-only: the line nearest the playhead (or window center) is
+            // shown readable; every other line is a small tick mark. Guarantees no
+            // text overlap at any zoom — the only way to read all lines is to scrub,
+            // which matches the anchoring workflow ("which line is here now").
+            const refSec = (playhead != null && playhead >= zStart && playhead <= zEnd) ? playhead : (zStart + zEnd) / 2;
+            let cur = vis[0], bestD = Infinity;
+            for (const l of vis) {
+              const d = Math.abs(l.predicted_start_sec - refSec);
+              if (d < bestD) { bestD = d; cur = l; }
+            }
+            return vis.map(l => {
+              const pct = secToPct(l.predicted_start_sec);
+              const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
+              const isAnchored = anchorLines.has(l.line_index);
+              const isPlacing = placing === l.line_index;
+              if (l.line_index === cur.line_index) {
+                const maxWPct = Math.min(62, Math.max(20, 100 - pct - 1));
+                return (
+                  <div key={l.line_index} className="absolute top-1 z-10" style={{ left: `${pct}%`, maxWidth: `${maxWPct}%` }}>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                      className="block text-left"
+                      title={l.text}
+                      style={{
+                        background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.5)'),
+                        border: `1px solid ${isPlacing ? '#22d3ee' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.18)')}`,
+                        borderRadius: 3,
+                        padding: '2px 6px',
+                      }}
+                    >
+                      <span className="font-mono text-[8px] mr-1" style={{ color: st.color }}>#{l.line_index}</span>
+                      {isAnchored && <Anchor className="inline-block w-2.5 h-2.5 text-cyan-400 -translate-y-0.5" />}
+                      {isAnchored && <X onClick={(e) => removeAnchor(l.line_index, e)} className="inline-block w-2.5 h-2.5 text-white/40 hover:text-red-400 ml-0.5 -translate-y-0.5" />}
+                      <span className="block font-mono text-[10px] text-white/85 truncate" style={{ maxWidth: '100%' }}>{l.text}</span>
+                    </button>
+                  </div>
+                );
+              }
+              // tick mark for non-current lines — clickable to start placing
+              return (
+                <button
+                  key={l.line_index}
+                  onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
+                  className="absolute bottom-0 flex flex-col items-center justify-end"
+                  title={`#${l.line_index} ${l.text}`}
+                  style={{ left: `${pct}%`, transform: 'translateX(-50%)', height: '100%' }}
+                >
+                  <span className="font-mono text-[7px] leading-none" style={{ color: st.color }}>#{l.line_index}</span>
+                  <div style={{ width: 0, height: 10, borderLeft: `1px solid ${isAnchored ? '#22d3ee' : (isPlacing ? '#ffffff' : 'rgba(255,255,255,0.35)')}` }} />
+                </button>
+              );
+            });
+          }
+
+          // 'all' mode: staggered across 3 rows. Greedy row assignment by onset so
+          // adjacent lines don't share pixels when the zoom gives them room.
+          const ROWS = 3;
+          const rowH = LABEL_H / ROWS;
+          const rowRightPx = new Array(ROWS).fill(-Infinity);
+          const GAP = 4;
+          const w = stripW || 800;
+          return vis.map(l => {
             const pct = secToPct(l.predicted_start_sec);
             const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
             const isAnchored = anchorLines.has(l.line_index);
             const isPlacing = placing === l.line_index;
+            const leftPx = ((l.predicted_start_sec - zStart) / zSpan) * w;
+            const labelW = Math.min(l.text.length * 4.6 + 18, 130);
+            const maxW = Math.min(labelW, Math.max(40, w - leftPx - 2));
+            let row = 0, bestRight = rowRightPx[0];
+            for (let r = 1; r < ROWS; r++) { if (rowRightPx[r] < bestRight) { row = r; bestRight = rowRightPx[r]; } }
+            rowRightPx[row] = leftPx + labelW + GAP;
             return (
-              <div key={l.line_index} className="absolute top-1" style={{ left: `${pct}%`, maxWidth: 130, transform: 'translateX(-2px)' }}>
+              <div key={l.line_index} className="absolute" style={{ left: `${pct}%`, top: row * rowH + 2, maxWidth: maxW }}>
                 <button
                   onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                   className="block text-left"
+                  title={l.text}
                   style={{
-                    background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.3)'),
+                    background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.4)'),
                     border: `1px solid ${isPlacing ? '#22d3ee' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.12)')}`,
                     borderRadius: 3,
                     padding: '1px 4px',
                   }}
                 >
-                  <span className="font-mono text-[8px]" style={{ color: st.color }}>#{l.line_index}</span>
-                  {isAnchored && <Anchor className="inline-block w-2.5 h-2.5 text-cyan-400 ml-0.5 -translate-y-0.5" />}
-                  {isAnchored && (
-                    <X onClick={(e) => removeAnchor(l.line_index, e)} className="inline-block w-2.5 h-2.5 text-white/40 hover:text-red-400 ml-0.5 -translate-y-0.5" />
-                  )}
-                  <span className="block font-mono text-[9px] text-white/65 truncate" style={{ maxWidth: 116 }}>{l.text.slice(0, 22)}</span>
+                  <span className="font-mono text-[7px] mr-0.5" style={{ color: st.color }}>#{l.line_index}</span>
+                  {isAnchored && <Anchor className="inline-block w-2 h-2 text-cyan-400 -translate-y-0.5" />}
+                  <span className="block font-mono text-[9px] text-white/75 truncate" style={{ maxWidth: maxW - 8 }}>{l.text}</span>
                 </button>
               </div>
             );
-          })}
-        </div>
+          });
+        })()}
         {placing != null && (
-          <div className="absolute right-2 top-1 font-mono text-[9px] text-cyan-400">
+          <div className="absolute right-2 top-1 font-mono text-[9px] text-cyan-400 pointer-events-none z-20">
             <Crosshair className="inline w-3 h-3 mr-1" />tap curve to place line {placing}
           </div>
         )}
