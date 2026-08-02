@@ -39,7 +39,7 @@ function fmt(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta }) {
+export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction }) {
   const containerRef = useRef(null);
   const [zoom, setZoom] = useState(null);     // { start, end } or null = full
   const [placing, setPlacing] = useState(null); // line_index being placed
@@ -98,6 +98,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     for (const l of (prediction?.lines || [])) m.set(l.line_index, l.predicted_start_sec);
     return m;
   }, [prediction]);
+
+  // Lift the live prediction (with current anchors applied) to the parent so the
+  // caption bar + export panel reflect anchor changes without a reload.
+  useEffect(() => {
+    if (onPrediction) onPrediction(prediction);
+  }, [prediction, onPrediction]);
 
   const phrases = useMemo(() => {
     if (!hasVocal || !duration) return [];

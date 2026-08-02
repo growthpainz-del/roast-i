@@ -1,11 +1,14 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { autoSample } from '@/lib/spectralAnalysis';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
 import { buildLockMapFromStyleSpec } from '@/utils/analysisEngine';
+import { buildCaptions } from '@/lib/captionsExport';
 import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
+import CaptionBar from '@/components/trainer/CaptionBar';
+import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
 import AudioPlayer from '@/components/audio/AudioPlayer';
 import { RefreshCw, Mic, FileJson } from 'lucide-react';
 
@@ -26,7 +29,13 @@ export default function VocalDawgi() {
   const [sampling, setSampling] = useState(false);
   const [error, setError] = useState('');
   const [audioUrl, setAudioUrl] = useState(null);
+  const [prediction, setPrediction] = useState(null);
   const playerRef = useRef(null);
+
+  // Caption cues for the display bar — usable (anchored/interpolated) only, so
+  // the bar never shows a misleading estimated line. The export panel manages
+  // its own build (with an include-estimated toggle) from the same prediction.
+  const captions = useMemo(() => buildCaptions(prediction), [prediction]);
 
   const resolveLockMap = async (name) => {
     try {
@@ -187,6 +196,12 @@ export default function VocalDawgi() {
       )}
 
       {/* The graph */}
+      {/* Live caption bar — shows the line whose predicted window contains the playhead */}
+      {audioBuffer && (
+        <CaptionBar captions={captions} playhead={playhead} />
+      )}
+
+      {/* The graph */}
       {hasResults && (
         <VocalDawgiGraph
           autoSampleResults={autoSampleResults}
@@ -194,7 +209,13 @@ export default function VocalDawgi() {
           playhead={playhead}
           onSeek={handleSeek}
           intentMeta={intentMeta}
+          onPrediction={setPrediction}
         />
+      )}
+
+      {/* Caption export — SRT/VTT straight from the delivery prediction */}
+      {prediction && (
+        <CaptionsExportPanel prediction={prediction} trackName={trackName} />
       )}
 
       {/* Hint when no results yet */}
