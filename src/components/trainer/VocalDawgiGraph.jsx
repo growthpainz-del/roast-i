@@ -221,8 +221,8 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   return (
     <div className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden">
       {/* header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-white/5">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between flex-wrap gap-y-1 px-3 py-2 border-b border-white/5">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Anchor className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
           <span className="font-mono text-[10px] text-white/70 uppercase tracking-widest shrink-0">Vocal DAWgI — Delivery Graph</span>
           {prediction && (
@@ -300,16 +300,16 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
           const isPlacing = placing === l.line_index;
           const isAnchored = anchorLines.has(l.line_index);
           return (
-            <div key={l.line_index} className="absolute top-0" style={{ left: `${pct}%`, height: LANE_H }}>
+            <div key={l.line_index} className="absolute top-0" style={{ left: `${pct}%` }}>
+              {div && div.status === 'divergent' && (
+                <AlertTriangle className="absolute -top-0 -translate-x-1/2 w-3 h-3 text-red-400 z-10" />
+              )}
               <div style={{
                 width: 0,
-                height: '100%',
+                height: 16,
                 borderLeft: `${isPlacing ? 2 : 1}px ${isAnchored ? 'solid' : 'dashed'} ${isPlacing ? '#ffffff' : st.color}`,
                 opacity: isPlacing ? 1 : 0.75,
               }} />
-              {div && div.status === 'divergent' && (
-                <AlertTriangle className="absolute -top-0 -translate-x-1/2 w-3 h-3 text-red-400" />
-              )}
             </div>
           );
         })}
@@ -356,7 +356,20 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
               const p = vis.find(l => l.line_index === placing);
               if (p) cur = p;
             }
-            return vis.map(l => {
+            // deduplicate close ticks — only render a tick if it's ≥ MIN_TICK_GAP_PX
+            // from the last rendered one, so dense lyric runs don't pile on each other.
+            const MIN_TICK_GAP_PX = 16;
+            const tickStripW = stripW || 800;
+            let lastRenderedPx = -Infinity;
+            const renderable = new Set();
+            for (const l of vis) {
+              const px = ((l.predicted_start_sec - zStart) / zSpan) * tickStripW;
+              if (l.line_index === cur.line_index || px - lastRenderedPx >= MIN_TICK_GAP_PX) {
+                renderable.add(l.line_index);
+                lastRenderedPx = px;
+              }
+            }
+            return vis.filter(l => renderable.has(l.line_index)).map(l => {
               const pct = secToPct(l.predicted_start_sec);
               const st = CONFIDENCE_STYLE[l.confidence_status] || CONFIDENCE_STYLE.estimated;
               const isAnchored = anchorLines.has(l.line_index);
