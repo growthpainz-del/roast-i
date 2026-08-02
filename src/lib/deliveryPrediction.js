@@ -89,14 +89,34 @@ function deriveSignature({ rungKey, stretch, hasStress, trailing, emphasis }) {
   return 'normal';
 }
 
+// Normalize a section name for matching: lowercase, strip non-alphanumerics.
+// "Pre-Chorus 2" / "pre-chorus 2" / "[PRE-CHORUS 2]" all → "prechorus2".
+function normSection(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 // Parse lyric text into ordered content lines, tracking the active [section header].
-function parseLines(lyricsText) {
+// When `knownSections` (a Set of normalized arrangement-structure section names)
+// is provided, ONLY bracket lines that match a declared section name are treated
+// as section headers. Other bracket lines — stage directions like
+// "[Vocals: Intimate, breathy, R&B-infused]" or "[Atmospheric Pads + soft vinyl
+// warmth]" — are ignored as section markers (they describe the vocal character
+// at that point, not a new section). Without this, a stage-direction bracket
+// clobbers the real structural header immediately above it, so every lyric line
+// ends up tagged with a descriptive label that never matches the arrangement
+// structure — breaking transcript-based section detection. Bracket-embedded
+// inline tags (e.g. "word [adlib]") are still stripped from the lyric text.
+function parseLines(lyricsText, knownSections = null) {
   const out = [];
   let section = null;
   for (const raw of (lyricsText || '').split('\n')) {
     const trimmed = raw.trim();
     if (/^\[.+\]$/.test(trimmed)) {
-      section = trimmed.replace(/[\[\]]/g, '');
+      const candidate = trimmed.replace(/[\[\]]/g, '');
+      if (!knownSections || knownSections.has(normSection(candidate))) {
+        section = candidate;
+      }
+      // else: stage-direction bracket — leave `section` unchanged
       continue;
     }
     if (!trimmed) continue;
@@ -314,12 +334,16 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
   if (!lyrics || !String(lyrics).trim() || !bpm) return null;
   const spb = secondsPerBar(bpm);
   const barDuration = barsPerLine * spb;
-  const lines = parseLines(lyrics);
-  if (!lines.length) return null;
 
   const sections = Array.isArray(arrangementStructure) ? arrangementStructure : [];
   const byName = new Map();
   sections.forEach(s => { if (s?.name) byName.set(String(s.name).toLowerCase(), s); });
+  // Known section names (normalized) so parseLines can distinguish real
+  // [SECTION] headers from descriptive stage-direction brackets.
+  const knownSections = new Set(sections.map(s => normSection(s?.name)).filter(Boolean));
+
+  const lines = parseLines(lyrics, knownSections);
+  if (!lines.length) return null;
 
   const groups = groupLinesBySection(lines);
   let cumulativeSec = 0;
