@@ -1,5 +1,6 @@
 import React from 'react';
 import { Gauge, Drum } from 'lucide-react';
+import TapTempoButton from '@/components/shared/TapTempoButton';
 
 // Artist-confirmable BPM bar for the Essentia + kick-periodicity cross-check.
 //
@@ -98,6 +99,11 @@ export default function BpmConfirmBar({ crossCheck, declaredBpm, onConfirm }) {
           })}
         </div>
       )}
+
+      <div className="flex items-center gap-2 flex-wrap mt-2">
+        <span className="font-mono text-[9px] text-white/40 uppercase">or tap it out:</span>
+        <TapTempoButton onBpm={onConfirm} />
+      </div>
 
       <p className="font-mono text-[9px] text-white/35 mt-1.5">
         Confirming writes the declared BPM to the DB (future roasts score against it). {autoFilled ? 'This roast already scored against the measured tempo.' : 'This roast kept the LLM’s guess — re-roast after confirming to score against your pick.'}

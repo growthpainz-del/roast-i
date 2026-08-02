@@ -7,6 +7,7 @@ import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
+import TapTempoButton from '@/components/shared/TapTempoButton';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
 const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
 const FLAVORS = [
@@ -478,10 +479,13 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
               <input type="range" min="60" max="160" value={draft.bpm === '' ? 90 : Number(draft.bpm)}
                 onChange={e => set({ bpm: e.target.value, bpmSkipped: false })} className="flex-1 accent-[#00ff00]" />
             </div>
-            <button onClick={() => set({ bpmSkipped: !draft.bpmSkipped, bpm: draft.bpmSkipped ? draft.bpm : '' })}
-              className={`px-3 py-1.5 rounded font-mono text-xs border transition-all ${draft.bpmSkipped ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10'}`}>
-              {draft.bpmSkipped ? '✓ Let the roaster detect it' : 'Let the roaster detect it'}
-            </button>
+            <div className="flex items-center gap-3 flex-wrap">
+              <button onClick={() => set({ bpmSkipped: !draft.bpmSkipped, bpm: draft.bpmSkipped ? draft.bpm : '' })}
+                className={`px-3 py-1.5 rounded font-mono text-xs border transition-all ${draft.bpmSkipped ? 'bg-[#00ff00]/20 border-[#00ff00] text-[#00ff00]' : 'border-[#00ff00]/30 text-[#00ff00]/60 hover:bg-[#00ff00]/10'}`}>
+                {draft.bpmSkipped ? '✓ Let the roaster detect it' : 'Let the roaster detect it'}
+              </button>
+              <TapTempoButton onBpm={(b) => set({ bpm: String(b), bpmSkipped: false })} />
+            </div>
             {!draft.bpmSkipped && bpmRefs.length > 0 && (
               <div className="mt-4 space-y-1.5">
                 {bpmRefs.map((r, i) => (
