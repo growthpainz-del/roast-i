@@ -24,15 +24,16 @@ const deliveryPrediction = {
       confidence_status: 'estimated',
     },
     {
-      // control line: no spectral peak found in its window (all-flat energy)
-      // -> should fall back to 'predicted' source and be UNCHANGED by the fix.
+      // anchored line: start/end stay pinned to the (already-anchor-adjusted)
+      // bar window regardless of spectral data -> ratio must stay exactly 1,
+      // i.e. the fix must be a strict no-op here.
       line_index: 9,
       text: "Gave me wings",
       syllable_count: 3,
       capacity: 9,
       predicted_start_sec: 15.429,
       predicted_end_sec: 17.143,
-      confidence_status: 'estimated',
+      confidence_status: 'anchored',
     },
   ],
 };
@@ -53,11 +54,26 @@ const intent = { timed_lyrics: [], delivery_anchors: [] };
 
 const audit = buildTimingAudit({ intent, deliveryPrediction, spectralAnalysis, bpm: 140 });
 
+// Second run: no spectral data at all, and no anchors -> pure 'predicted'
+// source, ratio must also be a no-op (start/end == predicted_start/end).
+const deliveryPredictionPredictedOnly = {
+  bars_per_line: 1,
+  lines: [{ ...deliveryPrediction.lines[2], confidence_status: 'estimated' }],
+};
+const auditPredicted = buildTimingAudit({
+  intent,
+  deliveryPrediction: deliveryPredictionPredictedOnly,
+  spectralAnalysis: null,
+  bpm: 140,
+});
+
 console.log(JSON.stringify(audit.lines, null, 2));
+console.log(JSON.stringify(auditPredicted.lines, null, 2));
 
 const l0 = audit.lines.find(l => l.line_index === 0);
 const l3 = audit.lines.find(l => l.line_index === 3);
 const l9 = audit.lines.find(l => l.line_index === 9);
+const lPred = auditPredicted.lines[0];
 
 const checks = [
   ['line0 source spectral', l0.source === 'spectral'],
@@ -73,11 +89,16 @@ const checks = [
   ['line3 delta == 8 (10 - 2)', l3.delta === 8],
   ['line3 flag == OVERFLOW (was incorrectly FIT before fix)', l3.flag === 'OVERFLOW'],
 
-  ['line9 source predicted (no spectral peak, flat energy)', l9.source === 'predicted'],
-  ['line9 capacity UNCHANGED == 9 (nominal window untouched)', l9.capacity === 9],
-  ['line9 capacity_nominal == capacity (ratio==1, no-op)', l9.capacity_nominal === l9.capacity],
+  ['line9 source anchored', l9.source === 'anchored'],
+  ['line9 capacity UNCHANGED == 9 (anchored window untouched, strict no-op)', l9.capacity === 9],
+  ['line9 capacity_nominal == capacity', l9.capacity_nominal === l9.capacity],
   ['line9 delta == -6 (unchanged)', l9.delta === -6],
   ['line9 flag == DEAD ZONE (unchanged)', l9.flag === 'DEAD ZONE'],
+
+  ['predicted-only source == predicted', lPred.source === 'predicted'],
+  ['predicted-only capacity UNCHANGED == 9 (no-op)', lPred.capacity === 9],
+  ['predicted-only capacity_nominal == capacity', lPred.capacity_nominal === lPred.capacity],
+  ['predicted-only flag == DEAD ZONE (unchanged)', lPred.flag === 'DEAD ZONE'],
 ];
 
 let failed = 0;
