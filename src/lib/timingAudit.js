@@ -337,5 +337,6 @@ ROLE: this audit grounds lyric-timing commentary in measured vs estimated drift.
 - source=spectral → SpecNo-measured vocal onset; drift is measured, flag as delta_mismatch.
 - source=interpolated → sits between two real artist anchors (linear estimate, bounded but not directly measured); treat drift as informative, not a production issue.
 - source=predicted → bar-math estimate with no anchor or measurement; do NOT treat timing gaps as production issues.
-- OVERFLOW = too many syllables for the grid (pocket-crowding). DEAD ZONE = under-filled.`;
+- OVERFLOW = too many syllables for the grid (pocket-crowding). DEAD ZONE = under-filled.
+- capacity is scaled to the actual measured window, not the nominal bar slot — when an authored/spectral onset compresses or expands a line's real singing time, FIT/OVERFLOW/DEAD ZONE reflects that real window.`;
 }
