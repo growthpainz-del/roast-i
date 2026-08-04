@@ -101,3 +101,60 @@ check('no lyrics => timingAudit null', taNull2 === null, taNull2);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail > 0 ? 1 : 0);
+
+// ===== ANCHOR-POINT TESTS (added after user flagged the gap) =====
+
+// 5-line lyrics for anchor tests (matches earlier `lyrics` const)
+// Anchor line_index 0 at 18.78s, line_index 4 at 60.0s -> lines 1,2,3 interpolated
+const anchors = [
+  { line_index: 0, anchored_start_sec: 18.78, set_by: 'artist', set_at: new Date().toISOString(), method: 'graph_tap' },
+  { line_index: 4, anchored_start_sec: 60.0, set_by: 'artist', set_at: new Date().toISOString(), method: 'graph_tap' },
+];
+const intentAnchored = { lyrics, bpm: 140, genre: 'Trap', timed_lyrics: [], delivery_anchors: anchors };
+const { timingAudit: taAnchor, deliveryPrediction: dpAnchor } = buildTimingAuditForRoast({ intent: intentAnchored, spectralAnalysis: null, trackName: 'Anchor Test' });
+
+check('anchor: deliveryPrediction line 0 confidence_status=anchored', dpAnchor?.lines?.[0]?.confidence_status === 'anchored', dpAnchor?.lines?.[0]?.confidence_status);
+check('anchor: deliveryPrediction line 4 confidence_status=anchored', dpAnchor?.lines?.[4]?.confidence_status === 'anchored', dpAnchor?.lines?.[4]?.confidence_status);
+check('anchor: deliveryPrediction line 2 (mid) confidence_status=interpolated', dpAnchor?.lines?.[2]?.confidence_status === 'interpolated', dpAnchor?.lines?.[2]?.confidence_status);
+
+const auditLine0 = taAnchor?.lines?.find(l => l.line_index === 0);
+const auditLine2 = taAnchor?.lines?.find(l => l.line_index === 2);
+const auditLine4 = taAnchor?.lines?.find(l => l.line_index === 4);
+check('audit: line 0 source=anchored (not lumped into predicted)', auditLine0?.source === 'anchored', auditLine0);
+check('audit: line 0 start_sec = 18.78 (the actual pinned time)', Math.abs((auditLine0?.start_sec ?? -1) - 18.78) < 0.01, auditLine0?.start_sec);
+check('audit: line 4 source=anchored', auditLine4?.source === 'anchored', auditLine4);
+check('audit: line 4 start_sec = 60.0', Math.abs((auditLine4?.start_sec ?? -1) - 60.0) < 0.01, auditLine4?.start_sec);
+check('audit: line 2 source=interpolated (not lumped into predicted)', auditLine2?.source === 'interpolated', auditLine2);
+check('audit: summary.by_source.anchored === 2', taAnchor?.summary?.by_source?.anchored === 2, taAnchor?.summary?.by_source);
+check('audit: summary.by_source.interpolated === 2 (lines 1,3)', taAnchor?.summary?.by_source?.interpolated === 2, taAnchor?.summary?.by_source);
+check('audit: summary.by_source.predicted === 0 (no pure-estimated lines left)', taAnchor?.summary?.by_source?.predicted === 0, taAnchor?.summary?.by_source);
+
+// Priority: authored timed_lyrics on a line should still beat an anchor on that same line
+const authoredOverAnchor = [{ line_index: 0, text: srtParsed[0].text, start_sec: 5.0, end_sec: 7.0 }];
+const intentBoth = { lyrics, bpm: 140, genre: 'Trap', timed_lyrics: authoredOverAnchor, delivery_anchors: anchors };
+const { timingAudit: taBoth } = buildTimingAuditForRoast({ intent: intentBoth, spectralAnalysis: null, trackName: 'Both Test' });
+const bothLine0 = taBoth?.lines?.find(l => l.line_index === 0);
+check('priority: authored timed_lyrics beats an anchor on the same line', bothLine0?.source === 'authored' && Math.abs(bothLine0.start_sec - 5.0) < 0.01, bothLine0);
+
+// Priority: anchor should beat spectral onset on the anchored line
+const fakeSpectralSpecno2 = { source: 'specno', elements: [{ element: 'lead_vocal', time_series: new Array(400).fill(0.1) }] };
+const { timingAudit: taAnchorVsSpectral } = buildTimingAuditForRoast({ intent: intentAnchored, spectralAnalysis: fakeSpectralSpecno2, trackName: 'Anchor vs Spectral' });
+const avsLine0 = taAnchorVsSpectral?.lines?.find(l => l.line_index === 0);
+check('priority: anchored line still wins over specno spectral', avsLine0?.source === 'anchored', avsLine0);
+// but a non-anchored, non-interpolated line with no authored entry should still get spectral if available... 
+// (all lines 0-4 are anchored/interpolated in this fixture, so add a 6th unanchored line to test properly)
+const lyrics6 = lyrics + '\nExtra unanchored closer line here';
+const intentAnchored6 = { lyrics: lyrics6, bpm: 140, genre: 'Trap', timed_lyrics: [], delivery_anchors: anchors };
+const { timingAudit: ta6 } = buildTimingAuditForRoast({ intent: intentAnchored6, spectralAnalysis: fakeSpectralSpecno2, trackName: 'six' });
+const line5 = ta6?.lines?.find(l => l.line_index === 5);
+check('priority: line after last anchor (extrapolated) still eligible for spectral override', line5?.source === 'spectral' || line5?.source === 'predicted', line5);
+
+// context block reflects new source tags
+const blockAnchor = buildTimingAuditContextBlock(taAnchor);
+check('context block tags [anchored]', blockAnchor.includes('[anchored]'), blockAnchor.slice(0,400));
+check('context block tags [interpolated]', blockAnchor.includes('[interpolated]'), blockAnchor.slice(0,400));
+check('context block ROLE explains anchored tier', blockAnchor.includes('source=anchored'));
+check('context block ROLE explains interpolated tier', blockAnchor.includes('source=interpolated'));
+
+console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
+process.exit(fail > 0 ? 1 : 0);
