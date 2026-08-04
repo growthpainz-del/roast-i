@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Upload, AlertTriangle, ShieldCheck, ArrowUp, X } from 'lucide-react';
+import { Upload, AlertTriangle, ShieldCheck, ArrowUp, X, History } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
 
 // Validate an imported intent object per the IMPORT INTENT directive.
 // Required: track_name, genre, lock_map (>= 2 elements), lyrics (string; empty allowed).
@@ -51,6 +52,7 @@ export default function ImportIntentPanel({ onImport, onCancel }) {
   const [intent, setIntent] = useState(null);
   const [bpmConfirmed, setBpmConfirmed] = useState(false);
   const [parseError, setParseError] = useState(null);
+  const [loadingLast, setLoadingLast] = useState(false);
   const fileRef = useRef(null);
 
   const runParse = (text) => {
@@ -78,6 +80,34 @@ export default function ImportIntentPanel({ onImport, onCancel }) {
     reader.readAsText(f);
   };
 
+  // Load the most recently locked intent (is_current or newest by date) and
+  // push it through the same validation/import path as a pasted file.
+  const onLoadLast = async () => {
+    setLoadingLast(true);
+    setParseError(null);
+    try {
+      const list = await base44.entities.DeclaredIntent.list('-created_date', 25);
+      const items = Array.isArray(list) ? list : (list?.items || []);
+      if (!items.length) {
+        setParseError('No saved intents found.');
+        setLoadingLast(false);
+        return;
+      }
+      // Prefer the most recent locked (is_current / not draft) intent, else newest.
+      const pick =
+        items.find(i => i.is_current) ||
+        items.find(i => !i.is_draft) ||
+        items[0];
+      // Built-ins (id, created_date, …) aren't valid intent fields — drop them.
+      const { id, created_date, updated_date, created_by_id, ...intentFields } = pick;
+      runParse(JSON.stringify(intentFields, null, 2));
+    } catch (e) {
+      setParseError('Failed to load last intent: ' + (e?.message || 'unknown error'));
+    } finally {
+      setLoadingLast(false);
+    }
+  };
+
   const needsBpmConfirm = warnings.some(w => w.includes('BPM is null/0'));
   const canImport = !!intent && (!needsBpmConfirm || bpmConfirmed);
   const phoneticOn = !!(intent?.phonetic_system || intent?.phonetic_protect);
@@ -102,6 +132,13 @@ export default function ImportIntentPanel({ onImport, onCancel }) {
           <Upload className="w-3.5 h-3.5" /> UPLOAD .json
         </button>
         <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
+        <button
+          onClick={onLoadLast}
+          disabled={loadingLast}
+          className="flex items-center gap-2 px-3 py-2 bg-black/40 border border-[#00ff00]/30 rounded font-mono text-xs text-[#00ff00]/80 hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all disabled:opacity-50"
+        >
+          <History className="w-3.5 h-3.5" /> {loadingLast ? 'LOADING…' : 'LOAD LAST INTENT'}
+        </button>
       </div>
 
       <textarea
