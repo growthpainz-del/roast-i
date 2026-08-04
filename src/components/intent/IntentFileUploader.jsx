@@ -78,6 +78,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
         bpm_skipped: intent.bpm_skipped || false,
         feel: intent.feel || '',
         emotional_arc: intent.emotional_arc || [],
+        emotional_stage: intent.emotional_stage ?? null,
         flavor_tags: intent.flavor_tags || [],
         flavor_free_text: intent.flavor_free_text || '',
         vocal_style: intent.vocal_style || [],
@@ -85,6 +86,14 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
         phonetic_system: !!intent.phonetic_system,
         phonetic_protect: !!intent.phonetic_system,
         arrangement_intent: intent.arrangement_intent || '',
+        arrangement_structure: Array.isArray(intent.arrangement_structure) ? intent.arrangement_structure : [],
+        // PSDS timing family — dropping these on import silently reverts every
+        // line to bar-math prediction (loses artist-pinned anchors + authored
+        // synced lyrics). Same content-loss class as lock_map/lyrics below.
+        delivery_anchors: Array.isArray(intent.delivery_anchors) ? intent.delivery_anchors : [],
+        anchor_history: Array.isArray(intent.anchor_history) ? intent.anchor_history : [],
+        candidate_anchors: Array.isArray(intent.candidate_anchors) ? intent.candidate_anchors : [],
+        timed_lyrics: Array.isArray(intent.timed_lyrics) ? intent.timed_lyrics : [],
         ending_type: intent.ending_type || '',
         style_spec: intent.style_spec || '',
         suno_link: intent.suno_link || '',
@@ -99,6 +108,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
         vocal_armor: intent.vocal_armor || null,
         bpm_anchor_policy: intent.bpm_anchor_policy || null,
         validated_element_phrases: intent.validated_element_phrases || [],
+        phrase_promotion_rule: intent.phrase_promotion_rule || '',
         artifact_verdict: intent.artifact_verdict || null,
         engineering_directives: intent.engineering_directives || null,
         is_current: true,
