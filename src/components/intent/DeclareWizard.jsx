@@ -69,7 +69,10 @@ function fromIntent(intent) {
     emotional_stage: intent.emotional_stage ?? null,
     flavor_tags: intent.flavor_tags || [],
     flavor_free_text: intent.flavor_free_text || '',
-    vocal_style: intent.vocal_style_tags || (intent.vocal_style ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean) : []),
+    vocal_style: Array.isArray(intent.vocal_style_tags) ? intent.vocal_style_tags
+      : Array.isArray(intent.vocal_style) ? intent.vocal_style
+      : (typeof intent.vocal_style === 'string' && intent.vocal_style.trim()) ? intent.vocal_style.split(',').map(s => s.trim()).filter(Boolean)
+      : [],
     texture_tags: Array.isArray(intent.texture_tags) ? intent.texture_tags : (intent.texture_tags ? String(intent.texture_tags).split(',').map(s => s.trim()).filter(Boolean) : []),
     phonetic_system: !!(intent.phonetic_system ?? intent.phonetic_protect) || detectPhoneticRespelling(intent.lyrics || intent._lyrics || ''),
     arrangement_intent: intent.arrangement_intent || '',
