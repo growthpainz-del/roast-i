@@ -4,10 +4,21 @@
 // Analysis record and (b) injected into the roast prompt. The audit combines
 // two axes per lyric line:
 //   1. ONSET SOURCE — where the line's start/end time came from, in trust order:
-//        authored  → artist-pasted timed_lyrics (declared truth)
-//        spectral  → SpecNo-measured vocal onset (measured truth; local_dsp is
-//                    NOT authoritative for onsets, same rule as peaks elsewhere)
-//        predicted → delivery_prediction bar-math / interpolated estimate
+//        authored     → artist-pasted timed_lyrics (declared truth, verbatim)
+//        anchored     → declared_intent.delivery_anchors pinned THIS line (graph
+//                       tap in Vocal DAWgI) — never AI-generated, same trust tier
+//                       as authored, just a different input mechanism
+//        spectral     → SpecNo-measured vocal onset (measured truth; local_dsp is
+//                       NOT authoritative for onsets, same rule as peaks elsewhere)
+//        interpolated → sits between two artist anchors (delivery_prediction linearly
+//                       interpolates the real endpoints) — bounded, not raw bar-math,
+//                       but not directly measured for this line either
+//        predicted    → delivery_prediction bar-math estimate/extrapolation — no
+//                       anchor or measurement grounds this line at all
+//      Anchors and spectral onsets both come through delivery_prediction.lines[].
+//      confidence_status (anchored/interpolated/extrapolated/estimated) — collapsing
+//      all of it to one 'predicted' bucket would hide that an anchored line is
+//      artist ground truth, not a guess.
 //   2. SYLLABLE GRID — 16-slot beat-grid capacity at declared BPM
 //        FIT / OVERFLOW / DEAD ZONE per line (reuses syllableMath capacity math)
 //
@@ -208,10 +219,21 @@ export function buildTimingAudit({ intent, deliveryPrediction, spectralAnalysis,
       start = authored.start_sec;
       end = authored.end_sec != null ? authored.end_sec : l.predicted_end_sec;
       source = 'authored';
+    } else if (l.confidence_status === 'anchored') {
+      // delivery_anchors pinned this exact line (Vocal DAWgI graph tap) — artist
+      // ground truth, same trust tier as authored, ranks above algorithmic spectral.
+      start = l.predicted_start_sec;
+      end = l.predicted_end_sec;
+      source = 'anchored';
     } else if (spectralOnsets && spectralOnsets.has(l.line_index)) {
       start = spectralOnsets.get(l.line_index);
       end = l.predicted_end_sec;
       source = 'spectral';
+    } else if (l.confidence_status === 'interpolated') {
+      // bounded between two real anchors, but not directly measured for this line
+      start = l.predicted_start_sec;
+      end = l.predicted_end_sec;
+      source = 'interpolated';
     } else {
       start = l.predicted_start_sec;
       end = l.predicted_end_sec;
@@ -240,7 +262,9 @@ export function buildTimingAudit({ intent, deliveryPrediction, spectralAnalysis,
     dead_zone: out.filter(x => x.flag === 'DEAD ZONE').length,
     by_source: {
       authored: out.filter(x => x.source === 'authored').length,
+      anchored: out.filter(x => x.source === 'anchored').length,
       spectral: out.filter(x => x.source === 'spectral').length,
+      interpolated: out.filter(x => x.source === 'interpolated').length,
       predicted: out.filter(x => x.source === 'predicted').length,
     },
   };
@@ -270,7 +294,7 @@ export function buildTimingAuditForRoast({ intent, spectralAnalysis, trackName, 
 export function buildTimingAuditContextBlock(timingAudit) {
   if (!timingAudit || !Array.isArray(timingAudit.lines) || timingAudit.lines.length === 0) return '';
   const s = timingAudit.summary || {};
-  const header = `TIMING AUDIT (pre-roast · ${s.total} lines · ${s.fit} fit / ${s.overflow} overflow / ${s.dead_zone} dead zone · sources: ${s.by_source?.authored || 0} authored, ${s.by_source?.spectral || 0} spectral, ${s.by_source?.predicted || 0} predicted):`;
+  const header = `TIMING AUDIT (pre-roast · ${s.total} lines · ${s.fit} fit / ${s.overflow} overflow / ${s.dead_zone} dead zone · sources: ${s.by_source?.authored || 0} authored, ${s.by_source?.anchored || 0} anchored, ${s.by_source?.spectral || 0} spectral, ${s.by_source?.interpolated || 0} interpolated, ${s.by_source?.predicted || 0} predicted):`;
   const rows = timingAudit.lines.map(l => {
     const t = `${l.start_sec != null ? l.start_sec.toFixed(2) : '?'}-${l.end_sec != null ? l.end_sec.toFixed(2) : '?'}s`;
     return `L${l.line_index} [${l.source}] ${t} | ${l.syllables}/${l.capacity} → ${l.flag} | "${(l.text || '').slice(0, 60)}"`;
@@ -278,8 +302,10 @@ export function buildTimingAuditContextBlock(timingAudit) {
   return `${header}
 ${rows}
 ROLE: this audit grounds lyric-timing commentary in measured vs estimated drift.
-- source=authored → artist pinned this line's time; drift from it is a delivery error.
+- source=authored → artist pasted this line's time verbatim; drift from it is a delivery error.
+- source=anchored → artist pinned this exact line in the Vocal DAWgI graph; drift from it is a delivery error, same as authored.
 - source=spectral → SpecNo-measured vocal onset; drift is measured, flag as delta_mismatch.
-- source=predicted → bar-math estimate; do NOT treat timing gaps as production issues.
+- source=interpolated → sits between two real artist anchors (linear estimate, bounded but not directly measured); treat drift as informative, not a production issue.
+- source=predicted → bar-math estimate with no anchor or measurement; do NOT treat timing gaps as production issues.
 - OVERFLOW = too many syllables for the grid (pocket-crowding). DEAD ZONE = under-filled.`;
 }
