@@ -9,6 +9,7 @@ import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import CaptionBar from '@/components/trainer/CaptionBar';
 import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
+import CandidateAnchorPicker from '@/components/trainer/CandidateAnchorPicker';
 import AudioPlayer from '@/components/audio/AudioPlayer';
 import { RefreshCw, Mic, FileJson } from 'lucide-react';
 
@@ -107,6 +108,12 @@ export default function VocalDawgi() {
     setError('');
   }, []);
 
+  // After a candidate-anchors apply, refresh intentMeta so the picker's ACTIVE
+  // highlight tracks the newly-written delivery_anchors without a full reload.
+  const handleCandidateApplied = useCallback((updated) => {
+    setIntentMeta(prev => (prev ? { ...prev, ...updated } : prev));
+  }, []);
+
   const handleRefresh = () => {
     setAudioBuffer(null);
     setAutoSampleResults([]);
@@ -164,6 +171,12 @@ export default function VocalDawgi() {
             </p>
           </div>
         </div>
+      )}
+
+      {/* Candidate anchor picker — toggle which saved timing model feeds the roast.
+          Shown as soon as the loaded intent has candidate_anchors, before audio. */}
+      {intentLoaded && intentMeta && (
+        <CandidateAnchorPicker intentMeta={intentMeta} onApplied={handleCandidateApplied} />
       )}
 
       {/* Audio + intent entry — shown until audio loads */}
