@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { Upload, AlertTriangle, ShieldCheck, ArrowUp, X, History } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { recoverIntent } from '@/utils/importIntentRecovery';
 
-// Validate an imported intent object per the IMPORT INTENT directive.
-// Required: track_name, genre, lock_map (>= 2 elements), lyrics (string; empty allowed).
+// Validate an imported intent manifest per the IMPORT INTENT directive.
+// Uses recoverIntent() to normalize either shape (plain intent OR analysis
+// export) into a clean intent with defaults for missing fields, then checks
+// the hard-required ones. Required: track_name, genre, lock_map (>= 2).
 // bpm: 0/"" and energy_type: "" are "inherit or prompt", not hard-fail.
-// Analysis files: if the uploaded JSON contains a declared_intent key, it IS an analysis
-// file — import from .declared_intent, not the top level.
 export function validateImportIntent(raw) {
   const errors = [];
   const warnings = [];
@@ -14,35 +15,23 @@ export function validateImportIntent(raw) {
     return { errors: ['Invalid JSON — expected an intent or analysis object.'], warnings, intent: null };
   }
 
-  // Analysis-file detection: top-level declared_intent key → extract it
-  const obj = raw.declared_intent && typeof raw.declared_intent === 'object'
-    ? raw.declared_intent
-    : raw;
+  const { intent: obj, recovered, source } = recoverIntent(raw);
 
-  if (raw.declared_intent) {
+  if (source === 'analysis') {
     warnings.push('Analysis file detected — importing embedded declared_intent (not the top level).');
   }
+  for (const r of recovered) warnings.push(`Recovered: ${r}`);
 
-  if (!obj.track_name || typeof obj.track_name !== 'string') errors.push('Missing required field: track_name');
-  if (!obj.genre || typeof obj.genre !== 'string') errors.push('Missing required field: genre');
+  if (!obj.track_name) errors.push('Missing required field: track_name');
+  if (!obj.genre) errors.push('Missing required field: genre');
   if (!Array.isArray(obj.lock_map) || obj.lock_map.length < 2) errors.push('lock_map must be an array with >= 2 elements');
-  // Instrumentals don't have lyrics — default missing/undefined to empty string
-  if (obj.lyrics == null) obj.lyrics = '';
-  else if (typeof obj.lyrics !== 'string') errors.push('lyrics must be a string (or omit for instrumental)');
 
   // Soft warnings — not hard failures
   if (obj.bpm == null || obj.bpm === 0 || obj.bpm === '') {
     warnings.push('BPM is null/0 — the roaster will detect it. Confirm or set a BPM before submit.');
   }
-  if (!obj.energy_type) {
-    // energy_type "" is fine — silent, no warning needed
-  }
 
-  // Strip _intent_id and _lyrics — fresh on submit
-  const intent = { ...obj };
-  delete intent._intent_id;
-  delete intent._lyrics;
-  return { errors, warnings, intent: errors.length ? null : intent };
+  return { errors, warnings, intent: errors.length ? null : obj };
 }
 
 export default function ImportIntentPanel({ onImport, onCancel }) {

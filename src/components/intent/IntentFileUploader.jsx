@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, FileJson, ShieldCheck, AlertTriangle, X, Loader2, Play } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { recoverIntent } from '@/utils/importIntentRecovery';
 
 /**
  * Reusable intent file uploader.
@@ -19,6 +20,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
   const [intent, setIntent] = useState(null);
   const [errors, setErrors] = useState([]);
   const [parseError, setParseError] = useState(null);
+  const [recovered, setRecovered] = useState([]);
   const [saving, setSaving] = useState(false);
   const [savedOk, setSavedOk] = useState(false);
   const fileRef = useRef(null);
@@ -36,6 +38,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
     setRaw(text);
     setParseError(null);
     setSavedOk(false);
+    setRecovered([]);
     let obj = null;
     try { obj = JSON.parse(text); }
     catch (e) {
@@ -43,9 +46,14 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
       setParseError('Invalid JSON: ' + e.message);
       return;
     }
-    const errs = validate(obj);
+    // Recovery step: normalize any manifest (plain intent OR analysis export)
+    // into a clean intent shape with defaults for missing fields, so the
+    // staged intent never crashes downstream on undefined / wrong-type reads.
+    const { intent: rec, recovered: recFields } = recoverIntent(obj);
+    const errs = validate(rec);
     setErrors(errs);
-    setIntent(errs.length ? null : obj);
+    setRecovered(recFields);
+    setIntent(errs.length ? null : rec);
   };
 
   const onFile = (e) => {
@@ -153,6 +161,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
               intent={intent}
               errors={errors}
               parseError={parseError}
+              recovered={recovered}
               saving={saving}
               savedOk={savedOk}
               fileRef={fileRef}
@@ -162,8 +171,8 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
               onStartRoast={handleStartRoast}
               onClose={closeModal}
             />
-          )}
-        </AnimatePresence>
+            )}
+            </AnimatePresence>
       </>
     );
   }
@@ -174,6 +183,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
       intent={intent}
       errors={errors}
       parseError={parseError}
+      recovered={recovered}
       saving={saving}
       savedOk={savedOk}
       fileRef={fileRef}
@@ -186,7 +196,7 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
   );
 }
 
-function IntentUploadModal({ raw, intent, errors, parseError, saving, savedOk, fileRef, onFile, onParse, onSave, onStartRoast, onClose }) {
+function IntentUploadModal({ raw, intent, errors, parseError, recovered, saving, savedOk, fileRef, onFile, onParse, onSave, onStartRoast, onClose }) {
   return (
     <>
       <motion.div
@@ -248,6 +258,15 @@ function IntentUploadModal({ raw, intent, errors, parseError, saving, savedOk, f
               <div className="px-3 py-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs font-mono">
                 <div className="font-bold mb-1">VALIDATION FAILED</div>
                 <ul className="space-y-0.5">{errors.map((e, i) => <li key={i}>• {e}</li>)}</ul>
+              </div>
+            )}
+
+            {/* Recovered fields — the manifest was missing/wrong-typed for
+                these and the fallback backfilled them so the import can proceed. */}
+            {recovered.length > 0 && (
+              <div className="px-3 py-2 bg-yellow-500/10 border border-yellow-500/30 rounded text-yellow-300 text-xs font-mono">
+                <div className="flex items-center gap-1 font-bold mb-1"><AlertTriangle className="w-3.5 h-3.5" /> RECOVERED FIELDS</div>
+                <ul className="space-y-0.5">{recovered.map((r, i) => <li key={i}>• {r}</li>)}</ul>
               </div>
             )}
 
