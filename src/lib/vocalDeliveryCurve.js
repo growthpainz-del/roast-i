@@ -5,14 +5,17 @@
 const WINDOW_SECONDS = 0.250;
 
 // Find the vocal element's time-series from autoSample results.
-// Looks for elements containing 'vocal', 'voice', 'lead', 'sing', 'melody', or 'human'.
+// Matches common lead-vocal naming: 'vocal', 'voice', 'lead', 'sing', 'vox',
+// 'topline', 'top_line', 'melody', 'human'. 'lead' is matched first because a
+// 'lead_vocal' / 'lead vox' entry should resolve to the vocal lane, not a
+// 'lead synth' fallback — the primary list is tried before the secondary one.
 export function extractVocalEnergySeries(autoSampleResults) {
   if (!autoSampleResults || autoSampleResults.length === 0) return null;
   const byKey = (keys) => autoSampleResults.find(r => {
     const el = (r.element || '').toLowerCase();
     return keys.some(k => el.includes(k));
   });
-  const vocal = byKey(['vocal', 'voice', 'lead', 'sing'])
+  const vocal = byKey(['vocal', 'voice', 'lead', 'sing', 'vox', 'topline', 'top_line'])
     || byKey(['melody', 'human']);
   if (!vocal) return null;
   return {

@@ -141,10 +141,17 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   }, [vocalSeries, zStart, zSpan, zEnd]);
 
   if (!hasVocal) {
+    const found = autoSampleResults.map(r => r.element).filter(Boolean).join(', ') || 'none';
     return (
-      <div className="mx-4 mt-3 p-4 rounded-lg bg-[#0b0e14] border border-white/10">
-        <p className="font-mono text-[11px] text-white/50">
-          Vocal DAWgI graph needs a vocal element in the lock map — no vocal/voice/lead element found in the spectral results.
+      <div className="mx-4 mt-3 p-4 rounded-lg bg-[#0b0e14] border border-amber-500/30">
+        <p className="font-mono text-[11px] text-amber-300/90 mb-2">
+          Vocal DAWgI needs a vocal element in the lock map — no vocal/voice/lead/vox/topline element was found in the spectral results.
+        </p>
+        <p className="font-mono text-[10px] text-white/45 leading-relaxed">
+          Elements found: <span className="text-white/70">{found}</span>
+        </p>
+        <p className="font-mono text-[10px] text-white/45 leading-relaxed mt-1">
+          Edit the intent's lock_map and add or rename an element so its name contains one of: <span className="text-cyan-300">vocal, lead_vocal, voice, lead, sing, vox, topline</span>. (The catalog typically uses <span className="text-cyan-300">lead_vocal</span> or <span className="text-cyan-300">vocal_chops</span>.)
         </p>
       </div>
     );
