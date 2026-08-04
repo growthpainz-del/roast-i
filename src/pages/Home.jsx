@@ -182,6 +182,11 @@ export default function Home() {
   // SPECTRAL SCAN: holds the local DSP scan result between the scan and the roast handlers.
   const spectralForRoastRef = React.useRef(null);
   const [spectralScanning, setSpectralScanning] = useState(null);
+  // UPLOADING: true while a dropped/picked file is being uploaded to storage +
+  // probed for readiness, before the spectral scan overlay takes over. Kept
+  // separate from isLoading (which covers the LLM roast) so both can show.
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadFileName, setUploadFileName] = useState('');
   const [collisionCommentary, setCollisionCommentary] = useState(null);
   const [collisionError, setCollisionError] = useState(null);
   const [specnoData, setSpecnoData] = useState(null);
@@ -819,6 +824,8 @@ ${buildRoleBoundaryAddendum()}
     // Upload to Base44 storage first so the SpecNo app can fetch the audio
     // (blob URLs are browser-only and not accessible cross-app). If upload
     // fails, proceed with local DSP only — never block the scan.
+    setIsUploading(true);
+    setUploadFileName(file.name || resolvedName);
     let file_url = null;
     try {
       const uploadRes = await base44.integrations.Core.UploadFile({ file });
@@ -849,6 +856,9 @@ ${buildRoleBoundaryAddendum()}
       }
     }
     const blobUrl = URL.createObjectURL(file);
+    // Hand off to the spectral scan overlay — it shows its own status now.
+    setIsUploading(false);
+    setUploadFileName('');
     runLocalSpectralScan(blobUrl, resolvedName, () => handleUpload(file, pendingLyricsRef.current, file_url), file_url);
   };
 
@@ -1729,7 +1739,16 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 {intentLocked && <AutoPullSunoBanner trackName={declaredIntent?.track_name} declaredIntent={declaredIntent} onPull={gateSunoRoast} />}
                 <SunoLinkInput onSunoTrack={gateSunoRoast} />
                 {intentLocked && <SunoPromptGenerator declaredIntent={declaredIntent} />}
-                <UploadZone onUpload={gateUploadRoast} isLoading={isLoading} />
+                {isUploading && (
+                  <div className="flex items-center gap-3 px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded">
+                    <div className="w-4 h-4 border-2 border-[#00ff00]/30 border-t-[#00ff00] rounded-full animate-spin shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[#00ff00] font-mono text-xs font-bold">UPLOADING FILE…</p>
+                      <p className="text-[#00ff00]/60 font-mono text-[11px] truncate">{uploadFileName || 'audio'} · sending to storage</p>
+                    </div>
+                  </div>
+                )}
+                <UploadZone onUpload={gateUploadRoast} isLoading={isLoading || isUploading} />
                 <RecentUploadsList onSelect={(url, name) => gateSunoRoast({ audioUrl: url, trackName: stripAudioExt(name) })} />
                 {specnoData ? (
                   <div className="flex items-center gap-2 px-3 py-2 bg-emerald-500/10 border border-emerald-500/30 rounded">
