@@ -7,6 +7,7 @@ import { FREQ_ZONES, PROMPT_WORDS } from '@/components/freq/freqData';
 import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { elementMatches } from '@/utils/spectralCollisionAnalysis';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
+import { buildTimingAudit, buildTimingAuditContextBlock } from '@/lib/timingAudit';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -137,7 +138,7 @@ FREQUENCY EVALUATION RULES:
 
 // Build the declared-intent context string injected into the LLM prompt.
 // coldStopFailures is passed explicitly (was a closure var in Home).
-export function buildIntentContext(intent, trackName, coldStopFailures = 0, arrangementVerdict = '') {
+export function buildIntentContext(intent, trackName, coldStopFailures = 0, arrangementVerdict = '', timingAudit = null) {
   if (!intent) return '';
   // Step 2: first-class evaluation modifier flags
   // (declared spectral_anchor pruned — computed SPECTRAL_ANCHOR_ACTIVE from
@@ -208,6 +209,7 @@ INSTEAD use architecture-aware language. Examples:
 Keep commentary voice: technical precision + street-level clarity. No academic language. No soft disclaimers.
 ${buildFrequencyReference()}
 ${buildLockMapPrompt(frequencyLockMap)}
+${timingAudit ? '\n' + buildTimingAuditContextBlock(timingAudit) + '\n' : ''}
 SCORING RULES:
 1. Score ALL flags as against_declared_intent: true only when they contradict the declared intent above
 2. Detection divergence from declared intent = flag_type: delta_mismatch, NOT a production failure
@@ -710,7 +712,7 @@ function extractHandoffWord(message) {
 }
 
 // This is the single source of truth for delta_score, phonetic_integrity, etc.
-export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null) {
+export function normalizeResult(result, declaredIntent, resolvedName, resolvedLyrics, spectralAnalysis = null, timingAudit = null) {
   // Step 2: read first-class evaluation modifier flags
   // (declared spectral_anchor pruned — computed SPECTRAL_ANCHOR_ACTIVE from
   // lock_map length / SpecNo source drives the delta; see lock_map gate below)
@@ -855,6 +857,24 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   // placeholder timestamps. Each handoff gains timing_source + line_index.
   const phoneticHandoffsAnchored = anchorPhoneticHandoffs(phoneticHandoffs, deliveryPrediction);
 
+  // Pre-roast timing audit — persisted on the Analysis record (timing_audit) AND
+  // injected into the roast prompt via buildIntentContext. Computed here when the
+  // caller (Home) didn't precompute it (bulk path); reused verbatim when passed
+  // in so it isn't recomputed twice. Per line: onset source (authored > spectral
+  // > predicted) + 16-slot syllable-grid FIT/OVERFLOW/DEAD ZONE.
+  if (!timingAudit) {
+    try {
+      const densityProfile = /rap|hip.?hop|trap/i.test(declaredIntent?.genre || '') ? 'rap' : 'standard';
+      timingAudit = buildTimingAudit({
+        intent: declaredIntent,
+        deliveryPrediction,
+        spectralAnalysis,
+        bpm: predBpm || 0,
+        densityProfile,
+      });
+    } catch (_) { timingAudit = null; }
+  }
+
   // PURE RENDER CONTENT — strip any internal process markers (bracket tags the
   // LLM was trained to append, or hallucinated ones like [TAGS_STABLE_INTENT])
   // from remix_prompt / remix_exclude. These fields feed Suno's style box and
@@ -889,6 +909,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     // Persisted so it survives to re-roast (same approach as the arrangement verdict).
     // Time positions are PREDICTIONS (predicted_*), confidence: 'estimated'.
     delivery_prediction: deliveryPrediction,
+    timing_audit: timingAudit,
   };
   return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
 }

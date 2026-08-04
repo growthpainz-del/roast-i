@@ -64,6 +64,7 @@ import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from 
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
+import { buildTimingAuditForRoast, buildTimingAuditContextBlock } from '@/lib/timingAudit';
 import { detectBpm } from '@/lib/bpmDetect';
 import { detectKickBpm, crossCheckBpm, findKickElement } from '@/lib/kickBpmCrossCheck';
 import { buildArrangementTable, renderArrangementVerdict } from '@/lib/arrangementVerifier';
@@ -348,7 +349,7 @@ export default function Home() {
     return () => { cancelled = true; };
   }, []);
 
-  const buildIntentContext = (intent, trackName) => {
+  const buildIntentContext = (intent, trackName, _cf = 0, _av = '', timingAudit = null) => {
     if (!intent) return '';
     const hasMuddyAnchor = intent.style_spec?.includes('💩') || intent.arrangement_intent?.toLowerCase().includes('muddy shimmer') || intent.arrangement_intent?.toLowerCase().includes('analog grit');
     const stage = intent.emotional_stage;
@@ -431,6 +432,7 @@ ${dynamicsBiasOverride}
 ${flavorCtx}
 ${lockMapPrompt}
 ${phoneticLibCtx}
+${timingAudit ? '\n' + buildTimingAuditContextBlock(timingAudit) + '\n' : ''}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
@@ -904,7 +906,13 @@ ${buildRoleBoundaryAddendum()}
       spectralForRoastRef.current = null;
       if (spectralForRoast) console.log('[handleSunoTrack] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
-      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '');
+      const { timingAudit } = buildTimingAuditForRoast({
+        intent: activeIntent,
+        spectralAnalysis: spectralForRoast,
+        trackName: resolvedName,
+        densityProfile: /rap|hip.?hop|trap/i.test(activeIntent?.genre || '') ? 'rap' : 'standard',
+      });
+      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '', timingAudit);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a Suno track called "${resolvedName}".
 ${intentCtx}
@@ -922,7 +930,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit pendingLyrics → declared intent _lyrics (never null if either source exists)
       const resolvedLyrics = pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: audioUrl || null };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast, timingAudit), ...remixMeta, track_url: audioUrl || null };
       // Measured BPM (Essentia + kick cross-check) overrides the LLM's guessed
       // detected_bpm. primaryBpm is null when the cross-check disagreed (artist
       // picks via BpmConfirmBar), so the LLM's guess is kept in that case. The
@@ -1056,7 +1064,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       spectralForRoastRef.current = null;
       if (spectralForRoast) console.log('[handleUpload] Using local DSP scan:', spectralForRoast.elements?.length, 'elements');
       const spectralCtx = spectralForRoast ? buildSpectralGroundTruthContext(spectralForRoast) : '';
-      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '');
+      const { timingAudit } = buildTimingAuditForRoast({
+        intent: activeIntent,
+        spectralAnalysis: spectralForRoast,
+        trackName: resolvedName,
+        densityProfile: /rap|hip.?hop|trap/i.test(activeIntent?.genre || '') ? 'rap' : 'standard',
+      });
+      const intentCtx = buildIntentContext(activeIntent, resolvedName, 0, spectralForRoast?.arrangement_verdict || '', timingAudit);
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE analysis on a track called "${resolvedName}".
 ${intentCtx}
@@ -1076,7 +1090,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Lyrics: explicit arg → pendingLyrics → declared intent _lyrics
       const resolvedLyrics = lyrics || pendingLyricsRef.current || declaredIntent?._lyrics || null;
-      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast), ...remixMeta, track_url: file_url || null };
+      const analysisData = { ...normalizeResult(result, activeIntent, resolvedName, resolvedLyrics, spectralForRoast, timingAudit), ...remixMeta, track_url: file_url || null };
       // Measured BPM (Essentia + kick cross-check) overrides the LLM's guessed
       // detected_bpm. primaryBpm is null on disagreement (artist picks via
       // BpmConfirmBar); the full cross-check persists on metrics for the bar.
@@ -1217,7 +1231,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       const spectral = fresh || existing;
       try {
         const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
-        const intentCtx = buildIntentContext(intentFresh, resolvedName, 0, spectral?.arrangement_verdict || '');
+        const { timingAudit } = buildTimingAuditForRoast({
+          intent: intentFresh,
+          spectralAnalysis: spectral,
+          trackName: resolvedName,
+          densityProfile: /rap|hip.?hop|trap/i.test(intentFresh?.genre || '') ? 'rap' : 'standard',
+        });
+        const intentCtx = buildIntentContext(intentFresh, resolvedName, 0, spectral?.arrangement_verdict || '', timingAudit);
         const spectralCtx = buildSpectralGroundTruthContext(spectral);
         const result = await base44.integrations.Core.InvokeLLM({
           prompt: `You are a legendary music producer and savage critic running a v2.0 DELTA-AWARE RE-ANALYSIS on a track called "${resolvedName}". A fresh DSP-measured spectral scan has just been run — use it as ground truth and defer to it wherever it contradicts your earlier frequency estimates.
@@ -1242,7 +1262,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           remix_chain_depth: roastData?.remix_chain_depth || 0,
           origin_reference: roastData?.origin_reference || null,
         } : {};
-        const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral), ...remixMeta, track_url: roastData?.track_url || roastData?.spectral_analysis?.suno_link || null };
+        const analysisData = { ...normalizeResult(result, intentFresh, resolvedName, resolvedLyrics, spectral, timingAudit), ...remixMeta, track_url: roastData?.track_url || roastData?.spectral_analysis?.suno_link || null };
         if (fresh?.measured_bpm) {
           analysisData.metrics = { ...analysisData.metrics, detected_bpm: fresh.measured_bpm };
           analysisData.bpm = fresh.measured_bpm;

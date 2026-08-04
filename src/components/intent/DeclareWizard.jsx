@@ -7,6 +7,7 @@ import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
+import TimedLyricsInput from '@/components/intent/TimedLyricsInput';
 import TapTempoButton from '@/components/shared/TapTempoButton';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
 const EMOTIONS = ['Shocked', 'Frozen', 'Voyeuristic', 'Confrontational', 'Exposed', 'Euphoric', 'Melancholic', 'Tender', 'Dissociated', 'Resolved', 'Defiant', 'Numb'];
@@ -51,7 +52,7 @@ const DEFAULT_DRAFT = {
   track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], emotional_stage: null, flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
   texture_tags: [], phonetic_system: false, arrangement_intent: '', arrangement_structure: [], ending_type: '', style_spec: '',
-  deviation_is_intentional: false, lyrics: '',
+  deviation_is_intentional: false, lyrics: '', timed_lyrics: [],
   lock_map: freshLockMap(),
 };
 
@@ -81,6 +82,7 @@ function fromIntent(intent) {
     style_spec: intent.style_spec || '',
     deviation_is_intentional: !!intent.deviation_is_intentional,
     lyrics: intent.lyrics || intent._lyrics || '',
+    timed_lyrics: Array.isArray(intent.timed_lyrics) ? intent.timed_lyrics : [],
     lock_map: normalizeLockMapForSubmit(
       Array.isArray(intent.lock_map) && intent.lock_map.length
         ? intent.lock_map.map(e => ({ element: e.element || '', hz_range: [e.hz_range?.[0] ?? 0, e.hz_range?.[1] ?? 0] }))
@@ -351,6 +353,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       deviation_is_intentional: draft.deviation_is_intentional,
       lyrics: draft.lyrics,
       _lyrics: draft.lyrics,
+      timed_lyrics: Array.isArray(draft.timed_lyrics) ? draft.timed_lyrics : [],
       lock_map: draft.lock_map,
     };
   };
@@ -409,7 +412,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
         arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
-        lyrics: intent.lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
+        lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
         sanctioned_collisions: keptSanctions.length ? keptSanctions : undefined,
       };
       let rec;
@@ -676,6 +679,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <textarea autoFocus value={draft.lyrics} onChange={e => set({ lyrics: e.target.value })} rows={8}
               autoCorrect="off" autoCapitalize="off" spellCheck={false}
               className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+            <TimedLyricsInput value={draft.timed_lyrics} lyrics={draft.lyrics} onChange={(tl) => set({ timed_lyrics: tl })} />
           </>
         );
       case 'summary':
@@ -698,6 +702,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Texture Tags" value={(draft.texture_tags || []).join(', ') || '—'} onClick={() => goToKey('style')} />
             <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
             <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />
+            <SummaryRow label="Timed Lyrics" value={(draft.timed_lyrics || []).length ? `${draft.timed_lyrics.length} timed lines (authored)` : 'auto from delivery prediction'} onClick={() => goToKey('lyrics')} />
             {inheritedSanctions.length > 0 && (
               <div className="px-3 py-2 bg-yellow-500/5 border border-yellow-500/20 rounded font-mono text-xs">
                 <div className="text-yellow-300/70 uppercase text-[10px] mb-2">Inherited Sanctions — prune before lock</div>

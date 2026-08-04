@@ -652,6 +652,36 @@
       "type": "string",
       "description": "Vaulted lyrics (phonetic spelling preserved)"
     },
+    "timed_lyrics": {
+      "type": "array",
+      "description": "Synced/timed lyrics \u2014 the per-line timing counterpart to the plain `lyrics` string. Each entry is {line_index, text, start_sec, end_sec} (SRT-like). line_index aligns to delivery_prediction.lines. Phonetics stay in `lyrics`; this carries timing only. Source priority: (1) artist-authored import (paste/import .lrc/.srt in the wizard) \u2014 when present this is the field's value verbatim; (2) when no authored file exists the roast auto-populates from the delivery_prediction snapshot so the field is never empty for a roast (resolved at roast time, not persisted back, so authored/predicted stays distinguishable).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "line_index": {
+            "type": "number",
+            "description": "Index into delivery_prediction.lines (0-based)"
+          },
+          "text": {
+            "type": "string",
+            "description": "Lyric line text (phonetic spelling preserved, same as the lyrics string)"
+          },
+          "start_sec": {
+            "type": "number",
+            "description": "Line start time in seconds"
+          },
+          "end_sec": {
+            "type": "number",
+            "description": "Line end time in seconds (null/omitted when the source format gives no end \u2014 .lrc)"
+          }
+        },
+        "required": [
+          "line_index",
+          "text",
+          "start_sec"
+        ]
+      }
+    },
     "is_current": {
       "type": "boolean",
       "default": false,
