@@ -327,16 +327,18 @@ export function buildTimingAuditContextBlock(timingAudit) {
   const header = `TIMING AUDIT (pre-roast · ${s.total} lines · ${s.fit} fit / ${s.overflow} overflow / ${s.dead_zone} dead zone · sources: ${s.by_source?.authored || 0} authored, ${s.by_source?.anchored || 0} anchored, ${s.by_source?.spectral || 0} spectral, ${s.by_source?.interpolated || 0} interpolated, ${s.by_source?.predicted || 0} predicted):`;
   const rows = timingAudit.lines.map(l => {
     const t = `${l.start_sec != null ? l.start_sec.toFixed(2) : '?'}-${l.end_sec != null ? l.end_sec.toFixed(2) : '?'}s`;
-    return `L${l.line_index} [${l.source}] ${t} | ${l.syllables}/${l.capacity} → ${l.flag} | "${(l.text || '').slice(0, 60)}"`;
+    const compressed = l.capacity !== l.capacity_nominal;
+    const capNote = compressed ? ` (window ${l.window_sec}s, nominal cap ${l.capacity_nominal})` : '';
+    return `L${l.line_index} [${l.source}] ${t} | ${l.syllables}/${l.capacity}${capNote} → ${l.flag} | "${(l.text || '').slice(0, 60)}"`;
   }).join('\n');
   return `${header}
 ${rows}
-ROLE: this audit grounds lyric-timing commentary in measured vs estimated drift.
-- source=authored → artist pasted this line's time verbatim; drift from it is a delivery error.
-- source=anchored → artist pinned this exact line in the Vocal DAWgI graph; drift from it is a delivery error, same as authored.
-- source=spectral → SpecNo-measured vocal onset; drift is measured, flag as delta_mismatch.
-- source=interpolated → sits between two real artist anchors (linear estimate, bounded but not directly measured); treat drift as informative, not a production issue.
-- source=predicted → bar-math estimate with no anchor or measurement; do NOT treat timing gaps as production issues.
-- OVERFLOW = too many syllables for the grid (pocket-crowding). DEAD ZONE = under-filled.
-- capacity is scaled to the actual measured window, not the nominal bar slot — when an authored/spectral onset compresses or expands a line's real singing time, FIT/OVERFLOW/DEAD ZONE reflects that real window.`;
+ROLE — this audit grounds lyric-timing commentary in measured vs estimated drift. These are RULES, not suggestions:
+1. You MAY roast a timing flaw (OVERFLOW/DEAD ZONE) as a real delivery/production issue ONLY on source=authored, source=anchored, or source=spectral lines. These are measured or artist-confirmed.
+2. You MUST NOT call a source=predicted line a timing mistake, a rushed pocket, a late entrance, or any variant thereof — it is bar-math with zero anchor or measurement behind it. Mentioning its flag as flavor is fine; framing it as an error is not.
+3. source=interpolated is informative only — you may note it shapes the flow, but do not frame its drift as a mistake.
+4. When a line's row shows a capNote (window Xs, nominal cap N), that means the real singing window got compressed or expanded by the measured onset and capacity was rescaled to match — the syllable count did NOT change. Roast THAT: "the pocket got squeezed to Xs," not "too many words crammed in." Never cite the nominal cap N as if it were the real ceiling.
+5. Cite the actual numbers (syllables/capacity, window_sec) when you call out OVERFLOW or DEAD ZONE on an eligible line — no vague "timing felt off."
+6. Trust order when lines compete for the same joke: authored = anchored > spectral > interpolated > predicted. Given two flagged lines, roast the higher-trust one.
+- OVERFLOW = too many syllables for the grid (pocket-crowding). DEAD ZONE = under-filled.`;
 }
