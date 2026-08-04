@@ -250,15 +250,35 @@ export function buildTimingAudit({ intent, deliveryPrediction, spectralAnalysis,
       source = 'predicted';
     }
     const syllables = l.syllable_count ?? Math.round(lineWeight(l.text || ''));
-    const capacity = l.capacity ?? (capPerBar * barsPerLine);
+    const capacityNominal = l.capacity ?? (capPerBar * barsPerLine);
+    // FIT/OVERFLOW/DEAD ZONE has to be judged against the window the artist
+    // actually has, not the bar-math window the prediction assumed. authored
+    // and spectral onsets routinely land later (or the line ends earlier)
+    // than the nominal bar slot, compressing or expanding the real singing
+    // window without changing the syllable count — a line squeezed to a
+    // fraction of its bar must not still read as comfortably FIT just
+    // because the untouched bar-math capacity said so. Scale capacity by how
+    // much of the nominal window the measured window actually covers.
+    const nominalStart = l.predicted_start_sec ?? start;
+    const nominalEnd = l.predicted_end_sec ?? end;
+    const nominalWindow = nominalEnd - nominalStart;
+    const actualWindow = (end ?? nominalEnd) - (start ?? nominalStart);
+    const windowRatio = nominalWindow > 0 && isFinite(actualWindow)
+      ? Math.max(0, actualWindow / nominalWindow)
+      : 1;
+    const capacity = windowRatio !== 1
+      ? Math.max(1, Math.round(capacityNominal * windowRatio))
+      : capacityNominal;
     const delta = syllables - capacity;
     return {
       line_index: l.line_index,
       text: l.text || '',
       start_sec: Math.round((start ?? 0) * 100) / 100,
       end_sec: Math.round((end ?? start ?? 0) * 100) / 100,
+      window_sec: Math.round(actualWindow * 100) / 100,
       syllables,
       capacity,
+      capacity_nominal: capacityNominal,
       delta,
       flag: gridFlag(delta),
       source,
