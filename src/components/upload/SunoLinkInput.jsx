@@ -14,14 +14,6 @@ function saveToHistory(url) {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
 }
 
-function extractIdClientSide(input) {
-  const songMatch = input.match(/suno\.com\/song\/([a-f0-9-]{36})/i);
-  if (songMatch) return songMatch[1];
-  const cdnMatch = input.match(/cdn\d*\.suno\.ai\/([a-f0-9-]{36})(?:\.mp3|\.wav)?/i);
-  if (cdnMatch) return cdnMatch[1];
-  return null;
-}
-
 function isShortLink(input) {
   return /suno\.com\/s\/[A-Za-z0-9]+/i.test(input);
 }
@@ -52,19 +44,9 @@ export default function SunoLinkInput({ onSunoTrack }) {
     const trimmed = link.trim();
     if (!trimmed) return;
 
-    // Try client-side first
-    const directId = extractIdClientSide(trimmed);
-    if (directId) {
-      saveToHistory(trimmed);
-      setHistory(loadHistory());
-      onSunoTrack({ audioUrl: `https://cdn1.suno.ai/${directId}.mp3`, trackName: `suno_${directId.slice(0, 8)}`, sunoId: directId });
-      setLink('');
-      setOpen(false);
-      return;
-    }
-
-    // Short link or unknown — resolve via backend
-    if (isShortLink(trimmed) || trimmed.includes('suno.com')) {
+    // Resolve every Suno link through the backend so we also get the song's
+    // display title (pulled from Suno's og:title) to use as the track name.
+    if (isShortLink(trimmed) || trimmed.includes('suno.com') || trimmed.includes('suno.ai')) {
       setResolving(true);
       try {
         const res = await base44.functions.invoke('resolveSunoLink', { url: trimmed });
@@ -72,7 +54,11 @@ export default function SunoLinkInput({ onSunoTrack }) {
         if (data?.id) {
           saveToHistory(trimmed);
           setHistory(loadHistory());
-          onSunoTrack({ audioUrl: data.audioUrl, trackName: `suno_${data.id.slice(0, 8)}`, sunoId: data.id });
+          onSunoTrack({
+            audioUrl: data.audioUrl,
+            trackName: data.title || `suno_${data.id.slice(0, 8)}`,
+            sunoId: data.id,
+          });
           setLink('');
           setOpen(false);
         } else {
