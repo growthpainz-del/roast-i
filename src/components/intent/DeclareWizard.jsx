@@ -101,7 +101,13 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     // IMPORT INTENT: jump straight to the review/submit step with the imported draft.
     if (skipToReview) return summaryIdx;
     const s = localStorage.getItem('wizard_step');
-    if (s) { const n = JSON.parse(s); return Math.min(Math.max(n, 0), STEPS.length - 1); }
+    if (s) {
+      try {
+        const n = JSON.parse(s);
+        if (typeof n !== 'number' || !isFinite(n)) return 0;
+        return Math.min(Math.max(Math.floor(n), 0), STEPS.length - 1);
+      } catch { localStorage.removeItem('wizard_step'); return 0; }
+    }
     return 0;
   });
   const [draft, setDraft] = useState(() => {
@@ -230,7 +236,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   }, [draft, idx, draftId]);
 
   const set = (patch) => setDraft(d => ({ ...d, ...patch }));
-  const cur = STEPS[idx];
+  const cur = STEPS[idx] || STEPS[0];
   const isSummary = cur.key === 'summary';
   const progress = isSummary ? 100 : Math.round((cur.num / 13) * 100);
   const phoneticIdx = STEPS.findIndex(s => s.key === 'phonetic');
