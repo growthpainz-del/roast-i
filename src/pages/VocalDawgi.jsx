@@ -10,6 +10,7 @@ import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import CaptionBar from '@/components/trainer/CaptionBar';
 import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
 import CandidateAnchorPicker from '@/components/trainer/CandidateAnchorPicker';
+import ActiveAnchorGuide from '@/components/trainer/ActiveAnchorGuide';
 import AudioPlayer from '@/components/audio/AudioPlayer';
 import { RefreshCw, Mic, FileJson } from 'lucide-react';
 
@@ -177,6 +178,12 @@ export default function VocalDawgi() {
           Shown as soon as the loaded intent has candidate_anchors, before audio. */}
       {intentLoaded && intentMeta && (
         <CandidateAnchorPicker intentMeta={intentMeta} onApplied={handleCandidateApplied} />
+      )}
+
+      {/* Active anchor guide — shows the exact delivery_anchors that will feed
+          the roast, so the artist can confirm what's locked before committing. */}
+      {intentLoaded && intentMeta && (
+        <ActiveAnchorGuide anchors={intentMeta.delivery_anchors} prediction={prediction} />
       )}
 
       {/* Audio + intent entry — shown until audio loads */}
