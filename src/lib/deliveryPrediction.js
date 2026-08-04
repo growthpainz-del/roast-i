@@ -254,6 +254,34 @@ function buildSummary(lines) {
   };
 }
 
+// Normalize artist anchors so the wrong field name can't silently poison the
+// prediction. The canonical schema field is `anchored_start_sec`; legacy or
+// hand-edited files sometimes use `start_sec`. An anchor with only `start_sec`
+// would be keyed by line_index (so it marks the line `anchored`) but leave
+// predicted_start_sec as NaN — corrupting the roast's transcript timing. Map
+// the legacy key onto the canonical one and warn once so the source file can
+// be corrected. Same anti-silent-null policy as range parsing elsewhere.
+let __startSecWarned = false;
+function normalizeAnchors(anchors) {
+  if (!Array.isArray(anchors)) return anchors;
+  let sawLegacy = false;
+  const out = anchors.map(a => {
+    if (!a || typeof a !== 'object') return a;
+    if (a.anchored_start_sec == null && a.start_sec != null) {
+      sawLegacy = true;
+      return { ...a, anchored_start_sec: a.start_sec };
+    }
+    return a;
+  });
+  if (sawLegacy && !__startSecWarned) {
+    __startSecWarned = true;
+    console.warn(
+      '[deliveryPrediction] anchors used legacy `start_sec` field — normalized to `anchored_start_sec`. Update the source intent file to the canonical field name.'
+    );
+  }
+  return out;
+}
+
 // Apply artist anchors to the bar-math line onsets. Mirrors the lock-map
 // range_status progression (estimate → calibrated → locked):
 //   anchored     — this exact line was pinned by the artist
@@ -371,8 +399,9 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
     cumulativeSec = anchorSec + groupDuration;
   }
 
-  const anchored = anchors && Array.isArray(anchors)
-    ? applyAnchors(outLines, anchors, barDuration)
+  const safeAnchors = anchors && Array.isArray(anchors) ? normalizeAnchors(anchors) : anchors;
+  const anchored = safeAnchors && Array.isArray(safeAnchors)
+    ? applyAnchors(outLines, safeAnchors, barDuration)
     : outLines.map(l => ({ ...l, confidence_status: 'estimated' }));
 
   return {

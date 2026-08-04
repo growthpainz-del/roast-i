@@ -252,6 +252,60 @@
         ]
       }
     },
+    "candidate_anchors": {
+      "type": "array",
+      "description": "Per-render-candidate delivery anchor sets \u2014 the store for the multi-render comparison workflow. delivery_anchors (singular) is the ONE set that currently feeds the roast's delivery_prediction; this field holds MANY sets, each tagged to a specific Suno render via suno_link, so render-1-vs-render-2 timing can be kept side-by-side and swapped into the active slot without re-pinning. The Vocal DAWgI graph picker loads a candidate's anchors into delivery_anchors (the roast reads only delivery_anchors), and saves the current delivery_anchors back as a new candidate tagged to the render's suno_link. Distinct from delivery_anchors (the active set) and anchor_history (the append-only audit timeline of every change): candidate_anchors holds named snapshots per render, not the live state or the change log.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "suno_link": {
+            "type": "string",
+            "description": "Suno render URL this candidate's timing was pinned against. Tags the anchor set to a specific render so the picker can label it."
+          },
+          "label": {
+            "type": "string",
+            "description": "Short human label for the candidate (e.g. 'Render 1', 'tight mix'). Falls back to suno_link or 'Candidate N' in the picker when absent."
+          },
+          "anchors": {
+            "type": "array",
+            "description": "The full delivery_anchors snapshot for this candidate \u2014 same shape as delivery_anchors items (line_index, anchored_start_sec, set_by, set_at, method).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_index": {
+                  "type": "number"
+                },
+                "anchored_start_sec": {
+                  "type": "number"
+                },
+                "set_by": {
+                  "type": "string"
+                },
+                "set_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "method": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line_index",
+                "anchored_start_sec"
+              ]
+            }
+          },
+          "saved_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO timestamp when this candidate was saved."
+          }
+        },
+        "required": [
+          "anchors"
+        ]
+      }
+    },
     "ending_type": {
       "type": "string",
       "description": "How the track ends"

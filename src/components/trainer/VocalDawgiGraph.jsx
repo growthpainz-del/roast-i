@@ -52,11 +52,16 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [stripW, setStripW] = useState(0);
   const [undoStack, setUndoStack] = useState([]); // pre-change anchor snapshots, for UNDO
   const [history, setHistory] = useState([]); // append-only audit log of every anchor change
+  const [candidates, setCandidates] = useState([]); // per-render anchor snapshots (candidate_anchors)
+  const [selCand, setSelCand] = useState(0); // selected candidate index in the picker
+  const [candStatus, setCandStatus] = useState(null); // 'saving' | 'saved' | 'loaded' | 'error' | null
 
   const intentId = intentMeta?.id;
   useEffect(() => {
     setAnchors(Array.isArray(intentMeta?.delivery_anchors) ? intentMeta.delivery_anchors : []);
     setHistory(Array.isArray(intentMeta?.anchor_history) ? intentMeta.anchor_history : []);
+    setCandidates(Array.isArray(intentMeta?.candidate_anchors) ? intentMeta.candidate_anchors : []);
+    setSelCand(0);
     setZoom(null);
     setPlacing(null);
   }, [intentId]);
@@ -221,6 +226,49 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     } catch (e) {
       setSaving('error');
       setTimeout(() => setSaving(null), 2200);
+    }
+  };
+
+  // Load a saved candidate's anchors into the ACTIVE slot (delivery_anchors),
+  // which is the only field the roast reads. The candidate stays in the store
+  // untouched — loading is a copy, not a move. Logged to anchor_history like any
+  // other anchor change so the swap is auditable.
+  const loadCandidate = (idx) => {
+    const c = candidates[idx];
+    if (!c || !Array.isArray(c.anchors) || !c.anchors.length) return;
+    const now = new Date().toISOString();
+    setSelCand(idx);
+    persistAnchors(c.anchors, now);
+    setCandStatus('loaded');
+    setTimeout(() => setCandStatus(null), 1400);
+  };
+
+  // Snapshot the current delivery_anchors as a new candidate tagged to this
+  // intent's suno_link (or an auto-label when no link is set). Lets the artist
+  // pin timing against render 1, save, then re-pin against render 2 without
+  // losing the first set.
+  const saveCandidate = async () => {
+    if (!anchors.length) return;
+    if (!intentId) { setCandStatus('error'); return; }
+    const now = new Date().toISOString();
+    const label = `Candidate ${candidates.length + 1}`;
+    const newC = {
+      suno_link: intentMeta?.suno_link || '',
+      label,
+      anchors,
+      saved_at: now,
+    };
+    const next = [...candidates, newC];
+    setCandStatus('saving');
+    try {
+      await base44.entities.DeclaredIntent.update(intentId, { candidate_anchors: next });
+      setCandidates(next);
+      setSelCand(next.length - 1);
+      setCandStatus('saved');
+      setTimeout(() => setCandStatus(null), 1400);
+    } catch (e) {
+      setCandStatus('error');
+      setTimeout(() => setCandStatus(null), 2200);
     }
   };
 
@@ -540,6 +588,48 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         >
           <Undo2 className="w-3.5 h-3.5" /> UNDO
         </button>
+
+        {/* Candidate anchors picker — swap which render's timing feeds the roast.
+            delivery_anchors (the active set the roast reads) is the only thing the
+            pipeline consumes; candidate_anchors is the side store of per-render
+            snapshots. Load = copy a candidate into the active slot. Save current =
+            snapshot the active anchors as a new candidate tagged to this render. */}
+        <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
+          <select
+            value={selCand}
+            onChange={(e) => setSelCand(Number(e.target.value))}
+            disabled={!candidates.length}
+            className="font-mono text-[9px] bg-[#0b0e14] border border-white/15 rounded px-1.5 py-1 text-white/70 max-w-[140px]"
+            title="Saved per-render anchor sets"
+          >
+            {!candidates.length && <option value={0}>no candidates</option>}
+            {candidates.map((c, i) => {
+              const tag = c.label || (c.suno_link ? c.suno_link.split('/').pop().slice(0, 12) : `Candidate ${i + 1}`);
+              return <option key={i} value={i}>{tag} · {c.anchors?.length || 0}⚓</option>;
+            })}
+          </select>
+          <button
+            onClick={() => loadCandidate(selCand)}
+            disabled={!candidates.length || selCand >= candidates.length}
+            className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/70 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Load the selected candidate's anchors into the active slot"
+          >
+            LOAD
+          </button>
+          <button
+            onClick={saveCandidate}
+            disabled={!anchors.length}
+            className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/70 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Save the current anchors as a new render candidate"
+          >
+            SAVE AS
+          </button>
+          {candStatus && (
+            <span className={`font-mono text-[9px] ${candStatus === 'saving' ? 'text-white/40' : candStatus === 'saved' ? 'text-emerald-400' : candStatus === 'loaded' ? 'text-cyan-400' : 'text-red-400'}`}>
+              {candStatus === 'saving' ? '…' : candStatus === 'saved' ? 'saved ✓' : candStatus === 'loaded' ? 'loaded ✓' : 'failed'}
+            </span>
+          )}
+        </div>
 
         {/* Player console — play/pause + restart, right beside APPLY.
             Lets the artist stop/loop the song while pinning lyric anchors
