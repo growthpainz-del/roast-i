@@ -1541,9 +1541,6 @@ var { timingAudit: taNull1 } = buildTimingAuditForRoast({ intent: { lyrics, bpm:
 check("no bpm => timingAudit null", taNull1 === null, taNull1);
 var { timingAudit: taNull2 } = buildTimingAuditForRoast({ intent: { lyrics: "", bpm: 140 }, spectralAnalysis: null, trackName: "Test" });
 check("no lyrics => timingAudit null", taNull2 === null, taNull2);
-console.log(`
-${pass} passed, ${fail} failed`);
-process.exit(fail > 0 ? 1 : 0);
 var anchors = [
   { line_index: 0, anchored_start_sec: 18.78, set_by: "artist", set_at: (/* @__PURE__ */ new Date()).toISOString(), method: "graph_tap" },
   { line_index: 4, anchored_start_sec: 60, set_by: "artist", set_at: (/* @__PURE__ */ new Date()).toISOString(), method: "graph_tap" }
@@ -1583,9 +1580,6 @@ check("context block tags [anchored]", blockAnchor.includes("[anchored]"), block
 check("context block tags [interpolated]", blockAnchor.includes("[interpolated]"), blockAnchor.slice(0, 400));
 check("context block ROLE explains anchored tier", blockAnchor.includes("source=anchored"));
 check("context block ROLE explains interpolated tier", blockAnchor.includes("source=interpolated"));
-console.log(`
-TOTAL: ${pass} passed, ${fail} failed`);
-process.exit(fail > 0 ? 1 : 0);
 var realSrt = `1
 00:00:18,780 --> 00:00:20,494
 Slowww it down, feel the rush

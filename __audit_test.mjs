@@ -99,8 +99,6 @@ check('no bpm => timingAudit null', taNull1 === null, taNull1);
 const { timingAudit: taNull2 } = buildTimingAuditForRoast({ intent: { lyrics: '', bpm: 140 }, spectralAnalysis: null, trackName: 'Test' });
 check('no lyrics => timingAudit null', taNull2 === null, taNull2);
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail > 0 ? 1 : 0);
 
 // ===== ANCHOR-POINT TESTS (added after user flagged the gap) =====
 
@@ -156,8 +154,6 @@ check('context block tags [interpolated]', blockAnchor.includes('[interpolated]'
 check('context block ROLE explains anchored tier', blockAnchor.includes('source=anchored'));
 check('context block ROLE explains interpolated tier', blockAnchor.includes('source=interpolated'));
 
-console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
-process.exit(fail > 0 ? 1 : 0);
 
 // ===== REGRESSION: real uploaded SRT content (fly_daddy_official1.srt) =====
 const realSrt = `1
@@ -193,5 +189,4 @@ check('REAL SRT: each line_index matches ordinal position', realParsed.every((e,
 
 // tsToSec unit checks across formats
 import { parseLrcSrt as _unused } from '@/lib/timingAudit';
-console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
-process.exit(fail > 0 ? 1 : 0);
+console.log(`\nTOTAL: ${pass} passed, ${fail} failed`); process.exit(fail > 0 ? 1 : 0);
