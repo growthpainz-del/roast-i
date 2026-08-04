@@ -1239,11 +1239,15 @@ function normText(s) {
 }
 function tsToSec(ts) {
   if (ts == null) return null;
-  const m = String(ts).match(/(?:(\d+):)?(\d+(?:[.,]\d+)?)/);
-  if (!m) return null;
-  const min = m[1] ? parseInt(m[1], 10) : 0;
-  const sec = parseFloat(m[2].replace(",", "."));
-  return Number.isFinite(sec) ? min * 60 + sec : null;
+  const parts = String(ts).trim().split(":");
+  if (parts.length === 0 || parts.some((p) => !/^\d+([.,]\d+)?$/.test(p))) return null;
+  const nums = parts.map((p, i) => parseFloat(i === parts.length - 1 ? p.replace(",", ".") : p));
+  if (nums.some((n) => !Number.isFinite(n))) return null;
+  let seconds = 0;
+  for (let i = 0; i < nums.length; i++) {
+    seconds += nums[i] * Math.pow(60, nums.length - 1 - i);
+  }
+  return seconds;
 }
 function parseLrcSrt(rawText, lyricsText) {
   if (!rawText || !String(rawText).trim()) return [];
@@ -1251,7 +1255,7 @@ function parseLrcSrt(rawText, lyricsText) {
   const lyricLines = String(lyricsText || "").split("\n").map((l) => l.replace(/\[[^\]]*\]/g, "").trim()).filter((l) => l.length > 0);
   const normLyrics = lyricLines.map(normText);
   const entries = [];
-  const isSrt = /\d+\s*\n\d{2}:\d{2}[:.,]\d{2,3}\s*-->\s*\d{2}:\d{2}[:.,]\d{2,3}/.test(raw);
+  const isSrt = /-->/.test(raw);
   if (isSrt) {
     const blocks = raw.split(/\n\s*\n/);
     for (const block2 of blocks) {
@@ -1579,6 +1583,39 @@ check("context block tags [anchored]", blockAnchor.includes("[anchored]"), block
 check("context block tags [interpolated]", blockAnchor.includes("[interpolated]"), blockAnchor.slice(0, 400));
 check("context block ROLE explains anchored tier", blockAnchor.includes("source=anchored"));
 check("context block ROLE explains interpolated tier", blockAnchor.includes("source=interpolated"));
+console.log(`
+TOTAL: ${pass} passed, ${fail} failed`);
+process.exit(fail > 0 ? 1 : 0);
+var realSrt = `1
+00:00:18,780 --> 00:00:20,494
+Slowww it down, feel the rush
+
+2
+00:00:22,853 --> 00:00:26,927
+Pursed my lips--you kept yours pressed
+
+3
+00:00:26,927 --> 00:00:31,000
+Quiet bllissss.. felt the hush
+
+4
+00:00:31,000 --> 00:00:32,714
+ray sing blood, annnecstatic pulse
+
+5
+00:00:33,670 --> 00:00:35,384
+grind me down, smooth my shards`;
+var realLyrics = `Slowww it down, feel the rush
+Pursed my lips--you kept yours pressed
+Quiet bllissss.. felt the hush
+ray sing blood, annnecstatic pulse
+grind me down, smooth my shards`;
+var realParsed = parseLrcSrt(realSrt, realLyrics);
+check("REAL SRT: parses all 5 entries (was 0 before fix)", realParsed.length === 5, realParsed.length);
+check("REAL SRT: line 0 start_sec = 18.78 (was 0 before fix)", Math.abs((realParsed[0]?.start_sec ?? -1) - 18.78) < 0.01, realParsed[0]);
+check("REAL SRT: line 0 end_sec = 20.494", Math.abs((realParsed[0]?.end_sec ?? -1) - 20.494) < 1e-3, realParsed[0]?.end_sec);
+check("REAL SRT: line 4 start_sec = 33.67", Math.abs((realParsed[4]?.start_sec ?? -1) - 33.67) < 0.01, realParsed[4]?.start_sec);
+check("REAL SRT: each line_index matches ordinal position", realParsed.every((e, i) => e.line_index === i), realParsed.map((e) => e.line_index));
 console.log(`
 TOTAL: ${pass} passed, ${fail} failed`);
 process.exit(fail > 0 ? 1 : 0);

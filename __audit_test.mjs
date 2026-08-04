@@ -158,3 +158,40 @@ check('context block ROLE explains interpolated tier', blockAnchor.includes('sou
 
 console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
 process.exit(fail > 0 ? 1 : 0);
+
+// ===== REGRESSION: real uploaded SRT content (fly_daddy_official1.srt) =====
+const realSrt = `1
+00:00:18,780 --> 00:00:20,494
+Slowww it down, feel the rush
+
+2
+00:00:22,853 --> 00:00:26,927
+Pursed my lips--you kept yours pressed
+
+3
+00:00:26,927 --> 00:00:31,000
+Quiet bllissss.. felt the hush
+
+4
+00:00:31,000 --> 00:00:32,714
+ray sing blood, annnecstatic pulse
+
+5
+00:00:33,670 --> 00:00:35,384
+grind me down, smooth my shards`;
+const realLyrics = `Slowww it down, feel the rush
+Pursed my lips--you kept yours pressed
+Quiet bllissss.. felt the hush
+ray sing blood, annnecstatic pulse
+grind me down, smooth my shards`;
+const realParsed = parseLrcSrt(realSrt, realLyrics);
+check('REAL SRT: parses all 5 entries (was 0 before fix)', realParsed.length === 5, realParsed.length);
+check('REAL SRT: line 0 start_sec = 18.78 (was 0 before fix)', Math.abs((realParsed[0]?.start_sec ?? -1) - 18.78) < 0.01, realParsed[0]);
+check('REAL SRT: line 0 end_sec = 20.494', Math.abs((realParsed[0]?.end_sec ?? -1) - 20.494) < 0.001, realParsed[0]?.end_sec);
+check('REAL SRT: line 4 start_sec = 33.67', Math.abs((realParsed[4]?.start_sec ?? -1) - 33.67) < 0.01, realParsed[4]?.start_sec);
+check('REAL SRT: each line_index matches ordinal position', realParsed.every((e,i) => e.line_index === i), realParsed.map(e=>e.line_index));
+
+// tsToSec unit checks across formats
+import { parseLrcSrt as _unused } from '@/lib/timingAudit';
+console.log(`\nTOTAL: ${pass} passed, ${fail} failed`);
+process.exit(fail > 0 ? 1 : 0);
