@@ -45,13 +45,21 @@ function normText(s) {
 }
 
 function tsToSec(ts) {
-  // accepts mm:ss.xx, mm:ss.xxx, mm:ss,xxx (srt), or ss.xx
+  // Accepts any of: ss.xx, mm:ss.xx, or hh:mm:ss.xxx / hh:mm:ss,xxx (standard
+  // SRT — ALWAYS three colon-separated segments, hours included even when '00').
+  // Splits generically on ':' instead of assuming a fixed 2-segment shape, so
+  // real .srt exports (hh:mm:ss,mmm) parse correctly instead of silently
+  // dropping the hours/seconds and reading only the leading minutes as seconds.
   if (ts == null) return null;
-  const m = String(ts).match(/(?:(\d+):)?(\d+(?:[.,]\d+)?)/);
-  if (!m) return null;
-  const min = m[1] ? parseInt(m[1], 10) : 0;
-  const sec = parseFloat(m[2].replace(',', '.'));
-  return Number.isFinite(sec) ? min * 60 + sec : null;
+  const parts = String(ts).trim().split(':');
+  if (parts.length === 0 || parts.some(p => !/^\d+([.,]\d+)?$/.test(p))) return null;
+  const nums = parts.map((p, i) => parseFloat(i === parts.length - 1 ? p.replace(',', '.') : p));
+  if (nums.some(n => !Number.isFinite(n))) return null;
+  let seconds = 0;
+  for (let i = 0; i < nums.length; i++) {
+    seconds += nums[i] * Math.pow(60, nums.length - 1 - i); // rightmost=sec, then min, then hr
+  }
+  return seconds;
 }
 
 // Parse a pasted .lrc or .srt block into [{ line_index, text, start_sec, end_sec }].
@@ -68,7 +76,9 @@ export function parseLrcSrt(rawText, lyricsText) {
   const normLyrics = lyricLines.map(normText);
 
   const entries = [];
-  const isSrt = /\d+\s*\n\d{2}:\d{2}[:.,]\d{2,3}\s*-->\s*\d{2}:\d{2}[:.,]\d{2,3}/.test(raw);
+  // A literal "-->" arrow is the distinctive SRT marker regardless of whether
+  // timestamps carry hh:mm:ss or mm:ss segments (LRC never contains one).
+  const isSrt = /-->/.test(raw);
 
   if (isSrt) {
     const blocks = raw.split(/\n\s*\n/);
