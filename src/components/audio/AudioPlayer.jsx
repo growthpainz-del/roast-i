@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
-const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekReady, initialTime = 0, disabled = false }, ref) => {
+const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekReady, onPlayingChange, initialTime = 0, disabled = false }, ref) => {
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(initialTime);
@@ -10,12 +10,22 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
 
+  const setPlayState = (playing) => {
+    setIsPlaying(playing);
+    if (onPlayingChange) onPlayingChange(playing);
+  };
+
   React.useImperativeHandle(ref, () => ({
     seekTo: (time) => {
       if (audioRef.current) {
         audioRef.current.currentTime = time;
         setCurrentTime(time);
       }
+    },
+    play: () => { audioRef.current?.play().then(() => setPlayState(true)).catch(() => {}); },
+    pause: () => { audioRef.current?.pause(); setPlayState(false); },
+    restart: () => {
+      if (audioRef.current) { audioRef.current.currentTime = 0; setCurrentTime(0); audioRef.current.play().then(() => setPlayState(true)).catch(() => {}); }
     },
     isPlaying: isPlaying,
     getAudioElement: () => audioRef.current
@@ -47,7 +57,7 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
         audio.currentTime = initialTime;
       }
     };
-    const handleEnded = () => setIsPlaying(false);
+    const handleEnded = () => setPlayState(false);
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
@@ -65,10 +75,10 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
     
     if (isPlaying) {
       audioRef.current?.pause();
+      setPlayState(false);
     } else {
-      audioRef.current?.play();
+      audioRef.current?.play().then(() => setPlayState(true)).catch(() => {});
     }
-    setIsPlaying(!isPlaying);
   };
 
   const handleSeek = (e) => {

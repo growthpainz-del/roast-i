@@ -30,7 +30,18 @@ export default function VocalDawgi() {
   const [error, setError] = useState('');
   const [audioUrl, setAudioUrl] = useState(null);
   const [prediction, setPrediction] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
   const playerRef = useRef(null);
+
+  const handlePlayPause = useCallback(() => {
+    if (!playerRef.current) return;
+    if (isPlaying) playerRef.current.pause();
+    else playerRef.current.play();
+  }, [isPlaying]);
+
+  const handleRestart = useCallback(() => {
+    playerRef.current?.restart();
+  }, []);
 
   // Caption cues for the display bar — usable (anchored/interpolated) only, so
   // the bar never shows a misleading estimated line. The export panel manages
@@ -196,6 +207,7 @@ export default function VocalDawgi() {
             fileUrl={audioUrl}
             fileName={trackName || 'Audio Track'}
             onTimeUpdate={handleTimeUpdate}
+            onPlayingChange={setIsPlaying}
           />
         </div>
       )}
@@ -215,6 +227,9 @@ export default function VocalDawgi() {
           onSeek={handleSeek}
           intentMeta={intentMeta}
           onPrediction={setPrediction}
+          isPlaying={isPlaying}
+          onPlayPause={handlePlayPause}
+          onRestart={handleRestart}
         />
       )}
 

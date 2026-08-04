@@ -4,7 +4,7 @@ import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check } from 'lucide-react';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -40,7 +40,7 @@ function fmt(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction }) {
+export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction, isPlaying, onPlayPause, onRestart }) {
   const containerRef = useRef(null);
   const [zoom, setZoom] = useState(null);     // { start, end } or null = full
   const [placing, setPlacing] = useState(null); // line_index being placed
@@ -540,10 +540,34 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         >
           <Undo2 className="w-3.5 h-3.5" /> UNDO
         </button>
+
+        {/* Player console — play/pause + restart, right beside APPLY.
+            Lets the artist stop/loop the song while pinning lyric anchors
+            without reaching up to the full AudioPlayer bar. */}
+        {onPlayPause && (
+          <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
+            <button
+              onClick={onPlayPause}
+              className="flex items-center justify-center w-9 h-9 rounded-md bg-[#d4ff00] text-black hover:bg-[#bfe000] transition"
+              title={isPlaying ? 'Pause' : 'Play'}
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 translate-x-0.5" />}
+            </button>
+            <button
+              onClick={onRestart}
+              className="flex items-center justify-center w-9 h-9 rounded-md border border-white/20 text-white/70 hover:bg-white/5 transition"
+              title="Restart from beginning"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+            <span className="font-mono text-[9px] text-white/40 ml-1">{fmt(playhead)}</span>
+          </div>
+        )}
+
         {placing != null ? (
-          <span className="font-mono text-[9px] text-cyan-400">active: line {placing} · anchor at playhead</span>
+          <span className="font-mono text-[9px] text-cyan-400 ml-auto">active: line {placing} · anchor at playhead</span>
         ) : (
-          <span className="font-mono text-[9px] text-white/40">click a lyric line, scrub to where you hear it, then APPLY</span>
+          <span className="font-mono text-[9px] text-white/40 ml-auto">click a lyric line, scrub to where you hear it, then APPLY</span>
         )}
       </div>
 
