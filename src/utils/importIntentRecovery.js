@@ -21,7 +21,7 @@ const ARRAY_FIELDS = [
   'emotional_arc', 'flavor_tags', 'vocal_style', 'texture_tags',
   'lock_map', 'aside_vocabulary', 'validated_element_phrases',
   'sanctioned_collisions', 'arrangement_structure',
-  'delivery_anchors', 'anchor_history',
+  'delivery_anchors', 'anchor_history', 'candidate_anchors', 'timed_lyrics',
 ];
 
 const STRING_FIELDS = [
