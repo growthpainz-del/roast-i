@@ -8,14 +8,32 @@ import { base44 } from '@/api/base44Client';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { buildCaptions, toSRT, downloadCaptions } from '@/lib/captionsExport';
 
-export async function downloadTimedLyricsSrt(trackName) {
+// `fallbackIntent` (optional) — the roast record's own declared_intent
+// (SessionLibrary.report_data.declared_intent). Render candidates carry the
+// render's Suno title as Analysis.track_name, but the roast's embedded
+// declared_intent.track_name is the canonical song name the intent was filed
+// under. Resolve by THAT (stable) name, not the render title — so a render
+// titled "Fly daddy official1" still finds the "Fly Daddy, Give Me Wings"
+// DeclaredIntent with its 45 anchors. suno_link is null across this catalog,
+// so it can't be the key; the canonical name embedded in the roast is the
+// stable identifier that actually exists in the data.
+export async function downloadTimedLyricsSrt(trackName, fallbackIntent) {
   if (!trackName) return { ok: false, reason: 'no-track' };
+  const canonicalName = (fallbackIntent && fallbackIntent.track_name) || trackName;
   let intents = [];
+  let fetchFailed = false;
   try {
-    intents = await base44.entities.DeclaredIntent.filter({ track_name: trackName }, '-created_date', 20);
+    intents = await base44.entities.DeclaredIntent.filter({ track_name: canonicalName }, '-created_date', 20);
   } catch (_) {
-    return { ok: false, reason: 'fetch-failed' };
+    fetchFailed = true;
   }
+  // No DeclaredIntent under the canonical name (or lookup threw) — fall back to
+  // the roast's own embedded declared_intent. It carries exactly what the
+  // roast was scored against (lyrics, BPM, and roast-time anchors).
+  if ((!intents || !intents.length) && fallbackIntent && fallbackIntent.lyrics && fallbackIntent.bpm) {
+    intents = [fallbackIntent];
+  }
+  if ((!intents || !intents.length) && fetchFailed) return { ok: false, reason: 'fetch-failed' };
   if (!intents || !intents.length) return { ok: false, reason: 'no-intent' };
 
   // Prefer the most recent intent that has anchors + lyrics + BPM; fall back to

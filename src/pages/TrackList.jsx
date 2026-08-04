@@ -157,7 +157,7 @@ export default function TrackList() {
     setLyricsBusy(rec.track_name);
     setLyricsMsg('');
     try {
-      const res = await downloadTimedLyricsSrt(rec.track_name);
+      const res = await downloadTimedLyricsSrt(rec.track_name, rec.report_data?.declared_intent);
       if (res.ok) {
         const est = res.estimated ? ` · all ${res.total} lines are bar-math estimates (no anchors set)` : '';
         const flaggedList = (res.flagged && res.flagged.length)
