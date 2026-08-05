@@ -43,11 +43,22 @@ export default function VocalDawgi() {
         const intents = await base44.entities.DeclaredIntent.filter({ is_current: true }, '-created_date', 1);
         if (intents && intents.length > 0) {
           const intent = intents[0];
-          setIntentMeta(intent);
-          if (intent.track_name) setTrackName(intent.track_name);
-          const lm = (Array.isArray(intent.lock_map) && intent.lock_map.length > 0)
-            ? intent.lock_map
-            : buildLockMapFromStyleSpec(intent.style_spec);
+          // The locked version may not carry a suno_link (lock flow sometimes
+          // drops it). Fall back to the most recent same-track intent that has
+          // one so the Suno field still pre-fills.
+          let intentWithLink = intent;
+          if (!intent.suno_link && intent.track_name) {
+            try {
+              const sameTrack = await base44.entities.DeclaredIntent.filter({ track_name: intent.track_name }, '-created_date', 20);
+              const withLink = sameTrack.find(d => d.suno_link);
+              if (withLink) intentWithLink = { ...intent, suno_link: withLink.suno_link };
+            } catch (_) {}
+          }
+          setIntentMeta(intentWithLink);
+          if (intentWithLink.track_name) setTrackName(intentWithLink.track_name);
+          const lm = (Array.isArray(intentWithLink.lock_map) && intentWithLink.lock_map.length > 0)
+            ? intentWithLink.lock_map
+            : buildLockMapFromStyleSpec(intentWithLink.style_spec);
           if (lm.length > 0) { setLockMap(lm); setIntentLoaded(true); }
         }
       } catch (_) {}
