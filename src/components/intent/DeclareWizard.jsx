@@ -393,9 +393,23 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           }
         }
       } catch { /* DB unavailable — default to 1.0 */ }
-      // 1c — Carry forward pruned sanctions from the prior is_current record.
-      // The artist reviewed and pruned on the summary screen; only kept rulings migrate.
+      // 1c — Carry forward EVERYTHING from the prior is_current record, then overlay the delta.
+      // Full clone-then-overlay: prior-version fields not surfaced in the wizard draft
+      // (suno_link, delivery_anchors, anchor_history, candidate_anchors, engineering_directives,
+      // validated_element_phrases, etc.) survive a version bump instead of being silently dropped.
+      // The artist reviewed and pruned sanctions on the summary screen; only kept rulings migrate.
       const keptSanctions = inheritedSanctions.filter(s => s.keep).map(s => s.entry);
+      let priorClone = {};
+      try {
+        const prior = await base44.entities.DeclaredIntent.filter(
+          { track_name: intent.track_name, is_current: true, is_draft: false },
+          '-created_date', 1
+        );
+        if (prior && prior[0]) {
+          priorClone = { ...prior[0] };
+          ['id', 'created_date', 'updated_date', 'created_by_id', 'is_current', 'is_draft', 'draft_step', 'version'].forEach(k => delete priorClone[k]);
+        }
+      } catch { /* DB unavailable — start from empty */ }
 
       // Demote any existing is_current intents for this track — only one current version at a time.
       try {
@@ -405,6 +419,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         );
       } catch { /* DB unavailable — continue */ }
       const payload = {
+        ...priorClone,
         track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
         emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
@@ -413,8 +428,13 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
-        sanctioned_collisions: keptSanctions.length ? keptSanctions : undefined,
       };
+      // Sanctions: pruned set wins when the artist reviewed them; otherwise carry the clone's.
+      if (inheritedSanctions.length > 0) {
+        payload.sanctioned_collisions = keptSanctions;
+      } else if (priorClone.sanctioned_collisions) {
+        payload.sanctioned_collisions = priorClone.sanctioned_collisions;
+      }
       let rec;
       if (draftId) {
         rec = await base44.entities.DeclaredIntent.update(draftId, payload);
