@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { autoSample } from '@/lib/spectralAnalysis';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
@@ -34,6 +34,25 @@ export default function VocalDawgi() {
   const [prediction, setPrediction] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const playerRef = useRef(null);
+
+  // Auto-load the most recent locked intent on mount so the Suno link field
+  // pre-populates and the lock map / lyrics / BPM are ready before audio loads.
+  useEffect(() => {
+    (async () => {
+      try {
+        const intents = await base44.entities.DeclaredIntent.filter({ is_current: true }, '-created_date', 1);
+        if (intents && intents.length > 0) {
+          const intent = intents[0];
+          setIntentMeta(intent);
+          if (intent.track_name) setTrackName(intent.track_name);
+          const lm = (Array.isArray(intent.lock_map) && intent.lock_map.length > 0)
+            ? intent.lock_map
+            : buildLockMapFromStyleSpec(intent.style_spec);
+          if (lm.length > 0) { setLockMap(lm); setIntentLoaded(true); }
+        }
+      } catch (_) {}
+    })();
+  }, []);
 
   const handlePlayPause = useCallback(() => {
     if (!playerRef.current) return;
@@ -189,7 +208,12 @@ export default function VocalDawgi() {
       {/* Audio + intent entry — shown until audio loads */}
       {!audioBuffer && (
         <>
-          <AudioSourceSelector onAudioReady={handleAudioReady} onTrackName={setTrackName} />
+          <AudioSourceSelector
+            onAudioReady={handleAudioReady}
+            onTrackName={setTrackName}
+            prefillSunoUrl={intentMeta?.suno_link}
+            intentTrackName={intentMeta?.track_name}
+          />
           <div className="flex items-center gap-3 px-4 py-2">
             <div className="flex-1 h-px bg-white/5" />
             <span className="text-white/20 text-[10px] font-mono">OR LOAD INTENT FIRST</span>

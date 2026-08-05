@@ -3,9 +3,9 @@ import { Upload, Link2, Library, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
 // Three audio source modes: Suno link, file upload, or existing Analysis.
-export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
-  const [mode, setMode] = useState(null); // 'suno' | 'upload' | 'existing'
-  const [sunoUrl, setSunoUrl] = useState('');
+export default function AudioSourceSelector({ onAudioReady, onTrackName, prefillSunoUrl, intentTrackName }) {
+  const [mode, setMode] = useState(prefillSunoUrl ? 'suno' : null); // 'suno' | 'upload' | 'existing'
+  const [sunoUrl, setSunoUrl] = useState(prefillSunoUrl || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [recentTracks, setRecentTracks] = useState([]);
@@ -14,6 +14,12 @@ export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
     if (mode === 'existing') loadRecent();
   }, [mode]);
 
+  // When the parent resolves an intent with a suno_link (async), seed the
+  // Suno field and switch to Suno mode so the artist can just hit Load.
+  useEffect(() => {
+    if (prefillSunoUrl) { setSunoUrl(prefillSunoUrl); setMode('suno'); }
+  }, [prefillSunoUrl]);
+
   const loadRecent = async () => {
     try {
       const sessions = await base44.entities.Session.list('-created_date', 20);
@@ -21,11 +27,37 @@ export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
     } catch (_) {}
   };
 
+  const decodeFromBase64 = (audio_base64) => {
+    const binStr = atob(audio_base64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    return ctx.decodeAudioData(bytes.buffer);
+  };
+
+  // Browser fetch of Suno's CDN is CORS-blocked; on that failure, fall back to
+  // the server proxy (server-to-server fetch isn't subject to CORS) and decode
+  // the returned bytes. Same rescue path the Home scan uses.
   const resolveAndDecode = async (url, name) => {
     const { decodeAudioFromUrl } = await import('@/lib/spectralAnalysis');
-    const audioBuffer = await decodeAudioFromUrl(url);
-    onTrackName(name);
-    onAudioReady(audioBuffer, url, name);
+    try {
+      const audioBuffer = await decodeAudioFromUrl(url);
+      onTrackName(name);
+      onAudioReady(audioBuffer, url, name);
+    } catch (e) {
+      const code = e?.code || '';
+      const fetchFailed = code === 'NETWORK/CORS' || code.startsWith('HTTP_');
+      if (!fetchFailed) throw e;
+      const proxyRes = await base44.functions.invoke('proxySunoAudio', { suno_url: url });
+      if (proxyRes.data?.success && proxyRes.data.audio_base64) {
+        const audioBuffer = await decodeFromBase64(proxyRes.data.audio_base64);
+        onTrackName(name);
+        onAudioReady(audioBuffer, url, name);
+        return;
+      }
+      throw new Error(proxyRes.data?.error || 'Server proxy could not fetch the audio');
+    }
   };
 
   const handleSuno = async () => {
@@ -34,9 +66,9 @@ export default function AudioSourceSelector({ onAudioReady, onTrackName }) {
     setError('');
     try {
       const res = await base44.functions.invoke('resolveSunoLink', { url: sunoUrl });
-      const { audioUrl, id } = res.data;
+      const { audioUrl, id, title } = res.data;
       if (!audioUrl) throw new Error('Could not resolve Suno audio URL');
-      const trackName = sunoUrl.match(/suno\.com\/song\/[^/]+\/?$/)?.[0]?.split('/').pop() || id || 'suno_track';
+      const trackName = intentTrackName || title || id || 'suno_track';
       await resolveAndDecode(audioUrl, trackName);
     } catch (e) {
       setError(e.response?.data?.error || e.message || 'Failed to resolve Suno link');
