@@ -214,14 +214,18 @@ export default function VocalDawgi() {
             prefillSunoUrl={intentMeta?.suno_link}
             intentTrackName={intentMeta?.track_name}
           />
-          <div className="flex items-center gap-3 px-4 py-2">
-            <div className="flex-1 h-px bg-white/5" />
-            <span className="text-white/20 text-[10px] font-mono">OR LOAD INTENT FIRST</span>
-            <div className="flex-1 h-px bg-white/5" />
-          </div>
-          <div className="bg-[#0b0e14] border-t border-white/5">
-            <IntentUploadPanel onIntentLoaded={handleIntentLoaded} />
-          </div>
+          {!intentLoaded && (
+            <>
+              <div className="flex items-center gap-3 px-4 py-2">
+                <div className="flex-1 h-px bg-white/5" />
+                <span className="text-white/20 text-[10px] font-mono">OR LOAD INTENT FIRST</span>
+                <div className="flex-1 h-px bg-white/5" />
+              </div>
+              <div className="bg-[#0b0e14] border-t border-white/5">
+                <IntentUploadPanel onIntentLoaded={handleIntentLoaded} />
+              </div>
+            </>
+          )}
         </>
       )}
 
