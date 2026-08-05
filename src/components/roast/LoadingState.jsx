@@ -21,21 +21,19 @@ export default function LoadingState() {
       <CRTEffect className="rounded-lg overflow-hidden">
         <div className="bg-black border-4 border-[#00ff00]/40 rounded-lg p-8 md:p-12">
           <div className="flex flex-col items-center gap-6">
-            {/* Robot animation */}
-            <motion.div
-              animate={{ 
-                y: [0, -10, 0],
-                rotate: [0, -3, 3, 0]
-              }}
-              transition={{ 
-                duration: 2, 
-                repeat: Infinity,
-                ease: "easeInOut"
-              }}
-              className="text-6xl md:text-8xl"
+            {/* ROAST-I animation loop */}
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png"
+              className="w-40 md:w-56 h-auto object-contain"
+              style={{ filter: 'drop-shadow(0 0 18px rgba(152,255,193,0.45))' }}
             >
-              🤖
-            </motion.div>
+              <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
+              <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
+            </video>
 
             {/* Indeterminate progress bar — a glowing pulse travels across
                 continuously so the screen never looks frozen on long files.
