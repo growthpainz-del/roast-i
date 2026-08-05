@@ -68,6 +68,7 @@ export default function IntentUploadPanel({ onIntentLoaded }) {
             arrangement_intent: intent.arrangement_intent || '',
             ending_type: intent.ending_type || '',
             style_spec: intent.style_spec || '',
+            suno_link: intent.suno_link || null,
             lock_map: intent.lock_map || [],
             lyrics: intent.lyrics || '',
             phonetic_system: !!intent.phonetic_system,

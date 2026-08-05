@@ -18,10 +18,22 @@ function isShortLink(input) {
   return /suno\.com\/s\/[A-Za-z0-9]+/i.test(input);
 }
 
-export default function SunoLinkInput({ onSunoTrack }) {
-  const [link, setLink] = useState('');
+export default function SunoLinkInput({ onSunoTrack, prefillLink }) {
+  const [link, setLink] = useState(prefillLink || '');
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!prefillLink);
+
+  // When a locked intent carries a Suno link (e.g. an uploaded intent file
+  // contained one), prefill the box so the user just hits LOAD instead of
+  // re-pasting. Re-syncs if a new intent is locked mid-session, but never
+  // clobbers a link the user is already typing.
+  useEffect(() => {
+    if (prefillLink && !link) {
+      setLink(prefillLink);
+      setOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillLink]);
   const [resolving, setResolving] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState([]);

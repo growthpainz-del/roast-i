@@ -1757,7 +1757,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                   }} onClear={()=>{setRemixConfig(null); setIsRemix(false);}} />
                 )}
                 {intentLocked && <AutoPullSunoBanner trackName={declaredIntent?.track_name} declaredIntent={declaredIntent} onPull={gateSunoRoast} />}
-                <SunoLinkInput onSunoTrack={gateSunoRoast} />
+                <SunoLinkInput onSunoTrack={gateSunoRoast} prefillLink={declaredIntent?.suno_link} />
                 {intentLocked && <SunoPromptGenerator declaredIntent={declaredIntent} />}
                 {isUploading && (
                   <div className="flex items-center gap-3 px-4 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded">
