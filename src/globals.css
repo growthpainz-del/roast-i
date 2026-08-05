@@ -32,6 +32,9 @@ css
   transition: all 0.3s;
 }
 
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 :root {
   /* Dark theme (default) */
   --color-bg-primary: #0a0a0a;

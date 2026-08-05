@@ -60,14 +60,14 @@ export default function Layout({ children }) {
 
         {/* Persistent bottom navigation */}
         <nav className="fixed bottom-0 inset-x-0 z-50 bg-black/95 backdrop-blur-sm border-t border-[#00ff00]/20 pb-[env(safe-area-inset-bottom)]">
-          <div className="container mx-auto px-2 flex justify-around items-stretch">
+          <div className="mx-auto px-1 flex items-stretch overflow-x-auto no-scrollbar" style={{ scrollbarWidth: 'none' }}>
             {TABS.map(t => {
               const Icon = t.icon;
               const active = activeTab === t.key;
               return (
-                <Link key={t.key} to={t.path} className={`flex flex-col items-center justify-center gap-0.5 py-2 flex-1 transition-all ${active ? 'text-[#00ff00]' : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'}`} style={{ WebkitTapHighlightColor: 'transparent' }}>
+                <Link key={t.key} to={t.path} className={`flex flex-col items-center justify-center gap-0.5 py-2 flex-1 min-w-[52px] transition-all ${active ? 'text-[#00ff00]' : 'text-[#00ff00]/40 hover:text-[#00ff00]/70'}`} style={{ WebkitTapHighlightColor: 'transparent' }}>
                   <Icon className="w-5 h-5" />
-                  <span className="font-mono" style={{ fontSize: 9 }}>{t.label}</span>
+                  <span className="font-mono whitespace-nowrap" style={{ fontSize: 9 }}>{t.label}</span>
                 </Link>
               );
             })}
