@@ -813,11 +813,38 @@ ${buildRoleBoundaryAddendum()}
     return true;
   };
 
-  const gateSunoRoast = (payload) => {
+  const gateSunoRoast = async (payload) => {
     if (!ensureIntentLoaded()) return;
     const resolvedName = declaredIntent?.track_name || payload.trackName;
-    // audioUrl is a public URL → SpecNo can fetch it directly.
-    runLocalSpectralScan(payload.audioUrl, resolvedName, () => handleSunoTrack(payload), payload.audioUrl);
+    let audioUrl = payload.audioUrl;
+    let sunoId = payload.sunoId;
+    let trackName = payload.trackName;
+    // Auto-Pull passes the raw intent suno_link — a Suno page link (suno.com/s/
+    // or suno.com/song/), NOT a direct audio URL. The spectral scan + proxy
+    // expect a direct audio file; fetching a page link yields HTML that the
+    // browser can't decode, producing the false "proxy couldn't fetch it
+    // either" error. Resolve page links to the CDN audio URL first (same
+    // resolveSunoLink call the LOAD button uses). Direct cdn*.suno.ai/.mp3
+    // URLs pass through untouched.
+    if (audioUrl && /suno\.com\/(s|song)\//i.test(audioUrl)) {
+      try {
+        const res = await base44.functions.invoke('resolveSunoLink', { url: audioUrl });
+        if (res.data?.audioUrl) {
+          audioUrl = res.data.audioUrl;
+          sunoId = res.data.id || sunoId;
+          if (res.data.title && !trackName) trackName = res.data.title;
+        } else {
+          setError(res.data?.error || 'Could not resolve Suno link.');
+          return;
+        }
+      } catch (e) {
+        setError('Failed to resolve Suno link: ' + (e?.message || 'unknown'));
+        return;
+      }
+    }
+    const updatedPayload = { ...payload, audioUrl, sunoId, trackName };
+    // audioUrl is now a direct CDN URL → SpecNo can fetch it directly.
+    runLocalSpectralScan(audioUrl, resolvedName, () => handleSunoTrack(updatedPayload), audioUrl);
   };
 
   const gateUploadRoast = async (file) => {
