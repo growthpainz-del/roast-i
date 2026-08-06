@@ -5,7 +5,7 @@ import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
-import { buildLockMapProvenance, computeSpecFingerprint } from '@/lib/lockMapProvenance';
+import { stampLockMapProvenance } from '@/lib/lockMapProvenance';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
 import TimedLyricsInput from '@/components/intent/TimedLyricsInput';
@@ -133,6 +133,10 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   const [draftId, setDraftId] = useState(null);
   const [cloudSaving, setCloudSaving] = useState(false);
   const [cloudSaved, setCloudSaved] = useState(false);
+  // Provenance stamp from LockMapBuilder — written when the builder derives
+  // elements from the style_spec. Carried forward at lock time; never
+  // recomputed there (see handleConfirm). Null until the builder stamps.
+  const [lockMapProvenance, setLockMapProvenance] = useState(null);
   const skipCloud = useRef(true);
   const saveTimer = useRef(null);
 
@@ -451,21 +455,18 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       } else if (priorClone.sanctioned_collisions) {
         payload.sanctioned_collisions = priorClone.sanctioned_collisions;
       }
-      // LOCK_MAP PROVENANCE (2026-08-05 corpus audit): stamp a spec_fingerprint
-      // so a future roast can detect when the lock_map was derived from a
-      // DIFFERENT style_spec than the one being scored (wrong-track bleed, or
-      // style_spec edited after the map was derived). If the prior is_current
-      // record's fingerprint matches this style_spec, the map is inherited
-      // (family renders stay comparable); otherwise it's freshly derived.
-      const currFingerprint = computeSpecFingerprint(intent.style_spec);
-      const priorFingerprint = priorClone?.lock_map_provenance?.spec_fingerprint || null;
-      const provenanceSource = (priorFingerprint && priorFingerprint === currFingerprint) ? 'inherited' : 'derived';
-      payload.lock_map_provenance = {
-        source_intent_id: provenanceSource === 'inherited' ? (priorClone?.lock_map_provenance?.source_intent_id || null) : null,
-        spec_fingerprint: currFingerprint,
-        derived_at: new Date().toISOString(),
-        source: provenanceSource,
-      };
+      // LOCK_MAP PROVENANCE: the stamp is written by LockMapBuilder when it
+      // derives elements from a style_spec (fresh derivation). Lock time does
+      // NOT recompute or overwrite it — it only carries the builder's stamp
+      // forward. When the builder didn't stamp (no auto-suggest, or a carried
+      // map with no re-derivation), the prior intent's stamp carries forward
+      // via priorClone (inherited), or is absent (unverified at roast). This
+      // prevents the laundering bug where lock time hashed the CURRENT spec
+      // onto a map derived from a DIFFERENT spec — the bled map would then
+      // read as derived-and-verified, the exact record you'd want excluded.
+      if (lockMapProvenance) {
+        payload.lock_map_provenance = lockMapProvenance;
+      }
       // APPEND-ONLY GUARD: locked intents are never updated in place. The
       // draftId path only ever promotes a draft (is_draft: true) to a locked
       // record — it never overwrites an already-locked intent. Do NOT
@@ -480,15 +481,6 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         rec = await base44.entities.DeclaredIntent.create(payload);
       }
       if (rec && rec.id) {
-        // Patch the source_intent_id onto a freshly-derived provenance so the
-        // record self-documents which intent's style_spec its lock_map came from.
-        if (provenanceSource === 'derived' && payload.lock_map_provenance.source_intent_id == null) {
-          try {
-            await base44.entities.DeclaredIntent.update(rec.id, {
-              lock_map_provenance: { ...payload.lock_map_provenance, source_intent_id: rec.id },
-            });
-          } catch (_) { /* non-blocking — fingerprint is what the verifier reads */ }
-        }
         sessionStorage.setItem('currentIntentId', rec.id);
         intent._intent_id = rec.id;
         intent.version = version;
@@ -717,7 +709,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         );
       case 'lockmap':
         return (
-          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} styleSpec={draft.style_spec} />
+          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} styleSpec={draft.style_spec} onProvenanceStamp={(spec) => setLockMapProvenance(stampLockMapProvenance(spec))} />
         );
       case 'deviation':
         return (

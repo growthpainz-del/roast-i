@@ -71,11 +71,41 @@
         "none"
       ],
       "default": "none",
-      "description": "Provenance label for the lock_map on THIS analysis record \u2014 mirrors declared_intent.lock_map_provenance.source. derived = map built from this render's declared style_spec; inherited = map carried over from a prior intent (wrong-track bleed case); none = legacy record, unverified. Prefer labelling over an on/off default toggle: an unlabelled toggle recreates precisely the which-records-can-I-trust problem the 2026-08-05 corpus audit existed to solve. Cross-reference with lock_map_provenance verification at roast time to flag stale/bleeded maps out of the learnable corpus."
+      "description": "Provenance label for the lock_map on THIS analysis record \u2014 mirrors declared_intent.lock_map_provenance.source. derived = map built from this render's declared style_spec; inherited = map carried over from a prior intent (wrong-track bleed case); none = legacy record, unverified. Prefer labelling over an on/off default toggle: an unlabelled toggle recreates precisely the which-records-can-I-trust problem the 2026-08-05 corpus audit existed to solve. Cross-reference with lock_map_provenance_check at roast time to flag stale/bleeded maps out of the learnable corpus."
     },
     "build_stamp": {
       "type": "string",
       "description": "Top-level build version stamp \u2014 the version of the analysis pipeline that produced this record (e.g. v2026-08-06-provenance). Promoted from the buried spectral_analysis.enforcement_log.build_version so every future fix is cleanly datable: learn only from records built after X, without re-running the corpus audit each time the pipeline changes. Set at normalizeResult time."
+    },
+    "lock_map_provenance_check": {
+      "type": "object",
+      "description": "Result of verifying the lock_map's provenance stamp against the intent being scored. Computed in normalizeResult via verifyLockMapProvenance: recomputes the spec_fingerprint from the scored intent's style_spec and compares to the stored declared_intent.lock_map_provenance.spec_fingerprint (the stamp LockMapBuilder wrote at derivation time \u2014 lock time never overwrites it). match=true \u2192 the map was derived from this spec (family renders comparable, safe to learn from). match=false \u2192 the map was derived from a different spec (wrong-track bleed, or style_spec edited after derivation) \u2014 the record is flagged so the corpus audit excludes it from the learnable set. The map is NEVER silently substituted. unverified=true \u2192 no provenance stamp exists (legacy record, or manually-built map with no auto-suggest) \u2014 treat as untrusted, exclude from learning. Shape: {match, unverified, expected_fingerprint, actual_fingerprint, stale, reason}.",
+      "properties": {
+        "match": {
+          "type": "boolean",
+          "description": "True when the stored fingerprint matches the scored intent's style_spec fingerprint."
+        },
+        "unverified": {
+          "type": "boolean",
+          "description": "True when no provenance stamp exists (legacy or manual map). Cannot verify \u2014 exclude from learnable corpus."
+        },
+        "expected_fingerprint": {
+          "type": "string",
+          "description": "The fingerprint stored in the provenance stamp (the spec that produced the map). Null when unverified."
+        },
+        "actual_fingerprint": {
+          "type": "string",
+          "description": "Fingerprint recomputed from the scored intent's style_spec."
+        },
+        "stale": {
+          "type": "boolean",
+          "description": "True when the map is stale \u2014 derived from a different spec than the one being scored."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Machine-readable reason: 'fingerprint_match', 'fingerprint_mismatch_stale_lock_map', or 'no_provenance_stamp'."
+        }
+      }
     },
     "is_keeper": {
       "type": "boolean",

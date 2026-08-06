@@ -10,7 +10,7 @@ export const DEFAULT_LOCK_MAP = [
   { element: 'presence', hz_range: [3000, 8000] },
 ];
 
-export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSpec }) {
+export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSpec, onProvenanceStamp }) {
   const list = Array.isArray(lock_map) ? lock_map : [];
   const listRef = useRef(list); listRef.current = list;
 
@@ -25,6 +25,12 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSp
     autoSuggested.current = true;
     const merged = [...listRef.current, ...suggestions.map(s => ({ element: s.element, hz_range: s.hz_range }))];
     onChange(merged);
+    // PROVENANCE: stamp the fingerprint of the style_spec that PRODUCED these
+    // elements. Only on fresh derivation (autoSuggested guard ensures one
+    // stamp per mount). Lock time and roast time verify against this — they
+    // never overwrite it, so a bled map retains the producing spec's
+    // fingerprint and is flagged stale at verification, not laundered.
+    if (onProvenanceStamp) onProvenanceStamp(styleSpec);
   }, [styleSpec]);
 
   // On mount: resolve any [0,0] / degenerate entries via the static lookup so a

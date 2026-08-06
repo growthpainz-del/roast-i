@@ -48,20 +48,18 @@ export function computeSpecFingerprint(styleSpec) {
   return djb2(tokens);
 }
 
-// Build a provenance stamp for a freshly-locked intent. source:
-//   'derived'  — the lock_map was built from THIS intent's style_spec (wizard
-//                lock, canonical lock).
-//   'inherited'— the map was carried over from a prior intent (version bump that
-//                didn't re-derive). The fingerprint still reflects the source
-//                intent's style_spec so a later mismatch is detectable.
-//   'none'     — legacy record, no provenance stamped.
-export function buildLockMapProvenance(intent, sourceIntentId, source = 'derived') {
-  const styleSpec = intent?.style_spec || '';
+// Stamp provenance at DERIVATION time — called by LockMapBuilder when it
+// produces elements from a style_spec (fresh auto-suggest derivation). The
+// fingerprint records the spec THAT PRODUCED the elements. Lock time and
+// roast time VERIFY against this stamp; they never recompute or overwrite
+// it, so a bled map (elements from spec A carried into an intent with spec B)
+// keeps spec A's fingerprint and is flagged stale at verification — never
+// laundered as derived-and-verified.
+export function stampLockMapProvenance(styleSpec) {
   return {
-    source_intent_id: sourceIntentId || null,
     spec_fingerprint: computeSpecFingerprint(styleSpec),
     derived_at: new Date().toISOString(),
-    source,
+    source: 'derived',
   };
 }
 
