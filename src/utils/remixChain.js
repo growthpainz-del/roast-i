@@ -9,11 +9,12 @@ import { base44 } from '@/api/base44Client';
 export const CHAIN_BREAK_PREAMBLE =
   'Return to original intent anchors before generating prompt. Do not inherit parent remix detected values.';
 
-// Build a hard BPM lock tag (e.g. "88bpm") from the original source BPM so drift
-// cannot compound across generations. Falls back to the track's own bpm if no origin.
+// Build a BPM lock tag for the prompt. Under the shift model (2026-08-05 corpus
+// audit), BPM resolves PER-RENDER from the current declared intent, not the
+// chain root. Falls back to the origin BPM only when this render declared none.
 export function buildBpmLockTag(analysisData) {
   if (!analysisData) return null;
-  const bpm = analysisData.origin_reference?.original_bpm ?? analysisData.bpm ?? null;
+  const bpm = analysisData.bpm ?? analysisData.origin_reference?.original_bpm ?? null;
   if (bpm == null) return null;
   return `${bpm}bpm`;
 }
@@ -50,20 +51,45 @@ export async function resolveRemixOrigin(parentAnalysisId, declaredIntent) {
   const origIntent = source.declared_intent || {};
   const originalBpm = origIntent.bpm ?? source.bpm ?? source.metrics?.detected_bpm ?? null;
 
-  // Anchor the new remix's intent to the ORIGINAL source values — never the parent's detected values.
+  // PER-RENDER BPM RESOLUTION (2026-08-05 corpus audit): the timing audit builds
+  // a 16-slot beat grid at the resolved BPM. Root-locking BPM to the chain
+  // origin obstructs steering under a shift model — the artist may discover a
+  // new groove at a different tempo. Prefer the CURRENT render's declared BPM;
+  // fall back to the original only when this render skipped declaring one. This
+  // keeps the syllable grid stable per-render without freezing the tempo. Same
+  // prefer-current precedence for feel/genre/ending/style_spec — the intent is
+  // the thing that moves; each render's declaration is the truth for that render.
   const anchoredIntent = {
     ...declaredIntent,
-    bpm: originalBpm ?? declaredIntent.bpm,
-    feel: origIntent.feel ?? declaredIntent.feel,
-    genre: origIntent.genre ?? declaredIntent.genre,
-    emotional_target: origIntent.emotional_target ?? declaredIntent.emotional_target,
-    ending_type: origIntent.ending_type ?? declaredIntent.ending_type,
-    style_spec: origIntent.style_spec ?? declaredIntent.style_spec,
+    bpm: declaredIntent?.bpm ?? originalBpm,
+    feel: declaredIntent?.feel ?? origIntent.feel,
+    genre: declaredIntent?.genre ?? origIntent.genre,
+    emotional_target: declaredIntent?.emotional_target ?? origIntent.emotional_target,
+    ending_type: declaredIntent?.ending_type ?? origIntent.ending_type,
+    style_spec: declaredIntent?.style_spec ?? origIntent.style_spec,
   };
 
   // Chain depth = immediate parent's depth + 1 (parent is one step closer to source).
+  // Retained for audit, but NO LONGER the drift-warning trigger.
   const parentChainDepth = typeof parent.remix_chain_depth === 'number' ? parent.remix_chain_depth : 0;
   const chainDepth = parentChainDepth + 1;
+
+  // RENDERS SINCE LAST KEEPER (2026-08-05 corpus audit): the shift-model
+  // replacement for chain_depth > 2. Distance from the last render the artist
+  // actually kept is the useful number; distance from the chain root just
+  // objects to normal work. Count analyses for this track since the last
+  // is_keeper render — 0 when the parent is a keeper or none exists yet.
+  let rendersSinceKeeper = 0;
+  try {
+    const trackName = declaredIntent?.track_name || parent?.track_name;
+    if (trackName) {
+      const recent = await base44.entities.Analysis.filter({ track_name: trackName }, '-created_date', 50);
+      if (Array.isArray(recent) && recent.length > 0) {
+        const keeperIdx = recent.findIndex(a => a?.is_keeper === true);
+        rendersSinceKeeper = keeperIdx === -1 ? recent.length : keeperIdx;
+      }
+    }
+  } catch (_) { /* non-blocking — 0 is the safe default */ }
 
   const originReference = {
     original_analysis_id: source.id,
@@ -73,5 +99,11 @@ export async function resolveRemixOrigin(parentAnalysisId, declaredIntent) {
     chain_depth: chainDepth,
   };
 
-  return { anchoredIntent, originReference, chainDepth, chainWarning: chainDepth > 2 };
+  // Drift warning fires on renders_since_last_keeper, NOT chain_depth. Depth 8
+  // is just Tuesday when steering; many unkept renders in a row may indicate
+  // circling without converging. Threshold: 5 unkept renders since the last
+  // keeper (tunable).
+  const chainWarning = rendersSinceKeeper >= 5;
+
+  return { anchoredIntent, originReference, chainDepth, rendersSinceKeeper, chainWarning };
 }

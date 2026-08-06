@@ -5,6 +5,7 @@ import { ArrowLeft, Lock, RotateCcw, Shield, Cloud } from 'lucide-react';
 import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBuilder';
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
+import { buildLockMapProvenance, computeSpecFingerprint } from '@/lib/lockMapProvenance';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
 import TimedLyricsInput from '@/components/intent/TimedLyricsInput';
@@ -327,6 +328,21 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     return () => { cancelled = true; };
   }, [draft.track_name]);
 
+  // LOCK_MAP BLEED FIX (2026-08-05 corpus audit): when the user switches
+  // track_name, the draft's lock_map still holds the PREVIOUS track's derived
+  // element set (Home.jsx auto-restores the latest intent on mount, so the
+  // wizard opens with the prior track's lock_map). LockMapBuilder only merges
+  // suggestions — it never clears — so switching to Dream Life left Fly Daddy's
+  // trance_chords/vocal_chops in the draft. On track_name change, reset the
+  // lock_map to the default set so LockMapBuilder re-suggests for the new
+  // track. Skips the initial populate (ref guards the first render).
+  const prevTrackName = useRef(draft.track_name);
+  useEffect(() => {
+    if (prevTrackName.current === draft.track_name) return;
+    prevTrackName.current = draft.track_name;
+    set({ lock_map: freshLockMap() });
+  }, [draft.track_name]);
+
   const buildIntent = () => {
     const vocalArr = [...draft.vocal_style];
     if (draft.vocal_notes.trim()) vocalArr.push(draft.vocal_notes.trim());
@@ -435,6 +451,27 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       } else if (priorClone.sanctioned_collisions) {
         payload.sanctioned_collisions = priorClone.sanctioned_collisions;
       }
+      // LOCK_MAP PROVENANCE (2026-08-05 corpus audit): stamp a spec_fingerprint
+      // so a future roast can detect when the lock_map was derived from a
+      // DIFFERENT style_spec than the one being scored (wrong-track bleed, or
+      // style_spec edited after the map was derived). If the prior is_current
+      // record's fingerprint matches this style_spec, the map is inherited
+      // (family renders stay comparable); otherwise it's freshly derived.
+      const currFingerprint = computeSpecFingerprint(intent.style_spec);
+      const priorFingerprint = priorClone?.lock_map_provenance?.spec_fingerprint || null;
+      const provenanceSource = (priorFingerprint && priorFingerprint === currFingerprint) ? 'inherited' : 'derived';
+      payload.lock_map_provenance = {
+        source_intent_id: provenanceSource === 'inherited' ? (priorClone?.lock_map_provenance?.source_intent_id || null) : null,
+        spec_fingerprint: currFingerprint,
+        derived_at: new Date().toISOString(),
+        source: provenanceSource,
+      };
+      // APPEND-ONLY GUARD: locked intents are never updated in place. The
+      // draftId path only ever promotes a draft (is_draft: true) to a locked
+      // record — it never overwrites an already-locked intent. Do NOT
+      // "optimise" this into an update of an existing locked record: that
+      // destroys the ability to compute shift-delta retroactively (render N-1's
+      // spec would be gone). A new version always creates a new record.
       let rec;
       if (draftId) {
         rec = await base44.entities.DeclaredIntent.update(draftId, payload);
@@ -443,6 +480,15 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         rec = await base44.entities.DeclaredIntent.create(payload);
       }
       if (rec && rec.id) {
+        // Patch the source_intent_id onto a freshly-derived provenance so the
+        // record self-documents which intent's style_spec its lock_map came from.
+        if (provenanceSource === 'derived' && payload.lock_map_provenance.source_intent_id == null) {
+          try {
+            await base44.entities.DeclaredIntent.update(rec.id, {
+              lock_map_provenance: { ...payload.lock_map_provenance, source_intent_id: rec.id },
+            });
+          } catch (_) { /* non-blocking — fingerprint is what the verifier reads */ }
+        }
         sessionStorage.setItem('currentIntentId', rec.id);
         intent._intent_id = rec.id;
         intent.version = version;

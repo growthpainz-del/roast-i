@@ -63,6 +63,30 @@
         }
       }
     },
+    "lock_map_source": {
+      "type": "string",
+      "enum": [
+        "derived",
+        "inherited",
+        "none"
+      ],
+      "default": "none",
+      "description": "Provenance label for the lock_map on THIS analysis record \u2014 mirrors declared_intent.lock_map_provenance.source. derived = map built from this render's declared style_spec; inherited = map carried over from a prior intent (wrong-track bleed case); none = legacy record, unverified. Prefer labelling over an on/off default toggle: an unlabelled toggle recreates precisely the which-records-can-I-trust problem the 2026-08-05 corpus audit existed to solve. Cross-reference with lock_map_provenance verification at roast time to flag stale/bleeded maps out of the learnable corpus."
+    },
+    "build_stamp": {
+      "type": "string",
+      "description": "Top-level build version stamp \u2014 the version of the analysis pipeline that produced this record (e.g. v2026-08-06-provenance). Promoted from the buried spectral_analysis.enforcement_log.build_version so every future fix is cleanly datable: learn only from records built after X, without re-running the corpus audit each time the pipeline changes. Set at normalizeResult time."
+    },
+    "is_keeper": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the artist explicitly kept this render (canonical lock, or a future KEEP button). The anchor for renders_since_last_keeper \u2014 the shift-model replacement for chain_depth. Distance from the last render the artist kept is the useful number under a shift model; distance from the chain root was the old target-assumption metric."
+    },
+    "renders_since_last_keeper": {
+      "type": "number",
+      "default": 0,
+      "description": "Count of analyses since the last is_keeper render in this track family (0 when THIS record is a keeper or is the most recent keeper). Replaces remix_chain_depth > 2 as the drift-warning trigger under the shift model: depth eight is just Tuesday when steering, but many unkept renders in a row may indicate the artist is circling without converging."
+    },
     "commentary": {
       "type": "array",
       "description": "Timestamp-based commentary",
@@ -215,7 +239,7 @@
     "remix_chain_depth": {
       "type": "number",
       "default": 0,
-      "description": "Remix chain depth \u2014 0 for original, 1 for first remix, 2 for remix-of-remix. >2 triggers a drift warning."
+      "description": "Remix chain depth \u2014 0 for original, 1 for first remix, 2 for remix-of-remix. Retained for audit but NO LONGER the drift-warning trigger (see renders_since_last_keeper). Under the shift model, depth is distance from the chain root; the useful number is distance from the last render the artist actually kept."
     },
     "origin_reference": {
       "type": "object",

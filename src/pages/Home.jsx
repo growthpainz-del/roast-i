@@ -915,6 +915,7 @@ ${buildRoleBoundaryAddendum()}
           is_remix: true,
           original_analysis_id: origin.originReference?.original_analysis_id || null,
           remix_chain_depth: origin.chainDepth,
+          renders_since_last_keeper: origin.rendersSinceKeeper || 0,
           origin_reference: origin.originReference,
         };
       }
@@ -1077,6 +1078,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
           is_remix: true,
           original_analysis_id: origin.originReference?.original_analysis_id || null,
           remix_chain_depth: origin.chainDepth,
+          renders_since_last_keeper: origin.rendersSinceKeeper || 0,
           origin_reference: origin.originReference,
         };
       }
@@ -1567,6 +1569,15 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
 
       // Persist the canonical snapshot
       await base44.entities.DeclaredIntent.create(snapshot);
+
+      // Mark this render as a KEEPER on the Analysis record — the anchor for
+      // renders_since_last_keeper (the shift-model drift metric that replaces
+      // chain_depth > 2). Canonical lock IS the act of keeping.
+      if (analysisId) {
+        try {
+          await base44.entities.Analysis.update(analysisId, { is_keeper: true });
+        } catch (_) { /* non-blocking */ }
+      }
 
       // Update local state + roastData so NEW RENDER — SAME INTENT picks up the
       // canonical version instead of reverting to the pre-lock snapshot.

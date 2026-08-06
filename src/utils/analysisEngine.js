@@ -8,6 +8,7 @@ import { getLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { elementMatches } from '@/utils/spectralCollisionAnalysis';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { buildTimingAudit, buildTimingAuditContextBlock } from '@/lib/timingAudit';
+import { verifyLockMapProvenance } from '@/lib/lockMapProvenance';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -883,11 +884,31 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   const cleanRemixPrompt = stripProcessTags(result.remix_prompt);
   const cleanRemixExclude = stripProcessTags(result.remix_exclude || '');
 
+  // LOCK_MAP PROVENANCE VERIFICATION (2026-08-05 corpus audit): recompute the
+  // spec_fingerprint from the intent being scored and compare to the stored
+  // lock_map_provenance. Mismatch = the map was derived from a different
+  // style_spec (wrong-track bleed, or style_spec edited after derivation). The
+  // map is NEVER silently substituted — the record is flagged so the corpus
+  // audit can exclude it from the learnable set. lock_map_source mirrors the
+  // intent's provenance source so the Analysis record self-documents trust tier.
+  const provenanceCheck = verifyLockMapProvenance(declaredIntent);
+  const lock_map_source = declaredIntent?.lock_map_provenance?.source || 'none';
+  if (!provenanceCheck.match) {
+    console.warn(`[lock_map_provenance] ${provenanceCheck.reason} — track "${resolvedName}": expected ${provenanceCheck.expected_fingerprint || 'none'}, actual ${provenanceCheck.actual_fingerprint}. lock_map flagged as ${provenanceCheck.unverified ? 'unverified' : 'stale'}.`);
+  }
+  // BUILD STAMP — promoted from the buried spectral_analysis.enforcement_log so
+  // every future pipeline fix is cleanly datable: learn only from records built
+  // after X, without re-running the corpus audit each time.
+  const BUILD_STAMP = 'v2026-08-06-provenance';
+
   const normalized = {
     track_name: resolvedName,
     bpm: normMetrics.detected_bpm ?? declaredIntent?.bpm ?? null,
     lock_map,
     lock_map_warning,
+    lock_map_source,
+    lock_map_provenance_check: provenanceCheck,
+    build_stamp: BUILD_STAMP,
     commentary: suppressedCommentary,
     phonetic_handoffs: phoneticHandoffsAnchored,
     metrics: normMetrics,

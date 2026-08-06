@@ -360,6 +360,35 @@
         }
       }
     },
+    "lock_map_provenance": {
+      "type": "object",
+      "description": "Provenance stamp for the lock_map \u2014 catches the wrong-track bleed (Dream Life carrying Fly Daddy's element set) AND the quieter case where style_spec was edited after the map was derived. spec_fingerprint is a djb2 hash of the normalized style_spec tokens the lock_map was derived FROM. At roast time the roaster recomputes the fingerprint from the intent being scored and compares: fingerprint unchanged = reuse the map (keeps family renders comparable); changed = the map is stale, re-derive or flag. Mismatch does NOT silently substitute a map \u2014 it flags the record so the corpus audit can exclude it.",
+      "properties": {
+        "source_intent_id": {
+          "type": "string",
+          "description": "ID of the DeclaredIntent record whose style_spec this lock_map was derived from."
+        },
+        "spec_fingerprint": {
+          "type": "string",
+          "description": "djb2 hash of the normalized style_spec tokens. Empty/null on legacy records = treat as unverified."
+        },
+        "derived_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO timestamp when the lock_map was derived / last stamped."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "derived",
+            "inherited",
+            "none"
+          ],
+          "default": "none",
+          "description": "derived = map built from this intent's own style_spec; inherited = map carried over from a prior intent (version bump, canonical lock); none = legacy record, provenance not stamped."
+        }
+      }
+    },
     "trigger_word_bans": {
       "type": "object",
       "description": "FIELD 1 \u2014 Words that empirically cause render artifacts in STYLE prompts. Prompt generator MUST check final output against global + track lists before emitting. Banned word = regenerate with substitution. notes{} carries the validated evidence per token.",
