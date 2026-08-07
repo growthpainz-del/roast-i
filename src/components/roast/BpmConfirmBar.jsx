@@ -84,7 +84,12 @@ export default function BpmConfirmBar({ crossCheck, declaredBpm, onConfirm }) {
         <p className="font-mono text-[11px] text-red-300 mb-2">
           ⚠ {crossCheck.sanity_flag === 'out_of_range'
             ? 'Kick tempo outside the sane 50-200 band — likely a misread, do not auto-fill.'
-            : `Detected ${crossCheck.declared_deviation_bpm ?? ''} BPM off declared ${declared ?? '?'} — low-confidence read (Essentia may have failed); confirm the tempo before trusting.`}
+            : `Detected ${crossCheck.declared_deviation_bpm ?? ''} BPM off declared ${declared ?? '?'} — ${
+                crossCheck.status === 'kick_only' ? 'Essentia may have failed to load (kick-only fallback)'
+                : crossCheck.status === 'essentia_only' ? 'no kick/808/sub_bass element in the lock map to cross-check'
+                : crossCheck.status === 'half_double' ? 'detectors landed an octave apart'
+                : 'low-confidence read'
+              }; confirm the tempo before trusting.`}
         </p>
       )}
 
