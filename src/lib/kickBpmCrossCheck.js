@@ -138,66 +138,114 @@ export function detectKickBpm(timeSeries, windowSec = WINDOW_SEC) {
 //       - half_double: keep Essentia as primary (do NOT propose the proxy value)
 //       - kick_only:   primaryBpm null — do NOT auto-fill (artist must confirm)
 //   opts.kickElement — element name, surfaced on the result for the UI.
+//   opts.declaredBpm — the artist's declared BPM. When the detected primary
+//     drifts >10% from it, sanity_flag flips to 'declared_deviation' so the
+//     Essentia-failed fallback (kick-only) can't silently auto-fill a 30%-off
+//     tempo with no flag — the gap that left bpm_cross_check meaning nothing
+//     whenever Essentia's WASM failed to load.
 // Returns { status, primaryBpm, essentiaBpm, kickBpm, kickPeakCount, kickElement,
-//           low_confidence_proxy, sanity_flag, note, source }.
+//           low_confidence_proxy, sanity_flag, declared_deviation_pct, note, source }.
 //   status: 'match' | 'half_double' | 'disagree' | 'essentia_only' | 'kick_only' | 'none'
 //   primaryBpm: the value to auto-fill into detected_bpm (null = no auto-fill;
 //               for 'disagree' / low-confidence-proxy-only the artist must pick)
+//   sanity_flag: 'out_of_range' (kick tempo outside 50-200) | 'declared_deviation'
+//                (detected primary >10% off declared) | null
+
+const BPM_DEV_THRESHOLD = 0.10; // matches the existing "BPM diverges >10" convention
+
+// Post-process a cross-check result: stamp sanity_flag + declared_deviation_pct.
+// out_of_range is the more severe signal (wins over declared_deviation); declared
+// deviation is what catches the Essentia-failed kick-only fallback drifting from
+// the declared tempo — previously sanity_flag stayed null on a ~30% gap because
+// only the kick value's absolute range was checked, never the declared delta.
+function finalizeSanity(res, declaredBpm) {
+  const k = res.kickBpm;
+  const outOfRange = k != null && (k < 50 || k > 200);
+  const primary = res.primaryBpm;
+  const devPct = (declaredBpm && primary != null) ? Math.abs(primary - declaredBpm) / declaredBpm : null;
+  const devFlag = devPct != null && devPct > BPM_DEV_THRESHOLD;
+  let sanity_flag = null;
+  if (outOfRange) sanity_flag = 'out_of_range';
+  else if (devFlag) sanity_flag = 'declared_deviation';
+  const noteSuffix = devFlag && !outOfRange
+    ? ` Detected ${Math.round(devPct * 100)}% off declared ${Math.round(declaredBpm)} — confirm before trusting.`
+    : '';
+  return {
+    ...res,
+    sanity_flag,
+    declared_deviation_pct: devPct != null ? Math.round(devPct * 100) : null,
+    note: res.note + noteSuffix,
+  };
+}
+
 export function crossCheckBpm(essentiaBpm, kickResult, opts = {}) {
-  const { lowConfidenceProxy = false, kickElement = null } = opts;
+  const { lowConfidenceProxy = false, kickElement = null, declaredBpm = null } = opts;
   const e = essentiaBpm != null ? Math.round(essentiaBpm) : null;
   const k = kickResult?.bpm != null ? Math.round(kickResult.bpm) : null;
   const kickPeakCount = kickResult?.peakCount ?? 0;
   const proxyTag = lowConfidenceProxy ? `[${kickElement || 'sub_bass'} — non-transient proxy, low confidence]` : '';
-  // Sanity range: a kick-derived tempo outside 50-200 is almost certainly a
-  // misread (sub-harmonic, double-counted decay). Flagged, not returned as primary.
-  const sanity_flag = (k != null && (k < 50 || k > 200)) ? 'out_of_range' : null;
 
   if (e == null && k == null) {
-    return { status: 'none', primaryBpm: null, essentiaBpm: null, kickBpm: null, kickPeakCount,
-      kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
-      note: 'No tempo measured.', source: 'none' };
+    return finalizeSanity({
+      status: 'none', primaryBpm: null, essentiaBpm: null, kickBpm: null, kickPeakCount,
+      kickElement, low_confidence_proxy: lowConfidenceProxy,
+      note: 'No tempo measured.', source: 'none',
+    }, declaredBpm);
   }
   if (k == null) {
-    return { status: 'essentia_only', primaryBpm: e, essentiaBpm: e, kickBpm: null, kickPeakCount: 0,
-      kickElement, low_confidence_proxy: false, sanity_flag: null,
+    return finalizeSanity({
+      status: 'essentia_only', primaryBpm: e, essentiaBpm: e, kickBpm: null, kickPeakCount: 0,
+      kickElement, low_confidence_proxy: false,
       note: 'No kick/808/sub_bass element in the lock map — kick cross-check unavailable, Essentia whole-mix only.',
-      source: 'essentia' };
+      source: 'essentia',
+    }, declaredBpm);
   }
   if (e == null) {
     if (lowConfidenceProxy) {
-      return { status: 'kick_only', primaryBpm: null, essentiaBpm: null, kickBpm: k, kickPeakCount,
-        kickElement, low_confidence_proxy: true, sanity_flag,
+      return finalizeSanity({
+        status: 'kick_only', primaryBpm: null, essentiaBpm: null, kickBpm: k, kickPeakCount,
+        kickElement, low_confidence_proxy: true,
         note: `${proxyTag} Essentia unavailable; ${kickElement} reads ${k} BPM but is a non-transient proxy (harmonic rhythm, not beat rate) — NOT auto-filled; artist confirms.`,
-        source: 'kick_periodicity_proxy' };
+        source: 'kick_periodicity_proxy',
+      }, declaredBpm);
     }
-    return { status: 'kick_only', primaryBpm: k, essentiaBpm: null, kickBpm: k, kickPeakCount,
-      kickElement, low_confidence_proxy: false, sanity_flag,
-      note: 'Essentia unavailable — kick periodicity only.', source: 'kick_periodicity' };
+    return finalizeSanity({
+      status: 'kick_only', primaryBpm: k, essentiaBpm: null, kickBpm: k, kickPeakCount,
+      kickElement, low_confidence_proxy: false,
+      note: 'Essentia unavailable — kick periodicity only.', source: 'kick_periodicity',
+    }, declaredBpm);
   }
   // Both present — compare (relative ~3% tolerance).
   if (withinPct(e, k)) {
-    return { status: 'match', primaryBpm: Math.round((e + k) / 2), essentiaBpm: e, kickBpm: k, kickPeakCount,
-      kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
+    return finalizeSanity({
+      status: 'match', primaryBpm: Math.round((e + k) / 2), essentiaBpm: e, kickBpm: k, kickPeakCount,
+      kickElement, low_confidence_proxy: lowConfidenceProxy,
       note: `${proxyTag ? proxyTag + ' ' : ''}Essentia ${e} and ${kickElement || 'kick'} ${k} agree (within 3%) — high confidence.`,
-      source: 'essentia_confirmed_by_kick' };
+      source: 'essentia_confirmed_by_kick',
+    }, declaredBpm);
   }
   if (withinPct(e, k * 2) || withinPct(e, k / 2)) {
     if (lowConfidenceProxy) {
       // The proxy is half/double of Essentia — the proxy almost certainly
       // half-timed (it measures note changes, not beats). Trust Essentia.
-      return { status: 'half_double', primaryBpm: e, essentiaBpm: e, kickBpm: k, kickPeakCount,
-        kickElement, low_confidence_proxy: true, sanity_flag,
+      return finalizeSanity({
+        status: 'half_double', primaryBpm: e, essentiaBpm: e, kickBpm: k, kickPeakCount,
+        kickElement, low_confidence_proxy: true,
         note: `${proxyTag} ${kickElement} reads ${k}, ~2×/½ Essentia ${e} — proxy likely half-time; keeping Essentia ${e} as primary.`,
-        source: 'essentia' };
+        source: 'essentia',
+      }, declaredBpm);
     }
-    return { status: 'half_double', primaryBpm: k, essentiaBpm: e, kickBpm: k, kickPeakCount,
-      kickElement, low_confidence_proxy: false, sanity_flag,
+    return finalizeSanity({
+      status: 'half_double', primaryBpm: k, essentiaBpm: e, kickBpm: k, kickPeakCount,
+      kickElement, low_confidence_proxy: false,
       note: `Essentia ${e} is 2×/½ the kick ${k} — classic half/double octave error. Proposing the kick-derived value (isolated transients are more reliable).`,
-      source: 'kick_periodicity' };
+      source: 'kick_periodicity',
+    }, declaredBpm);
   }
-  return { status: 'disagree', primaryBpm: null, essentiaBpm: e, kickBpm: k, kickPeakCount,
-    kickElement, low_confidence_proxy: lowConfidenceProxy, sanity_flag,
+  return finalizeSanity({
+    status: 'disagree', primaryBpm: null, essentiaBpm: e, kickBpm: k, kickPeakCount,
+    kickElement, low_confidence_proxy: lowConfidenceProxy,
     note: `${proxyTag ? proxyTag + ' ' : ''}Essentia ${e} and ${kickElement || 'kick'} ${k} disagree — artist picks.`,
-    source: 'disputed' };
+    source: 'disputed',
+  }, declaredBpm);
 }

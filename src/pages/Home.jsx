@@ -694,6 +694,7 @@ ${buildRoleBoundaryAddendum()}
     const crossCheck = crossCheckBpm(essentiaBpm, kickResult, {
       lowConfidenceProxy: kickSel?.isProxy || false,
       kickElement: kickSel?.element || null,
+      declaredBpm: declaredIntent?.bpm ?? null,
     });
     crossCheck.essentiaConfidence = essentiaConfidence ?? null;
     crossCheck.kickElement = kickSel?.element || null;
