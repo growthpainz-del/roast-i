@@ -370,7 +370,17 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const totalH = LANE_H + PHRASE_H + LABEL_H + (showWords ? WORD_ROW_H : 0);
 
   return (
-    <div className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden">
+    <div
+      className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden"
+      onMouseDown={(e) => {
+        // Prevent clicks inside the graph from stealing focus and triggering
+        // the browser's scroll-into-view — on mobile that yanked the page to
+        // the bottom mid-anchoring, forcing a scroll-back-up race. Exempt
+        // <select> so its native dropdown still opens. mousedown preventDefault
+        // does NOT cancel the subsequent click, so every onClick still fires.
+        if (!e.target.closest?.('select')) e.preventDefault();
+      }}
+    >
       {/* header */}
       <div className="flex items-center justify-between flex-wrap gap-y-1 px-3 py-2 border-b border-white/5">
         <div className="flex items-center gap-2 min-w-0 flex-1">
