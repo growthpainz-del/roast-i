@@ -13,6 +13,7 @@ import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import SpectralIngestInput from '@/components/spectral/SpectralIngestInput';
+import ProposedElementsPanel from '@/components/spectral/ProposedElementsPanel';
 import BulkSpectralRunner from '@/components/trainer/BulkSpectralRunner';
 import RatifyPocketsPanel from '@/components/trainer/RatifyPocketsPanel';
 import PeakDriftDashboard from '@/components/trainer/PeakDriftDashboard';
@@ -249,6 +250,14 @@ export default function SpectralIngest() {
         <div className="mx-4 mb-2 px-3 py-2 bg-red-500/10 border border-red-500/30 rounded text-red-400 text-xs font-mono">
           {error}
         </div>
+      )}
+
+      {/* Proposed Elements pre-scan — §2.2. Runs before any lock_map exists:
+          builds a synthetic FREQ_ZONES map, measures band energy + per-zone peak,
+          registry-matches each peak, and writes proposed_elements to the track's
+          DeclaredIntent (requires an existing intent — never creates one). */}
+      {audioBuffer && trackName && (
+        <ProposedElementsPanel audioBuffer={audioBuffer} trackName={trackName} />
       )}
 
       {/* Status cards */}
