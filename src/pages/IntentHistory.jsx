@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
 import { ChevronRight, ChevronDown, Download, FileJson, Loader2, Search, Layers } from 'lucide-react';
 import IntentFileUploader from '@/components/intent/IntentFileUploader';
+import PromoteToArchitectureButton from '@/components/intent/PromoteToArchitectureButton';
 
 export default function IntentHistory() {
   const navigate = useNavigate();
@@ -223,6 +224,7 @@ export default function IntentHistory() {
                             >
                               {downloadingId === v.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                             </button>
+                            <PromoteToArchitectureButton intent={v} />
                             <button
                               onClick={() => startRoast(v)}
                               className="px-2 py-1 text-purple-400/60 hover:text-purple-300 font-mono text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"
