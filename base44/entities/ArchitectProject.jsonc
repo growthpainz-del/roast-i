@@ -12,7 +12,17 @@
     },
     "arch_id": {
       "type": "string",
-      "description": "Unique architect ID slug"
+      "description": "Unique architect ID slug \u2014 minted at project creation (draft status). Stable across the project lifecycle; never re-minted on validation (validation is a status transition, not identity creation). Implicitly links to DeclaredIntent.arch_id when the slugs match."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "tested",
+        "locked"
+      ],
+      "default": "draft",
+      "description": "Project lifecycle stage. draft = being built (identity minted, not yet validated); tested = spectral testing passed; locked = eligible for / has a published ArchitectureManifest. Validation is a status transition on this record, not the event that creates identity."
     },
     "sub_genre": {
       "type": "string",

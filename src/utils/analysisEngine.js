@@ -1068,7 +1068,12 @@ export async function resolvePreviousNames(trackName, { intent, remixMeta, spect
 // Handles cold-stop failure tracking internally.
 // Returns { analysis, betaSession, user, newColdStopCount }.
 export async function saveAnalysisRecords(analysisData, { declaredIntent, coldStopFailures, rawVerdict, rawMetrics }) {
-  const analysis = await base44.entities.Analysis.create(analysisData);
+  // §2.2 — stamp the lineage arch_id onto every Analysis record so renders
+  // carry the architecture identity from day one (survives track renames; the
+  // comparison dashboard joins through arch_id, not raw track identity).
+  const arch_id = declaredIntent?.arch_id || analysisData?.declared_intent?.arch_id || null;
+  const record = arch_id ? { ...analysisData, arch_id } : analysisData;
+  const analysis = await base44.entities.Analysis.create(record);
 
   let user = null;
   try { user = await base44.auth.me(); } catch (_) {}

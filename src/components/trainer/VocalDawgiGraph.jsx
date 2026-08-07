@@ -212,6 +212,36 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // intent. delivery_anchors holds the current state; anchor_history holds the
   // append-only timeline so the sync can be re-loaded or audited later without
   // losing the trail to overwrites.
+  // Resolve the write target for anchor persistence (§1.1). The intentId
+  // loaded in the graph can go stale after a version bump (the wizard mints a
+  // NEW is_current record; the graph may still hold the prior id) or be null
+  // (draft not yet saved). Always write to the live is_current record for the
+  // track so anchors land on the record the roast actually reads. Prefer
+  // arch_id (§2 lifecycle) once present; fall back to track_name matching
+  // against is_current records until arch_id rolls out. Never trust the raw
+  // loaded id alone — that is the 2026-08-06 anchor-loss root cause.
+  const resolveWriteTargetId = async () => {
+    if (intentMeta?.arch_id) {
+      try {
+        const recs = await base44.entities.DeclaredIntent.filter(
+          { arch_id: intentMeta.arch_id, is_current: true, is_draft: false },
+          '-created_date', 1
+        );
+        if (recs && recs[0]?.id) return recs[0].id;
+      } catch { /* fall through */ }
+    }
+    if (intentMeta?.track_name) {
+      try {
+        const recs = await base44.entities.DeclaredIntent.filter(
+          { track_name: intentMeta.track_name, is_current: true, is_draft: false },
+          '-created_date', 1
+        );
+        if (recs && recs[0]?.id) return recs[0].id;
+      } catch { /* fall through */ }
+    }
+    return intentId;
+  };
+
   const persistAnchors = async (next, now, pushUndo = true) => {
     const ts = now || new Date().toISOString();
     const entries = auditEntriesFor(anchors, next, ts, predictedByLine);
@@ -222,12 +252,13 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       nextHistory = [...history, ...entries];
       setHistory(nextHistory);
     }
-    if (!intentId) { setSaving('error'); return; }
     setSaving('saving');
     try {
+      const targetId = await resolveWriteTargetId();
+      if (!targetId) { setSaving('error'); setTimeout(() => setSaving(null), 2200); return; }
       const update = { delivery_anchors: next };
       if (entries.length) update.anchor_history = nextHistory;
-      await base44.entities.DeclaredIntent.update(intentId, update);
+      await base44.entities.DeclaredIntent.update(targetId, update);
       setSaving('saved');
       setTimeout(() => setSaving(null), 1400);
     } catch (e) {

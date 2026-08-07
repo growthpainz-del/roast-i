@@ -6,6 +6,10 @@
       "type": "string",
       "description": "Track name"
     },
+    "arch_id": {
+      "type": "string",
+      "description": "Architecture lineage identity \u2014 the stable slug shared across every DeclaredIntent version and every Analysis produced during experimentation for the same architecture. Minted on first lock (slug of the track name) and carried forward on every version bump via priorClone, so a mid-session rename never breaks lineage. Implicitly links to ArchitectProject.arch_id when the slugs match. Replaces track_name as the versioning safeguard key (\u00a72.4). Null on legacy records until backfilled."
+    },
     "version": {
       "type": "string",
       "description": "Locked version label (e.g. 1.0, 1.1, 1.2). Auto-incremented per track on lock."
@@ -254,7 +258,7 @@
     },
     "candidate_anchors": {
       "type": "array",
-      "description": "Per-render-candidate delivery anchor sets \u2014 the store for the multi-render comparison workflow. delivery_anchors (singular) is the ONE set that currently feeds the roast's delivery_prediction; this field holds MANY sets, each tagged to a specific Suno render via suno_link, so render-1-vs-render-2 timing can be kept side-by-side and swapped into the active slot without re-pinning. The Vocal DAWgI graph picker loads a candidate's anchors into delivery_anchors (the roast reads only delivery_anchors), and saves the current delivery_anchors back as a new candidate tagged to the render's suno_link. Distinct from delivery_anchors (the active set) and anchor_history (the append-only audit timeline of every change): candidate_anchors holds named snapshots per render, not the live state or the change log.",
+      "description": "Per-render-candidate delivery anchor sets \u2014 the store for the multi-render comparison workflow. delivery_anchors (singular) is the ONE set that currently feeds the roast's delivery_prediction; this field holds MANY sets, each tagged to a specific Suno render via suno_link, so render-1-vs-render-2 timing can be kept side-by-side and swapped into the active slot without re-pinning. The Vocal DAWgI graph picker loads a candidate's anchors into delivery_anchors (the roast reads only delivery_anchors), and saves the current delivery_anchors back as a new candidate tagged to the render's suno_link. Distinct from delivery_anchors (the's active set) and anchor_history (the append-only audit timeline of every change): candidate_anchors holds named snapshots per render, not the live state or the change log.",
       "items": {
         "type": "object",
         "properties": {

@@ -49,6 +49,7 @@ export default function ProjectVault({ currentState, onLoad }) {
         project_name: currentState.project_name,
         project_data: currentState,
         arch_id,
+        status: 'draft',
         sub_genre: currentState.sub_genre,
         bpm: currentState.bpm,
         mood: currentState.mood,

@@ -6,6 +6,10 @@
       "type": "string",
       "description": "Name of the analyzed track"
     },
+    "arch_id": {
+      "type": "string",
+      "description": "Architecture lineage identity \u2014 the stable slug shared with the originating DeclaredIntent and ArchitectProject. Stamped onto every Analysis at save time (\u00a72.2) so lineage survives track renames and the comparison dashboard (\u00a75) can join renders through arch_id instead of raw track identity. Null on legacy records until backfilled."
+    },
     "track_url": {
       "type": "string",
       "description": "Source audio URL for this roast \u2014 the Suno CDN link or uploaded file_url. Persisted so the roast record carries the playable/render source. Previously set client-side but stripped because the field wasn't declared; the URL only survived buried inside spectral_analysis.suno_link (and was lost entirely when no spectral scan ran)."
@@ -195,7 +199,7 @@
     },
     "delivery_prediction": {
       "type": "object",
-      "description": "PSDS prediction layer \u2014 the prediction half of the Phonetic Style Delivery Signature. Derived purely from lyric text + BPM + declared_intent.arrangement_structure (no measurement, no LLM). Carries per-word pacing (surfaced, not collapsed), section-anchored predicted onsets (predicted_* \u2014 predictions, not ground truth), syllable counts, and predicted_signature vocabulary (compressed_elided / broken / drawn_out / sustained / terminal_landed / stressed_peak / normal). confidence: 'estimated' \u2014 onsets derive from even bar division, not measured anchors. Computed in normalizeResult and persisted so it survives to re-roast (same approach as the arrangement verdict). Where this prediction and the measured vocal energy curve diverge, that divergence is the PSDS telemetry signal \u2014 the prediction is NEVER auto-corrected toward the measurement (artist-sovereign). Shape: {schema_version:'psds-v1', track_name, bpm, bars_per_line, seconds_per_bar, confidence, lines:[{line_index, ordinal, section, text, syllable_count, capacity, delta, state, dominant_pacing, predicted_start_sec, predicted_end_sec, words:[{word, syllables, pacing, pacing_rung, stress_syllable, emphasis, flags, predicted_onset_sec, predicted_duration_sec, predicted_signature}]}], summary:{totalLines, totalWords, signatureDistribution, stretchWords, flaggedWords}}. Null when lyrics or BPM are absent."
+      "description": "PSDS prediction layer \u2014 the prediction half of the Phonetic Style Delivery Signature. Derived purely from lyric text + BPM + declared_intent.arrangement_structure (no measurement, no LLM). Carries per-word pacing (surfaced, not collapsed), section-anchored predicted onsets (predicted_* \u2014 predictions, not ground truth), syllable counts, and predicted-signature vocabulary (compressed_elided / broken / drawn_out / sustained / terminal_landed / stressed_peak / normal). confidence: 'estimated' \u2014 onsets derive from even bar division, not measured anchors. Computed in normalizeResult and persisted so it survives to re-roast (same approach as the arrangement verdict). Where this prediction and the measured vocal energy curve diverge, that divergence is the PSDS telemetry signal \u2014 the prediction is NEVER auto-corrected toward the measurement (artist-sovereign). Shape: {schema_version:'psds-v1', track_name, bpm, bars_per_line, seconds_per_bar, confidence, lines:[{line_index, ordinal, section, text, syllable_count, capacity, delta, state, dominant_pacing, predicted_start_sec, predicted_end_sec, words:[{word, syllables, pacing, pacing_rung, stress_syllable, emphasis, flags, predicted_onset_sec, predicted_duration_sec, predicted_signature}]}], summary:{totalLines, totalWords, signatureDistribution, stretchWords, flaggedWords}}. Null when lyrics or BPM are absent."
     },
     "timing_audit": {
       "type": "object",

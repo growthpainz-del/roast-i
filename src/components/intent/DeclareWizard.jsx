@@ -50,7 +50,7 @@ function freshLockMap() {
 }
 
 const DEFAULT_DRAFT = {
-  track_name: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
+  track_name: '', arch_id: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], emotional_stage: null, flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
   texture_tags: [], phonetic_system: false, arrangement_intent: '', arrangement_structure: [], ending_type: '', style_spec: '',
   deviation_is_intentional: false, lyrics: '', timed_lyrics: [],
@@ -62,6 +62,7 @@ function fromIntent(intent) {
   return {
     ...DEFAULT_DRAFT,
     track_name: intent.track_name || '',
+    arch_id: intent.arch_id || '',
     genre: intent.genre || '',
     subgenre: intent.subgenre || '',
     bpm: intent.bpm == null ? '' : intent.bpm,
@@ -290,13 +291,21 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
 
   const [versionPreview, setVersionPreview] = useState('1.0');
 
+  // Lineage key (§2.4): arch_id is the stable lineage identity (survives
+  // renames); track_name is the legacy fallback for first-version / pre-arch_id
+  // records. Once the draft carries an arch_id (loaded from an existing intent),
+  // ALL version-bump lookups key on it so a mid-session rename can't break
+  // lineage.
+  const lineageQuery = (extra = {}) =>
+    draft.arch_id ? { arch_id: draft.arch_id, ...extra } : { track_name: draft.track_name.trim(), ...extra };
+
   // Preview the next version number for the current track name
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const existing = await base44.entities.DeclaredIntent.filter(
-          { track_name: draft.track_name.trim(), is_draft: false },
+          lineageQuery({ is_draft: false }),
           '-created_date', 50
         );
         if (cancelled || !existing || existing.length === 0) { setVersionPreview('1.0'); return; }
@@ -318,10 +327,10 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     let cancelled = false;
     (async () => {
       const name = draft.track_name.trim();
-      if (!name) { setInheritedSanctions([]); return; }
+      if (!draft.arch_id && !name) { setInheritedSanctions([]); return; }
       try {
         const prior = await base44.entities.DeclaredIntent.filter(
-          { track_name: name, is_current: true, is_draft: false },
+          lineageQuery({ is_current: true, is_draft: false }),
           '-created_date', 1
         );
         if (cancelled || !prior || prior.length === 0) { setInheritedSanctions([]); return; }
@@ -398,7 +407,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       let version = '1.0';
       try {
         const existing = await base44.entities.DeclaredIntent.filter(
-          { track_name: intent.track_name, is_draft: false },
+          lineageQuery({ is_draft: false }),
           '-created_date', 50
         );
         if (existing && existing.length > 0) {
@@ -422,7 +431,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       let priorClone = {};
       try {
         const prior = await base44.entities.DeclaredIntent.filter(
-          { track_name: intent.track_name, is_current: true, is_draft: false },
+          lineageQuery({ is_current: true, is_draft: false }),
           '-created_date', 1
         );
         if (prior && prior[0]) {
@@ -434,7 +443,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       // Demote any existing is_current intents for this track — only one current version at a time.
       try {
         await base44.entities.DeclaredIntent.updateMany(
-          { track_name: intent.track_name, is_current: true, is_draft: false },
+          lineageQuery({ is_current: true, is_draft: false }),
           { $set: { is_current: false } }
         );
       } catch { /* DB unavailable — continue */ }
@@ -467,6 +476,35 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       if (lockMapProvenance) {
         payload.lock_map_provenance = lockMapProvenance;
       }
+      // EXPLICIT ANCHOR CARRY-FORWARD (§1.1): the broad priorClone spread moves
+      // these today, but the explicit assignment guarantees the Vocal DAWgI
+      // anchor fields survive any future narrowing of priorClone and documents
+      // them as protected. The 2026-08-06 persistence bug showed anchors
+      // vanishing across a version bump — make the carry-forward unmissable.
+      if (Array.isArray(priorClone.delivery_anchors)) payload.delivery_anchors = priorClone.delivery_anchors;
+      if (Array.isArray(priorClone.anchor_history)) payload.anchor_history = priorClone.anchor_history;
+      if (Array.isArray(priorClone.candidate_anchors)) payload.candidate_anchors = priorClone.candidate_anchors;
+      // AUTO-STAMP PROVENANCE (§1.2): every locked intent gets a spec
+      // fingerprint so it never sits at source:"none" / unverified at roast
+      // time. The builder stamps on fresh derivation; an inherited stamp
+      // carries via priorClone. If neither produced a valid fingerprint
+      // (manual map, no auto-suggest), stamp from the current style_spec.
+      // Never OVERWRITES a valid existing stamp — that would launder a stale
+      // (wrong-spec) map as derived, the exact bug the provenance system
+      // exists to catch.
+      const hasValidStamp = (p) => p && p.spec_fingerprint && p.source && p.source !== 'none';
+      if (!hasValidStamp(payload.lock_map_provenance)) {
+        payload.lock_map_provenance = stampLockMapProvenance(intent.style_spec);
+      }
+      // MINT arch_id (§2.2): if no arch_id carried from the prior version (via
+      // priorClone spread) or the loaded draft, mint one now so every locked
+      // intent — and every Analysis derived from it — carries the lineage
+      // identity from day one. Slug matches ArchitectProject.arch_id format so
+      // a same-named project + intent implicitly link.
+      if (!payload.arch_id) {
+        const slug = (intent.track_name || draft.track_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        if (slug) payload.arch_id = slug;
+      }
       // APPEND-ONLY GUARD: locked intents are never updated in place. The
       // draftId path only ever promotes a draft (is_draft: true) to a locked
       // record — it never overwrites an already-locked intent. Do NOT
@@ -484,6 +522,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         sessionStorage.setItem('currentIntentId', rec.id);
         intent._intent_id = rec.id;
         intent.version = version;
+        if (payload.arch_id) intent.arch_id = payload.arch_id;
       }
     } catch (e) { /* DB write failed — session intent still proceeds */ }
     localStorage.removeItem('wizard_step');
