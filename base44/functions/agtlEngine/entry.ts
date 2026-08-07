@@ -112,6 +112,38 @@ const GAP_DETECTORS = [
       return null;
     },
     fix_tag: '[intentional grit muddy shimmer preserve texture]'
+  },
+  {
+    // ELEMENT REGISTRY MISMATCH (§2.3) — a declared lock_map element's measured
+    // peak falls outside its declared hz_range. P2 (delta mismatch), never P1:
+    // a misaligned range is a calibration correction, not a track-broken block.
+    // Artist-sovereign boundary (same as proposed_range / catalyst_check): NEVER
+    // fire against range_status:'locked' elements — those are artist-confirmed
+    // and frozen, so the roaster must stop proposing changes. Only estimate /
+    // calibrated ranges are fair game. measured_elements is sourced from the
+    // existing spectral_analysis on the Analysis record (augmented in
+    // run_gap_detection below), NOT a new detection call.
+    id: 'element_registry_mismatch',
+    severity: 'P2',
+    field: 'lock_map',
+    check: (intent, metrics) => {
+      const declared = intent?.lock_map || [];
+      const measured = metrics?.measured_elements || [];
+      if (!Array.isArray(declared) || !measured.length) return null;
+      for (const el of declared) {
+        if (!el || el.range_status === 'locked') continue;
+        const lo = el.hz_range?.[0];
+        const hi = el.hz_range?.[1];
+        if (lo == null || hi == null) continue;
+        const m = measured.find(x => x.element === el.element);
+        if (!m || m.measured_peak_hz == null) continue;
+        if (m.measured_peak_hz < lo || m.measured_peak_hz > hi) {
+          return { description: `Declared "${el.element}" expects ${lo}-${hi}Hz but measured peak is ${m.measured_peak_hz}Hz — declared range misaligned to measured reality.` };
+        }
+      }
+      return null;
+    },
+    fix_tag: '[element frequency correction — align declared range to measured peak]'
   }
 ];
 
@@ -139,8 +171,29 @@ Deno.serve(async (req) => {
 
     const detectedGaps = [];
 
+    // Augment metrics with measured_elements pulled from the Analysis record's
+    // spectral scan so element_registry_mismatch can compare declared lock_map vs
+    // measured peaks without a new detection call — the scan pipeline already
+    // measured this. Re-measuring would duplicate work and risk a divergent
+    // result. Graceful: if the read fails or there's no spectral data,
+    // measured_elements stays empty and the mismatch detector finds nothing
+    // to compare (returns null — no false flag).
+    let enrichedMetrics = metrics || {};
+    if (analysis_id && !(enrichedMetrics.measured_elements && enrichedMetrics.measured_elements.length)) {
+      try {
+        const analysis = await base44.entities.Analysis.get(analysis_id);
+        const els = analysis?.spectral_analysis?.elements;
+        if (Array.isArray(els) && els.length) {
+          const measured = els
+            .filter(e => e && e.element && e.measured_peak_hz != null)
+            .map(e => ({ element: e.element, measured_peak_hz: e.measured_peak_hz }));
+          if (measured.length) enrichedMetrics = { ...enrichedMetrics, measured_elements: measured };
+        }
+      } catch { /* analysis read failed — detector skips unmeasured elements */ }
+    }
+
     for (const detector of GAP_DETECTORS) {
-      const result = detector.check(declared_intent, metrics, commentary);
+      const result = detector.check(declared_intent, enrichedMetrics, commentary);
       if (result) {
         const testPrompt = generateTestPrompt(declared_intent?.style_spec, detector, 1);
         const archiMessage = generateArchiMessage({ ...detector, ...result }, 1);

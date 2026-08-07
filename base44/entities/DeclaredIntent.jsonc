@@ -393,6 +393,44 @@
         }
       }
     },
+    "proposed_elements": {
+      "type": "array",
+      "description": "System-suggested candidate elements from a pre-scan of the raw audio, BEFORE the artist has declared any lock_map entries. Sibling pattern to lock_map[].proposed_range \u2014 never auto-written into lock_map; the artist taps to confirm/add each one. Cleared/refreshed on every new pre-scan so stale candidates don't accumulate across scans of the same track. Each candidate is registry-matched against the Master Frequency Table lookup order (validated pockets \u2192 standard ranges \u2192 generic zone). When an artist confirms a candidate into lock_map, set its range_status to 'estimate' initially (or 'calibrated' only when the registry_match was 'ratified_ground_truth') per the existing calibration doctrine.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "candidate_name": {
+            "type": "string",
+            "description": "Best-guess element name, e.g. 'sub_bass', 'brass (unconfirmed)'."
+          },
+          "measured_peak_hz": {
+            "type": "number",
+            "description": "Measured peak frequency (Hz) from the pre-scan band-energy pass."
+          },
+          "measured_energy_pct": {
+            "type": "number",
+            "description": "Measured band energy as a percentage (0-100) of the strongest zone, for relative ranking."
+          },
+          "registry_match": {
+            "type": "string",
+            "enum": [
+              "ratified_ground_truth",
+              "standard_range",
+              "generic_zone",
+              "unmatched"
+            ],
+            "description": "Which tier of the Master Frequency Table lookup this candidate matched, if any."
+          },
+          "confidence_note": {
+            "type": "string",
+            "description": "Short note on detection confidence (e.g. 'sub-bass zone dominant, no registry hit')."
+          }
+        },
+        "required": [
+          "candidate_name"
+        ]
+      }
+    },
     "trigger_word_bans": {
       "type": "object",
       "description": "FIELD 1 \u2014 Words that empirically cause render artifacts in STYLE prompts. Prompt generator MUST check final output against global + track lists before emitting. Banned word = regenerate with substitution. notes{} carries the validated evidence per token.",

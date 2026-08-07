@@ -180,6 +180,23 @@ export default function Home() {
   const [coldStopFailures, setColdStopFailuresRaw] = useState(() => { try { return parseInt(sessionStorage.getItem('rkz_coldstop_failures') || '0'); } catch { return 0; } });
   const setColdStopFailures = (n) => { sessionStorage.setItem('rkz_coldstop_failures', String(n)); setColdStopFailuresRaw(n); };
 
+  // AGTL visibility — surface the Auto Guided Training Loop panel only when this
+  // render has pending gap items, so the roast view stays clean when there's
+  // nothing to act on. The panel was imported but never rendered, so gaps (old
+  // and new) were invisible until this gate. onGapsDetected re-counts after a
+  // RUN GAP SCAN so the gate stays in sync with newly created queue items.
+  const [pendingGaps, setPendingGaps] = useState(0);
+  const [showAgtlPanel, setShowAgtlPanel] = useState(false);
+  const refreshPendingGaps = async () => {
+    const id = sessionStorage.getItem('currentAnalysisId');
+    if (!id) { setPendingGaps(0); return; }
+    try {
+      const items = await base44.entities.AGTLTestQueue.filter({ session_id: id });
+      setPendingGaps((items || []).filter(i => i.status === 'pending').length);
+    } catch { setPendingGaps(0); }
+  };
+  useEffect(() => { refreshPendingGaps(); }, [roastData?.id]);
+
   // SPECTRAL SCAN: holds the local DSP scan result between the scan and the roast handlers.
   const spectralForRoastRef = React.useRef(null);
   const [spectralScanning, setSpectralScanning] = useState(null);
@@ -1893,6 +1910,17 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                       <SideEffectReport report={sideEffectReport} />
                     )}
                     <SuggestionEngine commentary={roastData?.commentary||[]} spectralAnalysis={roastData?.spectral_analysis} metrics={roastData?.metrics} declaredIntent={roastData?.declared_intent} activeArchDna={activeArchDna} onLyricsChanged={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))} />
+                    {pendingGaps > 0 && (
+                      <div className="space-y-2">
+                        <button onClick={() => setShowAgtlPanel(v => !v)} className="w-full flex items-center justify-between px-3 py-2 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs text-[#00ff00]">
+                          <span>AGTL — {pendingGaps} gap{pendingGaps === 1 ? '' : 's'} pending review</span>
+                          <span className="text-[#00ff00]/60">{showAgtlPanel ? 'hide' : 'show'}</span>
+                        </button>
+                        {showAgtlPanel && (
+                          <AGTLTestQueuePanel currentAnalysisId={sessionStorage.getItem('currentAnalysisId')} declaredIntent={declaredIntent || roastData?.declared_intent} metrics={roastData?.metrics} commentary={roastData?.commentary} onGapsDetected={refreshPendingGaps} />
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
                 {analyzeTab === 'metrics' && (
