@@ -138,42 +138,55 @@ export function detectKickBpm(timeSeries, windowSec = WINDOW_SEC) {
 //       - half_double: keep Essentia as primary (do NOT propose the proxy value)
 //       - kick_only:   primaryBpm null — do NOT auto-fill (artist must confirm)
 //   opts.kickElement — element name, surfaced on the result for the UI.
-//   opts.declaredBpm — the artist's declared BPM. When the detected primary
-//     drifts >10% from it, sanity_flag flips to 'declared_deviation' so the
-//     Essentia-failed fallback (kick-only) can't silently auto-fill a 30%-off
+//   opts.declaredBpm — the artist's declared BPM. When a LOW-CONFIDENCE detected
+//     primary drifts >10 BPM from it, sanity_flag flips to 'declared_deviation' so
+//     the Essentia-failed fallback (kick-only) can't silently auto-fill a drifted
 //     tempo with no flag — the gap that left bpm_cross_check meaning nothing
 //     whenever Essentia's WASM failed to load.
 // Returns { status, primaryBpm, essentiaBpm, kickBpm, kickPeakCount, kickElement,
-//           low_confidence_proxy, sanity_flag, declared_deviation_pct, note, source }.
+//           low_confidence_proxy, sanity_flag, declared_deviation_bpm, note, source }.
 //   status: 'match' | 'half_double' | 'disagree' | 'essentia_only' | 'kick_only' | 'none'
 //   primaryBpm: the value to auto-fill into detected_bpm (null = no auto-fill;
 //               for 'disagree' / low-confidence-proxy-only the artist must pick)
 //   sanity_flag: 'out_of_range' (kick tempo outside 50-200) | 'declared_deviation'
-//                (detected primary >10% off declared) | null
+//                (low-confidence primary >10 BPM off declared) | null
 
-const BPM_DEV_THRESHOLD = 0.10; // matches the existing "BPM diverges >10" convention
+// Absolute BPM, not a percentage — matches the existing "BPM diverges >10"
+// convention used elsewhere (unconventional_architecture trigger). A detector-
+// trust signal is better served by an absolute band: kick-periodicity noise is
+// roughly constant in BPM regardless of tempo, so a fixed 10-BPM gate is a
+// tighter fair test at 180 and a looser one at 60 than 10% would be.
+const BPM_DEV_BPM = 10;
 
-// Post-process a cross-check result: stamp sanity_flag + declared_deviation_pct.
+// Post-process a cross-check result: stamp sanity_flag + declared_deviation_bpm.
 // out_of_range is the more severe signal (wins over declared_deviation); declared
 // deviation is what catches the Essentia-failed kick-only fallback drifting from
-// the declared tempo — previously sanity_flag stayed null on a ~30% gap because
-// only the kick value's absolute range was checked, never the declared delta.
+// the declared tempo — previously sanity_flag stayed null because only the kick
+// value's absolute range was checked, never the declared delta.
+//
+// DOCTRINE GATE: BPM is a STRUCTURAL ANCHOR, not a roast reference. A high-
+// confidence measurement (status 'match' — Essentia AND kick-derived agree)
+// disagreeing with declared is the artist's anchor holding against a good read,
+// NOT a fallback failure, so declared_deviation is suppressed for 'match'. It
+// only fires on low-confidence paths (kick_only / essentia_only / half_double)
+// where a silent auto-fill of a drifted number is the actual risk. 'disagree'
+// and 'none' carry primaryBpm null, so the gate is moot for them.
 function finalizeSanity(res, declaredBpm) {
   const k = res.kickBpm;
   const outOfRange = k != null && (k < 50 || k > 200);
   const primary = res.primaryBpm;
-  const devPct = (declaredBpm && primary != null) ? Math.abs(primary - declaredBpm) / declaredBpm : null;
-  const devFlag = devPct != null && devPct > BPM_DEV_THRESHOLD;
+  const devBpm = (declaredBpm && primary != null) ? Math.abs(primary - declaredBpm) : null;
+  const devFlag = devBpm != null && devBpm > BPM_DEV_BPM && res.status !== 'match';
   let sanity_flag = null;
   if (outOfRange) sanity_flag = 'out_of_range';
   else if (devFlag) sanity_flag = 'declared_deviation';
   const noteSuffix = devFlag && !outOfRange
-    ? ` Detected ${Math.round(devPct * 100)}% off declared ${Math.round(declaredBpm)} — confirm before trusting.`
+    ? ` Detected ${Math.round(devBpm)} BPM off declared ${Math.round(declaredBpm)} — low-confidence read; confirm before trusting.`
     : '';
   return {
     ...res,
     sanity_flag,
-    declared_deviation_pct: devPct != null ? Math.round(devPct * 100) : null,
+    declared_deviation_bpm: devBpm != null ? Math.round(devBpm) : null,
     note: res.note + noteSuffix,
   };
 }

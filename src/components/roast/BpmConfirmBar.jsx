@@ -84,7 +84,7 @@ export default function BpmConfirmBar({ crossCheck, declaredBpm, onConfirm }) {
         <p className="font-mono text-[11px] text-red-300 mb-2">
           ⚠ {crossCheck.sanity_flag === 'out_of_range'
             ? 'Kick tempo outside the sane 50-200 band — likely a misread, do not auto-fill.'
-            : `Detected ${crossCheck.declared_deviation_pct ?? ''}% off declared ${declared ?? '?'} BPM — Essentia may have failed to load; confirm the tempo before trusting this read.`}
+            : `Detected ${crossCheck.declared_deviation_bpm ?? ''} BPM off declared ${declared ?? '?'} — low-confidence read (Essentia may have failed); confirm the tempo before trusting.`}
         </p>
       )}
 
