@@ -109,17 +109,29 @@ export default function VocalDawgi() {
     setAudioUrl(url || null);
     setDuration(buffer.duration);
     setError('');
+    // Clear stale per-track state from any previously-scanned file so the graph,
+    // caption bar, and prediction never show the old track's data while the new
+    // scan runs (the "old track data after scanning a different file" bleed).
+    setAutoSampleResults([]);
+    setPrediction(null);
+    setPlayhead(0);
     // The name is passed straight through from the loader (Library/Suno/upload)
     // so the lock-map lookup doesn't read a stale `trackName` from this closure —
     // setTrackName is async and wouldn't have flushed before resolveLockMap runs.
     const tn = name || trackName;
     if (tn) setTrackName(tn);
-    const lm = (intentLoaded && lockMap.length > 0) ? lockMap : await resolveLockMap(tn);
+    // Only reuse the loaded intent's lock map when it belongs to THIS track.
+    // After the mount auto-load (or a prior intent upload) intentLoaded is true
+    // with a different track's lock map — reusing it scans the new audio against
+    // the old track's elements. Track mismatch → clear and resolve fresh.
+    const reuseLoaded = intentLoaded && intentMeta?.track_name === tn && lockMap.length > 0;
+    if (!reuseLoaded) { setIntentMeta(null); setLockMap([]); setIntentLoaded(false); }
+    const lm = reuseLoaded ? lockMap : await resolveLockMap(tn);
     if (lm.length === 0) {
       setError(`No lock map found for "${tn}". Upload a DeclaredIntent with a lock_map (incl. a vocal element) first.`);
       return;
     }
-    if (!intentLoaded) setLockMap(lm);
+    if (!reuseLoaded) setLockMap(lm);
     setSampling(true);
     try {
       const results = await autoSample(buffer, lm);
@@ -129,7 +141,7 @@ export default function VocalDawgi() {
     } finally {
       setSampling(false);
     }
-  }, [trackName, intentLoaded, lockMap]);
+  }, [trackName, intentLoaded, lockMap, intentMeta]);
 
   const handleIntentLoaded = useCallback(({ trackName: name, lockMap: lm, intentMeta: meta }) => {
     setTrackName(name);
