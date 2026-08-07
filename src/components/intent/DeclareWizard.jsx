@@ -138,6 +138,10 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // elements from the style_spec. Carried forward at lock time; never
   // recomputed there (see handleConfirm). Null until the builder stamps.
   const [lockMapProvenance, setLockMapProvenance] = useState(null);
+  // §2.2 — proposed_elements from the track's most recent DeclaredIntent, fed
+  // to LockMapBuilder as confirm-chips. Fetched alongside the other
+  // track-name-keyed side fetches (version preview, inherited sanctions).
+  const [proposedElements, setProposedElements] = useState([]);
   const skipCloud = useRef(true);
   const saveTimer = useRef(null);
 
@@ -337,6 +341,25 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         const sc = Array.isArray(prior[0].sanctioned_collisions) ? prior[0].sanctioned_collisions : [];
         setInheritedSanctions(sc.map(entry => ({ entry, keep: true })));
       } catch { setInheritedSanctions([]); }
+    })();
+    return () => { cancelled = true; };
+  }, [draft.track_name]);
+
+  // §2.2 — load proposed_elements from the most recent DeclaredIntent for this
+  // track so the lock-map step can offer them as confirm-chips. Prefers
+  // is_current; falls back to most recent (covers the draft record the pre-scan
+  // panel wrote to during authoring).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const name = draft.track_name.trim();
+      if (!name) { setProposedElements([]); return; }
+      try {
+        const recs = await base44.entities.DeclaredIntent.filter({ track_name: name }, '-created_date', 10);
+        if (cancelled) return;
+        const target = (recs || []).find((r) => r.is_current) || (recs || [])[0];
+        setProposedElements(Array.isArray(target?.proposed_elements) ? target.proposed_elements : []);
+      } catch { setProposedElements([]); }
     })();
     return () => { cancelled = true; };
   }, [draft.track_name]);
@@ -748,7 +771,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         );
       case 'lockmap':
         return (
-          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} styleSpec={draft.style_spec} onProvenanceStamp={(spec) => setLockMapProvenance(stampLockMapProvenance(spec))} />
+          <LockMapBuilder lock_map={draft.lock_map} onChange={lm => set({ lock_map: lm })} genre={draft.genre} bpm={draft.bpmSkipped ? null : draft.bpm} styleSpec={draft.style_spec} onProvenanceStamp={(spec) => setLockMapProvenance(stampLockMapProvenance(spec))} proposedElements={proposedElements} />
         );
       case 'deviation':
         return (

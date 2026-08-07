@@ -10,9 +10,39 @@ export const DEFAULT_LOCK_MAP = [
   { element: 'presence', hz_range: [3000, 8000] },
 ];
 
-export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSpec, onProvenanceStamp }) {
+export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSpec, onProvenanceStamp, proposedElements }) {
   const list = Array.isArray(lock_map) ? lock_map : [];
   const listRef = useRef(list); listRef.current = list;
+
+  // §2.2 — proposed_elements confirm chips. Each candidate from the pre-scan
+  // becomes a one-tap ADD into the lock map. The confirmed entry's hz_range is
+  // derived from the measured peak (±20%); proposed_range + declared_estimate
+  // are stamped alongside so the calibration loop starts from the measurement.
+  // range_status follows the calibration doctrine: calibrated only for
+  // ratified_ground_truth matches, estimate otherwise.
+  const TIER_COLOR = {
+    ratified_ground_truth: '#3ddc84',
+    standard_range: '#4a9eff',
+    generic_zone: '#c8961a',
+    unmatched: '#ff4a4a',
+  };
+  const [addedCandidates, setAddedCandidates] = useState(new Set());
+  const confirmCandidate = (c, i) => {
+    const peak = c?.measured_peak_hz;
+    if (typeof peak !== 'number' || peak <= 0) return;
+    const lo = Math.max(20, Math.round(peak * 0.8));
+    const hi = Math.round(peak * 1.2);
+    const range = hi > lo ? [lo, hi] : [peak, peak];
+    const entry = {
+      element: c.candidate_name,
+      hz_range: range,
+      range_status: c.registry_match === 'ratified_ground_truth' ? 'calibrated' : 'estimate',
+      proposed_range: range,
+      declared_estimate: range,
+    };
+    onChange([...listRef.current, entry]);
+    setAddedCandidates((prev) => { const n = new Set(prev); n.add(i); return n; });
+  };
 
   // Auto-suggest: when arriving at the lock map step, scan the style_spec for
   // known instruments/elements and merge any that aren't already declared.
@@ -193,6 +223,45 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSp
       >
         <Plus className="w-3.5 h-3.5" /> ADD ELEMENT
       </button>
+
+      {/* §2.2 — Proposed elements from the pre-scan. One-tap confirm into the
+          lock map. Range derived from measured peak (±20%); artist edits after.
+          Ratified matches start calibrated; everything else starts as estimate. */}
+      {Array.isArray(proposedElements) && proposedElements.length > 0 && (
+        <div className="mt-4 pt-3 border-t border-[#00ff00]/10">
+          <div className="flex items-center gap-1.5 mb-1">
+            <Waves className="w-3.5 h-3.5 text-[#00ff00]/60" />
+            <span className="font-mono text-[11px] text-[#00ff00]/70 uppercase tracking-widest">Proposed from pre-scan</span>
+          </div>
+          <p className="font-mono text-[10px] text-white/40 mb-2">
+            Tap + to confirm a candidate into the lock map. Range is derived from the measured peak — edit after adding. Ratified matches start calibrated; everything else starts as estimate.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {proposedElements.map((c, i) => {
+              const added = addedCandidates.has(i);
+              const color = TIER_COLOR[c.registry_match] || TIER_COLOR.unmatched;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => confirmCandidate(c, i)}
+                  disabled={added}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border font-mono text-[11px] transition-all ${
+                    added
+                      ? 'bg-[#00ff00]/10 border-[#00ff00]/30 text-[#00ff00]/50 cursor-default'
+                      : 'bg-black/40 border-[#00ff00]/25 text-white/85 hover:border-[#00ff00]/60 hover:bg-[#00ff00]/5'
+                  }`}
+                >
+                  <span style={{ color }}>●</span>
+                  <span className="truncate max-w-[140px]">{c.candidate_name}</span>
+                  <span className="text-white/40">{Math.round(c.measured_peak_hz)}Hz</span>
+                  {added ? <span className="text-[#00ff00]">✓</span> : <Plus className="w-3 h-3" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="mt-3 font-mono text-xs">
         <span className={insufficient ? 'text-red-400' : 'text-[#00ff00]/70'}>
