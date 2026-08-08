@@ -827,6 +827,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           <div className="space-y-2">
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">Intent Summary</h2>
             <SummaryRow label="Track" value={`${draft.track_name} · ${draft.genre} · ${draft.subgenre}`} onClick={() => goToKey('track')} />
+            <SummaryRow label="Suno Link" value={draft.suno_link || '—'} onClick={() => goToKey('track')} />
             <SummaryRow label="Version" value={versionPreview} onClick={() => goToKey('track')} />
             <SummaryRow label="BPM + Feel" value={`${draft.bpmSkipped ? 'detect' : draft.bpm} BPM · ${draft.feel}`} onClick={() => goToKey('bpm')} />
             <SummaryRow label="Emotional Arc" value={draft.emotional_arc.join(' → ') || '—'} onClick={() => goToKey('arc')} />
