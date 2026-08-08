@@ -860,7 +860,14 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   // included in the JSON export. Same buildCaptions/toSRT the Vocal DAWgI
   // export panel uses, so the SRT here matches what the artist built on the
   // graph (anchored/interpolated lines ship; estimated bar-math lines excluded).
-  const dawgi_srt = deliveryPrediction ? toSRT(buildCaptions(deliveryPrediction)) : '';
+  // Guarded like the timing-audit block below: an SRT render error must never
+  // abort normalizeResult — if it did, Analysis.create never runs and the roast
+  // shows from session state but never persists ("didn't save the last roast").
+  let dawgi_srt = '';
+  if (deliveryPrediction) {
+    try { dawgi_srt = toSRT(buildCaptions(deliveryPrediction)); }
+    catch (e) { console.warn('[normalizeResult] dawgi_srt render failed, saving empty:', e?.message || e); }
+  }
 
   // Anchor phonetic handoff timestamps to the real line onset where each
   // handoff's target word occurs, instead of the LLM's evenly-spaced
