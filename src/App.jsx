@@ -19,6 +19,7 @@ import AnalysisDashboard from './pages/AnalysisDashboard';
 import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
 import VocalDawgi from './pages/VocalDawgi';
+import BattleSessions from './pages/BattleSessions';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -133,6 +134,11 @@ const AuthenticatedApp = () => {
       <Route path="/VocalDawgi" element={
         <LayoutWrapper currentPageName="VocalDawgi">
           <VocalDawgi />
+        </LayoutWrapper>
+      } />
+      <Route path="/BattleSessions" element={
+        <LayoutWrapper currentPageName="BattleSessions">
+          <BattleSessions />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
