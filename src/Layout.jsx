@@ -42,7 +42,10 @@ export default function Layout({ children }) {
               </button>
             ) : <div className="w-[44px]" />}
             <div className="flex items-center gap-2" style={{ userSelect: 'none' }}>
-              <img src="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/e49c6196a_IMG_3409.jpeg" alt="ROAST-I" className="w-8 h-8 rounded object-cover" />
+              <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-8 h-8 rounded object-cover">
+                <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
+                <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
+              </video>
               <span className="text-[#00ff00] font-mono font-bold text-base sm:text-lg">Roast-i</span>
             </div>
             <div className="w-[44px]" />
