@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, AlertTriangle, Captions, Info } from 'lucide-react';
+import { Download, AlertTriangle, Captions, Info, Copy, Check } from 'lucide-react';
 import { buildCaptions, toSRT, toVTT, downloadCaptions } from '@/lib/captionsExport';
 
 // Caption export — the payoff side of the PSDS captions build. Generates an
@@ -11,6 +11,7 @@ import { buildCaptions, toSRT, toVTT, downloadCaptions } from '@/lib/captionsExp
 // on range_status:'estimate'.
 export default function CaptionsExportPanel({ prediction, trackName }) {
   const [includeEstimated, setIncludeEstimated] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const captions = useMemo(
     () => buildCaptions(prediction, { includeEstimated }),
@@ -22,6 +23,13 @@ export default function CaptionsExportPanel({ prediction, trackName }) {
   const base = (trackName || 'track').replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() || 'track';
   const handleSRT = () => downloadCaptions(toSRT(captions), `${base}.srt`, 'text/plain');
   const handleVTT = () => downloadCaptions(toVTT(captions), `${base}.vtt`, 'text/vtt');
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(toSRT(captions));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch (_) { /* clipboard blocked */ }
+  };
   const skipped = captions.skipped || 0;
   const usable = captions.cues.filter(c => c.usable).length;
   const total = captions.total || 0;
@@ -54,6 +62,14 @@ export default function CaptionsExportPanel({ prediction, trackName }) {
       )}
 
       <div className="flex items-center gap-2 flex-wrap">
+        <button
+          onClick={handleCopy}
+          disabled={usable === 0}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#d4ff00]/10 border border-[#d4ff00]/30 text-[#d4ff00] hover:bg-[#d4ff00]/20 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-mono font-bold"
+        >
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? 'COPIED' : 'COPY SRT'}
+        </button>
         <button
           onClick={handleSRT}
           disabled={usable === 0}
