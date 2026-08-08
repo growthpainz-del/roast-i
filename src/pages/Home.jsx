@@ -1515,6 +1515,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // IntentGate: load a prior intent (copies it, allows edit before scan)
   const handleLoadPriorIntent = (intent) => {
     setDeclaredIntent(intent);
+    saveSession('home_importIntent', null); // clear stale import flag so Suno field shows
+    setWizardSkipToReview(false);
     setIntentLocked(false); // allow edit before scanning — open the wizard pre-filled
     setDeclareMode('wizard');
   };
@@ -1522,6 +1524,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // TheWash: proposed intent after blind scan — open wizard pre-filled so user confirms
   const handleWashComplete = (proposedIntent) => {
     setDeclaredIntent(proposedIntent);
+    saveSession('home_importIntent', null); // clear stale import flag so Suno field shows
+    setWizardSkipToReview(false);
     setIntentLocked(false);
     setDeclareMode('wizard');
   };
