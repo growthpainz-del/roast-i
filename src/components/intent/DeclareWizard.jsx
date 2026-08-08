@@ -493,7 +493,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
         arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
-        lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map, is_current: true, is_draft: false, draft_step: null,
+        lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map,
+        suno_link: intent.suno_link, is_current: true, is_draft: false, draft_step: null,
       };
       // Sanctions: pruned set wins when the artist reviewed them; otherwise carry the clone's.
       if (inheritedSanctions.length > 0) {
