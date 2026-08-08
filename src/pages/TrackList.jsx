@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check, ShieldCheck } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
+import { useAuth } from '@/lib/AuthContext';
 import { downloadTimedLyricsSrt } from '@/lib/timedLyricsExport';
 
 export default function TrackList() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showImport, setShowImport] = useState(false);
@@ -17,6 +20,7 @@ export default function TrackList() {
   const [lyricsBusy, setLyricsBusy] = useState(null);   // track name currently building
   const [lyricsMsg, setLyricsMsg] = useState('');        // last timed-lyrics result line
   const [showRoasts, setShowRoasts] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
   const [showActions, setShowActions] = useState({ spectral: true, lyrics: true, reroast: true, resume: true });
 
   useEffect(() => {
@@ -252,9 +256,21 @@ export default function TrackList() {
             ♪ LISTEN AT FRENZYLOVERS.COM →
           </a>
 
-          <div className="mt-6">
-            <DownloadManualButton />
-          </div>
+          {isAdmin && (
+            <div className="mt-6 border border-[#00ff00]/30 rounded-lg overflow-hidden text-left">
+              <button onClick={() => setShowAdmin(s => !s)} className="w-full flex items-center justify-between px-4 py-3 bg-[#00ff00]/5 hover:bg-[#00ff00]/10 transition-colors">
+                <span className="flex items-center gap-2 text-[#00ff00] font-mono text-xs font-bold tracking-wider">
+                  <ShieldCheck className="w-4 h-4" /> ADMIN
+                </span>
+                <ChevronDown className={`w-4 h-4 text-[#00ff00]/70 transition-transform ${showAdmin ? 'rotate-180' : ''}`} />
+              </button>
+              {showAdmin && (
+                <div className="p-4 flex justify-center">
+                  <DownloadManualButton />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* === ROAST TOOL — FRONT & CENTER === */}
