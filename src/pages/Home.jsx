@@ -1741,7 +1741,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         {intentLocked && stage !== 'declare' && (
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
             <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM · LOCK MAP: {Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map.length : 0} elements [custom]</span>
-            <button onClick={() => { setIntentLocked(false); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
+            <button onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
           </div>
         )}
 
@@ -1753,7 +1753,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         )}
 
         <AnimatePresence mode="wait">
-        {stage === 'declare' && !roastData && !isLoading && (
+        {stage === 'declare' && !isLoading && (!roastData || !intentLocked) && (
           <motion.div key="declare" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
             {declareMode === 'gate' && (
               <DeclareEntryGate
@@ -1854,12 +1854,20 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                         {roastData.spectral_analysis.elements.length} elements · source {roastData.spectral_analysis.source || 'attached'} · Roast again to regenerate against measured peaks.
                       </p>
                     </div>
-                    <button
-                      onClick={() => { setReRoastReady(false); handleReanalyzeWithSpectral(); }}
-                      className="shrink-0 px-4 py-2 bg-[#00ff00] text-black font-mono text-xs font-bold rounded hover:bg-white transition-all"
-                    >
-                      ROAST AGAIN
-                    </button>
+                    <div className="flex gap-2 shrink-0">
+                      <button
+                        onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }}
+                        className="px-3 py-2 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs font-bold rounded hover:bg-[#00ff00]/10 transition-all"
+                      >
+                        EDIT INTENT
+                      </button>
+                      <button
+                        onClick={() => { setReRoastReady(false); handleReanalyzeWithSpectral(); }}
+                        className="px-4 py-2 bg-[#00ff00] text-black font-mono text-xs font-bold rounded hover:bg-white transition-all"
+                      >
+                        ROAST AGAIN
+                      </button>
+                    </div>
                   </div>
                 )}
                 {!audioLoadFailed && (proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link) && <AudioPlayer fileUrl={proxyAudioUrl || uploadedFile?.url || roastData?.track_url || roastData?.spectral_analysis?.suno_link} fileName={uploadedFile?.name || roastData?.track_name} onTimeUpdate={setCurrentTime} onSeekReady={(fn)=>setSeekFunction(()=>fn)} />}
@@ -1983,6 +1991,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 🔒 CANONICAL LOCK ENGAGED — intent snapshot persisted to DB (style_spec, texture_tags, lyrics, lock_map). Prior versions archived. This render is now the reference standard for future scans.
               </div>
             )}
+            <button onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ EDIT INTENT — modify + import SRT ]</button>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button onClick={handleNewRender} className="py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ NEW RENDER — SAME INTENT ]</button>
               <button onClick={handleCanonicalLock} disabled={canonicalLocking} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50 disabled:cursor-wait">{canonicalLocking ? '[ LOCKING... ]' : '[ CANONICAL LOCK ]'}</button>
