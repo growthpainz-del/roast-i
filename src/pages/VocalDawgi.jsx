@@ -40,9 +40,14 @@ export default function VocalDawgi() {
   useEffect(() => {
     (async () => {
       try {
-        const intents = await base44.entities.DeclaredIntent.filter({ is_current: true }, '-created_date', 1);
-        if (intents && intents.length > 0) {
-          const intent = intents[0];
+        // "Current" = the most recently LOCKED intent by date, not the is_current
+        // flag (that flag can stick to an older record when a new lock doesn't
+        // clear it, so the page would pre-fill a stale intent). Pull the newest
+        // few and skip in-progress drafts so the graph loads the real latest.
+        const intents = await base44.entities.DeclaredIntent.filter({}, '-created_date', 10);
+        const locked = (intents || []).filter(d => !d.is_draft);
+        if (locked.length > 0) {
+          const intent = locked[0];
           // The locked version may not carry a suno_link (lock flow sometimes
           // drops it). Fall back to the most recent same-track intent that has
           // one so the Suno field still pre-fills.
