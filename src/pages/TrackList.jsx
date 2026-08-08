@@ -222,8 +222,8 @@ export default function TrackList() {
       <div className="max-w-2xl mx-auto px-4 py-10 md:py-16">
         {/* === HERO === */}
         <div className="text-center mb-10">
-          <div className="relative w-40 md:w-52 aspect-square mx-auto rounded-md overflow-hidden border border-[#00ff00]/30 bg-black">
-            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-full object-contain">
+          <div className="relative w-full max-w-md mx-auto rounded-md overflow-hidden border border-[#00ff00]/30 bg-black">
+            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-24 md:h-32 object-contain">
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
             </video>
@@ -312,33 +312,28 @@ export default function TrackList() {
         </div>
 
         {/* === FOUNDERS CLUB DEAL === */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#00ff00]/10 via-black/60 to-[#00ff00]/5 border border-[#00ff00]/40 rounded-2xl p-6 md:p-8 mb-10">
-          <div className="absolute top-3 right-3">
+        <a
+          href="https://growthpainz.gumroad.com/l/sznxwe"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#00ff00]/10 via-black/60 to-[#00ff00]/5 border border-[#00ff00]/40 rounded-xl px-4 py-3 mb-8 hover:border-[#00ff00]/70 transition-all active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <span className="text-[#ff0040] animate-pulse text-[8px]">●</span>
-          </div>
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#00ff00]/20 border border-[#00ff00]/50 rounded-full mb-4">
-              <span className="text-[#00ff00] font-mono text-[10px] tracking-wider font-bold">LIMITED · 5 SPOTS</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-white font-mono font-bold text-sm">Founders Club</span>
+                <span className="px-1.5 py-0.5 bg-[#00ff00]/20 border border-[#00ff00]/50 rounded text-[#00ff00] font-mono text-[8px] tracking-wider font-bold">5 SPOTS</span>
+              </div>
+              <span className="text-white/40 font-mono text-[10px] truncate">All-access, one price, forever</span>
             </div>
-            <h3 className="text-white font-mono font-bold text-xl md:text-2xl mb-2">Founders Club</h3>
-            <p className="text-white/50 font-mono text-xs md:text-sm mb-4 max-w-sm mx-auto leading-relaxed">
-              All-access membership. Every future roast tool, protocol update, and architecture release — locked in at one price, forever.
-            </p>
-            <div className="flex items-baseline justify-center gap-2 mb-5">
-              <span className="text-white/30 font-mono text-lg line-through">$50</span>
-              <span className="text-[#00ff00] font-mono font-black text-4xl">$20</span>
-              <span className="text-white/40 font-mono text-xs">one-time</span>
-            </div>
-            <a
-              href="https://growthpainz.gumroad.com/l/sznxwe"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block px-8 py-3 bg-[#00ff00] text-black font-mono font-bold text-sm rounded-xl hover:bg-white transition-all active:scale-[0.98]"
-            >
-              CLAIM YOUR SPOT →
-            </a>
           </div>
-        </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-white/30 font-mono text-xs line-through">$50</span>
+            <span className="text-[#00ff00] font-mono font-black text-lg">$20</span>
+            <span className="px-3 py-1.5 bg-[#00ff00] text-black font-mono font-bold text-xs rounded-lg">CLAIM →</span>
+          </div>
+        </a>
 
         {/* === RECENT ROASTS === */}
         {tracks.length > 0 && (
