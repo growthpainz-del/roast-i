@@ -223,7 +223,7 @@ export default function TrackList() {
         {/* === HERO === */}
         <div className="text-center mb-10">
           <div className="relative w-full max-w-md mx-auto rounded-md overflow-hidden border border-[#00ff00]/30 bg-black">
-            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-10 md:h-12 object-contain">
+            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-24 md:h-32 object-contain">
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
             </video>
