@@ -222,7 +222,16 @@ export default function TrackList() {
       <div className="max-w-2xl mx-auto px-4 py-10 md:py-16">
         {/* === HERO === */}
         <div className="text-center mb-10">
-          <img src="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/e49c6196a_IMG_3409.jpeg" alt="ROAST-I" className="w-48 md:w-64 mx-auto rounded-lg" />
+          <div className="relative w-full max-w-xl mx-auto rounded-lg overflow-hidden border border-[#00ff00]/30 bg-black">
+            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-16 md:h-24 object-cover">
+              <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
+              <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
+            </video>
+            <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-black/40 via-transparent to-black/40" />
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#00ff00]/15 overflow-hidden">
+              <div className="h-full w-1/3 bg-[#00ff00]/80 animate-pulse" />
+            </div>
+          </div>
           <p className="text-white/50 font-mono text-sm mt-4 max-w-lg mx-auto leading-relaxed">
             ROAST-I builds music from the inside out — nocturnal trap, cold pop, bilingual femme trap, industrial electronics, and hybrids no genre name has caught up to yet.
           </p>
