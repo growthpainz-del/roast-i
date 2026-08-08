@@ -222,8 +222,8 @@ export default function TrackList() {
       <div className="max-w-2xl mx-auto px-4 py-10 md:py-16">
         {/* === HERO === */}
         <div className="text-center mb-10">
-          <div className="relative w-full max-w-xl mx-auto rounded-lg overflow-hidden border border-[#00ff00]/30 bg-black">
-            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-16 md:h-24 object-cover">
+          <div className="relative w-full max-w-md mx-auto rounded-md overflow-hidden border border-[#00ff00]/30 bg-black">
+            <video autoPlay loop muted playsInline poster="https://media.base44.com/images/public/6982f546fc359e9b5f79911f/7b1c27487_roast_i_poster.png" className="w-full h-10 md:h-12 object-contain">
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/ebebe25db_roast_i_loop_alpha.webm" type="video/webm" />
               <source src="https://media.base44.com/videos/public/6982f546fc359e9b5f79911f/7b5d13280_roast_i_loop.mp4" type="video/mp4" />
             </video>
