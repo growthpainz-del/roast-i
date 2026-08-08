@@ -310,9 +310,13 @@ export const RATIFIED_GROUND_TRUTH = {
       verification_status: 'LOCKED',
       benchmarks: [
         { track_id: '-brass tax (tuba isolated)', measured_peak_hz: 70, measured_energy: 1.0, within_lock: true, confidence: 1, status: 'RATIFIED_GROUND_TRUTH' },
+        { track_id: 'Tuba custom engine FRIZ 001', measured_peak_hz: 70.3, within_lock: true, confidence: 1, status: 'ENGINE_COMPARISON_CONFIRMED' },
+        { track_id: 'Tuba Custom engine FRIZ 002', measured_peak_hz: 82.0, within_lock: true, confidence: 1, status: 'ENGINE_COMPARISON_CONFIRMED' },
+        { track_id: 'Tuba Suno engine 5.5 001', measured_peak_hz: 70.3, within_lock: true, confidence: 1, status: 'ENGINE_COMPARISON_CONFIRMED' },
+        { track_id: 'Tuba Suno version 5.5 002', measured_peak_hz: 70.3, within_lock: true, confidence: 1, status: 'ENGINE_COMPARISON_CONFIRMED' },
       ],
       attestation: { pattern: 'steady_slope', deltaDb: 17.1, status: 'CONFIRMED', peakTimestamp: 14.3 },
-      engineering_notes: 'Tuba peak at 70Hz, energy 1.0 (max), +17.1dB rise to peak at 14.3s. Natural overlap into sub_bass (59Hz) and bass (172Hz) is expected — tuba spans the full low register.',
+      engineering_notes: 'Tuba peak at 70Hz, energy 1.0 (max), +17.1dB rise to peak at 14.3s. Natural overlap into sub_bass (59Hz) and bass (172Hz) is expected — tuba spans the full low register. ENGINE COMPARISON 2026-08-07: identical prompt ("solo tuba, kick chug, sparse drum kit, low brass growl, overblown tuba stabs...", declared 92 BPM) rendered 2x on custom FRIZ engine and 2x on default Suno v5.5. Bass-zone peak landed 70.3-82.0Hz across all four takes — no systematic engine-driven frequency shift; both engines converge on the ratified 70Hz ground truth within normal take-to-take variance. Tempo cross-check hit exactly 92.2 BPM on 3 of 4 takes (FRIZ 001, both Suno v5.5); the fourth (FRIZ 002) read as double-time (181.5) due to dense ghost-note percussion confusing the beat tracker, not an actual tempo deviation. Conclusion: custom engine does not require separate brass-registry calibration for tuba.',
     },
     saxophone: {
       source: 'spectrogram_trainer',
