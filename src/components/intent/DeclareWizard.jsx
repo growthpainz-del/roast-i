@@ -53,7 +53,7 @@ const DEFAULT_DRAFT = {
   track_name: '', arch_id: '', genre: '', subgenre: '', bpm: '', bpmSkipped: false, feel: '',
   emotional_arc: [], emotional_stage: null, flavor_tags: [], flavor_free_text: '', vocal_style: [], vocal_notes: '',
   texture_tags: [], phonetic_system: false, arrangement_intent: '', arrangement_structure: [], ending_type: '', style_spec: '',
-  deviation_is_intentional: false, lyrics: '', timed_lyrics: [],
+  deviation_is_intentional: false, lyrics: '', timed_lyrics: [], suno_link: '',
   lock_map: freshLockMap(),
 };
 
@@ -62,6 +62,7 @@ function fromIntent(intent) {
   return {
     ...DEFAULT_DRAFT,
     track_name: intent.track_name || '',
+    suno_link: intent.suno_link || '',
     arch_id: intent.arch_id || '',
     genre: intent.genre || '',
     subgenre: intent.subgenre || '',
@@ -192,6 +193,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           ending_type: dbDraft.ending_type || '',
           style_spec: dbDraft.style_spec || '',
           deviation_is_intentional: !!dbDraft.deviation_is_intentional,
+          suno_link: dbDraft.suno_link || '',
           lyrics: dbDraft.lyrics || '',
           lock_map: normalizeLockMapForSubmit(
             Array.isArray(dbDraft.lock_map) && dbDraft.lock_map.length
@@ -241,6 +243,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         style_spec: draft.style_spec.trim(),
         deviation_is_intentional: draft.deviation_is_intentional,
         lyrics: draft.lyrics,
+        suno_link: (draft.suno_link || '').trim(),
         lock_map: draft.lock_map,
         is_draft: true,
         is_current: false,
@@ -416,6 +419,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       lyrics: draft.lyrics,
       _lyrics: draft.lyrics,
       timed_lyrics: Array.isArray(draft.timed_lyrics) ? draft.timed_lyrics : [],
+      suno_link: (draft.suno_link || '').trim(),
       lock_map: draft.lock_map,
     };
   };
@@ -582,6 +586,12 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-1">What's this track called?</h2>
             <input autoFocus value={draft.track_name} onChange={e => set({ track_name: e.target.value })}
               placeholder="Track name" className="w-full px-4 py-3 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-lg text-white focus:border-[#00ff00] outline-none" />
+            <div className="mt-4">
+              <h3 className="text-xs font-mono text-[#00ff00]/60 mb-1.5 uppercase tracking-wider">Suno render link (optional)</h3>
+              <input value={draft.suno_link || ''} onChange={e => set({ suno_link: e.target.value })}
+                placeholder="https://suno.com/song/..." className="w-full px-4 py-2.5 bg-black/60 border border-[#00ff00]/30 rounded font-mono text-sm text-white focus:border-[#00ff00] outline-none" />
+              <p className="mt-1.5 font-mono text-[11px] text-white/40">Paste the Suno URL for this render so the roaster can auto-pull it. Editable — change it here to swap renders between versions.</p>
+            </div>
           </>
         );
       case 'genre':
