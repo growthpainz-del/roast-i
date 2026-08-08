@@ -1499,6 +1499,19 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
+  // EDIT INTENT: open the wizard on the TRACK step (step 0) so every field —
+  // including the Suno render link input — is visible and editable. skipToReview
+  // is the IMPORT flow's flag (lands on the summary step); a stale home_importIntent
+  // in sessionStorage would otherwise open the edit on summary and hide the Suno
+  // input on the track step. Clear it so edit never inherits import mode.
+  const openEditWizard = () => {
+    saveSession('home_importIntent', null);
+    setWizardSkipToReview(false);
+    setIntentLocked(false);
+    setDeclareMode('wizard');
+    setStage('declare');
+  };
+
   // IntentGate: load a prior intent (copies it, allows edit before scan)
   const handleLoadPriorIntent = (intent) => {
     setDeclaredIntent(intent);
@@ -1741,7 +1754,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         {intentLocked && stage !== 'declare' && (
           <div className="flex items-center justify-between px-4 py-2 mb-4 bg-[#00ff00]/10 border border-[#00ff00]/40 rounded font-mono text-xs">
             <span className="text-[#00ff00]">✓ INTENT LOCKED — {declaredIntent?.track_name} · {declaredIntent?.genre} · {declaredIntent?.bpm || '?'} BPM · LOCK MAP: {Array.isArray(declaredIntent?.lock_map) ? declaredIntent.lock_map.length : 0} elements [custom]</span>
-            <button onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
+            <button onClick={openEditWizard} className="text-[#00ff00]/40 hover:text-[#00ff00] ml-4">[EDIT]</button>
           </div>
         )}
 
@@ -1856,7 +1869,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <button
-                        onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }}
+                        onClick={openEditWizard}
                         className="px-3 py-2 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs font-bold rounded hover:bg-[#00ff00]/10 transition-all"
                       >
                         EDIT INTENT
@@ -1991,7 +2004,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 🔒 CANONICAL LOCK ENGAGED — intent snapshot persisted to DB (style_spec, texture_tags, lyrics, lock_map). Prior versions archived. This render is now the reference standard for future scans.
               </div>
             )}
-            <button onClick={() => { setIntentLocked(false); setDeclareMode('wizard'); setStage('declare'); }} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ EDIT INTENT — modify + import SRT ]</button>
+            <button onClick={openEditWizard} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ EDIT INTENT — modify + import SRT ]</button>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button onClick={handleNewRender} className="py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ NEW RENDER — SAME INTENT ]</button>
               <button onClick={handleCanonicalLock} disabled={canonicalLocking} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50 disabled:cursor-wait">{canonicalLocking ? '[ LOCKING... ]' : '[ CANONICAL LOCK ]'}</button>
