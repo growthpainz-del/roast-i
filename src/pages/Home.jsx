@@ -13,6 +13,7 @@ import LoadingState from '../components/roast/LoadingState';
 import CRTEffect from '../components/crt/CRTEffect';
 import AudioPlayer from '../components/audio/AudioPlayer';
 import AnnotatedListenPanel from '../components/roast/AnnotatedListenPanel';
+import DawgiSrtPanel from '../components/roast/DawgiSrtPanel';
 import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
 import SpecNoCollisionReport from '../components/roast/SpecNoCollisionReport';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
@@ -1889,6 +1890,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     )}
                     <SpectralBadge analysisData={roastData} size="sm" />
                     <RoastDisplay data={roastData} currentTime={currentTime} />
+                    <DawgiSrtPanel srt={roastData?.dawgi_srt} trackName={roastData?.track_name} />
                     {collisionError && (
                       <div className="flex items-start gap-2 px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">
                         <span className="flex-1">⚠ {collisionError}</span>

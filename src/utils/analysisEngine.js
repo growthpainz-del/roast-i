@@ -9,6 +9,7 @@ import { elementMatches } from '@/utils/spectralCollisionAnalysis';
 import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { buildTimingAudit, buildTimingAuditContextBlock } from '@/lib/timingAudit';
 import { verifyLockMapProvenance } from '@/lib/lockMapProvenance';
+import { buildCaptions, toSRT } from '@/lib/captionsExport';
 
 // Normalize a value to 0-1 range regardless of whether LLM returned 0-1 or 0-10
 export function norm01(v) {
@@ -853,6 +854,14 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
   });
 
+  // DAWgI SRT — render the delivery prediction (which carries the artist's
+  // Vocal DAWgI anchors) as an SRT subtitle string so it merges into the roast
+  // result: persisted on the Analysis record, surfaced in the roast view, and
+  // included in the JSON export. Same buildCaptions/toSRT the Vocal DAWgI
+  // export panel uses, so the SRT here matches what the artist built on the
+  // graph (anchored/interpolated lines ship; estimated bar-math lines excluded).
+  const dawgi_srt = deliveryPrediction ? toSRT(buildCaptions(deliveryPrediction)) : '';
+
   // Anchor phonetic handoff timestamps to the real line onset where each
   // handoff's target word occurs, instead of the LLM's evenly-spaced
   // placeholder timestamps. Each handoff gains timing_source + line_index.
@@ -930,6 +939,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     // Persisted so it survives to re-roast (same approach as the arrangement verdict).
     // Time positions are PREDICTIONS (predicted_*), confidence: 'estimated'.
     delivery_prediction: deliveryPrediction,
+    dawgi_srt,
     timing_audit: timingAudit,
   };
   return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;

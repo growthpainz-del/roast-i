@@ -127,17 +127,21 @@ export default function VocalDawgi() {
     const reuseLoaded = intentLoaded && intentMeta?.track_name === tn && lockMap.length > 0;
     if (!reuseLoaded) { setIntentMeta(null); setLockMap([]); setIntentLoaded(false); }
     const lm = reuseLoaded ? lockMap : await resolveLockMap(tn);
+    if (!reuseLoaded) setLockMap(lm);
+    // The graph builds (prediction + anchoring + SRT export) from lyrics + BPM
+    // alone — the spectral scan is OPTIONAL. Only run the energy scan when a
+    // lock map resolved; a missing map drops the graph into prediction-only mode
+    // instead of blocking the whole page ("allow vocal dawgi build before scan").
     if (lm.length === 0) {
-      setError(`No lock map found for "${tn}". Upload a DeclaredIntent with a lock_map (incl. a vocal element) first.`);
+      setError(`No lock map for "${tn}" — prediction-only mode. Anchor lyrics and export SRT without a spectral scan; run a scan later to add the measured vocal energy lane.`);
       return;
     }
-    if (!reuseLoaded) setLockMap(lm);
     setSampling(true);
     try {
       const results = await autoSample(buffer, lm);
       setAutoSampleResults(results);
     } catch (e) {
-      setError(e.message || 'Vocal scan failed');
+      setError(e.message || 'Vocal scan failed — prediction-only mode active.');
     } finally {
       setSampling(false);
     }
@@ -290,7 +294,9 @@ export default function VocalDawgi() {
       )}
 
       {/* The graph */}
-      {hasResults && (
+      {/* The graph — renders prediction-only (no energy curve) when no scan has
+          run, so anchoring + SRT export work BEFORE a spectral scan. */}
+      {audioBuffer && intentMeta && (
         <VocalDawgiGraph
           autoSampleResults={autoSampleResults}
           duration={duration}
@@ -309,13 +315,20 @@ export default function VocalDawgi() {
         <CaptionsExportPanel prediction={prediction} trackName={trackName} />
       )}
 
-      {/* Hint when no results yet */}
-      {!hasResults && !sampling && !error && (
+      {/* Hint when no audio yet */}
+      {!audioBuffer && !sampling && !error && (
         <div className="mx-4 mt-4 p-4 rounded-lg bg-[#0b0e14] border border-white/10">
           <p className="font-mono text-[11px] text-white/45 leading-relaxed">
-            Load audio (or a DeclaredIntent with a vocal element in its lock map) to render the vocal energy lane.
-            The graph needs lyrics + BPM in the intent to predict lyric placement; tap a lyric line, then tap the
-            curve to pin an anchor that persists to the intent.
+            Load audio + a DeclaredIntent (lyrics + BPM) to build the delivery graph. A spectral scan is optional —
+            you can anchor lyric timing and export SRT before scanning. Tap a lyric line, scrub to where you hear it,
+            then APPLY to pin an anchor that persists to the intent.
+          </p>
+        </div>
+      )}
+      {audioBuffer && !intentMeta && !sampling && !error && (
+        <div className="mx-4 mt-4 p-4 rounded-lg bg-[#0b0e14] border border-amber-500/30">
+          <p className="font-mono text-[11px] text-amber-300/80 leading-relaxed">
+            No intent loaded for this track — load a DeclaredIntent with lyrics + BPM to build the delivery graph and anchor timing.
           </p>
         </div>
       )}
