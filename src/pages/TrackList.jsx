@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
 import { downloadTimedLyricsSrt } from '@/lib/timedLyricsExport';
@@ -16,6 +16,8 @@ export default function TrackList() {
   const [backfillMsg, setBackfillMsg] = useState('');
   const [lyricsBusy, setLyricsBusy] = useState(null);   // track name currently building
   const [lyricsMsg, setLyricsMsg] = useState('');        // last timed-lyrics result line
+  const [showRoasts, setShowRoasts] = useState(true);
+  const [showActions, setShowActions] = useState({ spectral: true, lyrics: true, reroast: true, resume: true });
 
   useEffect(() => {
     const load = async () => {
@@ -335,84 +337,118 @@ export default function TrackList() {
           </div>
         </a>
 
-        {/* === RECENT ROASTS === */}
+        {/* === RECENT ROASTS (DROPDOWN) === */}
         {tracks.length > 0 && (
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-[#00ff00] font-mono font-bold text-sm tracking-wider">RECENT ROASTS</h3>
-              <span className="text-[#00ff00]/40 font-mono text-[10px]">{tracks.length} track{tracks.length !== 1 ? 's' : ''}</span>
-            </div>
-            <div className="space-y-2">
-              {lyricsMsg && (
-                <div className="px-3 py-2 bg-[#00ff00]/5 border border-[#00ff00]/25 rounded text-[#00ff00] font-mono text-[10px] leading-relaxed">
-                  {lyricsMsg}
+            <button
+              onClick={() => setShowRoasts(v => !v)}
+              className="w-full flex items-center justify-between px-4 py-3 bg-[#00ff00]/5 border border-[#00ff00]/30 rounded-lg hover:border-[#00ff00]/60 transition-all"
+            >
+              <div className="flex items-center gap-2">
+                <ChevronDown className={`w-4 h-4 text-[#00ff00] transition-transform ${showRoasts ? '' : '-rotate-90'}`} />
+                <h3 className="text-[#00ff00] font-mono font-bold text-sm tracking-wider">RECENT ROASTS</h3>
+                <span className="text-[#00ff00]/40 font-mono text-[10px]">{tracks.length} track{tracks.length !== 1 ? 's' : ''}</span>
+              </div>
+            </button>
+            {showRoasts && (
+              <div className="mt-3">
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {[
+                    { key: 'spectral', label: 'SPECTRAL', Icon: Download },
+                    { key: 'lyrics', label: 'LYRICS', Icon: Captions },
+                    { key: 'reroast', label: 'RE-ROAST', Icon: RefreshCw },
+                    { key: 'resume', label: 'RESUME', Icon: ChevronDown },
+                  ].map(({ key, label, Icon }) => {
+                    const on = showActions[key];
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => setShowActions(s => ({ ...s, [key]: !s[key] }))}
+                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border font-mono text-[10px] tracking-wider transition-all ${on ? 'bg-[#00ff00]/15 border-[#00ff00]/60 text-[#00ff00]' : 'bg-black/40 border-[#00ff00]/20 text-[#00ff00]/40 hover:text-[#00ff00]/70'}`}
+                      >
+                        <span className={`w-3.5 h-3.5 rounded-sm border flex items-center justify-center ${on ? 'bg-[#00ff00] border-[#00ff00] text-black' : 'border-[#00ff00]/40'}`}>
+                          {on && <Check className="w-2.5 h-2.5" />}
+                        </span>
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-              {tracks.map(t => (
-                <button
-                  key={t.id}
-                  onClick={() => resume(t)}
-                  className="w-full text-left flex items-center justify-between px-4 py-4 bg-white border border-black/10 rounded-lg hover:border-[#00ff00]/50 hover:shadow-md transition-all"
-                >
-                  <div className="min-w-0">
-                    <div className="text-black font-mono text-sm font-bold uppercase tracking-wide truncate">{t.track_name}</div>
-                    <div className="text-black/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
-                  </div>
-                  <div className="flex items-center gap-2 ml-3 shrink-0">
-                    {t.report_data?.has_spectral_data && t.report_data?.spectral_analysis && (
-                      <span
-                        onClick={(e) => downloadSpectral(t, e)}
-                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
-                        title="Download spectral data"
-                      >
-                        <Download className="w-3.5 h-3.5" /> SPECTRAL
-                      </span>
-                    )}
-                    <span
-                      onClick={(e) => downloadTimedLyrics(t, e)}
-                      className={`font-mono text-[10px] flex items-center gap-1 cursor-pointer ${lyricsBusy === t.track_name ? 'text-black/30' : 'text-black/40 hover:text-[#00ff00]'}`}
-                      title="Download timed-lyric .SRT from the delivery prediction"
+                <div className="space-y-2">
+                  {lyricsMsg && (
+                    <div className="px-3 py-2 bg-[#00ff00]/5 border border-[#00ff00]/25 rounded text-[#00ff00] font-mono text-[10px] leading-relaxed">
+                      {lyricsMsg}
+                    </div>
+                  )}
+                  {tracks.map(t => (
+                    <button
+                      key={t.id}
+                      onClick={() => resume(t)}
+                      className="w-full text-left flex items-center justify-between px-4 py-4 bg-white border border-black/10 rounded-lg hover:border-[#00ff00]/50 hover:shadow-md transition-all"
                     >
-                      <Captions className="w-3.5 h-3.5" /> {lyricsBusy === t.track_name ? '…' : 'LYRICS'}
-                    </span>
-                    {(t.report_data?.suno_link || t.report_data?.spectral_analysis?.suno_link) && (
-                      <a
-                        href={t.report_data.suno_link || t.report_data.spectral_analysis.suno_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
-                        title="Open Suno link"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" /> SUNO
-                      </a>
-                    )}
-                    {t.report_data?.drive_link && (
-                      <a
-                        href={t.report_data.drive_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
-                        title="Open spectral file in Drive"
-                      >
-                        <FileText className="w-3.5 h-3.5" /> FILE
-                      </a>
-                    )}
-                    {t.analysis_id && t.report_data?.has_spectral_data && (
-                      <span
-                        onClick={(e) => reRoast(t, e)}
-                        className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
-                        title="Re-roast with updated spectral data"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" /> RE-ROAST
-                      </span>
-                    )}
-                    <span className="text-black/40 hover:text-[#00ff00] font-mono text-[10px]">RESUME →</span>
-                  </div>
-                </button>
-              ))}
-            </div>
+                      <div className="min-w-0">
+                        <div className="text-black font-mono text-sm font-bold uppercase tracking-wide truncate">{t.track_name}</div>
+                        <div className="text-black/40 font-mono text-[10px]">{t.session_date ? new Date(t.session_date).toLocaleString() : ''}</div>
+                      </div>
+                      <div className="flex items-center gap-2 ml-3 shrink-0">
+                        {showActions.spectral && t.report_data?.has_spectral_data && t.report_data?.spectral_analysis && (
+                          <span
+                            onClick={(e) => downloadSpectral(t, e)}
+                            className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                            title="Download spectral data"
+                          >
+                            <Download className="w-3.5 h-3.5" /> SPECTRAL
+                          </span>
+                        )}
+                        {showActions.lyrics && (
+                          <span
+                            onClick={(e) => downloadTimedLyrics(t, e)}
+                            className={`font-mono text-[10px] flex items-center gap-1 cursor-pointer ${lyricsBusy === t.track_name ? 'text-black/30' : 'text-black/40 hover:text-[#00ff00]'}`}
+                            title="Download timed-lyric .SRT from the delivery prediction"
+                          >
+                            <Captions className="w-3.5 h-3.5" /> {lyricsBusy === t.track_name ? '…' : 'LYRICS'}
+                          </span>
+                        )}
+                        {(t.report_data?.suno_link || t.report_data?.spectral_analysis?.suno_link) && (
+                          <a
+                            href={t.report_data.suno_link || t.report_data.spectral_analysis.suno_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
+                            title="Open Suno link"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" /> SUNO
+                          </a>
+                        )}
+                        {t.report_data?.drive_link && (
+                          <a
+                            href={t.report_data.drive_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1"
+                            title="Open spectral file in Drive"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> FILE
+                          </a>
+                        )}
+                        {showActions.reroast && t.analysis_id && t.report_data?.has_spectral_data && (
+                          <span
+                            onClick={(e) => reRoast(t, e)}
+                            className="text-black/40 hover:text-[#00ff00] font-mono text-[10px] flex items-center gap-1 cursor-pointer"
+                            title="Re-roast with updated spectral data"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> RE-ROAST
+                          </span>
+                        )}
+                        {showActions.resume && <span className="text-black/40 hover:text-[#00ff00] font-mono text-[10px]">RESUME →</span>}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
