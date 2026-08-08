@@ -104,9 +104,16 @@ function Tile({ active, onClick, children }) {
 
 export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false }) {
   const summaryIdx = STEPS.findIndex(s => s.key === 'summary');
+  // EDIT EXISTING: opened from the intent header / post-roast EDIT INTENT button
+  // with the current locked intent. Seed the form from it and skip ALL draft
+  // save/restore so a stale local/cloud draft can't overwrite the live intent,
+  // and the in-progress edit isn't persisted as a draft that later pollutes a
+  // fresh wizard. Distinct from skipToReview (import flow): we stay navigable
+  // from step 0 so the artist can edit through, not jump to summary.
+  const editExisting = !skipToReview && !!initialIntent;
   const [idx, setIdx] = useState(() => {
-    // IMPORT INTENT: jump straight to the review/submit step with the imported draft.
     if (skipToReview) return summaryIdx;
+    if (editExisting) return 0;
     const s = localStorage.getItem('wizard_step');
     if (s) {
       try {
@@ -120,6 +127,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   const [draft, setDraft] = useState(() => {
     // IMPORT INTENT: populate the draft from the imported intent, ignore any stale local draft.
     if (skipToReview) return fromIntent(initialIntent);
+    // EDIT EXISTING: seed from the live intent, ignore any stale local draft.
+    if (editExisting) return fromIntent(initialIntent);
     const saved = localStorage.getItem('wizard_draft');
     if (saved) { try { return { ...DEFAULT_DRAFT, ...JSON.parse(saved) }; } catch {} }
     return fromIntent(initialIntent);
@@ -148,15 +157,16 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // Keep localStorage as an instant local cache (skipped in import-review mode —
   // imported intents are for immediate confirm, not draft persistence)
   useEffect(() => {
-    if (skipToReview) return;
+    if (skipToReview || editExisting) return;
     localStorage.setItem('wizard_step', JSON.stringify(idx));
     localStorage.setItem('wizard_draft', JSON.stringify(draft));
-  }, [idx, draft, skipToReview]);
+  }, [idx, draft, skipToReview, editExisting]);
 
   // On mount: try to restore an incomplete draft from the database (cross-device).
-  // Skipped in import-review mode — the imported intent is the source of truth.
+  // Skipped in import-review mode AND edit-existing mode — the live intent is
+  // the source of truth, not a stale draft.
   useEffect(() => {
-    if (skipToReview) return;
+    if (skipToReview || editExisting) return;
     let cancelled = false;
     (async () => {
       try {
@@ -204,7 +214,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // Debounced auto-save of the draft to the database (skipped in import-review mode
   // so the imported intent creates a FRESH record on confirm, never reusing a draft)
   useEffect(() => {
-    if (skipToReview) return;
+    if (skipToReview || editExisting) return;
     if (skipCloud.current) { skipCloud.current = false; return; }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
@@ -248,7 +258,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       finally { setCloudSaving(false); }
     }, 1200);
     return () => clearTimeout(saveTimer.current);
-  }, [draft, idx, draftId]);
+  }, [draft, idx, draftId, editExisting]);
 
   const set = (patch) => setDraft(d => ({ ...d, ...patch }));
   const cur = STEPS[idx] || STEPS[0];
