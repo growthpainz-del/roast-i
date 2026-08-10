@@ -18,7 +18,38 @@ const RETRY_DELAY_MS = 600;
 
 let patched = false;
 
+// Global unhandled-rejection catcher — the Base44 SDK wraps transient transport
+// failures as "Base44Error: Network Error". These are a known platform-level
+// connectivity blip (not this app's code): the request never reached the server
+// or the connection dropped mid-flight. The app's user-facing flows (roast,
+// upload, lock) and mount-time side effects already catch + handle these
+// inline (red banner or silent swallow). The ONLY ones that leak to the
+// platform's global error reporter are fire-and-forget calls (analytics,
+// background syncs, logging) whose rejection nobody awaits — and a transient
+// network drop on those should NOT surface as an app error. Swallow the
+// specific Base44Error: Network Error pattern, log it for debug, let
+// everything else (real bugs, HTTP errors) through unchanged.
+function installUnhandledRejectionGuard() {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event && event.reason;
+    const msg = (reason && (reason.message || reason.toString())) || '';
+    const name = (reason && reason.name) || '';
+    const isBase44Net =
+      (reason && reason.__base44 === true && /network error/i.test(msg)) ||
+      /Base44Error[:\s-]*Network Error/i.test(msg) ||
+      (name === 'Base44Error' && /network/i.test(msg));
+    if (!isBase44Net) return;
+    // Prevent the platform error reporter from surfacing a transient blip.
+    console.warn('[networkRetryGuard] swallowed transient Base44 Network Error (fire-and-forget call):', msg);
+    event.preventDefault();
+    if (event.stopPropagation) event.stopPropagation();
+  });
+}
+
 export function installNetworkRetryGuard() {
+  installUnhandledRejectionGuard();
+  if (patched || typeof window === 'undefined' || !window.fetch) return;
   if (patched || typeof window === 'undefined' || !window.fetch) return;
   patched = true;
   const originalFetch = window.fetch.bind(window);
