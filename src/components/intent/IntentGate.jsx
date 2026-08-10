@@ -93,8 +93,15 @@ export default function IntentGate({ intent, onLoad, onFresh, trackName }) {
       {/* Prior intents */}
       <div className="space-y-2">
         <div className="font-mono text-xs text-[#00ff00]/50 uppercase">Prior Intents — newest first</div>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search by track name…"
+          className="w-full px-3 py-2 bg-black/40 border border-[#00ff00]/30 rounded font-mono text-sm text-[#00ff00] placeholder-white/20 focus:outline-none focus:border-[#00ff00]"
+        />
         {loading && <div className="text-[#00ff00]/40 font-mono text-xs">Loading…</div>}
-        {!loading && filtered.length === 0 && <div className="text-white/30 font-mono text-xs">No prior intents found.</div>}
+        {!loading && filtered.length === 0 && <div className="text-white/30 font-mono text-xs">No prior intents match "{searchQuery}".</div>}
         {filtered.map(rec => {
           const arc = (rec.emotional_arc || []).join(' → ') || rec.emotional_target || '—';
           const date = rec.created_date ? new Date(rec.created_date).toLocaleDateString() : '';
