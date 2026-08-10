@@ -301,15 +301,26 @@ export default function Home() {
     }
   }, []);
 
-  // SYNC LOCK MAP FROM DB — the in-memory declaredIntent is cached in sessionStorage
-  // and only re-read on mount when absent. DB-side lock_map edits (e.g. adding a
-  // vocal element so the Vocal DAWgI graph can extract a vocal lane) would never
-  // reach the in-memory copy otherwise, so a re-roast would still scan the stale
-  // element set. Pull the latest lock_map for the locked intent and merge it in
-  // when the DB has more elements than the cached copy.
+  // SYNC LOCK MAP + DELIVERY ANCHORS FROM DB — the in-memory declaredIntent is
+  // cached in sessionStorage and only re-read on mount when absent. DB-side
+  // edits made on OTHER pages (lock_map additions on TrackList, delivery_anchors
+  // set via Vocal DAWgI graph-tap) never reach the in-memory copy otherwise, so
+  // a re-roast run right after leaving Vocal DAWgI would still score against the
+  // stale pre-alignment snapshot even though the DB record is current.
+  //
+  // 2026-08-10: delivery_anchors was NOT covered here — this effect only synced
+  // lock_map, and only fired once per intent id (dependency was just
+  // `_intent_id`, which doesn't change when you leave for Vocal DAWgI and come
+  // back). Aligning 25+ anchors, returning to Home with the SAME cached intent
+  // still active, and re-roasting would silently score against zero anchors —
+  // the exact failure mode this session hit. Now also syncs delivery_anchors
+  // (+ anchor_history/timed_lyrics/arrangement_structure/emotional_stage) by
+  // comparing anchor count, and re-checks on every return to the analyze stage,
+  // not just once per intent id.
   useEffect(() => {
     const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
     if (!intentId || !declaredIntent) return;
+    if (stage !== 'analyze') return;
     let cancelled = false;
     (async () => {
       try {
@@ -317,13 +328,27 @@ export default function Home() {
         if (cancelled || !rec) return;
         const dbMap = Array.isArray(rec.lock_map) ? rec.lock_map : [];
         const memMap = Array.isArray(declaredIntent.lock_map) ? declaredIntent.lock_map : [];
-        if (dbMap.length > memMap.length) {
-          setDeclaredIntent(prev => prev ? { ...prev, lock_map: dbMap, spectral_anchor: dbMap.length >= 2 } : prev);
+        const dbAnchors = Array.isArray(rec.delivery_anchors) ? rec.delivery_anchors : [];
+        const memAnchors = Array.isArray(declaredIntent.delivery_anchors) ? declaredIntent.delivery_anchors : [];
+        const lockMapStale = dbMap.length > memMap.length;
+        const anchorsStale = dbAnchors.length !== memAnchors.length;
+        if (lockMapStale || anchorsStale) {
+          setDeclaredIntent(prev => prev ? {
+            ...prev,
+            lock_map: lockMapStale ? dbMap : prev.lock_map,
+            spectral_anchor: lockMapStale ? dbMap.length >= 2 : prev.spectral_anchor,
+            delivery_anchors: anchorsStale ? dbAnchors : prev.delivery_anchors,
+            anchor_history: anchorsStale ? (Array.isArray(rec.anchor_history) ? rec.anchor_history : []) : prev.anchor_history,
+            candidate_anchors: anchorsStale ? (Array.isArray(rec.candidate_anchors) ? rec.candidate_anchors : []) : prev.candidate_anchors,
+            timed_lyrics: anchorsStale ? (Array.isArray(rec.timed_lyrics) ? rec.timed_lyrics : []) : prev.timed_lyrics,
+            arrangement_structure: anchorsStale ? (Array.isArray(rec.arrangement_structure) ? rec.arrangement_structure : []) : prev.arrangement_structure,
+            emotional_stage: anchorsStale ? (rec.emotional_stage ?? null) : prev.emotional_stage,
+          } : prev);
         }
       } catch (_) {}
     })();
     return () => { cancelled = true; };
-  }, [declaredIntent?._intent_id]);
+  }, [declaredIntent?._intent_id, stage]);
 
   // Restore the last locked intent from the DB on mount if nothing is in session —
   // intent survives reload / session end. Suppressed when TrackList forced a fresh scan.
