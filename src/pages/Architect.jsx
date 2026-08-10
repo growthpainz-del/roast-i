@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import ArrangementBuilder from '@/components/architect/ArrangementBuilder';
 import GlobalSettings from '@/components/architect/GlobalSettings';
 import PhoneticDNA from '@/components/architect/PhoneticDNA';
@@ -44,8 +44,25 @@ const DEFAULT_STATE = {
   sections: [],
 };
 
+// 2026-08-10: the whole blueprint (lyrics, BPM, mood, phonetic DNA, everything)
+// lived ONLY in this component's React state. The two ProjectVault buttons
+// (Save to DB / Save to local draft) were the ONLY paths to persistence — both
+// manual, neither triggered automatically. Navigating to another page (e.g.
+// Track List) unmounts this component and the state is gone permanently; the
+// Architect page itself has no auto-persistence and never did. A real session
+// lost patched lyrics this way tonight with nothing recoverable — confirmed by
+// reading the actual code, not guessing. Fix below is a safety net UNDER the
+// existing manual save buttons, not a replacement: debounced writes to
+// localStorage (survives tab close, unlike sessionStorage) on every change,
+// with automatic recovery on next load. Manual Save to DB / Save to Draft in
+// ProjectVault remain the real "I'm done with this" actions; this just stops
+// silent, total loss of unsaved work in between.
+const AUTOSAVE_KEY = 'architect_autosave';
+const AUTOSAVE_DEBOUNCE_MS = 1500;
+
 export default function Architect() {
   const [importedGenre, setImportedGenre] = useState(null);
+  const [recoveredAutosave, setRecoveredAutosave] = useState(false);
   const [state, setState] = useState(() => {
     try {
       const imported = sessionStorage.getItem('importedArchitecture');
@@ -61,8 +78,38 @@ export default function Architect() {
         return parsed;
       }
     } catch (_) {}
+    // No explicit import handoff — check for an autosave from a prior session
+    // that never got manually saved. Recover it so navigating back to this
+    // page (or a refresh) doesn't present a blank blueprint when unsaved work
+    // actually still exists.
+    try {
+      const auto = localStorage.getItem(AUTOSAVE_KEY);
+      if (auto) {
+        const parsed = JSON.parse(auto);
+        if (parsed && parsed.state) {
+          setTimeout(() => setRecoveredAutosave(true), 0);
+          return { ...DEFAULT_STATE, ...parsed.state };
+        }
+      }
+    } catch (_) {}
     return DEFAULT_STATE;
   });
+
+  // Debounced autosave — fires AUTOSAVE_DEBOUNCE_MS after the last edit, not
+  // on every keystroke, so typing doesn't thrash localStorage.
+  const autosaveTimer = useRef(null);
+  useEffect(() => {
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    autosaveTimer.current = setTimeout(() => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ state, savedAt: Date.now() }));
+      } catch (_) {
+        // localStorage can throw (quota, private mode) — autosave is a safety
+        // net, not a hard requirement; fail silently rather than crash the page.
+      }
+    }, AUTOSAVE_DEBOUNCE_MS);
+    return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
+  }, [state]);
   const [generated, setGenerated] = useState(null);
   const [bannedList, setBannedList] = useState(null);
   const [catalystBlocked, setCatalystBlocked] = useState(false);
