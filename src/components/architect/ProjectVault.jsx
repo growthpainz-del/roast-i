@@ -66,14 +66,14 @@ export default function ProjectVault({ currentState, onLoad }) {
     setDrafts(getDrafts());
   };
 
-  const loadProject = (data) => {
+  const loadProject = (data, id) => {
     // Ensure phonetic field always exists to prevent undefined errors
     const safeData = {
       ...data,
       phonetic: data.phonetic || { brand_tag: '', staccato_locks: [], vowel_spells: {}, hook_extension: '' },
       sections: data.sections || [],
     };
-    onLoad(safeData);
+    onLoad(safeData, id);
     setOpen(false);
   };
 
@@ -190,7 +190,7 @@ export default function ProjectVault({ currentState, onLoad }) {
                     key={p.id}
                     name={p.project_name}
                     meta={`${p.sub_genre || '—'} · ${p.bpm || '?'} BPM`}
-                    onLoad={() => loadProject(p.project_data)}
+                    onLoad={() => loadProject(p.project_data, p.id)}
                     onDelete={(e) => deleteFromDb(p.id, e)}
                   />
                 ))

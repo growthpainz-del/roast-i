@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
 import ArrangementBuilder from '@/components/architect/ArrangementBuilder';
 import GlobalSettings from '@/components/architect/GlobalSettings';
 import PhoneticDNA from '@/components/architect/PhoneticDNA';
@@ -44,23 +45,18 @@ const DEFAULT_STATE = {
   sections: [],
 };
 
-// 2026-08-10: the whole blueprint (lyrics, BPM, mood, phonetic DNA, everything)
-// lived ONLY in this component's React state. The two ProjectVault buttons
-// (Save to DB / Save to local draft) were the ONLY paths to persistence — both
-// manual, neither triggered automatically. Navigating to another page (e.g.
-// Track List) unmounts this component and the state is gone permanently; the
-// Architect page itself has no auto-persistence and never did. A real session
-// lost patched lyrics this way tonight with nothing recoverable — confirmed by
-// reading the actual code, not guessing. Fix below is a safety net UNDER the
-// existing manual save buttons, not a replacement: debounced writes to
-// localStorage (survives tab close, unlike sessionStorage) on every change,
-// with automatic recovery on next load. Manual Save to DB / Save to Draft in
-// ProjectVault remain the real "I'm done with this" actions; this just stops
-// silent, total loss of unsaved work in between.
+// Auto-persistence: the blueprint (lyrics, BPM, mood, phonetic DNA, sections)
+// is debounced-saved to BOTH localStorage (same-browser resume) AND an
+// ArchitectProject draft record in the database (cross-device resume, survives
+// localStorage clear) on every change. On mount we adopt the most recent draft
+// so edits UPDATE one record instead of creating duplicates. Manual Save to
+// DB / Save to Draft in ProjectVault remain for explicit named snapshots.
 const AUTOSAVE_KEY = 'architect_autosave';
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
 export default function Architect() {
+  const projectIdRef = useRef(null);
+  const usedImportRef = useRef(false);
   const [importedGenre, setImportedGenre] = useState(null);
   const [recoveredAutosave, setRecoveredAutosave] = useState(false);
   const [state, setState] = useState(() => {
@@ -68,6 +64,7 @@ export default function Architect() {
       const imported = sessionStorage.getItem('importedArchitecture');
       if (imported) {
         sessionStorage.removeItem('importedArchitecture');
+        usedImportRef.current = true;
         const parsed = JSON.parse(imported);
         if (parsed._genre_classification) {
           // Will be shown in banner — extract and remove from state
@@ -95,18 +92,87 @@ export default function Architect() {
     return DEFAULT_STATE;
   });
 
-  // Debounced autosave — fires AUTOSAVE_DEBOUNCE_MS after the last edit, not
-  // on every keystroke, so typing doesn't thrash localStorage.
   const autosaveTimer = useRef(null);
+
+  // One-time mount: adopt the most recent DB draft for this user so subsequent
+  // autosaves UPDATE it instead of creating duplicates. If no localStorage
+  // autosave was recovered (different browser/device), hydrate state from the
+  // DB draft too — this is the cross-device resume path. Skipped when an
+  // explicit import handoff loaded this session (that takes priority).
+  useEffect(() => {
+    if (usedImportRef.current) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await base44.auth.me();
+        const latest = await base44.entities.ArchitectProject.filter(
+          { status: 'draft', created_by_id: me.id },
+          '-updated_date',
+          1
+        );
+        const draft = latest?.[0];
+        if (!draft || cancelled) return;
+        projectIdRef.current = draft.id;
+        setState(prev => {
+          const hasContent = prev.lyrics || prev.project_name || (prev.sections && prev.sections.length);
+          if (hasContent) return prev; // localStorage already recovered newer content — keep it, just adopt the id
+          const pd = draft.project_data || {};
+          return {
+            ...DEFAULT_STATE,
+            ...pd,
+            phonetic: pd.phonetic || { brand_tag: '', staccato_locks: [], vowel_spells: {}, hook_extension: '' },
+            sections: pd.sections || [],
+          };
+        });
+      } catch (_) {
+        // DB unreachable — localStorage autosave still works as a fallback.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Debounced autosave — fires AUTOSAVE_DEBOUNCE_MS after the last edit, not
+  // on every keystroke. Writes to localStorage (same-browser resume) AND to the
+  // database (cross-device resume + survives localStorage clear). The DB write
+  // reuses one ArchitectProject draft record per session lineage so we don't
+  // accumulate duplicates; only created once there's real content.
   useEffect(() => {
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(() => {
       try {
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ state, savedAt: Date.now() }));
       } catch (_) {
-        // localStorage can throw (quota, private mode) — autosave is a safety
-        // net, not a hard requirement; fail silently rather than crash the page.
+        // localStorage can throw (quota, private mode) — fail silently.
       }
+      const hasContent = state.lyrics || state.project_name || (state.sections && state.sections.length);
+      if (!hasContent) return;
+      (async () => {
+        try {
+          if (projectIdRef.current) {
+            await base44.entities.ArchitectProject.update(projectIdRef.current, {
+              project_name: state.project_name || 'Untitled Draft',
+              project_data: state,
+              sub_genre: state.sub_genre,
+              bpm: state.bpm ? Number(state.bpm) : null,
+              mood: state.mood,
+            });
+          } else {
+            const arch_id = ((state.project_name || 'untitled').toLowerCase().replace(/[^a-z0-9]/g, '-').slice(0, 40)) + '-' + Date.now().toString(36);
+            const created = await base44.entities.ArchitectProject.create({
+              project_name: state.project_name || 'Untitled Draft',
+              project_data: state,
+              arch_id,
+              status: 'draft',
+              sub_genre: state.sub_genre,
+              bpm: state.bpm ? Number(state.bpm) : null,
+              mood: state.mood,
+            });
+            if (created?.id) projectIdRef.current = created.id;
+          }
+        } catch (_) {
+          // DB write failed — localStorage copy still keeps this session safe.
+        }
+      })();
     }, AUTOSAVE_DEBOUNCE_MS);
     return () => { if (autosaveTimer.current) clearTimeout(autosaveTimer.current); };
   }, [state]);
@@ -116,7 +182,7 @@ export default function Architect() {
   const [activeTab, setActiveTab] = useState('interview');
 
   const update = (key, val) => setState(prev => ({ ...prev, [key]: val }));
-  const loadProject = (data) => { setState(data); setGenerated(null); };
+  const loadProject = (data, id) => { setState(data); setGenerated(null); projectIdRef.current = id || null; };
   const applyPatch = (patch) => setState(prev => ({
     ...prev,
     ...patch,
