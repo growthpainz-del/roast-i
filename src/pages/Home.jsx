@@ -2060,7 +2060,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <SpectralChecklist spectral={roastData?.spectral_analysis} />
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <CollisionSanctionPanel analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
-                    <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} />
+                    <IntensityHeatmap lyrics={roastData?.lyrics||''} bpm={roastData?.metrics?.declared_bpm||roastData?.declared_intent?.bpm||roastData?.metrics?.detected_bpm||0} densityProfile={roastData?.declared_intent?.genre?.toLowerCase().includes('rap')?'rap':'standard'} realLines={roastData?.timing_audit?.lines || null} />
                   </div>
                 )}
                 {analyzeTab === 'phonetics' && (
