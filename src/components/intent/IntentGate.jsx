@@ -25,12 +25,23 @@ export default function IntentGate({ intent, onLoad, onFresh, trackName }) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
+  // 2026-08-10: search was completely dead — `|| true` at the end of the filter
+  // predicate below made fuzzyMatch's result get computed and then discarded on
+  // every row, so the list always just showed whatever came back from the initial
+  // fetch, never anything matching what the artist typed. Combined with the fixed
+  // 20-record fetch cap, any track more than ~20 records back (a few days of work,
+  // easily) was completely unreachable through this screen no matter what you
+  // searched. Real search box + real filtering, both fixed below.
+  const [searchQuery, setSearchQuery] = useState(trackName || '');
 
   useEffect(() => {
     setLoading(true);
     (async () => {
       try {
-        const all = await base44.entities.DeclaredIntent.list('-created_date', 20);
+        // Was capped at 20 — raised to 200 so a real search box has something to
+        // search across. This is a client-side filter, not a backend query, so it
+        // still costs one network fetch either way; 200 records is a light payload.
+        const all = await base44.entities.DeclaredIntent.list('-created_date', 200);
         setPriorIntents(all || []);
       } catch (_) {}
       setLoading(false);
@@ -38,8 +49,8 @@ export default function IntentGate({ intent, onLoad, onFresh, trackName }) {
   }, []);
 
   const filtered = priorIntents.filter(r =>
-    !trackName || fuzzyMatch(r.track_name, trackName) || true
-  ).slice(0, 10);
+    !searchQuery || (r.track_name || '').toLowerCase().includes(searchQuery.toLowerCase())
+  ).slice(0, 30);
 
   const handleConfirm = () => {
     if (!selected) return;
