@@ -17,6 +17,34 @@
 let _essentia = null;
 let _loadFailed = false;
 
+// 2026-08-10: every roast for weeks has shown Essentia failing with
+// "Failed to fetch dynamically imported module" — either the pre-bundled JS
+// chunk (.vite/deps/essentia__js_dist_essentia-wasm__web__js.js?v=...) or the
+// .wasm asset itself (essentia-wasm.web.wasm?import&url). Checked the actual
+// dist files and Vite's pre-bundled deps cache directly: both exist and are
+// correctly built by the optimizeDeps.include fix in vite.config.js. That
+// rules out a broken config — this is a STALE CHUNK HASH: the preview sandbox
+// gets redeployed/restarted, Vite regenerates .vite/deps with a new ?v= hash,
+// but a browser tab that was already open keeps requesting the OLD hash,
+// which 404s until a hard reload. Vite's own HMR normally auto-reloads the
+// page when it detects this ("Outdated Optimize Dep"), but that signal
+// apparently isn't reaching the client in this sandboxed preview context, so
+// the failure just sits there silently, every session, forever, instead of
+// self-healing.
+//
+// Fix: detect this exact failure signature and force ONE full reload per
+// browser session (sessionStorage-gated so a genuinely broken environment
+// doesn't reload-loop). The reload picks up the current chunk hashes and the
+// next getEssentia() call should succeed.
+const STALE_CHUNK_RELOAD_KEY = 'essentia_stale_chunk_reload_attempted';
+
+function isStaleChunkError(e) {
+  const msg = String(e?.message || e || '');
+  return /Failed to fetch dynamically imported module/i.test(msg)
+    || /importing a module script failed/i.test(msg)
+    || (/essentia/i.test(msg) && /wasm/i.test(msg) && /import/i.test(msg));
+}
+
 async function getEssentia() {
   if (_essentia) return _essentia;
   if (_loadFailed) return null;
@@ -34,7 +62,22 @@ async function getEssentia() {
     _essentia = new Essentia(WASM);
     return _essentia;
   } catch (e) {
-    console.warn('[bpmDetection] essentia.js failed to load — BPM detection disabled:', e?.message || e);
+    if (isStaleChunkError(e) && typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
+      const alreadyTried = sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) === '1';
+      if (!alreadyTried) {
+        console.warn('[bpmDetection] stale chunk hash detected — reloading once to pick up the current Vite deps cache:', e?.message || e);
+        sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, '1');
+        window.location.reload();
+        // Reload is async from the caller's perspective; return null for THIS
+        // call so it fails gracefully to the kick-periodicity fallback while
+        // the reload is in flight.
+        _loadFailed = true;
+        return null;
+      }
+      console.warn('[bpmDetection] stale chunk hash persisted after reload — treating as a genuine failure, not retrying again this session:', e?.message || e);
+    } else {
+      console.warn('[bpmDetection] essentia.js failed to load — BPM detection disabled:', e?.message || e);
+    }
     _loadFailed = true;
     return null;
   }
