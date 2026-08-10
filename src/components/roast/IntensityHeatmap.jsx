@@ -291,7 +291,7 @@ export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standa
                   className="space-y-0.5 max-h-[420px] overflow-y-auto pr-1"
                   style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,255,0,0.1) transparent' }}
                 >
-                  {lines.map((line, i) => {
+                  {displayLines.map((line, i) => {
                     if (line.isHeader) {
                       return (
                         <div key={i} className="font-mono text-[9px] text-[#00ff00]/30 pt-2 pb-0.5 uppercase tracking-wider pl-2">
