@@ -125,9 +125,15 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
 
-    // Resolve the analysis record — from automation payload, direct ID, or inline data
+    // Resolve the analysis record — from automation payload, direct ID, or inline data.
+    // The direct-ID path (body.analysis_id) is callable from the browser and
+    // requires an authenticated user. The automation paths (body.data /
+    // body.event) fire server-side from an entity automation as the service
+    // role and carry no user session.
     let analysis = body.data;
     if (!analysis && body.analysis_id) {
+      const user = await base44.auth.me();
+      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
       analysis = await base44.asServiceRole.entities.Analysis.get(body.analysis_id);
     }
     if (!analysis && body.event?.entity_id) {

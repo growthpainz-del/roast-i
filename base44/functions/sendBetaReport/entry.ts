@@ -5,6 +5,11 @@ const ADMIN_EMAIL = 'GrowthpAInz@protonmail.com';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    // Require authentication — this endpoint mutates a BetaSession record and
+    // triggers an email; must not be callable by unauthenticated users.
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
     const { sessionId, feedbackNotes, feedbackRating, surveyAnswers } = await req.json();
 
     // Fetch the beta session

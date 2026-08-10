@@ -1,16 +1,24 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { assertSafeSunoUrl } from '../../shared/sunoUrlGuard.ts';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    // Require authentication — this endpoint performs server-side fetches and
+    // must not be callable by unauthenticated users (SSRF).
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
     const { url } = await req.json();
 
-    if (!url) {
-      return Response.json({ error: 'No URL provided' }, { status: 400 });
+    // SSRF guard: allowlist Suno domains, block internal IPs / cloud metadata.
+    const guard = assertSafeSunoUrl(url);
+    if (!guard.ok) {
+      return Response.json({ error: guard.error }, { status: 400 });
     }
 
     // Follow redirects to get final URL
-    const response = await fetch(url, {
+    const response = await fetch(guard.url, {
       method: 'GET',
       redirect: 'follow',
       headers: {

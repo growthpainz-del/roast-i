@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { assertSafeSunoUrl } from '../../shared/sunoUrlGuard.ts';
 
 // Server-side proxy that fetches a Suno CDN MP3 and streams the bytes back to
 // the browser as base64. Server-to-server fetches are NOT subject to CORS, so
@@ -15,19 +16,17 @@ export default async function(req) {
 
     const body = await req.json();
     const { suno_url } = body;
-    if (!suno_url || typeof suno_url !== 'string') {
-      return Response.json({ error: 'suno_url is required' }, { status: 400 });
-    }
-    // Only allow http(s) URLs to prevent SSRF via file:// or other schemes.
-    if (!/^https?:\/\//i.test(suno_url)) {
-      return Response.json({ error: 'suno_url must be an http(s) URL' }, { status: 400 });
+    // SSRF guard: allowlist Suno domains, block internal IPs / cloud metadata.
+    const guard = assertSafeSunoUrl(suno_url);
+    if (!guard.ok) {
+      return Response.json({ error: guard.error }, { status: 400 });
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     let response;
     try {
-      response = await fetch(suno_url, { signal: controller.signal });
+      response = await fetch(guard.url, { signal: controller.signal });
     } catch (fetchErr) {
       clearTimeout(timeout);
       const msg = fetchErr.name === 'AbortError'
