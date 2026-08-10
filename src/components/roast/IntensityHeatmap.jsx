@@ -165,14 +165,36 @@ export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standa
 
   const usingRealData = Array.isArray(realLines) && realLines.length > 0;
 
-  const contentLines = useMemo(() => {
-    if (usingRealData) {
-      // Real timing_audit.lines shape: {text, capacity, delta, flag, source, ...}
-      // Filter out header/section-marker lines the same way the synthetic path does.
-      return realLines.filter(l => l?.text && !/^\[.*\]$/.test(l.text.trim()));
-    }
-    return synthetic.lines.filter(l => !l.isHeader && !l.isEmpty);
-  }, [usingRealData, realLines, synthetic]);
+  // Real timing_audit.lines shape: {line_index, text, capacity, delta, flag, source, ...}.
+  // HeatRow expects the OLDER synthetic shape's field names (idx, n, band, text) —
+  // normalize real lines into that shape rather than touching HeatRow itself, so
+  // both data sources render through the same component unchanged.
+  const normalizedRealLines = useMemo(() => {
+    if (!usingRealData) return [];
+    return realLines
+      .filter(l => l?.text && !/^\[.*\]$/.test(l.text.trim()))
+      .map((l, i) => ({
+        idx: l.line_index ?? i,
+        n: (l.line_index ?? i) + 1,
+        text: l.text,
+        capacity: l.capacity,
+        delta: l.delta,
+        band: l.flag === 'FIT' ? 'green' : 'red',
+        isHeader: false,
+        isEmpty: false,
+        _source: l.source, // anchored/interpolated/spectral/authored/predicted — available for future display
+      }));
+  }, [usingRealData, realLines]);
+
+  // Rows actually rendered (includes header/section markers for the synthetic
+  // path so section grouping still shows; real data has no header lines to begin
+  // with, dawgi_srt/timing_audit only cover content lines).
+  const displayLines = usingRealData ? normalizedRealLines : synthetic.lines;
+
+  // Content-only lines, used for aggregate friction/looseness stats up top.
+  const contentLines = usingRealData
+    ? normalizedRealLines
+    : synthetic.lines.filter(l => !l.isHeader && !l.isEmpty);
 
   // Aggregate stats
   const frictionScores = useMemo(() => contentLines.map(l => phoneticFriction(l.text)), [contentLines]);
