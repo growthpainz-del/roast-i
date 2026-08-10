@@ -1814,6 +1814,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
             )}
             {!roastData && !isLoading && intentLocked && (
               <div className="space-y-4">
+                {intentLocked && <StaleAnchorsBanner declaredIntent={declaredIntent} />}
                 {intentLocked && (
                   <RemixIntakePanel declaredIntent={declaredIntent} onRemixConfigured={async (cfg) => {
                     setRemixConfig(cfg);
