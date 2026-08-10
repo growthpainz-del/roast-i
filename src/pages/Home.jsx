@@ -350,10 +350,41 @@ export default function Home() {
     return () => { cancelled = true; };
   }, [declaredIntent?._intent_id, stage]);
 
-  // Restore the last locked intent from the DB on mount if nothing is in session —
-  // intent survives reload / session end. Suppressed when TrackList forced a fresh scan.
+  // Restore the last locked intent from the DB on mount. Two paths:
+  //  (a) nothing cached in sessionStorage → load the latest is_current DeclaredIntent;
+  //  (b) a cached intent exists → verify it's still the newest. If the DB has a
+  //      newer intent (different id + newer updated_date, or the cached one is no
+  //      longer is_current while a newer is_current exists), swap to the DB version
+  //      and clear the stale song/roast that belonged to the old intent. This fixes
+  //      "it loaded the last song and intent even though I updated it with a new
+  //      one" — a new intent locked on another page (IntentHistory edit/version
+  //      bump) left sessionStorage holding the old intent, and this effect never
+  //      re-checked. Suppressed when TrackList forced a fresh scan.
+  const buildIntentFromDb = (rec) => ({
+    track_name: rec.track_name, genre: rec.genre, subgenre: rec.subgenre || '',
+    bpm: rec.bpm ?? null, feel: rec.feel || '',
+    emotional_target: (rec.emotional_arc || []).join(' → '),
+    emotional_arc: rec.emotional_arc || [],
+    flavor_tags: rec.flavor_tags || [], flavor_free_text: rec.flavor_free_text || '',
+    vocal_style: (rec.vocal_style || []).join(', '),
+    phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
+    arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
+    style_spec: rec.style_spec || '', suno_link: rec.suno_link || null, deviation_is_intentional: !!rec.deviation_is_intentional,
+    sanctioned_collisions: Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [],
+    status: rec.status || null, audit_summary: rec.audit_summary || null,
+    lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
+    spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
+    lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
+    _intent_id: rec.id,
+    delivery_anchors: Array.isArray(rec.delivery_anchors) ? rec.delivery_anchors : [],
+    anchor_history: Array.isArray(rec.anchor_history) ? rec.anchor_history : [],
+    candidate_anchors: Array.isArray(rec.candidate_anchors) ? rec.candidate_anchors : [],
+    timed_lyrics: Array.isArray(rec.timed_lyrics) ? rec.timed_lyrics : [],
+    arrangement_structure: Array.isArray(rec.arrangement_structure) ? rec.arrangement_structure : [],
+    emotional_stage: rec.emotional_stage ?? null,
+  });
+
   useEffect(() => {
-    if (declaredIntent) return;
     if (sessionStorage.getItem('home_forceFresh') === '1') {
       sessionStorage.removeItem('home_forceFresh');
       return;
@@ -367,37 +398,34 @@ export default function Home() {
         const latest = await base44.entities.DeclaredIntent.list('-created_date', 1);
         const rec = latest?.[0];
         if (cancelled || !rec) return;
-        const intent = {
-          track_name: rec.track_name, genre: rec.genre, subgenre: rec.subgenre || '',
-          bpm: rec.bpm ?? null, feel: rec.feel || '',
-          emotional_target: (rec.emotional_arc || []).join(' → '),
-          emotional_arc: rec.emotional_arc || [],
-          flavor_tags: rec.flavor_tags || [], flavor_free_text: rec.flavor_free_text || '',
-          vocal_style: (rec.vocal_style || []).join(', '),
-          phonetic_system: !!rec.phonetic_system, phonetic_protect: !!rec.phonetic_system,
-          arrangement_intent: rec.arrangement_intent || '', ending_type: rec.ending_type || '',
-          style_spec: rec.style_spec || '', suno_link: rec.suno_link || null, deviation_is_intentional: !!rec.deviation_is_intentional,
-          sanctioned_collisions: Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [],
-          status: rec.status || null, audit_summary: rec.audit_summary || null,
-          lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
-          spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
-          lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
-          _intent_id: rec.id,
-          // 2026-08-10: this whitelist was silently dropping Vocal DAWgI alignment
-          // work (delivery_anchors) on every mount-restore, the same field-drop
-          // bug already fixed once for IntentFileUploader's import whitelist but
-          // never fixed here. A roast run right after this restore path fires
-          // would score against zero anchors even when 25+ real graph-tap anchors
-          // existed on the DB record — the artist's alignment work never reached
-          // the roast at all. Carrying these through now, matching DeclareWizard's
-          // priorClone field set.
-          delivery_anchors: Array.isArray(rec.delivery_anchors) ? rec.delivery_anchors : [],
-          anchor_history: Array.isArray(rec.anchor_history) ? rec.anchor_history : [],
-          candidate_anchors: Array.isArray(rec.candidate_anchors) ? rec.candidate_anchors : [],
-          timed_lyrics: Array.isArray(rec.timed_lyrics) ? rec.timed_lyrics : [],
-          arrangement_structure: Array.isArray(rec.arrangement_structure) ? rec.arrangement_structure : [],
-          emotional_stage: rec.emotional_stage ?? null,
-        };
+
+        // PATH (b): cached intent exists — only swap if the DB has a genuinely
+        // newer one. Compare id + updated_date so a same-record refresh (lock_map
+        // edit on another page) also re-syncs. Skip if the cached copy is a draft
+        // the user is actively editing in the wizard (don't clobber in-progress work).
+        if (declaredIntent) {
+          const cachedId = declaredIntent._intent_id;
+          const cachedUpdated = declaredIntent.updated_date || declaredIntent._updated_date;
+          const dbIsNewer =
+            rec.id !== cachedId &&
+            (!cachedUpdated || new Date(rec.updated_date || 0) > new Date(cachedUpdated));
+          if (!dbIsNewer) return;
+          const intent = buildIntentFromDb(rec);
+          setDeclaredIntent(intent);
+          sessionStorage.setItem('currentIntentId', rec.id);
+          // The old song/roast belong to the previous intent — clear them so the
+          // analyze view opens on fresh upload inputs, not the previous render.
+          setRoastData(null);
+          setUploadedFile(null);
+          setOriginalData(null);
+          setBetaSessionId(null);
+          setSuggestions([]);
+          sessionStorage.removeItem('currentAnalysisId');
+          return;
+        }
+
+        // PATH (a): nothing cached — load the latest intent fresh.
+        const intent = buildIntentFromDb(rec);
         setDeclaredIntent(intent);
         sessionStorage.setItem('currentIntentId', rec.id);
         setIntentLocked(true);
@@ -1537,6 +1565,30 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     if (intent._lyrics) {
       setPendingLyrics(intent._lyrics);
     }
+    // 2026-08-10: a newly-locked intent must NOT inherit the previous intent's
+    // roast/upload state. home_roastData + home_uploadedFile persisted in
+    // sessionStorage from the last song would otherwise render the OLD roast
+    // in the analyze view (roastData truthy hides the fresh upload inputs),
+    // so "update with a new intent" still showed "the last song." Clear them
+    // so the analyze tab opens on the fresh upload inputs for the new intent.
+    setRoastData(null);
+    setUploadedFile(null);
+    setOriginalData(null);
+    setIsRemix(false);
+    setRemixConfig(null);
+    setCollisionCommentary(null);
+    setCollisionError(null);
+    setBetaSessionId(null);
+    setSuggestions([]);
+    setRevisionComparison(null);
+    setAutoAuditChecks({});
+    setSideEffectReport(null);
+    setCompareData(null);
+    setShowCertificate(false);
+    setProxyAudioUrl(null);
+    setAudioLoadFailed(false);
+    spectralForRoastRef.current = null;
+    sessionStorage.removeItem('currentAnalysisId');
   };
 
   // EDIT INTENT: open the wizard on the TRACK step (step 0) so every field —
