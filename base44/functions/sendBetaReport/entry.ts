@@ -2,6 +2,18 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
 
 const ADMIN_EMAIL = 'GrowthpAInz@protonmail.com';
 
+// HTML-encode untrusted text before interpolating into the email body to
+// prevent HTML/script injection (CWE-79). Coerces non-strings to string.
+function escapeHtml(input) {
+  if (input === null || input === undefined) return '';
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -33,8 +45,8 @@ Deno.serve(async (req) => {
            <table style="width:100%;border-collapse:collapse">
              ${Object.entries(surveyAnswers).map(([k, v]) => `
                <tr>
-                 <td style="padding:5px 10px;color:#888;font-size:11px;font-family:monospace;vertical-align:top;white-space:nowrap">${k}</td>
-                 <td style="padding:5px 10px;color:#fff;font-size:11px;font-family:monospace">${v}</td>
+                 <td style="padding:5px 10px;color:#888;font-size:11px;font-family:monospace;vertical-align:top;white-space:nowrap">${escapeHtml(k)}</td>
+                 <td style="padding:5px 10px;color:#fff;font-size:11px;font-family:monospace">${escapeHtml(v)}</td>
                </tr>`).join('')}
            </table>
          </div>`
@@ -42,7 +54,7 @@ Deno.serve(async (req) => {
 
     const metrics = session.metrics || {};
     const metricsHtml = Object.entries(metrics)
-      .map(([k, v]) => `<tr><td style="padding:4px 12px;color:#aaa;font-family:monospace">${k}</td><td style="padding:4px 12px;font-family:monospace;color:#00ff88">${typeof v === 'number' ? (v <= 1 ? (v * 100).toFixed(0) + '%' : v) : v}</td></tr>`)
+      .map(([k, v]) => `<tr><td style="padding:4px 12px;color:#aaa;font-family:monospace">${escapeHtml(k)}</td><td style="padding:4px 12px;font-family:monospace;color:#00ff88">${typeof v === 'number' ? (v <= 1 ? (v * 100).toFixed(0) + '%' : v) : escapeHtml(v)}</td></tr>`)
       .join('');
 
     const ratingStars = feedbackRating ? '⭐'.repeat(feedbackRating) : 'N/A';
@@ -60,11 +72,11 @@ Deno.serve(async (req) => {
       <table style="width:100%;border-collapse:collapse;margin-bottom:20px">
         <tr>
           <td style="padding:6px 12px;color:#888;font-size:12px">TESTER</td>
-          <td style="padding:6px 12px;color:#fff;font-size:12px">${session.tester_name || 'Anonymous'} &lt;${session.tester_email || 'unknown'}&gt;</td>
+          <td style="padding:6px 12px;color:#fff;font-size:12px">${escapeHtml(session.tester_name || 'Anonymous')} &lt;${escapeHtml(session.tester_email || 'unknown')}&gt;</td>
         </tr>
         <tr style="background:#ffffff08">
           <td style="padding:6px 12px;color:#888;font-size:12px">TRACK</td>
-          <td style="padding:6px 12px;color:#fff;font-size:12px">${session.track_name}</td>
+          <td style="padding:6px 12px;color:#fff;font-size:12px">${escapeHtml(session.track_name)}</td>
         </tr>
         <tr>
           <td style="padding:6px 12px;color:#888;font-size:12px">RATING</td>
@@ -74,7 +86,7 @@ Deno.serve(async (req) => {
 
       <div style="background:#000;border:1px solid #00ff0020;border-radius:6px;padding:16px;margin-bottom:20px">
         <p style="color:#00ff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">AI VERDICT</p>
-        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6">${session.verdict || 'No verdict recorded'}</p>
+        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6">${escapeHtml(session.verdict || 'No verdict recorded')}</p>
       </div>
 
       ${metricsHtml ? `
@@ -88,7 +100,7 @@ Deno.serve(async (req) => {
       ${feedbackNotes ? `
       <div style="background:#000;border:1px solid #ffff0030;border-radius:6px;padding:16px">
         <p style="color:#ffff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">OPEN FEEDBACK</p>
-        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6;white-space:pre-wrap">${feedbackNotes}</p>
+        <p style="color:#fff;font-size:13px;margin:0;line-height:1.6;white-space:pre-wrap">${escapeHtml(feedbackNotes)}</p>
       </div>` : ''}
     </div>
     <div style="padding:12px 24px;background:#000;border-top:1px solid #00ff0020">

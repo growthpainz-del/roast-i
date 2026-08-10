@@ -12,15 +12,18 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
 
-  let callerRole = null;
+  let user = null;
   try {
-    const user = await base44.auth.me();
-    callerRole = user?.role;
+    user = await base44.auth.me();
   } catch {
-    // unauthenticated — allowed for scheduled invocations
+    // no session — treated as unauthenticated below
   }
 
-  if (callerRole !== null && callerRole !== 'admin') {
+  // Require an authenticated admin. Without this, an unauthenticated request
+  // (callerRole === null) would bypass the role check and run privileged
+  // service-role DB writes. The Base44 scheduler has no user session, so it
+  // must be re-triggered manually by an admin if needed.
+  if (!user || user.role !== 'admin') {
     return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
   }
 
