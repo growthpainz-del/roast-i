@@ -358,6 +358,20 @@ export default function Home() {
           spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
           lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
           _intent_id: rec.id,
+          // 2026-08-10: this whitelist was silently dropping Vocal DAWgI alignment
+          // work (delivery_anchors) on every mount-restore, the same field-drop
+          // bug already fixed once for IntentFileUploader's import whitelist but
+          // never fixed here. A roast run right after this restore path fires
+          // would score against zero anchors even when 25+ real graph-tap anchors
+          // existed on the DB record — the artist's alignment work never reached
+          // the roast at all. Carrying these through now, matching DeclareWizard's
+          // priorClone field set.
+          delivery_anchors: Array.isArray(rec.delivery_anchors) ? rec.delivery_anchors : [],
+          anchor_history: Array.isArray(rec.anchor_history) ? rec.anchor_history : [],
+          candidate_anchors: Array.isArray(rec.candidate_anchors) ? rec.candidate_anchors : [],
+          timed_lyrics: Array.isArray(rec.timed_lyrics) ? rec.timed_lyrics : [],
+          arrangement_structure: Array.isArray(rec.arrangement_structure) ? rec.arrangement_structure : [],
+          emotional_stage: rec.emotional_stage ?? null,
         };
         setDeclaredIntent(intent);
         sessionStorage.setItem('currentIntentId', rec.id);
