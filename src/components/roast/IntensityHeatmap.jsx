@@ -197,6 +197,9 @@ export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standa
           <span className="font-mono text-[9px] text-[#00ff00]/30 border border-[#00ff00]/20 rounded px-1.5 py-0.5">
             friction · pocket
           </span>
+          <span className={`font-mono text-[9px] border rounded px-1.5 py-0.5 ${usingRealData ? 'text-[#00ff00] border-[#00ff00]/40 bg-[#00ff00]/10' : 'text-white/30 border-white/15'}`}>
+            {usingRealData ? 'anchored/measured' : 'estimated (no anchors yet)'}
+          </span>
           {hasData && (
             <div className="flex items-center gap-1.5 ml-1">
               {highFriction > 0 && (
