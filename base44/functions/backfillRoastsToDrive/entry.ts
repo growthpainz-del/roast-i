@@ -31,16 +31,43 @@ export default async function(req) {
 
     let archived = 0;
     let skipped = 0;
+    let linked = 0;
     const errors = [];
     for (const rec of records) {
       try {
+        // Records already carrying drive_link need nothing further.
+        if (rec.drive_link) { skipped++; continue; }
+
         const fileName = `roast_${snakeName(rec.track_name)}_${rec.id}.json`;
         const existing = await findFile(auth, fileName, roastsFolder.id);
-        if (existing) { skipped++; continue; }
-        const payload = buildRoastArchivePayload(rec, 'backfillRoastsToDrive (historical backfill)');
-        const created = await uploadJsonNew(auth, fileName, roastsFolder.id, payload);
-        if (created.error) { errors.push({ id: rec.id, error: created.error }); }
-        else archived++;
+
+        let fileId = existing?.id || null;
+        if (!existing) {
+          const payload = buildRoastArchivePayload(rec, 'backfillRoastsToDrive (historical backfill)');
+          const created = await uploadJsonNew(auth, fileName, roastsFolder.id, payload);
+          if (created.error) { errors.push({ id: rec.id, error: created.error }); continue; }
+          fileId = created.id;
+          archived++;
+        } else {
+          skipped++;
+        }
+
+        // Write the link back regardless of whether the file was just
+        // created or already existed on Drive — either way the record was
+        // missing drive_link before this pass, so backfill it now.
+        if (fileId) {
+          const driveLink = `https://drive.google.com/file/d/${fileId}/view`;
+          try {
+            await base44.asServiceRole.entities.Analysis.update(rec.id, {
+              drive_link: driveLink,
+              drive_file_id: fileId,
+              drive_archived_at: new Date().toISOString(),
+            });
+            linked++;
+          } catch (updateError) {
+            errors.push({ id: rec.id, error: `drive upload ok, write-back failed: ${updateError?.message || updateError}` });
+          }
+        }
       } catch (e) {
         errors.push({ id: rec.id, error: e.message });
       }
@@ -52,6 +79,7 @@ export default async function(req) {
       status: 'ok',
       archived,
       skipped,
+      linked,
       errors,
       has_more: hasMore,
       next_cursor: hasMore ? lastDate : null,
