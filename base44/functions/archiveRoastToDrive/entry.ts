@@ -50,6 +50,26 @@ export default async function(req) {
     }
     const driveLink = created.id ? `https://drive.google.com/file/d/${created.id}/view` : null;
 
+    // Write the link back onto the Analysis record itself. Previously this
+    // was only ever returned in the function response and discarded — the
+    // record never carried its own archive link. drive_archived_at lets a
+    // record that failed to archive be distinguished from one still pending.
+    let writtenBack = false;
+    if (analysis.id && driveLink) {
+      try {
+        await base44.asServiceRole.entities.Analysis.update(analysis.id, {
+          drive_link: driveLink,
+          drive_file_id: created.id,
+          drive_archived_at: new Date().toISOString(),
+        });
+        writtenBack = true;
+      } catch (updateError) {
+        // Archive itself succeeded — don't fail the whole automation over a
+        // write-back error, but surface it so it doesn't fail silently.
+        console.error('[archiveRoastToDrive] Drive upload succeeded but write-back to Analysis failed:', updateError?.message || updateError);
+      }
+    }
+
     return Response.json({
       status: 'ok',
       archived: true,
@@ -58,6 +78,7 @@ export default async function(req) {
       file_name: fileName,
       file_id: created.id || null,
       drive_link: driveLink,
+      analysis_updated: writtenBack,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
