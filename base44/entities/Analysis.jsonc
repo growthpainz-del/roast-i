@@ -14,6 +14,19 @@
       "type": "string",
       "description": "Source audio URL for this roast \u2014 the Suno CDN link or uploaded file_url. Persisted so the roast record carries the playable/render source. Previously set client-side but stripped because the field wasn't declared; the URL only survived buried inside spectral_analysis.suno_link (and was lost entirely when no spectral scan ran)."
     },
+    "drive_link": {
+      "type": "string",
+      "description": "Google Drive URL (https://drive.google.com/file/d/<id>/view) for this roast's archived JSON, written back by archiveRoastToDrive after upload. Null until the archive automation completes; never set client-side."
+    },
+    "drive_file_id": {
+      "type": "string",
+      "description": "Google Drive file ID for the archived roast JSON \u2014 the raw ID backing drive_link, kept separately so the file can be re-fetched or overwritten without re-parsing the URL."
+    },
+    "drive_archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when this roast was successfully archived to Drive. Null when archiving hasn't completed or failed \u2014 distinguishes a record still awaiting archive from one that never will (e.g. archive error)."
+    },
     "previous_names": {
       "type": "array",
       "items": {
