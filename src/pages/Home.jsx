@@ -28,6 +28,7 @@ import RoastFeedbackForm from '../components/roast/RoastFeedbackForm';
 import MasteryBreakdown from '../components/roast/MasteryBreakdown';
 import BibleLog from '../components/roast/BibleLog';
 import HelpDrawer from '../components/roast/HelpDrawer';
+import StaleAnchorsBanner from '../components/roast/StaleAnchorsBanner';
 import MasteryCertificate from '../components/roast/MasteryCertificate';
 import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
