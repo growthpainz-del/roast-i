@@ -70,6 +70,24 @@ export default function IntentGate({ intent, onLoad, onFresh, trackName }) {
       energy_type: '',
       _intent_id: selected.id,
       _loaded_from_prior: true, // flag so wizard knows to allow edit
+      // 2026-08-10: same field-drop bug as the Home.jsx mount-restore whitelist —
+      // this was silently stripping lock_map and suno_link on every prior-intent
+      // load, which meant loading a track through THIS screen (the normal path
+      // for "load an existing intent to scan") lost the spectral element map and
+      // the audio source link every time. delivery_anchors/anchor_history/
+      // candidate_anchors added too so alignment work carried over the same way.
+      lock_map: Array.isArray(selected.lock_map) ? selected.lock_map : [],
+      spectral_anchor: Array.isArray(selected.lock_map) && selected.lock_map.length >= 2,
+      suno_link: selected.suno_link || null,
+      delivery_anchors: Array.isArray(selected.delivery_anchors) ? selected.delivery_anchors : [],
+      anchor_history: Array.isArray(selected.anchor_history) ? selected.anchor_history : [],
+      candidate_anchors: Array.isArray(selected.candidate_anchors) ? selected.candidate_anchors : [],
+      timed_lyrics: Array.isArray(selected.timed_lyrics) ? selected.timed_lyrics : [],
+      arrangement_structure: Array.isArray(selected.arrangement_structure) ? selected.arrangement_structure : [],
+      emotional_stage: selected.emotional_stage ?? null,
+      sanctioned_collisions: Array.isArray(selected.sanctioned_collisions) ? selected.sanctioned_collisions : [],
+      status: selected.status || null,
+      audit_summary: selected.audit_summary || null,
     };
     onLoad(intent);
   };
