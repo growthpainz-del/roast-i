@@ -82,6 +82,7 @@ import PhoneticsTab from '@/components/analyze/PhoneticsTab';
 import LyricsTab from '@/components/analyze/LyricsTab';
 import DeltaTab from '@/components/analyze/DeltaTab';
 import DriveSyncPanel from '@/components/drive/DriveSyncPanel';
+import SheetsExportButton from '@/components/drive/SheetsExportButton';
 import RecentUploadsList from '@/components/upload/RecentUploadsList';
 import { addRecentUpload } from '@/lib/uploadHistory';
 import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
@@ -2102,6 +2103,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
               </div>
             )}
             <button onClick={openEditWizard} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ EDIT INTENT — modify + import SRT ]</button>
+            <SheetsExportButton analysisId={sessionStorage.getItem('currentAnalysisId')} roastData={roastData} />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button onClick={handleNewRender} className="py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all">[ NEW RENDER — SAME INTENT ]</button>
               <button onClick={handleCanonicalLock} disabled={canonicalLocking} className="py-3 bg-cyan-500/20 border border-cyan-500/50 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/30 transition-all disabled:opacity-50 disabled:cursor-wait">{canonicalLocking ? '[ LOCKING... ]' : '[ CANONICAL LOCK ]'}</button>
