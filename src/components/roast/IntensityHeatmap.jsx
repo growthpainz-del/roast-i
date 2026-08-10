@@ -144,16 +144,35 @@ function HeatRow({ line, intentional, onToggle }) {
   );
 }
 
-export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standard' }) {
+// 2026-08-10: this heatmap was ALWAYS running its own synthetic bar-math via
+// utils/syllableMath's timingAudit — a completely separate implementation from
+// lib/timingAudit.js, which is what actually powers delivery_prediction and the
+// real timing_audit shown elsewhere in the roast. That second, real implementation
+// incorporates Vocal DAWgI delivery_anchors (artist ground truth) and interpolated/
+// spectral timing; this heatmap never saw any of it, no matter how much alignment
+// work was done. It would show the same synthetic estimate whether a track had
+// zero anchors or fifty. Now accepts the real per-line data (matching field shape:
+// capacity/delta/flag/source) as `realLines` and prefers it when present, falling
+// back to the old synthetic path only when no roast/real timing data exists yet.
+export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standard', realLines = null }) {
   const [open, setOpen] = useState(false);
   const [intentional, setIntentional] = useState({});
 
-  const { lines, summary } = useMemo(
+  const synthetic = useMemo(
     () => timingAudit(lyrics || '', bpm, { densityProfile }),
     [lyrics, bpm, densityProfile]
   );
 
-  const contentLines = useMemo(() => lines.filter(l => !l.isHeader && !l.isEmpty), [lines]);
+  const usingRealData = Array.isArray(realLines) && realLines.length > 0;
+
+  const contentLines = useMemo(() => {
+    if (usingRealData) {
+      // Real timing_audit.lines shape: {text, capacity, delta, flag, source, ...}
+      // Filter out header/section-marker lines the same way the synthetic path does.
+      return realLines.filter(l => l?.text && !/^\[.*\]$/.test(l.text.trim()));
+    }
+    return synthetic.lines.filter(l => !l.isHeader && !l.isEmpty);
+  }, [usingRealData, realLines, synthetic]);
 
   // Aggregate stats
   const frictionScores = useMemo(() => contentLines.map(l => phoneticFriction(l.text)), [contentLines]);
