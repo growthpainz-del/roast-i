@@ -153,6 +153,17 @@ export default function Architect() {
         }}
       />
       <div className="relative z-10 container mx-auto px-4 py-8 max-w-5xl">
+        {recoveredAutosave && (
+          <div className="mb-4 flex items-center justify-between gap-3 px-4 py-3 rounded border border-yellow-500/40 bg-yellow-500/10">
+            <div>
+              <span className="font-mono text-[9px] text-yellow-400/70 tracking-widest uppercase">RECOVERED UNSAVED WORK</span>
+              <p className="font-mono text-yellow-300 text-sm">
+                Restored a blueprint from local autosave (never manually saved to the Vault). Review it, then hit Save to DB or Save Draft if it's good.
+              </p>
+            </div>
+            <button onClick={() => setRecoveredAutosave(false)} className="text-yellow-400/50 hover:text-yellow-300 font-mono text-xs">✕</button>
+          </div>
+        )}
         {importedGenre && (
           <div className="mb-4 flex items-center justify-between gap-3 px-4 py-3 rounded border border-[#00ff00]/40 bg-[#00ff00]/10">
             <div>
