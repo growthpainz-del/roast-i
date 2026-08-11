@@ -189,10 +189,53 @@ export default function TrackList() {
     }
   };
 
-  const resume = (rec) => {
+  // 2026-08-11: confirmed root cause of a "44 real anchors saved, roast scored
+  // zero anyway" failure. Both resume() and reRoast() sourced declared_intent
+  // from the ANALYSIS RECORD's frozen report_data.declared_intent snapshot —
+  // captured at THAT analysis's creation time, not the live DeclaredIntent
+  // table. Any alignment work done after that analysis ran (exactly what
+  // happens in the normal spectral → align → roast → re-align → re-roast
+  // loop) was invisible to a resumed/re-roasted session. Home.jsx DOES have a
+  // DB-sync effect that re-fetches the live anchors on mount — but reRoast()
+  // also sets home_autoRoast: '1', which fires the roast IMMEDIATELY on mount,
+  // racing ahead of that effect's async fetch. The sync effect isn't broken;
+  // it just loses the race every time autoRoast is set. Fix: fetch the live
+  // is_current DeclaredIntent for this track HERE, before navigating, and
+  // overlay the anchor/lock_map/suno_link fields onto the snapshot so the
+  // sessionStorage payload is already current before Home.jsx even mounts —
+  // no async race left to lose.
+  const fetchLiveIntentOverlay = async (trackName) => {
+    if (!trackName) return null;
+    try {
+      const recs = await base44.entities.DeclaredIntent.filter(
+        { track_name: trackName, is_current: true, is_draft: false }, '-created_date', 1
+      );
+      return recs && recs[0] ? recs[0] : null;
+    } catch (_) { return null; }
+  };
+
+  const overlayLiveFields = (declaredIntent, live) => {
+    if (!live) return declaredIntent;
+    return {
+      ...declaredIntent,
+      delivery_anchors: Array.isArray(live.delivery_anchors) ? live.delivery_anchors : (declaredIntent?.delivery_anchors || []),
+      anchor_history: Array.isArray(live.anchor_history) ? live.anchor_history : (declaredIntent?.anchor_history || []),
+      candidate_anchors: Array.isArray(live.candidate_anchors) ? live.candidate_anchors : (declaredIntent?.candidate_anchors || []),
+      lock_map: Array.isArray(live.lock_map) ? live.lock_map : (declaredIntent?.lock_map || []),
+      suno_link: live.suno_link || declaredIntent?.suno_link || null,
+      lyrics: live.lyrics || declaredIntent?.lyrics || '',
+      timed_lyrics: Array.isArray(live.timed_lyrics) ? live.timed_lyrics : (declaredIntent?.timed_lyrics || []),
+      arrangement_structure: Array.isArray(live.arrangement_structure) ? live.arrangement_structure : (declaredIntent?.arrangement_structure || []),
+      _intent_id: live.id || declaredIntent?._intent_id,
+    };
+  };
+
+  const resume = async (rec) => {
     const data = rec.report_data || {};
     sessionStorage.removeItem('home_importIntent');
-    if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
+    const live = await fetchLiveIntentOverlay(rec.track_name);
+    const freshIntent = overlayLiveFields(data.declared_intent, live);
+    if (freshIntent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(freshIntent));
     if (rec.report_data) sessionStorage.setItem('home_roastData', JSON.stringify(rec.report_data));
     if (data.track_url || data.spectral_analysis?.suno_link) sessionStorage.setItem('home_uploadedFile', JSON.stringify({ name: rec.track_name, url: data.track_url || data.spectral_analysis?.suno_link }));
     if (rec.analysis_id) sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
@@ -211,7 +254,9 @@ export default function TrackList() {
       const analysis = await base44.entities.Analysis.get(rec.analysis_id);
       const data = analysis || rec.report_data || {};
       sessionStorage.removeItem('home_importIntent');
-      if (data.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(data.declared_intent));
+      const live = await fetchLiveIntentOverlay(rec.track_name);
+      const freshIntent = overlayLiveFields(data.declared_intent, live);
+      if (freshIntent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(freshIntent));
       sessionStorage.setItem('home_roastData', JSON.stringify(data));
       if (data.track_url || data.spectral_analysis?.suno_link) sessionStorage.setItem('home_uploadedFile', JSON.stringify({ name: rec.track_name, url: data.track_url || data.spectral_analysis?.suno_link }));
       sessionStorage.setItem('currentAnalysisId', rec.analysis_id);
