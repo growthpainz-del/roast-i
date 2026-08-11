@@ -186,6 +186,34 @@ Return the range as a JSON object with low_hz and high_hz (both integers in Hz),
   return null;
 }
 
+// 2026-08-11: confirmed lock_map accumulation bug. Dedup here was NAME-ONLY —
+// existingNames was a set of exact lowercase element names, with no check
+// against existingElements' actual hz_range values. LockMapBuilder calls this
+// on EVERY mount (its own remount-scoped useRef guard resets every time the
+// wizard step is left and re-entered), so any element whose stored name
+// didn't exactly match what this function would generate (a manual rename, a
+// prior edit, a synonym) got re-suggested and re-appended indefinitely — the
+// same frequency range piling up under near-duplicate names every time the
+// artist revisited the lock map step. getRawLockMapForIntent dedups by name
+// at READ time, which is why the spectral scan stayed clean and masked the
+// growth — but the STORED lock_map on the intent kept climbing.
+//
+// Real fix: dedup here by RANGE overlap against existingElements too, not
+// just by name. This makes the merge idempotent — re-running it against an
+// unchanged style_spec now converges to zero new suggestions regardless of
+// how many times the component remounts, which eliminates the need for
+// LockMapBuilder's fragile remount-scoped guard to be perfectly reliable.
+function rangesOverlapSignificantly(a, b, thresholdFraction = 0.5) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== 2 || b.length !== 2) return false;
+  const overlapLo = Math.max(a[0], b[0]);
+  const overlapHi = Math.min(a[1], b[1]);
+  const overlap = Math.max(0, overlapHi - overlapLo);
+  if (overlap <= 0) return false;
+  const shorterSpan = Math.min(a[1] - a[0], b[1] - b[0]);
+  if (shorterSpan <= 0) return false;
+  return (overlap / shorterSpan) >= thresholdFraction;
+}
+
 // Part 2b — Auto-suggest lock map elements from a style_spec string.
 // Scans the style text for known instruments/elements in VALIDATED_POCKETS and PROMPT_WORDS.
 // Returns [{ element, hz_range, source, label }] for matched phrases not already in existingElements.
@@ -193,17 +221,25 @@ export function autoSuggestLockMap(styleSpec, existingElements = []) {
   if (!styleSpec || !styleSpec.trim()) return [];
   const text = styleSpec.toLowerCase();
   const existingNames = new Set(existingElements.map(e => (e.element || '').toLowerCase().trim()));
+  const existingRanges = (existingElements || [])
+    .map(e => e.hz_range)
+    .filter(r => Array.isArray(r) && r.length === 2 && r[1] > r[0]);
   const suggestions = [];
   const seenRanges = new Set();
+
+  const alreadyCovered = (range) => {
+    const key = range.join('-');
+    if (seenRanges.has(key)) return true;
+    return existingRanges.some(er => rangesOverlapSignificantly(range, er));
+  };
 
   // 1. VALIDATED_POCKETS — highest priority
   for (const pocket of VALIDATED_POCKETS) {
     const phrase = pocket.element.replace(/_/g, ' ');
     if (text.includes(phrase) && !existingNames.has(phrase) && !existingNames.has(pocket.element)) {
-      const key = pocket.hz_range.join('-');
-      if (!seenRanges.has(key)) {
+      if (!alreadyCovered(pocket.hz_range)) {
         suggestions.push({ element: phrase, hz_range: [...pocket.hz_range], source: 'validated', label: pocket.validated_on });
-        seenRanges.add(key);
+        seenRanges.add(pocket.hz_range.join('-'));
       }
     }
   }
@@ -220,10 +256,9 @@ export function autoSuggestLockMap(styleSpec, existingElements = []) {
     // Use the shortest variant as the element name (usually the primary instrument name)
     const elementName = variants.sort((a, b) => a.length - b.length)[0];
     if (existingNames.has(elementName)) continue;
-    const key = range.join('-');
-    if (seenRanges.has(key)) continue;
+    if (alreadyCovered(range)) continue;
     suggestions.push({ element: elementName, hz_range: range, source: 'prompt_words', label: entry.word });
-    seenRanges.add(key);
+    seenRanges.add(range.join('-'));
   }
 
   return suggestions;
