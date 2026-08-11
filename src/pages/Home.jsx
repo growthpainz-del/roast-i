@@ -68,7 +68,6 @@ import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
-import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
 import { buildTimingAuditForRoast, buildTimingAuditContextBlock } from '@/lib/timingAudit';
 import { detectBpm } from '@/lib/bpmDetect';
 import { detectKickBpm, crossCheckBpm, findKickElement } from '@/lib/kickBpmCrossCheck';

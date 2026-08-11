@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { FolderOpen, Save, Upload, Trash2, ChevronRight, X, Database, HardDrive, Layers } from 'lucide-react';
+import { FolderOpen, Save, Upload, Trash2, ChevronRight, X, Database, HardDrive, Layers, CloudUpload } from 'lucide-react';
 
 const DRAFT_KEY = 'architect_drafts';
 
@@ -25,7 +25,23 @@ export default function ProjectVault({ currentState, onLoad }) {
   const [harvest, setHarvest] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
   const fileRef = useRef();
+
+  const syncToDrive = async () => {
+    setSyncing(true);
+    setSyncMsg('');
+    try {
+      const res = await base44.functions.invoke('syncArchitectProjectsToDrive', {});
+      const d = res.data || {};
+      if (d.error) setSyncMsg(`ERR: ${d.error}`);
+      else setSyncMsg(`SYNCED ${d.synced}/${d.total ?? d.synced}${d.errors?.length ? ` · ${d.errors.length} ERR` : ''}`);
+    } catch (e) {
+      setSyncMsg(`ERR: ${e?.message || e}`);
+    }
+    setSyncing(false);
+  };
 
   const openVault = async () => {
     setOpen(true);
@@ -162,7 +178,16 @@ export default function ProjectVault({ currentState, onLoad }) {
                 <Upload className="w-3 h-3" />
                 UPLOAD JSON
               </button>
+              <button
+                onClick={syncToDrive}
+                disabled={syncing}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#00ff00]/10 border border-[#00ff00]/30 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/20 transition-all disabled:opacity-50"
+              >
+                <CloudUpload className="w-3 h-3" />
+                {syncing ? 'SYNCING…' : 'BACKUP TO DRIVE'}
+              </button>
               <input ref={fileRef} type="file" accept=".json" className="hidden" onChange={handleUpload} />
+              {syncMsg && <span className="font-mono text-[10px] text-[#00ff00]/60 w-full">{syncMsg}</span>}
             </div>
 
             {/* Tabs */}

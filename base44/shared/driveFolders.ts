@@ -16,6 +16,7 @@ export const DRIVE_ROOTS = {
   INTENT: 'Archetypes',
   ROASTS: 'Roasts',
   PHONETICS: 'Phonetics',
+  ARCHITECTS: 'Architects',
 };
 
 export function snakeName(name) {
