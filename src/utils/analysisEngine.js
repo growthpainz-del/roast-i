@@ -174,6 +174,20 @@ MANIC_OVERRIDE ACTIVE (Stage ${stage} + PHONETIC_PROTECT):
 - DO NOT auto-flag syllable overload. Flag dense lines for HUMAN_REVIEW instead.
 - Tag such commentary items as flag_type: intentional, with note [MANIC_OVERRIDE].` : '';
 
+  // 2026-08-11: intent.emotional_arc (the declared narrative-stage progression,
+  // e.g. ["Scattered/Restless", "Defiant Self-Acceptance", "Mocking Anthem",
+  // "Exhausted/Overstimulated", "Feral Release", "Wry Resignation"]) was never
+  // surfaced to the roast prompt at all — only the separate numeric
+  // emotional_stage field (0-3) reached the LLM via stageScoring above. Every
+  // track's declared arc was stored and never read by a single roast. Added as
+  // its own context block with an explicit directive to actually engage with it
+  // per-section, not just avoid contradicting it.
+  const emotionalArc = Array.isArray(intent.emotional_arc) ? intent.emotional_arc.filter(Boolean) : [];
+  const emotionalArcCtx = emotionalArc.length ? `
+DECLARED EMOTIONAL ARC (${emotionalArc.length} stages, in order): ${emotionalArc.map((s, i) => `${i + 1}. ${s}`).join(' → ')}
+- This is the artist's intended emotional trajectory across the song's sections, not a mood tag. You MUST comment on where the actual delivery lands against this arc — cite which stage a specific section (verse/chorus/bridge/breakdown/outro) is hitting, and flag it if a section's energy or delivery doesn't move where the arc says it should at that point in the song. A generic "the energy shifts throughout" does not satisfy this — name the stage and the section.
+- Do not treat arc mismatch as a production_issue by default — deviation_is_intentional on the declared intent governs that the same way it does for any other declared/measured gap. Report the mismatch as delta_mismatch and let intent/measured rules above decide intentional vs unintentional.` : '';
+
   // Step 2: phonetic protect evaluation modifier (declared spectral_anchor +
   // anti_dynamics_bias_override branches pruned — neither was ever collected;
   // computed SPECTRAL_ANCHOR_ACTIVE drives the anchor downstream)
@@ -201,6 +215,7 @@ ${hasMuddyAnchor ? '- SPECTRAL_ANCHOR ACTIVE (💩): DO NOT suggest mix cleanup 
 - Style Spec: ${intent.style_spec || 'not provided'}
 ${stageScoring}
 ${manicCtx}
+${emotionalArcCtx}
 ${phoneticProtectCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
