@@ -1633,6 +1633,83 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     setUploadedFile(null);
   };
 
+  // 2026-08-11: recompute-timing quick action. Full re-roasts are the only way
+  // to consume fresh Vocal DAWgI anchors into delivery_prediction/timing_audit/
+  // dawgi_srt — but the part that actually reads the anchors is pure local
+  // computation (buildDeliveryPrediction → buildTimingAudit → buildCaptions/toSRT),
+  // no LLM call involved. Bundling that with a full roast meant every anchor tap
+  // session required a full LLM call just to see the anchors reflected anywhere,
+  // when the actual timing math costs nothing. This recomputes just that slice
+  // client-side, using the CURRENT declaredIntent (so freshly-saved anchors are
+  // picked up) and the current roastData's already-resolved BPM/lyrics, then
+  // writes delivery_prediction/timing_audit/dawgi_srt back onto both local state
+  // and the Analysis record — without touching commentary, metrics, or verdict,
+  // and without spending an LLM call.
+  const [recomputingTiming, setRecomputingTiming] = useState(false);
+  const handleRecomputeTiming = async () => {
+    if (!roastData) return;
+    const analysisId = sessionStorage.getItem('currentAnalysisId');
+    const intent = declaredIntent || roastData.declared_intent || {};
+    const lyrics = roastData.lyrics || intent.lyrics || '';
+    if (!lyrics.trim()) { setError('Cannot recompute timing: no lyrics on this record'); return; }
+
+    setRecomputingTiming(true);
+    try {
+      const crossCheck = roastData?.metrics?.bpm_cross_check || roastData?.spectral_analysis?.bpm_cross_check || null;
+      let predBpm = 0, bpmSource = null;
+      if (intent?.bpm != null && Number(intent.bpm) > 0) {
+        predBpm = Number(intent.bpm);
+        bpmSource = crossCheck?.source === 'artist_confirmed' ? 'artist_confirmed' : 'declared';
+      } else if (crossCheck?.primaryBpm != null) {
+        predBpm = crossCheck.primaryBpm;
+        bpmSource = crossCheck.source;
+      } else if (roastData?.metrics?.detected_bpm) {
+        predBpm = roastData.metrics.detected_bpm;
+        bpmSource = 'llm_guess';
+      }
+
+      const deliveryPrediction = buildDeliveryPrediction({
+        lyrics,
+        bpm: predBpm || 0,
+        bpmSource,
+        crossCheck,
+        arrangementStructure: intent?.arrangement_structure,
+        trackName: roastData.track_name || intent.track_name,
+        anchors: Array.isArray(intent?.delivery_anchors) ? intent.delivery_anchors : undefined,
+      });
+
+      let dawgi_srt = '';
+      if (deliveryPrediction) {
+        try { dawgi_srt = toSRT(buildCaptions(deliveryPrediction)); }
+        catch (e) { console.warn('[handleRecomputeTiming] dawgi_srt render failed:', e?.message || e); }
+      }
+
+      const densityProfile = /rap|hip.?hop|trap/i.test(intent?.genre || '') ? 'rap' : 'standard';
+      let timingAudit = null;
+      try {
+        timingAudit = buildTimingAudit({
+          intent,
+          deliveryPrediction,
+          spectralAnalysis: roastData?.spectral_analysis || null,
+          bpm: predBpm || 0,
+          densityProfile,
+        });
+      } catch (e) { console.warn('[handleRecomputeTiming] timing audit build failed:', e?.message || e); }
+
+      setRoastData(prev => prev ? { ...prev, delivery_prediction: deliveryPrediction, timing_audit: timingAudit, dawgi_srt } : prev);
+
+      if (analysisId) {
+        try {
+          await base44.entities.Analysis.update(analysisId, { delivery_prediction: deliveryPrediction, timing_audit: timingAudit, dawgi_srt });
+        } catch (e) { console.error('[handleRecomputeTiming] Failed to persist recomputed timing:', e?.message || e); }
+      }
+    } catch (e) {
+      setError(`Recompute timing failed: ${e.message}`);
+    } finally {
+      setRecomputingTiming(false);
+    }
+  };
+
   // Freeze the current render as the canonical reference standard for this intent.
   // Versioned snapshot: retires prior is_current intents for this track, creates a
   // new DeclaredIntent record with the render's actual data (style_spec, texture_tags,
