@@ -334,6 +334,7 @@ export function buildTimingAuditContextBlock(timingAudit) {
   return `${header}
 ${rows}
 ROLE — this audit grounds lyric-timing commentary in measured vs estimated drift. These are RULES, not suggestions:
+0. ENGAGEMENT REQUIRED: your commentary MUST include at least one specific citation from this audit (line number, timestamp, syllable/capacity ratio) for any track with 3+ authored/anchored/spectral lines available. Do not skip this block in favor of purely thematic commentary when real measured timing data exists — it is the whole reason this audit was built.
 1. You MAY roast a timing flaw (OVERFLOW/DEAD ZONE) as a real delivery/production issue ONLY on source=authored, source=anchored, or source=spectral lines. These are measured or artist-confirmed.
 2. You MUST NOT call a source=predicted line a timing mistake, a rushed pocket, a late entrance, or any variant thereof — it is bar-math with zero anchor or measurement behind it. Mentioning its flag as flavor is fine; framing it as an error is not.
 3. source=interpolated is informative only — you may note it shapes the flow, but do not frame its drift as a mistake.
