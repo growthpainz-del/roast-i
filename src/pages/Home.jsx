@@ -2135,6 +2135,11 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 )}
                 {analyzeTab === 'spectral' && (
                   <div className="space-y-4">
+                    <button onClick={handleRecomputeTiming} disabled={recomputingTiming}
+                      className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 font-mono text-xs rounded hover:bg-cyan-500/20 transition-all disabled:opacity-40"
+                      title="Rebuilds delivery_prediction, timing_audit and dawgi_srt from your saved Vocal DAWgI anchors — free, instant, no LLM call. Does not update commentary, metrics, or verdict; run a full roast for that.">
+                      {recomputingTiming ? 'RECOMPUTING…' : '↻ RECOMPUTE TIMING FROM SAVED ANCHORS'}
+                    </button>
                     <SpectralBadge analysisData={roastData} size="md" />
                     <SpectralBarGraph spectral={roastData?.spectral_analysis} />
                     <SpectralChecklist spectral={roastData?.spectral_analysis} />
