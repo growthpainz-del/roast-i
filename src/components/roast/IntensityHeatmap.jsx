@@ -222,7 +222,28 @@ export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standa
 
   const hasData = lyrics?.trim()?.length > 0 && bpm > 0 && contentLines.length > 0;
 
-  const toggleIntentional = (idx) => setIntentional(prev => ({ ...prev, [idx]: !prev[idx] }));
+  const toggleIntentional = (idx) => {
+    setIntentional(prev => {
+      const next = { ...prev, [idx]: !prev[idx] };
+      if (onIntentionalChange) {
+        onIntentionalChange(Object.keys(next).filter(k => next[k]).map(Number));
+      }
+      return next;
+    });
+  };
+
+  // Staleness check: when using realLines (anchored/spectral timing from a
+  // past roast), diff each real line's captured text against the live lyrics
+  // text at the same position. A mismatch means the lyric was edited after
+  // that roast ran, so the timing shown is for words that no longer exist.
+  const liveContentLines = useMemo(() => {
+    if (!usingRealData) return [];
+    return (lyrics || '').split('\n').map(l => l.trim()).filter(l => l && !/^\[.*\]$/.test(l));
+  }, [usingRealData, lyrics]);
+  const isStale = useMemo(() => {
+    if (!usingRealData) return false;
+    return normalizedRealLines.some((rl, i) => liveContentLines[i] !== undefined && liveContentLines[i] !== rl.text.trim());
+  }, [usingRealData, normalizedRealLines, liveContentLines]);
 
   return (
     <div className="bg-black/60 border border-[#00ff00]/20 rounded-lg overflow-hidden">

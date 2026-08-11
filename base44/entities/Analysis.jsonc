@@ -18,11 +18,6 @@
       "type": "string",
       "description": "Google Drive URL (https://drive.google.com/file/d/<id>/view) for this roast's archived JSON, written back by archiveRoastToDrive after upload. Null until the archive automation completes; never set client-side."
     },
-    "heatmap_intentional_lines": {
-      "type": "array",
-      "items": { "type": "integer" },
-      "description": "Line indices the artist marked INTENTIONAL on the Intensity Heatmap (SPECTRAL tab) — overrides that line's crowding/dead-air heat color and label. Previously session-local only (a bare useState with no persistence); marks vanished on reload or re-roast. Now persisted here so a ruling made once survives."
-    },"""
     "drive_file_id": {
       "type": "string",
       "description": "Google Drive file ID for the archived roast JSON \u2014 the raw ID backing drive_link, kept separately so the file can be re-fetched or overwritten without re-parsing the URL."
