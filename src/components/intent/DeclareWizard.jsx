@@ -478,9 +478,27 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       } catch { /* DB unavailable — start from empty */ }
 
       // Demote any existing is_current intents for this track — only one current version at a time.
+      //
+      // 2026-08-11: confirmed root cause of a duplicate-is_current fork.
+      // lineageQuery() prefers arch_id when draft.arch_id is set, falling back
+      // to track_name only when it's absent. That's correct for records that
+      // consistently HAVE arch_id, but any record created before arch_id
+      // rollout carries arch_id: null — and once THIS session's draft.arch_id
+      // gets set, the demotion query becomes {arch_id: "<slug>", ...}, which
+      // silently excludes those null-arch_id legacy records. They stay
+      // is_current: true forever while a new record is created also
+      // is_current: true — two "current" versions of the same track,
+      // diverging from that point on (this exact failure produced two
+      // separate is_current DeclaredIntent records for the same track
+      // tonight). Fix: demote by BOTH arch_id and track_name explicitly,
+      // never just one or the other, so legacy records without arch_id are
+      // always caught regardless of what this session's draft carries.
       try {
+        const demoteQuery = draft.arch_id
+          ? { is_current: true, is_draft: false, $or: [{ arch_id: draft.arch_id }, { track_name: draft.track_name.trim() }] }
+          : lineageQuery({ is_current: true, is_draft: false });
         await base44.entities.DeclaredIntent.updateMany(
-          lineageQuery({ is_current: true, is_draft: false }),
+          demoteQuery,
           { $set: { is_current: false } }
         );
       } catch { /* DB unavailable — continue */ }
