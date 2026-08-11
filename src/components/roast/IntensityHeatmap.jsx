@@ -154,9 +154,26 @@ function HeatRow({ line, intentional, onToggle }) {
 // zero anchors or fifty. Now accepts the real per-line data (matching field shape:
 // capacity/delta/flag/source) as `realLines` and prefers it when present, falling
 // back to the old synthetic path only when no roast/real timing data exists yet.
-export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standard', realLines = null }) {
+// 2026-08-11: two real gaps found and fixed here.
+// (1) INTENTIONAL marks were a bare useState with zero persistence — confirmed
+// no write call to any entity anywhere in this file. A mark made in one session
+// vanished on reload or re-roast, unlike sanctioned_collisions (the equivalent
+// artist-ruling mechanism for spectral collisions), which does persist. Now
+// accepts initialIntentionalLines (from Analysis.heatmap_intentional_lines) and
+// calls onIntentionalChange(lineIndices) on every toggle so the caller can save it.
+// (2) Once a track has anchored timing, this heatmap shows realLines — a frozen
+// snapshot captured at roast time. Editing lyrics afterward updates the lyrics
+// prop but NOT realLines, so the heatmap kept showing stale per-line text/timing
+// under the "anchored/measured" badge with no indication anything was out of
+// sync. Now diffs each real line's captured text against the live lyrics prop by
+// position and shows a visible staleness warning instead of a silent mismatch.
+export default function IntensityHeatmap({ lyrics, bpm, densityProfile = 'standard', realLines = null, initialIntentionalLines = [], onIntentionalChange = null }) {
   const [open, setOpen] = useState(false);
-  const [intentional, setIntentional] = useState({});
+  const [intentional, setIntentional] = useState(() => {
+    const init = {};
+    (Array.isArray(initialIntentionalLines) ? initialIntentionalLines : []).forEach(i => { init[i] = true; });
+    return init;
+  });
 
   const synthetic = useMemo(
     () => timingAudit(lyrics || '', bpm, { densityProfile }),
