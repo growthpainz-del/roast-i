@@ -33,6 +33,25 @@ export default function LockMapBuilder({ lock_map, onChange, genre, bpm, styleSp
     const lo = Math.max(20, Math.round(peak * 0.8));
     const hi = Math.round(peak * 1.2);
     const range = hi > lo ? [lo, hi] : [peak, peak];
+    // 2026-08-11: this had NO dedup check at all — tapping a pre-scan chip
+    // whose name or frequency range already existed in the stored lock_map
+    // just appended a straight duplicate every time, no guard whatsoever.
+    // Same accumulation family as the auto-suggest bug in freqSuggest.js;
+    // fixed the same way — skip if an existing entry already covers this
+    // name OR this frequency range.
+    const candidateName = (c.candidate_name || '').toLowerCase().trim();
+    const alreadyPresent = listRef.current.some((e) => {
+      const nameMatch = (e.element || '').toLowerCase().trim() === candidateName;
+      const r = e.hz_range;
+      const rangeMatch = Array.isArray(r) && r.length === 2 && r[1] > r[0]
+        && Math.min(r[1], range[1]) - Math.max(r[0], range[0]) > 0
+        && (Math.min(r[1], range[1]) - Math.max(r[0], range[0])) / Math.min(r[1] - r[0], range[1] - range[0]) >= 0.5;
+      return nameMatch || rangeMatch;
+    });
+    if (alreadyPresent) {
+      setAddedCandidates((prev) => { const n = new Set(prev); n.add(i); return n; });
+      return;
+    }
     const entry = {
       element: c.candidate_name,
       hz_range: range,
