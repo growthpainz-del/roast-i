@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Download, Activity, ChevronRight, RefreshCw, Waves, AlertCircle } from 'lucide-react';
+import { Download, Activity, ChevronRight, RefreshCw, Waves, AlertCircle, FileText } from 'lucide-react';
 import { assessLockMapReliability } from '@/lib/spectralAnalysis';
+import { downloadCaptions } from '@/lib/captionsExport';
 
 const STATUS_META = {
   INTENTIONAL: { label: 'INTENTIONAL', color: 'text-[#00ff00]', bg: 'bg-[#00ff00]/10', border: 'border-[#00ff00]/30' },
@@ -80,6 +81,14 @@ export default function AnalysisDashboard() {
     link.download = `roast_${a.track_name || a.id}.json`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const downloadSrt = (a, e) => {
+    e.stopPropagation();
+    const srt = a.dawgi_srt;
+    if (!srt || !srt.trim()) return;
+    const safe = (a.track_name || 'dawgi').replace(/[^a-z0-9_-]+/gi, '_');
+    downloadCaptions(srt, `${safe}.srt`, 'application/x-subrip');
   };
 
   const downloadAll = () => {
@@ -241,6 +250,16 @@ export default function AnalysisDashboard() {
                     </div>
                     <div className="font-mono text-[8px] text-white/20 tracking-wider">DELTA</div>
                   </div>
+
+                  {a.dawgi_srt && String(a.dawgi_srt).trim() && (
+                    <div
+                      onClick={(e) => downloadSrt(a, e)}
+                      className="shrink-0 p-2 text-white/30 hover:text-cyan-400 transition-colors"
+                      title="Download DAWgI SRT (timed lyrics)"
+                    >
+                      <FileText className="w-4 h-4" />
+                    </div>
+                  )}
 
                   {/* Download */}
                   <div
