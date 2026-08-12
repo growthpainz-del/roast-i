@@ -52,48 +52,24 @@ export const FREQ_ZONES = [
 
 export const TRACK_MAPS = [
   {
-    title: 'Taste', anchor: 'active', anchorLabel: 'Spectral Anchor v3',
-    genre: 'Hybrid Electronic Trap · Nocturnal Club / Ethereal Trap · BPM 90',
+    title: 'Inappropriate', anchor: 'active', anchorLabel: 'Spectral Anchor Active',
+    genre: 'Algo Rebellion / Tribal Chrome V3 · Hip-Hop / Dancehall Fusion · BPM 120',
     rows: [
-      { element: 'Deep Sub-Bass', hz: '20–80Hz', color: '#6a4aff', listen: 'Physical floor weight under the halftime groove. Felt in chest.' },
-      { element: 'Ghost-Note Kick', hz: '60–120Hz', color: '#4a7aff', listen: 'Overlaps sub intentionally. Kick felt AND heard. Seismic.' },
-      { element: 'Synth Harp Shimmer', hz: '800Hz–2kHz', color: '#c8961a', listen: 'Crystalline plucked shimmer. Should feel like glass beads.' },
-      { element: 'Female Vocal Intimacy', hz: '2kHz–5kHz', color: '#ff8c4a', listen: 'Closeness. Breathy consonants. Should feel like whisper in ear.' },
-      { element: 'Trap Hats', hz: '6kHz–10kHz', color: '#ff4a4a', listen: 'Tight and crisp. Should snap not splash.' },
-      { element: 'Granular Echoes / Air', hz: '10kHz–18kHz', color: '#ff9aff', listen: 'Nocturnal space. Reverb shimmer. Should not crowd vocal range.' },
+      { element: 'Kick', hz: '60–100Hz', color: '#4a7aff', listen: 'Core beat foundation, estimate pending SpecNo scan.' },
+      { element: 'Snare', hz: '150–3000Hz', color: '#3ddc84', listen: 'Wooden snare body, estimate pending SpecNo scan.' },
+      { element: 'Hi-Hat', hz: '6000–10000Hz', color: '#ff4a4a', listen: 'Double-time trap hat, artist-confirmed catalog range.' },
+      { element: 'Guitar Picking', hz: '200–1800Hz', color: '#3ddc84', listen: 'Picked (not strummed), artist-confirmed catalog range.' },
+      { element: 'Chords', hz: '400–1200Hz', color: '#3ddc84', listen: 'Harmonic bed under the picking, artist-confirmed catalog range.' },
+      { element: 'Keyboard', hz: '250–3000Hz', color: '#c8961a', listen: 'Soaring sustained pad, artist-confirmed catalog range.' },
+      { element: 'Shaker', hz: '2000–6000Hz', color: '#ff8c4a', listen: 'Percussion texture layer, artist-confirmed catalog range.' },
+      { element: 'Xylophone', hz: '1500–5000Hz', color: '#ff8c4a', listen: 'LOCKED — sparse glassy electronic mallet accents, measured peak 2347Hz, confirmed via event-spacing analysis (46 events / 2.48s avg gap).' },
     ],
   },
   {
-    title: 'Esa Labia', anchor: 'pending', anchorLabel: 'Spectral Anchor Pending',
-    genre: 'Latin Trapalachian · Bilingual Femme Trap · BPM 84',
+    title: 'Thai Me Up', anchor: 'active', anchorLabel: 'Spectral Anchor Active',
+    genre: 'Folktronica House · BPM 124 · delta-0 INTENTIONAL',
     rows: [
-      { element: 'Sidechained 808', hz: '30–80Hz', color: '#6a4aff', listen: 'Pumping sub that ducks on vocal hits. Kinetic not static.' },
-      { element: 'Tom Percussion', hz: '100–300Hz', color: '#4a7aff', listen: 'Warm heavy tom body. Should feel tribal and weighted.' },
-      { element: 'Dry Rap Vocal', hz: '2kHz–6kHz', color: '#ff8c4a', listen: 'Bone dry — no reverb tail. Aggressive and forward. Should cut.' },
-      { element: 'Chant Anchor', hz: '800Hz–3kHz', color: '#c8961a', listen: 'EH-SAH chant should sit slightly below lead vocal. Hypnotic layer.' },
-      { element: 'Club Synth Swell', hz: '4kHz–8kHz', color: '#ff4a4a', listen: 'Anthemic shimmer on chorus kick-in. Wide stereo field.' },
-    ],
-  },
-  {
-    title: 'Compass', anchor: 'active', anchorLabel: 'Spectral Anchor Active',
-    genre: 'Industrial Pop · Cold Pop · BPM 112 · Rerender Pending',
-    rows: [
-      { element: 'Sub Pulse', hz: '20–60Hz', color: '#6a4aff', listen: 'Bridge drop element. Should pulse not sustain. Tension-based.' },
-      { element: 'Deep 808 Kick', hz: '60–150Hz', color: '#4a7aff', listen: 'Saturated and deep. Should feel industrial not dance.' },
-      { element: 'Industrial Synth', hz: '300Hz–800Hz', color: '#3ddc84', listen: 'Machinery-under-duress texture. Should feel processed and cold.' },
-      { element: 'Near-Whisper Vocal', hz: '2kHz–4kHz', color: '#ff8c4a', listen: 'Bone dry intimacy. Must sit FORWARD not buried in reverb.' },
-      { element: 'Vocal Chop Staccato', hz: '4kHz–8kHz', color: '#ff4a4a', listen: 'Sharp transient cuts. Should feel like a door slamming not fading.' },
-    ],
-  },
-  {
-    title: 'Werk and Muhnny', anchor: 'active', anchorLabel: 'Spectral Anchor Active',
-    genre: 'West Coast Trap New Rap · WCTNR · BPM 78',
-    rows: [
-      { element: 'Heavy 808', hz: '30–90Hz', color: '#6a4aff', listen: 'Slow rolling sub. West Coast lazy weight. Not punchy — heavy.' },
-      { element: 'A Minor Synth', hz: '250Hz–1kHz', color: '#3ddc84', listen: 'Rising menace. Should feel like an unanswered question.' },
-      { element: 'Conversational Vocal', hz: '1kHz–4kHz', color: '#ff8c4a', listen: 'Deadpan and dry. Not intimate — matter of fact. Like talking to nobody.' },
-      { element: 'Auto-tune Hook', hz: '800Hz–3kHz', color: '#c8961a', listen: 'Croon sits slightly behind verse vocal. Melodic but not polished.' },
-      { element: 'Phasing Sirens', hz: '3kHz–8kHz', color: '#ff4a4a', listen: 'Should feel distant and sweeping. Not alarming — ambient menace.' },
+      { element: 'Bass', hz: '80–250Hz', color: '#4a7aff', listen: 'Confirmed range, passed full Roaster analysis 0 production flags.' },
     ],
   },
 ];
