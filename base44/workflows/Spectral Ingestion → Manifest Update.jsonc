@@ -1,0 +1,78 @@
+{
+  "name": "Spectral Ingestion \u2192 Manifest Update",
+  "description": "When a new spectral analysis is ingested (Analysis created with spectral data), re-process it through ingestSpectralAnalysis, then regenerate the ArchitectureManifest only if spectral variance (out-of-lock spectral flags) meets the threshold.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "Analysis",
+      "events": [
+        "create"
+      ]
+    },
+    "condition": "${ .trigger.data.has_spectral_data == true and ((.trigger.data.spectral_analysis.elements // []) | length > 0) }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "spectral_ingest_manifest_update",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "ingest_spectral": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "ingestSpectralAnalysis",
+            "args": {
+              "track_id": "${ .trigger.entity_id }",
+              "source": "${ .trigger.data.spectral_analysis.source }",
+              "suno_link": "${ .trigger.data.spectral_analysis.suno_link }",
+              "elements": "${ .trigger.data.spectral_analysis.elements }",
+              "save_to_drive": true
+            }
+          },
+          "then": "check_manifest_update",
+          "x-base44": {
+            "title": "Ingest spectral analysis",
+            "description": "Re-process + back up to Drive"
+          }
+        }
+      },
+      {
+        "check_manifest_update": {
+          "switch": [
+            {
+              "when": "${ (.ingest_spectral.spectral_flags_generated // 0) >= 3 }",
+              "then": "generate_manifest"
+            },
+            {
+              "when": "${ true }",
+              "then": "end"
+            }
+          ],
+          "x-base44": {
+            "title": "Manifest needs update?",
+            "description": "Spectral variance \u2265 3 flags"
+          }
+        }
+      },
+      {
+        "generate_manifest": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "generateManifest",
+            "args": {
+              "analysisId": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Generate manifest",
+            "description": "Regenerate ArchitectureManifest"
+          }
+        }
+      }
+    ]
+  }
+}
