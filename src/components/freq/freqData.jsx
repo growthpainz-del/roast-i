@@ -179,6 +179,16 @@ export const VALIDATED_POCKETS = [
   { element: 'saxophone', hz_range: [100, 300], validated_on: '-brass tax (saxophone isolated + full-track)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 140 },
   // Trumpet: peak 656Hz, energy 0.96, sustained held-note take required for confirmation. lock_map headroom range [400, 900].
   { element: 'trumpet', hz_range: [400, 900], validated_on: '-brass tax (trumpet isolated, sustained-note take)', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 656 },
+  // RATIFIED 2026-08-12 — XYLOPHONE SPARSITY REGISTRY. Origin: Inappropriate, spectrogram_trainer scan.
+  // Prompt 'sparse glassy electronic mallet accents' beat 'single-note xylophone punctuation, electronic-leaning' on event spacing:
+  // 46 events / 2.48s avg gap vs 61 events / 1.88s avg gap across matched 114s spans. Peak confirmed 2347Hz, confidence 1.0.
+  { element: 'xylophone', hz_range: [1500, 5000], validated_on: 'Inappropriate', verdict: 'RATIFIED_GROUND_TRUTH', measured_peak_hz: 2347, notes: 'sparse duty-cycle confirmed via event-spacing analysis, not just energy level' },
+  // RATIFIED 2026-08-12 — ARTIST-CONFIRMED ASSOCIATIONS. Origin: Inappropriate (proven in repeated prior catalog use, not a fresh isolated scan).
+  { element: 'guitar_picking', hz_range: [200, 1800], validated_on: 'Inappropriate (catalog-proven)', verdict: 'INTENTIONAL' },
+  { element: 'chords', hz_range: [400, 1200], validated_on: 'Inappropriate (catalog-proven)', verdict: 'INTENTIONAL' },
+  { element: 'keyboard', hz_range: [250, 3000], validated_on: 'Inappropriate (catalog-proven)', verdict: 'INTENTIONAL' },
+  { element: 'shaker', hz_range: [2000, 6000], validated_on: 'Inappropriate (catalog-proven)', verdict: 'INTENTIONAL' },
+  { element: 'hi_hat', hz_range: [6000, 10000], validated_on: 'Inappropriate (catalog-proven)', verdict: 'INTENTIONAL', notes: 'artist-confirmed trap-hat range; supersedes STANDARD_LOCK_MAP 8000-16000 conflict for this persona/genre lane' },
 ];
 
 // Hard behavioral constraints per element family — feeds "brief the guest" prompt injection.
