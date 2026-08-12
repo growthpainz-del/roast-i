@@ -1,0 +1,41 @@
+{
+  "name": "Weekly Analysis Summary Report",
+  "description": "Runs every Friday at 8am ET. Aggregates all Analysis entities from the past 7 days \u2014 totals, originals vs remixes, verdict breakdown, top tracks by commentary volume. Writes the report to SessionLibrary tagged [WEEKLY_SUMMARY].",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 12 * * 5",
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "weekly_analysis_summary_report",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "weeklyAnalysisSummary",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

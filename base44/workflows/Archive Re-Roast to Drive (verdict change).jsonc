@@ -1,0 +1,34 @@
+{
+  "name": "Archive Re-Roast to Drive (verdict change)",
+  "description": "Defense-in-depth: fires when an existing Analysis record's verdict changes in place (a re-roast that updates rather than creates) and archives the updated report to GrowthpAInz/Roaster/Roasts/. Gated on verdict change so spectral/lyrics enrichment updates never fire.",
+  "trigger": {
+    "condition": "${ (.trigger.changed_fields | index(\"verdict\") != null) }",
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "update"
+      ],
+      "entity_name": "Analysis"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "archive_re_roast_to_drive_verdict_change",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "archiveRoastToDrive",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Auto-Harvest Phonetics on Intent Lock",
+  "description": "When a DeclaredIntent is locked in (is_current flips to true), auto-harvests phonetic mutations from the track's lyrics and commits new entries to the MasterPhoneticLibrary.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create",
+        "update"
+      ],
+      "entity_name": "DeclaredIntent"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "auto_harvest_phonetics_on_intent_lock",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "autoHarvestPhonetics",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Weekly Phonetic Validation \u2014 MarketextureSignature \u00d7 MasterPhoneticLibrary",
+  "description": "Runs every Monday at 3am. Cross-validates every MarketextureSignature against the MasterPhoneticLibrary. Checks: unregistered phonetic triggers, missing energy curvature maps, incomplete soulfill weights, stale harvest status, missing nc_metadata, unregistered context triggers, and missing human glitch patterns. Writes a full report to SessionLibrary.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 7 * * 1",
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "weekly_phonetic_validation_marketexturesignature_masterphoneticlibrary",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "weeklyPhoneticValidation",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Daily ArchitectProject \u2192 SessionLibrary Sync",
+  "description": "Runs every day at 8am ET. Scans for ArchitectProject entries created in the last 25 hours and syncs any new ones to SessionLibrary, tagged [ARCH_SYNC]. Skips duplicates. Returns a count of synced projects.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 12 * * *",
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "daily_architectproject_sessionlibrary_sync",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_function": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncArchitectProjectsToLibrary",
+            "args": {}
+          },
+          "then": "end"
+        }
+      }
+    ]
+  }
+}
