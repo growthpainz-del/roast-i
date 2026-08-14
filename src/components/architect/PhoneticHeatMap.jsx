@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Flame, Zap, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, Wrench } from 'lucide-react';
+import { Flame, Zap, ChevronDown, ChevronUp, AlertTriangle, CheckCircle, Wrench, Pencil } from 'lucide-react';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -172,10 +172,46 @@ function MiniHeatBar({ analyses }) {
 }
 
 // ─── LineRow ─────────────────────────────────────────────────────────────────
-function LineRow({ analysis, lineNum }) {
+function LineRow({ analysis, lineNum, onEditLine }) {
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
   const { heat, clash, suggestion, line, spb, sibilantLoad } = analysis;
   const c = heatColor(heat);
+
+  // Inline lyric editing — independent of the suggestion expand state.
+  // Seeds draft with the full untruncated line; explicit Save/Cancel only
+  // (no blur- or Enter-commit — lyric edits can be multi-line / mid-thought).
+  const startEdit = () => { setDraft(line); setEditing(true); };
+  const saveEdit = () => { onEditLine?.(lineNum, draft); setEditing(false); };
+
+  if (editing) return (
+    <div className="rounded border border-cyan-500/40 bg-cyan-900/10 p-2 space-y-2">
+      <textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        autoFocus
+        rows={3}
+        className="w-full bg-black/60 border border-white/10 rounded px-2 py-1.5 font-mono text-[10px] text-white/80 focus:outline-none focus:border-cyan-500/50 resize-y"
+      />
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setEditing(false)}
+          className="px-3 py-1 rounded border border-white/15 bg-white/5 font-mono text-[10px] text-white/60 hover:bg-white/10 transition-colors"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={saveEdit}
+          className="px-3 py-1 rounded border border-cyan-500/50 bg-cyan-900/30 font-mono text-[10px] font-bold text-cyan-300 hover:bg-cyan-900/50 transition-colors"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  );
 
   if (clash === 'ok') return (
     <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-[#00ff00]/10 bg-[#00ff00]/5">
@@ -183,27 +219,45 @@ function LineRow({ analysis, lineNum }) {
       <span className="font-mono text-[9px] text-white/30 w-6 shrink-0">L{lineNum}</span>
       <span className="font-mono text-[10px] text-white/50 truncate flex-1">{line.slice(0, 60)}</span>
       <span className="font-mono text-[9px] text-[#00ff00]/50 shrink-0">{spb.toFixed(1)} spb ✓</span>
+      <button
+        type="button"
+        onClick={startEdit}
+        className="shrink-0 text-white/30 hover:text-cyan-300 transition-colors"
+        title="Edit line"
+      >
+        <Pencil className="w-3 h-3" />
+      </button>
     </div>
   );
 
   return (
     <div className={`rounded border ${c.border} ${c.bg} overflow-hidden`}>
-      <button
-        onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center gap-2 px-3 py-2 text-left"
-      >
-        <AlertTriangle className={`w-3 h-3 shrink-0 ${c.text}`} />
-        <span className="font-mono text-[9px] text-white/40 w-6 shrink-0">L{lineNum}</span>
-        {/* Mini density bar */}
-        <div className="flex-1 flex items-center gap-2 min-w-0">
-          <span className="font-mono text-[10px] text-white/60 truncate">{line.slice(0, 45)}{line.length > 45 ? '…' : ''}</span>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className={`font-mono text-[9px] font-bold ${c.text}`}>{spb.toFixed(1)} spb</span>
-          {sibilantLoad > 0.3 && <span className="font-mono text-[8px] text-yellow-400/60">Σ{Math.round(sibilantLoad*100)}%</span>}
-          {expanded ? <ChevronUp className="w-3 h-3 text-white/20" /> : <ChevronDown className="w-3 h-3 text-white/20" />}
-        </div>
-      </button>
+      <div className="flex items-stretch">
+        <button
+          onClick={() => setExpanded(v => !v)}
+          className="flex-1 flex items-center gap-2 px-3 py-2 text-left"
+        >
+          <AlertTriangle className={`w-3 h-3 shrink-0 ${c.text}`} />
+          <span className="font-mono text-[9px] text-white/40 w-6 shrink-0">L{lineNum}</span>
+          {/* Mini density bar */}
+          <div className="flex-1 flex items-center gap-2 min-w-0">
+            <span className="font-mono text-[10px] text-white/60 truncate">{line.slice(0, 45)}{line.length > 45 ? '…' : ''}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className={`font-mono text-[9px] font-bold ${c.text}`}>{spb.toFixed(1)} spb</span>
+            {sibilantLoad > 0.3 && <span className="font-mono text-[8px] text-yellow-400/60">Σ{Math.round(sibilantLoad*100)}%</span>}
+            {expanded ? <ChevronUp className="w-3 h-3 text-white/20" /> : <ChevronDown className="w-3 h-3 text-white/20" />}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={startEdit}
+          className="shrink-0 px-2 text-white/30 hover:text-cyan-300 transition-colors"
+          title="Edit line"
+        >
+          <Pencil className="w-3 h-3" />
+        </button>
+      </div>
 
       {expanded && suggestion && (
         <div className="px-3 pb-3 space-y-2 border-t border-white/5 pt-2">
@@ -243,6 +297,18 @@ function applyAllFixes(lyrics, analyses) {
 export default function PhoneticHeatMap({ lyrics, bpm, mood, onApplyFixes }) {
   const [open, setOpen] = useState(false);
   const [applied, setApplied] = useState(false);
+
+  // Inline lyric-edit sink — second entry point into the same lyrics state the
+  // vault textarea and "Apply All Fixes" write to (onApplyFixes = update('lyrics')).
+  // lineNum is the ORIGINAL 1-based line index (a.idx + 1), so edits land on the
+  // right line even when blank/bracket/parenthetical lines are filtered from the
+  // analyses array.
+  const handleEditLine = (lineNum, newText) => {
+    if (!lyrics) return;
+    const lines = lyrics.split('\n');
+    lines[lineNum - 1] = newText;
+    onApplyFixes?.(lines.join('\n'));
+  };
 
   const bpmNum = parseInt(bpm) || 120;
 
@@ -360,7 +426,7 @@ export default function PhoneticHeatMap({ lyrics, bpm, mood, onApplyFixes }) {
           {analyses.length > 0 ? (
             <div className="space-y-1.5 max-h-96 overflow-y-auto pr-1">
               {analyses.map((a, i) => (
-                <LineRow key={i} analysis={a} lineNum={i + 1} />
+                <LineRow key={i} analysis={a} lineNum={a.idx + 1} onEditLine={handleEditLine} />
               ))}
             </div>
           ) : (
