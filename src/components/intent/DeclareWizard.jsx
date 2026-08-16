@@ -527,6 +527,17 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           { $set: { is_current: false } }
         );
       } catch { /* DB unavailable — continue */ }
+      // Smart carry-forward: only reuse the prior version's Suno link when this
+      // lock is a true version bump of the SAME track (same arch_id lineage AND
+      // the track name is unchanged). On a rename, leave it empty — the arch_id
+      // lineage auto-pull (AutoPullSunoBanner / TrackList overlay) still finds
+      // the link from the prior record so it's never orphaned, and a deliberate
+      // clear in the wizard sticks instead of being silently re-pulled from
+      // history.
+      const sameTrackBump = !!(priorClone.arch_id && draft.arch_id
+        && priorClone.arch_id === draft.arch_id
+        && priorClone.track_name === draft.track_name.trim());
+      const carryForwardLink = sameTrackBump ? (priorClone.suno_link || null) : null;
       const payload = {
         ...priorClone,
         // IMPORT-REVIEW: carry the full edited JSON through the lock so fields
@@ -547,7 +558,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         // link with empty — fall back to priorClone so the render URL survives
         // a track-name change (the arch_id lineage stays connected to its Suno
         // render instead of being silently orphaned).
-        suno_link: intent.suno_link || priorClone.suno_link || null, is_current: true, is_draft: false, draft_step: null,
+        suno_link: intent.suno_link || carryForwardLink, is_current: true, is_draft: false, draft_step: null,
       };
       // Sanctions: pruned set wins when the artist reviewed them; otherwise carry the clone's.
       if (inheritedSanctions.length > 0) {
