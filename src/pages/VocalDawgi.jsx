@@ -234,7 +234,12 @@ export default function VocalDawgi() {
       {/* Active anchor guide — shows the exact delivery_anchors that will feed
           the roast, so the artist can confirm what's locked before committing. */}
       {intentLoaded && intentMeta && (
-        <ActiveAnchorGuide anchors={intentMeta.delivery_anchors} prediction={prediction} />
+        <ActiveAnchorGuide
+          anchors={intentMeta.delivery_anchors}
+          prediction={prediction}
+          lyrics={intentMeta.lyrics}
+          timedLyrics={intentMeta.timed_lyrics}
+        />
       )}
 
       {/* Audio + intent entry — shown until audio loads */}

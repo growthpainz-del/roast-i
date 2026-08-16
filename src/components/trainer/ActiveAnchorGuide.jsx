@@ -13,22 +13,47 @@ function fmt(sec) {
   return `${m}:${s.toFixed(2).padStart(5, '0')}`;
 }
 
-export default function ActiveAnchorGuide({ anchors, prediction }) {
+// Resolve the text for a given line index, in trust order:
+//   1. prediction.lines[idx].text (the delivery prediction — same split as the graph)
+//   2. timed_lyrics[line_index].text (artist-authored .lrc/.srt import)
+//   3. raw lyrics string split by newline (the source the prediction is built from)
+// prediction is null until audio loads + the graph runs, so without the raw-lyrics
+// fallback the guide would show "(no lyric text yet)" for every pinned line even
+// though the intent carries lyrics — which is what users saw on the DAWgI page.
+function buildLineLookup(prediction, lyrics, timedLyrics) {
+  const byIdx = {};
+  if (Array.isArray(prediction?.lines)) {
+    prediction.lines.forEach((l, i) => { if (l?.text) byIdx[i] = l.text; });
+  }
+  if (Array.isArray(timedLyrics)) {
+    timedLyrics.forEach(t => {
+      const i = Number(t.line_index);
+      if (!Number.isNaN(i) && t.text && byIdx[i] == null) byIdx[i] = t.text;
+    });
+  }
+  if (typeof lyrics === 'string' && lyrics.trim()) {
+    lyrics.split(/\r?\n/).forEach((text, i) => {
+      if (text && byIdx[i] == null) byIdx[i] = text;
+    });
+  }
+  return byIdx;
+}
+
+export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLyrics }) {
   const rows = useMemo(() => {
     const list = Array.isArray(anchors) ? anchors : [];
-    const lines = prediction?.lines || [];
+    const byIdx = buildLineLookup(prediction, lyrics, timedLyrics);
     return list
       .map(a => {
         const idx = Number(a.line_index);
-        const line = lines[idx];
         return {
           idx,
           time: a.anchored_start_sec,
-          text: line?.text || '',
+          text: byIdx[idx] || '',
         };
       })
       .sort((a, b) => a.idx - b.idx);
-  }, [anchors, prediction]);
+  }, [anchors, prediction, lyrics, timedLyrics]);
 
   const hasAnchors = rows.length > 0;
 
