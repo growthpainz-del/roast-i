@@ -47,6 +47,7 @@ export default function TrackList() {
     sessionStorage.removeItem('home_importIntent');
     sessionStorage.removeItem('home_stage');
     sessionStorage.removeItem('home_declareMode');
+    sessionStorage.removeItem('home_pendingLyrics');
     sessionStorage.removeItem('currentAnalysisId');
     sessionStorage.removeItem('wizard_step');
     sessionStorage.removeItem('wizard_draft');
@@ -62,6 +63,7 @@ export default function TrackList() {
     sessionStorage.removeItem('home_importIntent');
     sessionStorage.removeItem('home_stage');
     sessionStorage.removeItem('home_declareMode');
+    sessionStorage.removeItem('home_pendingLyrics');
     sessionStorage.removeItem('currentAnalysisId');
     sessionStorage.removeItem('wizard_step');
     sessionStorage.removeItem('wizard_draft');
