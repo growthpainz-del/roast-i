@@ -135,6 +135,9 @@ export default function IntentFileUploader({ attachedTrackName, onAttached, comp
     sessionStorage.setItem('home_declaredIntent', JSON.stringify(intent));
     sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
     sessionStorage.setItem('home_importIntent', JSON.stringify(intent));
+    // Preserve the uploaded intent on Home mount — without this the mount
+    // effect swaps it for the globally-latest DB DeclaredIntent.
+    sessionStorage.setItem('home_forceFresh', '1');
     window.location.href = '/Home';
   };
 

@@ -87,8 +87,13 @@ export default function TrackList() {
     sessionStorage.removeItem('wizard_step');
     sessionStorage.removeItem('wizard_draft');
     sessionStorage.setItem('home_importIntent', JSON.stringify(intent));
-    sessionStorage.setItem('home_declareMode', 'wizard');
-    sessionStorage.setItem('home_stage', 'declare');
+    // loadSession reads these via JSON.parse — must be JSON-stringified, else
+    // they parse-fail and stage falls back to 'analyze' / mode to 'gate'.
+    sessionStorage.setItem('home_declareMode', JSON.stringify('wizard'));
+    sessionStorage.setItem('home_stage', JSON.stringify('declare'));
+    // Preserve the uploaded intent: without this, Home's mount effect swaps it
+    // for the globally-latest DB DeclaredIntent (wrong track / wrong BPM).
+    sessionStorage.setItem('home_forceFresh', '1');
     navigate('/Home');
   };
 
