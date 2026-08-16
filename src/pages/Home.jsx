@@ -1600,8 +1600,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // in sessionStorage would otherwise open the edit on summary and hide the Suno
   // input on the track step. Clear it so edit never inherits import mode.
   const openEditWizard = () => {
+    // If the intent was loaded from an uploaded JSON file, keep the import-review
+    // mode so EDIT opens on the summary screen with the inline JSON editor —
+    // not the full 13-step wizard. The JSON upload is the source of truth; the
+    // artist adjusts in JSON, not by stepping through prompts.
+    const fromImport = !!loadSession('home_importIntent');
     saveSession('home_importIntent', null);
-    setWizardSkipToReview(false);
+    setWizardSkipToReview(fromImport);
     setIntentLocked(false);
     setDeclareMode('wizard');
     setStage('declare');
