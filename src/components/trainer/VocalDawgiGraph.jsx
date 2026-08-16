@@ -330,9 +330,31 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
 
   // APPLY: anchor the currently-active line at the playhead — scrub/play to
   // where you hear the lyric start, then hit APPLY.
+  // Monotonicity guard: the two-step select→Apply flow lets you pin ANY line
+  // at ANY playhead, so a scrub-back (or applying lines out of song order)
+  // silently creates an out-of-order anchor that drags the whole
+  // interpolation span backward/forward — the "line N shows up way early"
+  // symptom. Catch it at the tap, not in the roast: warn before accepting a
+  // pin that breaks time order against its nearest neighbor anchors. The
+  // artist can override (legit cross-rhythm / deliberate reorder), but never
+  // silently.
   const applyAnchor = () => {
     if (placing == null) return;
     const sec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : (zStart + zEnd) / 2;
+    const prevAnc = anchors.filter(a => a.line_index < placing).sort((a, b) => b.line_index - a.line_index)[0];
+    const nextAnc = anchors.filter(a => a.line_index > placing).sort((a, b) => a.line_index - b.line_index)[0];
+    if (prevAnc && sec < prevAnc.anchored_start_sec) {
+      const ok = window.confirm(
+        `Line ${placing + 1} would pin to ${sec.toFixed(2)}s — earlier than line ${prevAnc.line_index + 1} (${prevAnc.anchored_start_sec.toFixed(2)}s). That breaks time order and will drag the prediction. Pin anyway?`
+      );
+      if (!ok) return;
+    }
+    if (nextAnc && sec > nextAnc.anchored_start_sec) {
+      const ok = window.confirm(
+        `Line ${placing + 1} would pin to ${sec.toFixed(2)}s — later than line ${nextAnc.line_index + 1} (${nextAnc.anchored_start_sec.toFixed(2)}s). That breaks time order and will drag the prediction. Pin anyway?`
+      );
+      if (!ok) return;
+    }
     setAnchor(placing, sec);
   };
 
