@@ -6,6 +6,7 @@ import LockMapBuilder, { DEFAULT_LOCK_MAP } from '@/components/intent/LockMapBui
 import { detectPhoneticRespelling } from '@/utils/analysisEngine';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
 import { stampLockMapProvenance } from '@/lib/lockMapProvenance';
+import { recoverIntent } from '@/utils/importIntentRecovery';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
 import TimedLyricsInput from '@/components/intent/TimedLyricsInput';
@@ -392,6 +393,30 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     set({ lock_map: freshLockMap() });
   }, [draft.track_name]);
 
+  // IMPORT-REVIEW JSON EDITOR — an uploaded intent can be tweaked right here on
+  // the review screen instead of forcing the artist through the 13-step
+  // wizard. The raw JSON stays editable; every change re-derives the draft (so
+  // the summary preview + lock-map validity stay live) and importRawRef holds
+  // the full parsed object so non-wizard fields (delivery_anchors,
+  // engineering_directives, sanctioned_collisions, …) survive the lock
+  // instead of being dropped by buildIntent's wizard-only output.
+  const [jsonText, setJsonText] = useState(() => skipToReview && initialIntent ? JSON.stringify(initialIntent, null, 2) : '');
+  const [jsonError, setJsonError] = useState(null);
+  const importRawRef = useRef(skipToReview && initialIntent ? initialIntent : null);
+  const handleJsonEdit = (text) => {
+    setJsonText(text);
+    let obj = null;
+    try { obj = JSON.parse(text); }
+    catch (e) { setJsonError('Invalid JSON: ' + e.message); return; }
+    setJsonError(null);
+    const { intent: parsed } = recoverIntent(obj);
+    importRawRef.current = parsed;
+    // Keep the lock-map-bleed guard from firing on a JSON-driven track_name
+    // change — the JSON is the source of truth here, not a track switch.
+    prevTrackName.current = parsed.track_name || prevTrackName.current;
+    setDraft(fromIntent(parsed));
+  };
+
   const buildIntent = () => {
     const vocalArr = [...draft.vocal_style];
     if (draft.vocal_notes.trim()) vocalArr.push(draft.vocal_notes.trim());
@@ -504,6 +529,11 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       } catch { /* DB unavailable — continue */ }
       const payload = {
         ...priorClone,
+        // IMPORT-REVIEW: carry the full edited JSON through the lock so fields
+        // the wizard doesn't model (delivery_anchors, engineering_directives,
+        // candidate_anchors, trigger_word_bans, …) survive. Explicit
+        // assignments below override these for the wizard-modeled fields.
+        ...(importRawRef.current || {}),
         track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
         emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
@@ -845,6 +875,25 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         return (
           <div className="space-y-2">
             <h2 className="text-xl md:text-2xl font-mono font-bold text-white mb-3">Intent Summary</h2>
+            {skipToReview && (
+              <div className="space-y-2">
+                <div className="px-3 py-2 bg-purple-500/10 border border-purple-500/40 rounded font-mono text-xs text-purple-300">
+                  EDIT THE JSON DIRECTLY — changes update the summary below. No need to step through the wizard.
+                </div>
+                <textarea
+                  value={jsonText}
+                  onChange={e => handleJsonEdit(e.target.value)}
+                  rows={14}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  className="w-full px-3 py-2 bg-black/60 border border-purple-500/40 rounded font-mono text-[11px] text-white focus:border-purple-500 outline-none resize-y"
+                />
+                {jsonError && (
+                  <div className="px-3 py-2 bg-red-500/10 border border-red-500/40 rounded font-mono text-xs text-red-400">⚠ {jsonError}</div>
+                )}
+              </div>
+            )}
             <SummaryRow label="Track" value={`${draft.track_name} · ${draft.genre} · ${draft.subgenre}`} onClick={() => goToKey('track')} />
             <SummaryRow label="Suno Link" value={draft.suno_link || '—'} onClick={() => goToKey('track')} />
             <SummaryRow label="Version" value={versionPreview} onClick={() => goToKey('track')} />
