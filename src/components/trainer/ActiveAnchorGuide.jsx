@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { MapPin, Clock } from 'lucide-react';
+import { MapPin, Clock, AlertTriangle } from 'lucide-react';
 
 // Small visual guide showing the ACTIVE delivery anchors — the exact set that
 // will feed the roast's delivery_prediction when the user commits. Rendered in
@@ -40,10 +40,10 @@ function buildLineLookup(prediction, lyrics, timedLyrics) {
 }
 
 export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLyrics }) {
-  const rows = useMemo(() => {
+  const { rows, outOfOrder } = useMemo(() => {
     const list = Array.isArray(anchors) ? anchors : [];
     const byIdx = buildLineLookup(prediction, lyrics, timedLyrics);
-    return list
+    const sorted = list
       .map(a => {
         const idx = Number(a.line_index);
         return {
@@ -53,6 +53,23 @@ export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLy
         };
       })
       .sort((a, b) => a.idx - b.idx);
+    // Detect anchors whose pinned time breaks monotonic order vs the prior
+    // pinned line — the "line N shows up way early" root cause. Each entry
+    // names the offending line + its time + the prior line's time so the
+    // artist knows exactly which pins to re-tap. Surfaced, not auto-fixed:
+    // only the artist's ears know the real onset (artist-sovereign).
+    const bad = [];
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i].time < sorted[i - 1].time) {
+        bad.push({
+          idx: sorted[i].idx,
+          time: sorted[i].time,
+          prevIdx: sorted[i - 1].idx,
+          prevTime: sorted[i - 1].time,
+        });
+      }
+    }
+    return { rows: sorted, outOfOrder: bad };
   }, [anchors, prediction, lyrics, timedLyrics]);
 
   const hasAnchors = rows.length > 0;
@@ -64,6 +81,22 @@ export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLy
         <span className="text-[#d4ff00] font-mono font-bold text-[10px] tracking-wider">ACTIVE ANCHORS · WHAT FEEDS THE ROAST</span>
         <span className="ml-auto text-white/40 font-mono text-[10px]">{rows.length} pinned</span>
       </div>
+
+      {hasAnchors && outOfOrder.length > 0 && (
+        <div className="mb-2 px-2 py-1.5 bg-red-500/10 border border-red-500/30 rounded">
+          <div className="flex items-center gap-1.5 text-red-400 font-mono text-[10px] font-bold mb-1">
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            {outOfOrder.length} OUT-OF-ORDER PIN{outOfOrder.length > 1 ? 'S' : ''} — RE-PIN TO FIX
+          </div>
+          <ul className="space-y-0.5 max-h-28 overflow-y-auto pr-1">
+            {outOfOrder.map(b => (
+              <li key={b.idx} className="font-mono text-[10px] text-red-300/90">
+                L{b.idx} @ {fmt(b.time)} earlier than L{b.prevIdx} @ {fmt(b.prevTime)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {!hasAnchors ? (
         <p className="font-mono text-[11px] text-white/45 leading-relaxed">
