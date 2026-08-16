@@ -364,7 +364,7 @@ export default function Home() {
   //      bump) left sessionStorage holding the old intent, and this effect never
   //      re-checked. Suppressed when TrackList forced a fresh scan.
   const buildIntentFromDb = (rec) => ({
-    track_name: rec.track_name, genre: rec.genre, subgenre: rec.subgenre || '',
+    arch_id: rec.arch_id || null, track_name: rec.track_name, genre: rec.genre, subgenre: rec.subgenre || '',
     bpm: rec.bpm ?? null, feel: rec.feel || '',
     emotional_target: (rec.emotional_arc || []).join(' → '),
     emotional_arc: rec.emotional_arc || [],

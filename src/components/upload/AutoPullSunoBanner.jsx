@@ -34,6 +34,21 @@ export default function AutoPullSunoBanner({ trackName, declaredIntent, onPull }
           if (!cancelled) { setFoundLink(intentWithLink.suno_link); setSource('prior intent'); setSearching(false); }
           return;
         }
+        // 2b. Same-arch_id lineage — a rename keeps the architecture identity
+        // (arch_id) stable across versions while the track_name changes, so the
+        // Suno link often lives on a PRIOR version under the old name. Query the
+        // lineage and pull the most recent version that still carries a link.
+        const archId = declaredIntent?.arch_id;
+        if (archId) {
+          const lineage = await base44.entities.DeclaredIntent.filter(
+            { arch_id: archId }, '-updated_date', 20
+          );
+          const lineageWithLink = lineage?.find(i => i.suno_link);
+          if (lineageWithLink?.suno_link) {
+            if (!cancelled) { setFoundLink(lineageWithLink.suno_link); setSource('prior version (' + lineageWithLink.track_name + ')'); setSearching(false); }
+            return;
+          }
+        }
         // 3. Fallback: prior Analysis records with track_url or spectral suno_link
         const analyses = await base44.entities.Analysis.filter(
           { track_name: trackName }, '-created_date', 5
@@ -53,7 +68,7 @@ export default function AutoPullSunoBanner({ trackName, declaredIntent, onPull }
       }
     })();
     return () => { cancelled = true; };
-  }, [trackName, declaredIntent?.suno_link]);
+  }, [trackName, declaredIntent?.suno_link, declaredIntent?.arch_id]);
 
   if (searching || !foundLink) return null;
 

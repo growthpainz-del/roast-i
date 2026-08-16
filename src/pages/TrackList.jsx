@@ -217,7 +217,22 @@ export default function TrackList() {
       const recs = await base44.entities.DeclaredIntent.filter(
         { track_name: trackName, is_current: true, is_draft: false }, '-created_date', 1
       );
-      return recs && recs[0] ? recs[0] : null;
+      const live = recs && recs[0] ? recs[0] : null;
+      if (!live) return null;
+      // A rename / version bump can leave the current record's suno_link empty
+      // while the link still lives on a prior version of the same arch_id. Pull
+      // it forward from the lineage so the resumed session hands Home the
+      // correct render URL instead of an orphaned current intent.
+      if (!live.suno_link && live.arch_id) {
+        try {
+          const lineage = await base44.entities.DeclaredIntent.filter(
+            { arch_id: live.arch_id }, '-updated_date', 20
+          );
+          const withLink = lineage?.find(i => i.suno_link);
+          if (withLink) live.suno_link = withLink.suno_link;
+        } catch (_) {}
+      }
+      return live;
     } catch (_) { return null; }
   };
 

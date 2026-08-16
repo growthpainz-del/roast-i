@@ -542,7 +542,12 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
         arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map,
-        suno_link: intent.suno_link, is_current: true, is_draft: false, draft_step: null,
+        // VERSION-BUMP CARRY-FORWARD: a rename / new version often locks with
+        // an empty wizard suno_link field. Don't overwrite the prior version's
+        // link with empty — fall back to priorClone so the render URL survives
+        // a track-name change (the arch_id lineage stays connected to its Suno
+        // render instead of being silently orphaned).
+        suno_link: intent.suno_link || priorClone.suno_link || null, is_current: true, is_draft: false, draft_step: null,
       };
       // Sanctions: pruned set wins when the artist reviewed them; otherwise carry the clone's.
       if (inheritedSanctions.length > 0) {
