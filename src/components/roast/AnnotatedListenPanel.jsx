@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bot, Flame, Heart, Zap, TrendingUp, Activity, Plus, Send, X } from 'lucide-react';
 
@@ -51,6 +51,17 @@ export default function AnnotatedListenPanel({ commentary = [], currentTime = 0,
   const feedRef = useRef(null);
   const prevTimeRef = useRef(0);
 
+  // Sort commentary chronologically up front so the feed reveals entries in
+  // playback order, not array order. Out-of-order anchor pins (or LLM
+  // timestamps that don't monotonically increase) used to make the feed
+  // "jump around" — entries would appear in whatever order the roast emitted
+  // them rather than in the order the listener hears them. Display-only sort;
+  // the underlying commentary array is not mutated (artist-sovereign: anchor
+  // times are never rewritten here).
+  const sortedCommentary = useMemo(() =>
+    Array.isArray(commentary) ? [...commentary].sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0)) : []
+  , [commentary]);
+
   // Persist mode selection
   const switchMode = (m) => {
     try { sessionStorage.setItem(LISTEN_MODE_KEY, m); } catch {}
@@ -59,23 +70,23 @@ export default function AnnotatedListenPanel({ commentary = [], currentTime = 0,
 
   // Reveal logic: sync revealed entries to currentTime
   useEffect(() => {
-    if (mode !== 'annotated' || !commentary.length) return;
+    if (mode !== 'annotated' || !sortedCommentary.length) return;
 
     const movedBack = currentTime < prevTimeRef.current - 1;
     prevTimeRef.current = currentTime;
 
     if (movedBack) {
-      setRevealed(commentary.filter(c => c.timestamp <= currentTime));
+      setRevealed(sortedCommentary.filter(c => c.timestamp <= currentTime));
       return;
     }
 
-    const newEntries = commentary.filter(
+    const newEntries = sortedCommentary.filter(
       c => c.timestamp <= currentTime && !revealed.find(r => r.timestamp === c.timestamp)
     );
     if (newEntries.length > 0) {
       setRevealed(prev => [...prev, ...newEntries]);
     }
-  }, [currentTime, commentary, mode, revealed]);
+  }, [currentTime, sortedCommentary, mode, revealed]);
 
   // Auto-scroll to newest entry
   useEffect(() => {
