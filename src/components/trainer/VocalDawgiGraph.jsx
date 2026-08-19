@@ -40,6 +40,43 @@ function fmt(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
+// Repeated lyric text (every chorus repeat, refrains) is the single biggest
+// cause of mis-tapped anchors: two rows read identically, the artist clicks
+// the wrong one, and one bad anchored_start_sec then drags its neighbors out
+// of order via applyAnchors' interpolation. Since the tap tool already binds
+// clicks to a specific line_index (not text), the fix is purely presentational
+// — make duplicate-text rows visually distinguishable so a mis-click is much
+// harder to make in the first place. Returns a Map<line_index, {occurrence,
+// total, section}> for every line whose normalized text appears 2+ times.
+function buildOccurrenceLabels(lines) {
+  const map = new Map();
+  if (!Array.isArray(lines) || !lines.length) return map;
+  const norm = (t) => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const groups = new Map(); // normalized text -> line objects in original order
+  for (const l of lines) {
+    const key = norm(l.text);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(l);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue; // unique line — no label needed
+    group.forEach((l, i) => {
+      map.set(l.line_index, { occurrence: i + 1, total: group.length, section: l.section || null });
+    });
+  }
+  return map;
+}
+
+// Short display suffix for a duplicate line, e.g. " · 3/4 Chorus" — occurrence
+// count first (always correct even when section is missing), section name as
+// a bonus when the arrangement declares one for this line.
+function occurrenceSuffix(info) {
+  if (!info) return '';
+  const sect = info.section ? ` ${info.section}` : '';
+  return ` · ${info.occurrence}/${info.total}${sect}`;
+}
+
 export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction, isPlaying, onPlayPause, onRestart }) {
   const containerRef = useRef(null);
   const [zoom, setZoom] = useState(null);     // { start, end } or null = full
