@@ -548,6 +548,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             .sort((a, b) => a.predicted_start_sec - b.predicted_start_sec);
           if (!vis.length) return null;
 
+          // Computed against the FULL prediction (not just the zoomed-in `vis`
+          // slice) so occurrence numbers stay stable — e.g. "3/4" always means
+          // the 3rd of 4 total repeats across the whole song, regardless of
+          // current zoom/scroll position.
+          const occMap = buildOccurrenceLabels(prediction?.lines || []);
+
           if (labelMode === 'current') {
             // Current-line-only: the line nearest the playhead (or window center) is
             // shown readable; every other line is a small tick mark. Guarantees no
@@ -600,6 +606,11 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                       }}
                     >
                       <span className="font-mono text-[8px] mr-1" style={{ color: st.color }}>#{l.line_index}</span>
+                      {occMap.has(l.line_index) && (
+                        <span className="font-mono text-[8px] mr-1 px-1 rounded" style={{ color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}>
+                          {occMap.get(l.line_index).occurrence}/{occMap.get(l.line_index).total}
+                        </span>
+                      )}
                       {isAnchored && <Anchor className="inline-block w-2.5 h-2.5 text-cyan-400 -translate-y-0.5" />}
                       {isAnchored && <X onClick={(e) => removeAnchor(l.line_index, e)} className="inline-block w-2.5 h-2.5 text-white/40 hover:text-red-400 ml-0.5 -translate-y-0.5" />}
                       <span className="block font-mono text-[10px] text-white/85 truncate" style={{ maxWidth: '100%' }}>{l.text}</span>
@@ -613,7 +624,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                   key={l.line_index}
                   onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                   className="absolute bottom-0 flex flex-col items-center justify-end hover:bg-white/10"
-                  title={`#${l.line_index} ${l.text}`}
+                  title={`#${l.line_index}${occurrenceSuffix(occMap.get(l.line_index))} ${l.text}`}
                   style={{ left: `${pct}%`, transform: 'translateX(-50%)', height: '100%', minWidth: 28, padding: '0 4px' }}
                 >
                   <span className="font-mono text-[7px] leading-none" style={{ color: st.color }}>#{l.line_index}</span>
