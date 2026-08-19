@@ -657,7 +657,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                 <button
                   onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                   className="block text-left"
-                  title={l.text}
+                  title={`#${l.line_index}${occurrenceSuffix(occMap.get(l.line_index))} ${l.text}`}
                   style={{
                     background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.4)'),
                     border: `1px solid ${isPlacing ? '#22d3ee' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.12)')}`,
@@ -666,6 +666,11 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                   }}
                 >
                   <span className="font-mono text-[7px] mr-0.5" style={{ color: st.color }}>#{l.line_index}</span>
+                  {occMap.has(l.line_index) && (
+                    <span className="font-mono text-[7px] mr-0.5 px-0.5 rounded" style={{ color: '#fbbf24', background: 'rgba(251,191,36,0.12)' }}>
+                      {occMap.get(l.line_index).occurrence}/{occMap.get(l.line_index).total}
+                    </span>
+                  )}
                   {isAnchored && <Anchor className="inline-block w-2 h-2 text-cyan-400 -translate-y-0.5" />}
                   <span className="block font-mono text-[9px] text-white/75 truncate" style={{ maxWidth: maxW - 8 }}>{l.text}</span>
                 </button>
