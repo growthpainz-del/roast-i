@@ -317,6 +317,27 @@ Deno.serve(async (req) => {
           });
         }
         responseMessage = `Partial improvement detected. Attempt ${attempt} of 3 queued.`;
+      } else {
+        // FIX: repeated PARTIAL results past the 3-attempt cap now resolve to
+        // the same suno_ceiling terminal state as PERSISTS, instead of
+        // silently falling through with no entity update and an empty
+        // response. Previously a gap that kept improving juuust enough to
+        // read PARTIAL every time (0.5-2 point improvement) never hit the
+        // ceiling check below, which only fired inside the PERSISTS branch —
+        // it could loop past attempt 3, 4, 5+ indefinitely without ever
+        // reaching a terminal CLOSED or SUNO_CEILING classification.
+        await base44.entities.AGTLGapLog.update(gap_log_id, { status: 'suno_ceiling', after_score, attempt_number: attempt });
+        if (test_queue_id) {
+          await base44.entities.AGTLTestQueue.update(test_queue_id, { status: 'validated', validation_result: 'PERSISTS' });
+        }
+        const existingPartialCeiling = await base44.entities.AGTLPatternRegistry.filter({ gap_type: gap?.gap_type });
+        if (existingPartialCeiling && existingPartialCeiling[0]) {
+          await base44.entities.AGTLPatternRegistry.update(existingPartialCeiling[0].id, {
+            persists_count: (existingPartialCeiling[0].persists_count || 0) + 1,
+            is_suno_ceiling: true
+          });
+        }
+        responseMessage = `Gap [${gap?.field}] stuck at PARTIAL after 3 attempts — never fully closed. Classified as Suno ceiling, same as PERSISTS. Logged.`;
       }
 
     } else {
