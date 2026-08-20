@@ -36,7 +36,13 @@
     },
     {
       "function_name": "agtlEngine",
-      "description": "Run AGTL gap detection, validate test results, ratify amendments"
+      "description": "Run AGTL gap detection (run_gap_detection), validate test results (validate_gap), ratify amendments (ratify_amendment), generate pattern intelligence reports (generate_pattern_report), and score remix attempts with overcorrection detection and cause-effect tracking (score_remix)"
+    },
+    {
+      "entity_name": "AGTLCauseEffectLibrary",
+      "allowed_operations": [
+        "read"
+      ]
     },
     {
       "function_name": "compareRoasts",
