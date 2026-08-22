@@ -83,6 +83,7 @@ Be EXTREMELY SPECIFIC about production details.`,
         track_name: trackName,
         track_url: file_url,
         artist_name: artistName || user?.full_name || 'Anonymous',
+        host_user: user?.email,
         is_active: true,
         listener_count: 0
       });
