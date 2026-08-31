@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { base44 } from '@/api/base44Client';
 import { format } from 'date-fns';
-import { ChevronRight, ChevronDown, Download, FileJson, Loader2, Search, Layers } from 'lucide-react';
+import { ChevronRight, ChevronDown, Download, FileJson, Loader2, Search, Layers, History } from 'lucide-react';
 import IntentFileUploader from '@/components/intent/IntentFileUploader';
 import PromoteToArchitectureButton from '@/components/intent/PromoteToArchitectureButton';
 
@@ -51,6 +51,8 @@ export default function IntentHistory() {
   }, [grouped, search]);
 
   const toggleTrack = (key) => setExpandedTracks(p => ({ ...p, [key]: !p[key] }));
+  const [expandedLyricHistory, setExpandedLyricHistory] = useState({});
+  const toggleLyricHistory = (id) => setExpandedLyricHistory(p => ({ ...p, [id]: !p[id] }));
 
   const downloadIntent = (rec, e) => {
     e.stopPropagation();
