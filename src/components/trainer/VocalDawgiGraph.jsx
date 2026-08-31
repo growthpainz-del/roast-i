@@ -634,15 +634,48 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
               const isPlacing = placing === l.line_index;
               if (l.line_index === cur.line_index) {
                 const maxWPct = Math.min(62, Math.max(20, 100 - pct - 1));
+                const isDirty = dirtyLines.has(l.line_index);
+                const isEditingThis = editingLine === l.line_index;
+                const displayText = isDirty ? dirtyLines.get(l.line_index) : l.text;
+                if (isEditingThis) {
+                  return (
+                    <div key={l.line_index} className="absolute top-1 z-20" style={{ left: `${pct}%`, maxWidth: `${maxWPct}%`, minWidth: 160 }}
+                      onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}
+                    >
+                      <div style={{ background: 'rgba(0,0,0,0.9)', border: '1px solid #22d3ee', borderRadius: 3, padding: '2px 4px' }}>
+                        <span className="font-mono text-[8px] mr-1" style={{ color: st.color }}>#{l.line_index}</span>
+                        <input
+                          autoFocus
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              setDirtyLines((prev) => { const next = new Map(prev); next.set(l.line_index, editDraft); return next; });
+                              setEditingLine(null);
+                            } else if (e.key === 'Escape') {
+                              setEditingLine(null);
+                            }
+                          }}
+                          onBlur={() => {
+                            setDirtyLines((prev) => { const next = new Map(prev); next.set(l.line_index, editDraft); return next; });
+                            setEditingLine(null);
+                          }}
+                          className="font-mono text-[10px] bg-transparent outline-none text-white/95 w-full"
+                          style={{ minWidth: 120 }}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
                 return (
                   <div key={l.line_index} className="absolute top-1 z-10" style={{ left: `${pct}%`, maxWidth: `${maxWPct}%` }}>
                     <button
                       onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); setPlacing(isPlacing ? null : l.line_index); }}
                       className="block text-left"
-                      title={l.text}
+                      title={displayText}
                       style={{
-                        background: isPlacing ? 'rgba(34,211,238,0.18)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.5)'),
-                        border: `1px solid ${isPlacing ? '#22d3ee' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.18)')}`,
+                        background: isPlacing ? 'rgba(34,211,238,0.18)' : (isDirty ? 'rgba(251,191,36,0.10)' : (isAnchored ? 'rgba(34,211,238,0.08)' : 'rgba(0,0,0,0.5)')),
+                        border: `1px solid ${isPlacing ? '#22d3ee' : (isDirty ? 'rgba(251,191,36,0.45)' : (isAnchored ? 'rgba(34,211,238,0.4)' : 'rgba(255,255,255,0.18)'))}`,
                         borderRadius: 3,
                         padding: '2px 6px',
                       }}
@@ -655,7 +688,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
                       )}
                       {isAnchored && <Anchor className="inline-block w-2.5 h-2.5 text-cyan-400 -translate-y-0.5" />}
                       {isAnchored && <X onClick={(e) => removeAnchor(l.line_index, e)} className="inline-block w-2.5 h-2.5 text-white/40 hover:text-red-400 ml-0.5 -translate-y-0.5" />}
-                      <span className="block font-mono text-[10px] text-white/85 truncate" style={{ maxWidth: '100%' }}>{l.text}</span>
+                      <Pencil
+                        onClick={(e) => { e.stopPropagation(); setEditDraft(displayText); setEditingLine(l.line_index); }}
+                        className="inline-block w-2.5 h-2.5 text-white/30 hover:text-amber-400 ml-0.5 -translate-y-0.5"
+                        title="Edit this line's text"
+                      />
+                      <span className="block font-mono text-[10px] truncate" style={{ maxWidth: '100%', color: isDirty ? '#fbbf24' : 'rgba(255,255,255,0.85)' }}>{displayText}{isDirty ? ' •' : ''}</span>
                     </button>
                   </div>
                 );
