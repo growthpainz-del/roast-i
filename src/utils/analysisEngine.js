@@ -1050,7 +1050,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     dawgi_srt,
     timing_audit: timingAudit,
   };
-  return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis, declaredIntent) : normalized;
+  return spectralAnalysis ? applySpectralOverrides(normalized, spectralAnalysis) : normalized;
 }
 
 // VARIANCE DETECTION — Role Boundaries Addendum variance rule.
