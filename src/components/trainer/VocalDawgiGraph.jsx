@@ -2,9 +2,10 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
-import { buildDeliveryPrediction } from '@/lib/deliveryPrediction';
+import { buildDeliveryPrediction, applyLyricLineEdits } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw } from 'lucide-react';
+import { persistLyricEdits } from '@/lib/anchorPersistence';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -92,6 +93,14 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [candidates, setCandidates] = useState([]); // per-render anchor snapshots (candidate_anchors)
   const [selCand, setSelCand] = useState(0); // selected candidate index in the picker
   const [candStatus, setCandStatus] = useState(null); // 'saving' | 'saved' | 'loaded' | 'error' | null
+  // Inline lyric line editing — click the pencil on the current-line label to
+  // rewrite that line's text in place. Edits accumulate locally (dirtyLines)
+  // until SYNC LYRICS is pressed, so a slip of the finger never half-writes
+  // the intent; nothing is persisted until the artist explicitly confirms.
+  const [dirtyLines, setDirtyLines] = useState(new Map()); // line_index -> edited text
+  const [editingLine, setEditingLine] = useState(null); // line_index currently being typed, or null
+  const [editDraft, setEditDraft] = useState('');
+  const [lyricSyncStatus, setLyricSyncStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
 
   const intentId = intentMeta?.id;
   useEffect(() => {
