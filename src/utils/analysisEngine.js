@@ -503,13 +503,12 @@ export function checkDeclaredExclusionViolations(spectralAnalysis, declaredInten
   return violations;
 }
 
-export function applySpectralOverrides(normalized, spectralAnalysis, declaredIntent) {
+export function applySpectralOverrides(normalized, spectralAnalysis) {
   if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
     return normalized;
   }
 
   const elements = spectralAnalysis.elements;
-  const exclusionViolations = checkDeclaredExclusionViolations(spectralAnalysis, declaredIntent);
 
   // PARTIAL GATE: peak-dependent logic (commentary suppression, burial flags,
   // frequency-lock miss) only runs when SpecNo-verified. DSP peaks are not
