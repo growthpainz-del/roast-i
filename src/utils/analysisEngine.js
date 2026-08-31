@@ -442,12 +442,74 @@ export function findSanctionForElement(declaredIntent, elementName) {
 // - LLM frequency commentary for measured zones is suppressed (ground truth replaces guesses)
 // - Sanctioned elements (declared_intent.sanctioned_collisions) resolve to
 //   intentional instead of being freshly flagged against_declared_intent.
-export function applySpectralOverrides(normalized, spectralAnalysis) {
+// Cross-reference declared_intent.declared_exclusions ('X opposes Y' pairs)
+// against real per-element time-series from a SpecNo-verified spectral scan.
+// Distinct from generic collision/burial checks above: those measure mix
+// quality against genre norms; this checks a specific artist-declared rule
+// ("cello and lead_vocal must never co-occur") that nothing else in this
+// pipeline can verify, since arrangement_intent is prose and SpecNo's own
+// collision_flags aren't threaded through this call path.
+//
+// Co-occurrence definition mirrors SpecNo's own detectCollisions: both
+// elements at >=70% of their OWN peak energy in the same ~250ms window —
+// kept consistent so a violation here means the same thing it would in
+// SpecNo's UI, not a different, looser or stricter bar.
+//
+// Gated to isSpecno only (same partial-gate rule as burial/frequency-miss
+// flags above) — local_dsp per-element timing isn't trustworthy enough to
+// accuse a declared rule of being violated.
+export function checkDeclaredExclusionViolations(spectralAnalysis, declaredIntent) {
+  const exclusions = declaredIntent?.declared_exclusions;
+  if (!Array.isArray(exclusions) || exclusions.length === 0) return [];
+  if (!spectralAnalysis || spectralAnalysis.source !== 'specno') return [];
+  const elements = Array.isArray(spectralAnalysis.elements) ? spectralAnalysis.elements : [];
+
+  const byName = {};
+  elements.forEach((el) => { byName[el.element] = el; });
+
+  const violations = [];
+  for (const exclusion of exclusions) {
+    const pair = exclusion.elements || [];
+    if (pair.length < 2) continue;
+    const series = pair.map((name) => byName[name]);
+    if (series.some((el) => !el || !Array.isArray(el.time_series) || el.time_series.length === 0)) continue; // can't check without both time-series
+
+    const peaks = series.map((el) => Math.max(...el.time_series.map((w) => w.energy || 0), 0.0001));
+    const occurrences = [];
+    // Join on the first element's timestamps, matching the nearest window on
+    // every other element (handles minor timestamp-grid drift between elements).
+    for (const w0 of series[0].time_series) {
+      const active = [pair[0]];
+      let allActive = (w0.energy || 0) >= 0.7 * peaks[0];
+      for (let i = 1; i < series.length && allActive; i++) {
+        const nearest = series[i].time_series.reduce((best, w) =>
+          Math.abs(w.timestamp - w0.timestamp) < Math.abs((best?.timestamp ?? Infinity) - w0.timestamp) ? w : best
+        , null);
+        if (!nearest || (nearest.energy || 0) < 0.7 * peaks[i]) { allActive = false; break; }
+        active.push(pair[i]);
+      }
+      if (allActive) occurrences.push(w0.timestamp);
+    }
+    if (occurrences.length > 0) {
+      violations.push({
+        elements: pair,
+        rule: exclusion.rule || null,
+        count: occurrences.length,
+        first_timestamp: occurrences[0],
+        sample_timestamps: occurrences.slice(0, 5),
+      });
+    }
+  }
+  return violations;
+}
+
+export function applySpectralOverrides(normalized, spectralAnalysis, declaredIntent) {
   if (!spectralAnalysis || !Array.isArray(spectralAnalysis.elements) || spectralAnalysis.elements.length === 0) {
     return normalized;
   }
 
   const elements = spectralAnalysis.elements;
+  const exclusionViolations = checkDeclaredExclusionViolations(spectralAnalysis, declaredIntent);
 
   // PARTIAL GATE: peak-dependent logic (commentary suppression, burial flags,
   // frequency-lock miss) only runs when SpecNo-verified. DSP peaks are not
