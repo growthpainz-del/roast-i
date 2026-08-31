@@ -78,6 +78,20 @@ export function recoverIntent(raw) {
     }
   }
 
+  // SpecNo-shape fallback (2026-08-31): SpecNo's lock-map files use track_id,
+  // not track_name — the two apps don't share a field name here. A pure
+  // SpecNo export was silently failing this importer's track_name check even
+  // when the track was otherwise identifiable. This does NOT make SpecNo
+  // files fully interchangeable — genre is never present in a SpecNo file
+  // (SpecNo has no concept of genre) and can't be recovered by field-mapping,
+  // so genre still requires the artist. This only closes the track_name half
+  // of the gap, as a safety net; the real fix is originating intent files
+  // from RoAst-I's full DeclaredIntent in the first place.
+  if (!obj.track_name && typeof raw.track_id === 'string' && raw.track_id.trim()) {
+    obj.track_name = raw.track_id.trim();
+    recovered.push('track_name (from SpecNo-shape track_id)');
+  }
+
   // String field defaults — never let downstream read undefined where a string
   // is expected.
   for (const f of STRING_FIELDS) {
