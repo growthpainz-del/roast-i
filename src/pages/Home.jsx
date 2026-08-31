@@ -379,6 +379,7 @@ export default function Home() {
     spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
     lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
     _intent_id: rec.id,
+    updated_date: rec.updated_date || null,
     delivery_anchors: Array.isArray(rec.delivery_anchors) ? rec.delivery_anchors : [],
     anchor_history: Array.isArray(rec.anchor_history) ? rec.anchor_history : [],
     candidate_anchors: Array.isArray(rec.candidate_anchors) ? rec.candidate_anchors : [],
@@ -409,13 +410,25 @@ export default function Home() {
         if (declaredIntent) {
           const cachedId = declaredIntent._intent_id;
           const cachedUpdated = declaredIntent.updated_date || declaredIntent._updated_date;
+          // Same record, but a field was edited after we cached it (e.g. a lyric
+          // correction vaulted on the DeclaredIntent) — re-sync the live DB copy
+          // WITHOUT clearing the current song/roast, so the resumed view shows
+          // corrected lyrics while keeping the loaded render intact.
+          const sameRecordUpdated =
+            rec.id === cachedId &&
+            !!cachedUpdated &&
+            new Date(rec.updated_date || 0) > new Date(cachedUpdated);
           const dbIsNewer =
             rec.id !== cachedId &&
             (!cachedUpdated || new Date(rec.updated_date || 0) > new Date(cachedUpdated));
-          if (!dbIsNewer) return;
+          if (!dbIsNewer && !sameRecordUpdated) return;
           const intent = buildIntentFromDb(rec);
           setDeclaredIntent(intent);
           sessionStorage.setItem('currentIntentId', rec.id);
+          if (sameRecordUpdated && !dbIsNewer) {
+            // Same intent, just refreshed — keep the current song/roast in place.
+            return;
+          }
           // The old song/roast belong to the previous intent — clear them so the
           // analyze view opens on fresh upload inputs, not the previous render.
           setRoastData(null);
@@ -1487,8 +1500,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       setDeclaredIntent(preservedIntent);
       setIntentLocked(true);
     }
-    if (roastData?.lyrics && !pendingLyricsRef.current) {
-      setPendingLyrics(roastData.lyrics);
+    // Carry the LIVE intent's lyrics forward (not the stale roast snapshot).
+    // roastData.lyrics is an immutable snapshot from roast time — a mid-session
+    // lyric correction on the DeclaredIntent must survive a NEW RENDER against
+    // the same intent, otherwise the re-roast silently scores the old lyrics.
+    const liveLyrics = preservedIntent?._lyrics || preservedIntent?.lyrics || '';
+    if (liveLyrics && !pendingLyricsRef.current) {
+      setPendingLyrics(liveLyrics);
     }
     setRoastData(null);
     setUploadedFile(null);
