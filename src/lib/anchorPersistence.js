@@ -1,0 +1,95 @@
+import { base44 } from '@/api/base44Client';
+
+// Shared anchor persistence — used by the DAWgI Active Anchor guide's
+// delete/edit actions (the graph keeps its own in-component copy keyed to
+// 'graph_tap' method; this one tags guide-origin changes 'guide'/'guide_edit').
+//
+// resolveWriteTargetId mirrors the graph's logic: prefer arch_id, fall back to
+// track_name, both scoped to is_current + non-draft. Never trust the loaded id
+// alone — after a version bump the wizard mints a new is_current record and the
+// loaded id goes stale (the 2026-08-06 anchor-loss root cause).
+export async function resolveWriteTargetId(intentMeta) {
+  if (intentMeta?.arch_id) {
+    try {
+      const recs = await base44.entities.DeclaredIntent.filter(
+        { arch_id: intentMeta.arch_id, is_current: true, is_draft: false },
+        '-created_date', 1
+      );
+      if (recs && recs[0]?.id) return recs[0].id;
+    } catch { /* fall through */ }
+  }
+  if (intentMeta?.track_name) {
+    try {
+      const recs = await base44.entities.DeclaredIntent.filter(
+        { track_name: intentMeta.track_name, is_current: true, is_draft: false },
+        '-created_date', 1
+      );
+      if (recs && recs[0]?.id) return recs[0].id;
+    } catch { /* fall through */ }
+  }
+  return intentMeta?.id || null;
+}
+
+// Append-only audit entries for the transition from -> to. predictedByLine is
+// an optional Map<line_index, predicted_start_sec>; when present each 'set'
+// entry freezes the drift datum (predicted vs anchored) at apply time, per the
+// anchor_history schema. Method defaults to 'guide' for guide-origin changes.
+export function auditEntriesFor(from, to, now, predictedByLine, trackName) {
+  const fromMap = new Map((from || []).map(a => [a.line_index, a]));
+  const toMap = new Map((to || []).map(a => [a.line_index, a]));
+  const entries = [];
+  for (const a of (from || [])) {
+    if (!toMap.has(a.line_index)) {
+      const pred = predictedByLine?.get(a.line_index);
+      entries.push({
+        line_index: a.line_index, action: 'remove',
+        anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null,
+        predicted_start_sec: pred ?? null, delta_sec: null,
+        set_by: 'artist', set_at: now, method: 'guide', track_name: trackName || '',
+      });
+    }
+  }
+  for (const a of (to || [])) {
+    const f = fromMap.get(a.line_index);
+    const isNew = !f;
+    const isChanged = !!f && (f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null);
+    if (isNew || isChanged) {
+      const pred = predictedByLine?.get(a.line_index);
+      const delta = (pred != null && a.anchored_start_sec != null)
+        ? Math.round((a.anchored_start_sec - pred) * 1000) / 1000 : null;
+      entries.push({
+        line_index: a.line_index, action: 'set',
+        anchored_start_sec: a.anchored_start_sec,
+        prev_start_sec: f ? (f.anchored_start_sec ?? null) : null,
+        predicted_start_sec: pred ?? null, delta_sec: delta,
+        set_by: 'artist', set_at: now, method: a.method || 'guide', track_name: trackName || '',
+      });
+    }
+  }
+  return entries.sort((a, b) => a.line_index - b.line_index);
+}
+
+// Persist nextAnchors + appended audit entries to the resolved intent record.
+// Returns { targetId, delivery_anchors, anchor_history } so the caller can
+// update its local intentMeta snapshot in lockstep.
+export async function persistAnchors({ intentMeta, prevAnchors, prevHistory, nextAnchors, predictedByLine }) {
+  const now = new Date().toISOString();
+  const trackName = intentMeta?.track_name || '';
+  const taggedNext = (nextAnchors || []).map(a => ({
+    ...a,
+    set_by: a.set_by || 'artist',
+    set_at: a.set_at || now,
+    method: a.method || 'guide',
+  }));
+  const entries = auditEntriesFor(prevAnchors, taggedNext, now, predictedByLine, trackName);
+  const targetId = await resolveWriteTargetId(intentMeta);
+  if (!targetId) throw new Error('No intent record found to save anchors to');
+  const update = { delivery_anchors: taggedNext };
+  if (entries.length) update.anchor_history = [...(prevHistory || []), ...entries];
+  await base44.entities.DeclaredIntent.update(targetId, update);
+  return {
+    targetId,
+    delivery_anchors: taggedNext,
+    anchor_history: update.anchor_history || (prevHistory || []),
+  };
+}

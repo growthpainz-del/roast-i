@@ -77,7 +77,7 @@ function occurrenceSuffix(info) {
   return ` · ${info.occurrence}/${info.total}${sect}`;
 }
 
-export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction, isPlaying, onPlayPause, onRestart }) {
+export default function VocalDawgiGraph({ autoSampleResults, duration, playhead, onSeek, intentMeta, onPrediction, isPlaying, onPlayPause, onRestart, onAnchorsChanged }) {
   const containerRef = useRef(null);
   const [zoom, setZoom] = useState(null);     // { start, end } or null = full
   const [placing, setPlacing] = useState(null); // line_index being placed
@@ -284,6 +284,10 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       if (entries.length) update.anchor_history = nextHistory;
       await base44.entities.DeclaredIntent.update(targetId, update);
       setSaving('saved');
+      // Lift the persisted anchor state to the parent so the Active Anchor guide
+      // (which reads intentMeta.delivery_anchors) stays current after in-graph
+      // pin/remove actions — without this the guide goes stale vs the graph.
+      if (onAnchorsChanged) onAnchorsChanged({ delivery_anchors: next, anchor_history: nextHistory });
       setTimeout(() => setSaving(null), 1400);
     } catch (e) {
       setSaving('error');

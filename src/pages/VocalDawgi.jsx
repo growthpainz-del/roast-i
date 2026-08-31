@@ -12,6 +12,7 @@ import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
 import CandidateAnchorPicker from '@/components/trainer/CandidateAnchorPicker';
 import ActiveAnchorGuide from '@/components/trainer/ActiveAnchorGuide';
 import AudioPlayer from '@/components/audio/AudioPlayer';
+import { persistAnchors } from '@/lib/anchorPersistence';
 import { RefreshCw, Mic, FileJson } from 'lucide-react';
 
 // Dedicated Vocal DAWgI anchoring page — a lightweight standalone entry to the
@@ -33,6 +34,7 @@ export default function VocalDawgi() {
   const [audioUrl, setAudioUrl] = useState(null);
   const [prediction, setPrediction] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [graphKey, setGraphKey] = useState(0); // bumped on external anchor edits to remount the graph so it reloads fresh anchors
   const playerRef = useRef(null);
 
   // Auto-load the most recent locked intent on mount so the Suno link field
@@ -84,6 +86,15 @@ export default function VocalDawgi() {
   // the bar never shows a misleading estimated line. The export panel manages
   // its own build (with an include-estimated toggle) from the same prediction.
   const captions = useMemo(() => buildCaptions(prediction), [prediction]);
+
+  // Per-line predicted onset map — fed into anchor audit entries so a guide
+  // delete/edit captures the same drift datum (predicted vs anchored) as a
+  // graph-tap apply.
+  const predictedByLine = useMemo(() => {
+    const m = new Map();
+    for (const l of (prediction?.lines || [])) m.set(l.line_index, l.predicted_start_sec);
+    return m;
+  }, [prediction]);
 
   const resolveLockMap = async (name) => {
     try {
@@ -188,6 +199,62 @@ export default function VocalDawgi() {
     setPlayhead(sec);
   }, []);
 
+  // Graph -> page: keep intentMeta.delivery_anchors fresh after in-graph pin /
+  // remove / candidate-load so the Active Anchor guide never goes stale.
+  const handleAnchorsChanged = useCallback((updated) => {
+    setIntentMeta(prev => prev
+      ? { ...prev, delivery_anchors: updated.delivery_anchors, anchor_history: updated.anchor_history }
+      : prev);
+  }, []);
+
+  // Delete an anchor from the guide list. Persists, refreshes intentMeta, and
+  // bumps graphKey so the graph remounts and reloads the updated anchor set
+  // (the graph keeps its own authoritative anchor state, keyed off intentMeta).
+  const handleDeleteAnchor = useCallback(async (lineIndex) => {
+    if (!intentMeta) return;
+    const prev = Array.isArray(intentMeta.delivery_anchors) ? intentMeta.delivery_anchors : [];
+    const next = prev.filter(a => a.line_index !== lineIndex);
+    try {
+      const res = await persistAnchors({
+        intentMeta, prevAnchors: prev, prevHistory: intentMeta.anchor_history,
+        nextAnchors: next, predictedByLine,
+      });
+      setIntentMeta(m => m ? { ...m, delivery_anchors: res.delivery_anchors, anchor_history: res.anchor_history } : m);
+      setGraphKey(k => k + 1);
+    } catch (e) { setError(e.message || 'Failed to delete anchor'); }
+  }, [intentMeta, predictedByLine]);
+
+  // Edit an anchor's time from the guide list. Runs the same monotonicity guard
+  // as the graph's APPLY so an out-of-order pin is confirmed, never silent.
+  const handleEditAnchor = useCallback(async (lineIndex, sec) => {
+    if (!intentMeta) return;
+    const prev = Array.isArray(intentMeta.delivery_anchors) ? intentMeta.delivery_anchors : [];
+    const prevAnc = prev.filter(a => a.line_index < lineIndex).sort((a, b) => b.line_index - a.line_index)[0];
+    const nextAnc = prev.filter(a => a.line_index > lineIndex).sort((a, b) => a.line_index - b.line_index)[0];
+    if (prevAnc && sec < prevAnc.anchored_start_sec) {
+      if (!window.confirm(`Line ${lineIndex + 1} at ${sec.toFixed(2)}s is earlier than line ${prevAnc.line_index + 1} (${prevAnc.anchored_start_sec.toFixed(2)}s). Break time order?`)) return;
+    }
+    if (nextAnc && sec > nextAnc.anchored_start_sec) {
+      if (!window.confirm(`Line ${lineIndex + 1} at ${sec.toFixed(2)}s is later than line ${nextAnc.line_index + 1} (${nextAnc.anchored_start_sec.toFixed(2)}s). Break time order?`)) return;
+    }
+    const now = new Date().toISOString();
+    const next = prev.filter(a => a.line_index !== lineIndex).concat([{
+      line_index: lineIndex,
+      anchored_start_sec: Math.round(sec * 100) / 100,
+      set_by: 'artist',
+      set_at: now,
+      method: 'guide_edit',
+    }]).sort((a, b) => a.line_index - b.line_index);
+    try {
+      const res = await persistAnchors({
+        intentMeta, prevAnchors: prev, prevHistory: intentMeta.anchor_history,
+        nextAnchors: next, predictedByLine,
+      });
+      setIntentMeta(m => m ? { ...m, delivery_anchors: res.delivery_anchors, anchor_history: res.anchor_history } : m);
+      setGraphKey(k => k + 1);
+    } catch (e) { setError(e.message || 'Failed to edit anchor'); }
+  }, [intentMeta, predictedByLine]);
+
   const hasResults = autoSampleResults.length > 0;
 
   return (
@@ -239,6 +306,8 @@ export default function VocalDawgi() {
           prediction={prediction}
           lyrics={intentMeta.lyrics}
           timedLyrics={intentMeta.timed_lyrics}
+          onDelete={handleDeleteAnchor}
+          onEditTime={handleEditAnchor}
         />
       )}
 
@@ -308,6 +377,7 @@ export default function VocalDawgi() {
           run, so anchoring + SRT export work BEFORE a spectral scan. */}
       {audioBuffer && intentMeta && (
         <VocalDawgiGraph
+          key={graphKey}
           autoSampleResults={autoSampleResults}
           duration={duration}
           playhead={playhead}
@@ -317,6 +387,7 @@ export default function VocalDawgi() {
           isPlaying={isPlaying}
           onPlayPause={handlePlayPause}
           onRestart={handleRestart}
+          onAnchorsChanged={handleAnchorsChanged}
         />
       )}
 

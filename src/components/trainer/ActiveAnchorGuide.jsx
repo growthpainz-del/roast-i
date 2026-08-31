@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { MapPin, Clock, AlertTriangle } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { MapPin, Clock, AlertTriangle, Trash2, Pencil, Check, X } from 'lucide-react';
 
 // Small visual guide showing the ACTIVE delivery anchors — the exact set that
 // will feed the roast's delivery_prediction when the user commits. Rendered in
@@ -39,7 +39,32 @@ function buildLineLookup(prediction, lyrics, timedLyrics) {
   return byIdx;
 }
 
-export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLyrics }) {
+export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLyrics, onDelete, onEditTime }) {
+  const [editingIdx, setEditingIdx] = useState(null);
+  const [editVal, setEditVal] = useState('');
+
+  // Accept either "12.4" (seconds) or "0:12.4" / "1:02.50" (mm:ss). Returns null
+  // for unparseable input so the caller can bail without persisting junk.
+  const parseTime = (s) => {
+    if (!s || typeof s !== 'string') return null;
+    const str = s.trim();
+    if (str.includes(':')) {
+      const [m, sec] = str.split(':');
+      const n = (Number(m) || 0) * 60 + Number(sec);
+      return Number.isFinite(n) ? n : null;
+    }
+    const n = Number(str);
+    return Number.isFinite(n) ? n : null;
+  };
+  const startEdit = (r) => { setEditingIdx(r.idx); setEditVal(fmt(r.time)); };
+  const cancelEdit = () => { setEditingIdx(null); setEditVal(''); };
+  const commitEdit = () => {
+    const sec = parseTime(editVal);
+    if (sec == null || sec < 0) { cancelEdit(); return; }
+    if (onEditTime) onEditTime(editingIdx, sec);
+    cancelEdit();
+  };
+
   const { rows, outOfOrder } = useMemo(() => {
     const list = Array.isArray(anchors) ? anchors : [];
     const byIdx = buildLineLookup(prediction, lyrics, timedLyrics);
@@ -108,8 +133,32 @@ export default function ActiveAnchorGuide({ anchors, prediction, lyrics, timedLy
             <li key={r.idx} className="flex items-center gap-2 font-mono text-[11px]">
               <span className="text-[#d4ff00]/70 w-10 shrink-0">L{r.idx}</span>
               <Clock className="w-3 h-3 text-white/30 shrink-0" />
-              <span className="text-white/80 w-14 shrink-0">{fmt(r.time)}</span>
-              <span className="text-white/45 truncate">{r.text || '(no lyric text yet)'}</span>
+              {editingIdx === r.idx ? (
+                <>
+                  <input
+                    autoFocus
+                    value={editVal}
+                    onChange={e => setEditVal(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') commitEdit(); else if (e.key === 'Escape') cancelEdit(); }}
+                    className="w-20 px-1.5 py-0.5 bg-black border border-[#d4ff00]/40 rounded text-[#d4ff00] text-[11px] font-mono outline-none"
+                    placeholder="0:12.40"
+                    title="Time in seconds or mm:ss.ss — Enter to save, Esc to cancel"
+                  />
+                  <button onClick={commitEdit} className="text-emerald-400 hover:text-emerald-300 shrink-0" title="Confirm edit"><Check className="w-3.5 h-3.5" /></button>
+                  <button onClick={cancelEdit} className="text-white/40 hover:text-white/70 shrink-0" title="Cancel"><X className="w-3.5 h-3.5" /></button>
+                </>
+              ) : (
+                <>
+                  <span className="text-white/80 w-14 shrink-0">{fmt(r.time)}</span>
+                  <span className="text-white/45 truncate flex-1 min-w-0">{r.text || '(no lyric text yet)'}</span>
+                  {onEditTime && (
+                    <button onClick={() => startEdit(r)} className="text-white/40 hover:text-[#d4ff00] shrink-0" title="Edit anchor time"><Pencil className="w-3 h-3" /></button>
+                  )}
+                  {onDelete && (
+                    <button onClick={() => onDelete(r.idx)} className="text-white/40 hover:text-red-400 shrink-0" title="Delete anchor"><Trash2 className="w-3 h-3" /></button>
+                  )}
+                </>
+              )}
             </li>
           ))}
         </ul>
