@@ -106,6 +106,64 @@ function normSection(s) {
 // ends up tagged with a descriptive label that never matches the arrangement
 // structure — breaking transcript-based section detection. Bracket-embedded
 // inline tags (e.g. "word [adlib]") are still stripped from the lyric text.
+// Map each parsed lyric line_index (from parseLines) back to its position in
+// the RAW lyrics.split('\n') array — needed to edit one line in place without
+// touching section headers, blank lines, or stage-direction-only lines around
+// it. Mirrors parseLines' walk exactly so the indices always agree.
+function mapLineIndexToRawIndex(lyricsText, knownSections = null) {
+  const map = [];
+  let section = null;
+  const rawLines = (lyricsText || '').split('\n');
+  for (let rawIdx = 0; rawIdx < rawLines.length; rawIdx++) {
+    const trimmed = rawLines[rawIdx].trim();
+    if (/^\[.+\]$/.test(trimmed)) {
+      const candidate = trimmed.replace(/[\[\]]/g, '');
+      if (!knownSections || knownSections.has(normSection(candidate))) section = candidate;
+      continue;
+    }
+    if (!trimmed) continue;
+    const lyricOnly = trimmed.replace(/\[[^\]]*\]/g, '').trim();
+    if (!lyricOnly) continue;
+    map.push(rawIdx);
+  }
+  return map;
+}
+
+// Rewrite ONE lyric line (by its parsed line_index, same numbering the Vocal
+// DAWgI graph uses for anchoring) in place within the full raw lyrics string,
+// leaving every other line — section headers, stage directions, blank lines,
+// phonetic spelling on other lines — completely untouched. Replaces the whole
+// raw line at that position rather than attempting to merge back any inline
+// [stage direction] tags that were stripped for display, since an edit is
+// the artist rewriting that line, not patching around it. Returns the new
+// full lyrics string, or null if lineIndex is out of range (caller should
+// treat that as "don't apply" rather than silently corrupting the string).
+export function applyLyricLineEdit(lyricsText, lineIndex, newText, knownSections = null) {
+  const rawMap = mapLineIndexToRawIndex(lyricsText, knownSections);
+  const rawIdx = rawMap[lineIndex];
+  if (rawIdx == null) return null;
+  const rawLines = (lyricsText || '').split('\n');
+  rawLines[rawIdx] = newText;
+  return rawLines.join('\n');
+}
+
+// Batch version — apply several line edits (Map<line_index, newText>) in one
+// pass so a multi-line sync only reconstructs the string once, not once per
+// line (each single-line call re-walks from scratch; doing that N times for
+// N pending edits is wasteful and, worse, edits after the first would be
+// computed against a lyrics string that's already stale from the prior edit
+// if the caller looped applyLyricLineEdit naively).
+export function applyLyricLineEdits(lyricsText, editsByLineIndex, knownSections = null) {
+  if (!editsByLineIndex || editsByLineIndex.size === 0) return lyricsText;
+  const rawMap = mapLineIndexToRawIndex(lyricsText, knownSections);
+  const rawLines = (lyricsText || '').split('\n');
+  for (const [lineIndex, newText] of editsByLineIndex.entries()) {
+    const rawIdx = rawMap[lineIndex];
+    if (rawIdx != null) rawLines[rawIdx] = newText;
+  }
+  return rawLines.join('\n');
+}
+
 function parseLines(lyricsText, knownSections = null) {
   const out = [];
   let section = null;
