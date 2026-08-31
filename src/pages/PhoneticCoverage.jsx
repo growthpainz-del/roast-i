@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
-import { Database, Target, TrendingUp, AlertTriangle, Mic, ChevronDown, ArrowRight } from 'lucide-react';
+import { Database, Target, TrendingUp, AlertTriangle, Mic, ChevronDown, ArrowRight, Library } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 const TARGET = 700;
@@ -207,6 +207,19 @@ export default function PhoneticCoverage() {
         </div>
 
         {/* CTA */}
+        <Link to="/PhoneticLibrary"
+          className="flex items-center justify-between gap-3 mb-3 bg-black border border-purple-500/30 rounded-xl p-4 hover:border-purple-500/60 transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <Library className="w-5 h-5 text-purple-400/60 group-hover:text-purple-300 transition-colors" />
+            <div>
+              <p className="text-purple-300 font-mono text-sm font-bold">Browse Phonetic Library</p>
+              <p className="text-purple-400/40 font-mono text-xs mt-0.5">Search, filter, and check clearance/usage on every registered entry</p>
+            </div>
+          </div>
+          <ArrowRight className="w-4 h-4 text-purple-400/40 group-hover:text-purple-300 transition-colors" />
+        </Link>
+
         <Link to="/PhoneticExtraction"
           className="flex items-center justify-between gap-3 mb-8 bg-black border border-[#00ff00]/30 rounded-xl p-4 hover:border-[#00ff00]/60 transition-all group"
         >
