@@ -548,6 +548,7 @@ export function applySpectralOverrides(normalized, spectralAnalysis) {
   // Without this, the [SPECTRAL] override contradicts the LLM commentary right
   // above it on the same data point (verdict-string bug class).
   const declaredIntent = normalized.declared_intent || {};
+  const exclusionViolations = checkDeclaredExclusionViolations(spectralAnalysis, declaredIntent);
   const textureTags = Array.isArray(declaredIntent.texture_tags)
     ? declaredIntent.texture_tags.map(t => String(t).toLowerCase())
     : (declaredIntent.texture_tags ? String(declaredIntent.texture_tags).split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : []);
