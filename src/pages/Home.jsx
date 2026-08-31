@@ -1845,6 +1845,41 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     }
   };
 
+  // Lyrics → DeclaredIntent sync (2026-08-30). Previously VAULT LYRICS only ever
+  // called setRoastData, which persists to Analysis.lyrics on the next Analysis
+  // save — it never touched DeclaredIntent.lyrics, the actual source of truth
+  // read by future roasts and Suno prompt generation. That meant every lyric
+  // edit made mid-roast silently diverged from the intent file, discoverable
+  // only by manually diffing the two. Same propose→persist immediacy as
+  // handleConfirmBpm (DeclaredIntent is updated directly — lyrics vaulted
+  // mid-roast are treated as confirmed, matching how BPM confirmation already
+  // works elsewhere in this file), but paired with an append-only
+  // lyrics_version_history snapshot (mirrors anchor_history) so a version-label
+  // bump (e.g. 1.0 → 1.4) can no longer silently erase the intermediate lyric
+  // states the way it did before this field existed.
+  const handleLyricsVaulted = (lyrics) => {
+    setRoastData(prev => prev ? { ...prev, lyrics } : prev);
+    const intentId = declaredIntent?._intent_id || sessionStorage.getItem('currentIntentId');
+    if (!intentId) return;
+    const nowIso = new Date().toISOString();
+    base44.entities.DeclaredIntent.filter({ id: intentId }).then(recs => {
+      const rec = recs?.[0];
+      if (!rec) return;
+      if (rec.lyrics === lyrics) return; // no change, nothing to snapshot
+      const priorHistory = Array.isArray(rec.lyrics_version_history) ? rec.lyrics_version_history : [];
+      const snapshot = {
+        lyrics: rec.lyrics || '',
+        version_label: rec.version || null,
+        changed_at: nowIso,
+        source: 'roast_vault_lyrics',
+      };
+      return base44.entities.DeclaredIntent.update(intentId, {
+        lyrics,
+        lyrics_version_history: [...priorHistory, snapshot],
+      });
+    }).catch(err => console.warn('[lyrics-sync] DeclaredIntent persist failed:', err.message));
+  };
+
   // ETP-v1.0 prompt persistence — when the RemixPrompt panel generates a new
   // prompt, flow it into roastData (so ExportButton includes it) AND persist
   // to the DB so it survives outside the live session. Without this, the rich
