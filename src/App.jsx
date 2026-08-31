@@ -12,6 +12,7 @@ import PhoneticRoaster from './pages/PhoneticRoaster';
 import ArchiSuper from './pages/ArchiSuper';
 import PhoneticExtractionReview from './components/vault/PhoneticExtractionReview';
 import PhoneticCoverage from './pages/PhoneticCoverage';
+import PhoneticLibrary from './pages/PhoneticLibrary';
 import VocalDeliveryDashboard from './pages/VocalDeliveryDashboard';
 import PhoneticRecovery from './pages/PhoneticRecovery';
 import PhoneticAudit from './pages/PhoneticAudit';
@@ -99,6 +100,11 @@ const AuthenticatedApp = () => {
       <Route path="/PhoneticCoverage" element={
         <LayoutWrapper currentPageName="PhoneticCoverage">
           <PhoneticCoverage />
+        </LayoutWrapper>
+      } />
+      <Route path="/PhoneticLibrary" element={
+        <LayoutWrapper currentPageName="PhoneticLibrary">
+          <PhoneticLibrary />
         </LayoutWrapper>
       } />
       <Route path="/VocalDeliveryDashboard" element={
