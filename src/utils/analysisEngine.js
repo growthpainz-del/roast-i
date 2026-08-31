@@ -619,6 +619,30 @@ export function applySpectralOverrides(normalized, spectralAnalysis, declaredInt
     }
   }
 
+  // Declared-exclusion violations ('X opposes Y' pairs actually co-occurring)
+  // — folded into the same spectralFlags array using the same [TAG] commentary
+  // convention as the per-element checks above, so they appear as ordinary
+  // roast commentary rather than a separate, easy-to-miss UI surface. Distinct
+  // tag ([EXCLUSION_VIOLATION]) keeps them greppable/filterable from generic
+  // [SPECTRAL] flags. Sanction-checked per pair (using the first element's
+  // name) so an artist ruling on this specific pairing can resolve it, same
+  // as any other spectral flag.
+  for (const violation of exclusionViolations) {
+    const sanction = findSanctionForElement(declaredIntent, violation.elements[0]);
+    const isResolved = !!sanction;
+    const tsList = violation.sample_timestamps.map((t) => `${Math.round(t)}s`).join(', ');
+    spectralFlags.push({
+      timestamp: violation.first_timestamp,
+      message: `[EXCLUSION_VIOLATION] ${violation.elements.join(' + ')} co-occurred ${violation.count}× (e.g. at ${tsList}), violating declared rule: "${violation.rule || 'never co-occur'}".${sanction ? ` [SANCTIONED] — artist ruled this pairing intentional (${sanction.ruled_at ? new Date(sanction.ruled_at).toISOString().slice(0, 10) : 'n/a'}); classified intentional.` : ' This is a declared arrangement rule, not a generic collision — flag distinctly from ordinary mix density.'}`,
+      flag_type: isResolved ? 'intentional' : 'production_issue',
+      against_declared_intent: !isResolved,
+      source: 'declared_exclusion',
+      spectral_element: violation.elements.join('+'),
+      exclusion_pair: violation.elements,
+      resolved_by_sanction: sanction ? sanction.ruled_at : undefined,
+    });
+  }
+
   const mergedCommentary = [...suppressedCommentary, ...spectralFlags];
   // SPECTRAL_ANCHOR_ACTIVE only when SpecNo-verified — DSP data is present
   // (has_spectral_data: true) but peaks are not authoritative, so the anchor
