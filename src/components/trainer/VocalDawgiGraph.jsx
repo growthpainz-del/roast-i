@@ -822,6 +822,26 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
               {candStatus === 'saving' ? '…' : candStatus === 'saved' ? 'saved ✓' : candStatus === 'loaded' ? 'loaded ✓' : 'failed'}
             </span>
           )}
+
+          <button
+            onClick={handleSyncLyrics}
+            disabled={dirtyLines.size === 0 || lyricSyncStatus === 'saving'}
+            className="font-mono text-[9px] px-2 py-1 rounded border flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
+            style={{
+              borderColor: dirtyLines.size > 0 ? 'rgba(251,191,36,0.5)' : 'rgba(255,255,255,0.15)',
+              color: dirtyLines.size > 0 ? '#fbbf24' : 'rgba(255,255,255,0.7)',
+              background: dirtyLines.size > 0 ? 'rgba(251,191,36,0.08)' : 'transparent',
+            }}
+            title={dirtyLines.size > 0 ? 'Sync pending lyric edits back to the intent lyrics' : 'No pending lyric edits'}
+          >
+            <RefreshCw className={'w-2.5 h-2.5' + (lyricSyncStatus === 'saving' ? ' animate-spin' : '')} />
+            SYNC LYRICS{dirtyLines.size > 0 ? ' (' + dirtyLines.size + ')' : ''}
+          </button>
+          {lyricSyncStatus && (
+            <span className={`font-mono text-[9px] ${lyricSyncStatus === 'saving' ? 'text-white/40' : lyricSyncStatus === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
+              {lyricSyncStatus === 'saving' ? '…' : lyricSyncStatus === 'saved' ? 'synced ✓' : 'sync failed'}
+            </span>
+          )}
         </div>
 
         {/* Player console — play/pause + restart, right beside APPLY.
