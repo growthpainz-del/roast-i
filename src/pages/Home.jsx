@@ -2203,7 +2203,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                   <LyricsTab
                     roastData={roastData}
                     suggestions={suggestions}
-                    onLyricsSaved={(lyrics) => setRoastData(prev => ({ ...prev, lyrics }))}
+                    onLyricsSaved={handleLyricsVaulted}
                   />
                 )}
                 <button onClick={()=>setStage('act')} className="w-full py-3 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-sm rounded hover:bg-[#00ff00]/30 transition-all">PROCEED TO ACT →</button>
