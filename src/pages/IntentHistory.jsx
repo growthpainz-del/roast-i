@@ -190,11 +190,15 @@ export default function IntentHistory() {
                   {/* Expanded versions */}
                   {isExpanded && (
                     <div className="border-t border-purple-500/10">
-                      {versions.map((v, vi) => (
+                      {versions.map((v, vi) => {
+                        const lyricHistCount = Array.isArray(v.lyrics_version_history) ? v.lyrics_version_history.length : 0;
+                        const lyricHistOpen = !!expandedLyricHistory[v.id];
+                        return (
                         <div
                           key={v.id}
-                          className={`flex items-center justify-between px-4 py-2.5 ${vi % 2 === 0 ? 'bg-black/30' : ''} hover:bg-purple-500/5 transition-all group`}
+                          className={`${vi % 2 === 0 ? 'bg-black/30' : ''} hover:bg-purple-500/5 transition-all group`}
                         >
+                          <div className="flex items-center justify-between px-4 py-2.5">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-6 text-center">
                               {v.is_current ? (
@@ -218,6 +222,15 @@ export default function IntentHistory() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            {lyricHistCount > 0 && (
+                              <button
+                                onClick={() => toggleLyricHistory(v.id)}
+                                className={`flex items-center gap-1 px-1.5 py-1 font-mono text-[9px] rounded border transition-colors ${lyricHistOpen ? 'text-amber-300 border-amber-500/40 bg-amber-500/10' : 'text-amber-400/50 border-amber-500/20 hover:text-amber-300 hover:border-amber-500/40'}`}
+                                title="View lyric change history for this record"
+                              >
+                                <History className="w-3 h-3" /> {lyricHistCount}
+                              </button>
+                            )}
                             <button
                               onClick={(e) => downloadIntent(v, e)}
                               disabled={downloadingId === v.id}
@@ -234,8 +247,24 @@ export default function IntentHistory() {
                               ROAST →
                             </button>
                           </div>
+                          </div>
+                          {lyricHistOpen && lyricHistCount > 0 && (
+                            <div className="px-4 pb-3 pl-13 space-y-1.5 border-t border-amber-500/10 pt-2 ml-9">
+                              <p className="font-mono text-[9px] text-amber-400/50 uppercase tracking-wider">Lyric snapshots — prior states, oldest first</p>
+                              {v.lyrics_version_history.map((snap, si) => (
+                                <div key={si} className="font-mono text-[10px] text-white/50 bg-black/40 border border-white/5 rounded px-2 py-1.5">
+                                  <div className="flex items-center gap-2 text-amber-400/60 text-[9px] mb-1">
+                                    <span>{snap.changed_at ? format(new Date(snap.changed_at), 'MMM d, yyyy HH:mm') : '—'}</span>
+                                    {snap.version_label && <span>· was v{snap.version_label}</span>}
+                                    {snap.source && <span>· {snap.source}</span>}
+                                  </div>
+                                  <p className="truncate text-white/40">{(snap.lyrics || '').slice(0, 140)}{(snap.lyrics || '').length > 140 ? '…' : ''}</p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      ))}
+                      )})}
                     </div>
                   )}
                 </motion.div>
