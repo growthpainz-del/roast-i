@@ -93,3 +93,31 @@ export async function persistAnchors({ intentMeta, prevAnchors, prevHistory, nex
     anchor_history: update.anchor_history || (prevHistory || []),
   };
 }
+
+// Persist an edited full lyrics string to the resolved intent record, same
+// arch_id-first / track_name-fallback / is_current+non-draft resolution as
+// persistAnchors above (never trust a stale loaded id after a version bump).
+// Snapshots the PREVIOUS lyrics into lyrics_version_history before
+// overwriting — append-only, mirrors anchor_history — so an edit made from
+// the Vocal DAWgI graph's inline line-editing gets the same safety net as
+// edits made from the roast's VAULT LYRICS panel, tagged with a distinct
+// source so the two origins stay distinguishable in the history.
+export async function persistLyricEdits({ intentMeta, prevLyrics, nextLyrics }) {
+  if (nextLyrics === prevLyrics) return { targetId: null, lyrics: prevLyrics, lyrics_version_history: intentMeta?.lyrics_version_history || [] };
+  const now = new Date().toISOString();
+  const targetId = await resolveWriteTargetId(intentMeta);
+  if (!targetId) throw new Error('No intent record found to save lyrics to');
+  const priorHistory = Array.isArray(intentMeta?.lyrics_version_history) ? intentMeta.lyrics_version_history : [];
+  const snapshot = {
+    lyrics: prevLyrics || '',
+    version_label: intentMeta?.version || null,
+    changed_at: now,
+    source: 'dawgi_graph_line_edit',
+  };
+  const update = {
+    lyrics: nextLyrics,
+    lyrics_version_history: [...priorHistory, snapshot],
+  };
+  await base44.entities.DeclaredIntent.update(targetId, update);
+  return { targetId, lyrics: nextLyrics, lyrics_version_history: update.lyrics_version_history };
+}
