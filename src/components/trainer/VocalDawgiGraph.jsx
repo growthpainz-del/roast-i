@@ -110,7 +110,36 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     setSelCand(0);
     setZoom(null);
     setPlacing(null);
+    setDirtyLines(new Map());
+    setEditingLine(null);
   }, [intentId]);
+
+  // Apply all pending line edits to intentMeta.lyrics and persist. Uses the
+  // same arch_id/track_name resolution as anchor persistence, so an edit made
+  // right after a version bump still lands on the live record, not a stale
+  // cached id. Clears dirtyLines only on success — a failed sync leaves the
+  // edits in place so nothing the artist typed is lost, and the button stays
+  // available to retry.
+  const handleSyncLyrics = async () => {
+    if (dirtyLines.size === 0 || !intentMeta?.lyrics) return;
+    setLyricSyncStatus('saving');
+    try {
+      const nextLyrics = applyLyricLineEdits(intentMeta.lyrics, dirtyLines);
+      const result = await persistLyricEdits({ intentMeta, prevLyrics: intentMeta.lyrics, nextLyrics });
+      // Reflect the new lyrics into the local intentMeta copy the graph reads
+      // from, so the prediction re-parses against the edited text immediately
+      // instead of showing the old lines until the parent re-fetches.
+      intentMeta.lyrics = result.lyrics;
+      intentMeta.lyrics_version_history = result.lyrics_version_history;
+      setDirtyLines(new Map());
+      setEditingLine(null);
+      setLyricSyncStatus('saved');
+      setTimeout(() => setLyricSyncStatus(null), 2000);
+    } catch (err) {
+      console.warn('[lyric-sync] failed:', err.message);
+      setLyricSyncStatus('error');
+    }
+  };
 
   // Measure the lyric strip width so 'all' (staggered) mode can assign rows
   // without label overlap. ResizeObserver keeps it current across zoom/resize.
