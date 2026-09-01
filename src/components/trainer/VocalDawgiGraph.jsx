@@ -778,7 +778,14 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         {(() => {
           const vis = (prediction?.lines || [])
             .filter(l => l.predicted_start_sec >= zStart && l.predicted_start_sec <= zEnd)
-            .sort((a, b) => a.predicted_start_sec - b.predicted_start_sec);
+            // Keep SONG order (line_index), not time order. When anchors overlap or
+            // cross (a line pinned at the same time as, or earlier than, a line
+            // before it), sorting by predicted_start_sec reorders the visible lyric
+            // lane — the written order of the song visibly scrambles, which is the
+            // "it rearranges when I overlap" symptom. Song order is stable: lines
+            // always render in the order the artist wrote them; overlapping lines
+            // just stack at the same x instead of swapping places.
+            .sort((a, b) => a.line_index - b.line_index);
           if (!vis.length) return null;
 
           // Computed against the FULL prediction (not just the zoomed-in `vis`
