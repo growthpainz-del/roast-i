@@ -1,0 +1,85 @@
+LINE-ID MIGRATION — INSERT-AT-PLAYHEAD + REFRESH ORDER
+Design notes (staging + the one open call), saved for reference.
+
+================================================================
+CONTEXT
+================================================================
+Position-based indexing (line_index) means inserting or deleting ANY line
+silently misaligns every anchor after it, with no way to detect the drift.
+Stable line_ids eliminate that entirely.
+
+Confirmed decisions:
+- Insert gesture: "Insert at playhead" as PRIMARY (audio-first flow).
+  "+ between lines" is a fast-follow, not both at once.
+- Insert MUST write back to the vaulted `lyrics` string (single source of
+  truth). A delivery-only insert would re-create the recurring
+  silent-drift bug class this project keeps hitting (piano in style_spec
+  after lock_map removal, cello range lost across version forks,
+  declared_exclusions vanishing on new version records).
+- mapLineIndexToRawIndex (and every sibling position-based reconstruction
+  in deliveryPrediction.js / sync-lyrics path) migrates to line_id-based
+  lookup in the SAME change — not a follow-up. Otherwise a sync done
+  through the SYNC LYRICS feature could write to the wrong line after an
+  insert/reorder.
+
+================================================================
+STAGING
+================================================================
+
+STAGE 1 — Engine foundation (src/lib/deliveryPrediction.js)
+- Mint `line_id` per line.
+- applyAnchors matches by `line_id`; falls back to `line_index` for legacy
+  anchors (transition-tolerant — won't break existing records).
+- Migrate mapLineIndexToRawIndex -> mapLineIdToRawIndex;
+  add applyLyricLineEditById. Old line_index functions stay as thin
+  wrappers during transition.
+- buildLine emits BOTH line_id and line_index (line_index kept as a
+  display fallback).
+
+STAGE 2 — Persistence + schema
+- line_id onto delivery_prediction.lines (Analysis) and the
+  anchor/timed_lyrics fields (DeclaredIntent).
+- anchorPersistence.js, CandidateAnchorPicker, timedLyricsExport,
+  captionsExport -> id-based.
+- Legacy backfill: line_id = 'L' + line_index; anchors rewritten to match.
+
+STAGE 3 — UI
+- Insert-at-playhead button (writes back to `lyrics` + inserts into
+  delivery_prediction + timed_lyrics).
+- Refresh Order button (re-sort by anchored_start_sec ?? predicted_start_sec).
+- VocalDawgiGraph + ActiveAnchorGuide render/match by line_id.
+
+================================================================
+THE ONE OPEN DESIGN CALL — how line_id survives rebuilds
+================================================================
+delivery_prediction is REBUILT from lyrics on every roast (normalizeResult).
+If line_id is derived from ordinal position, an insert shifts every later
+id on the next rebuild -> orphans every anchor after it. So ids MUST
+survive rebuilds. Two options:
+
+(A) Idempotent reuse
+    buildDeliveryPrediction accepts the prior `lines` and reuses a line's
+    line_id when its text matches. New/edited lines mint fresh ids.
+    Simple. Risk: two identical lyric lines ("yeah yeah" x2) can collide
+    and need disambiguation by ordinal.
+
+(B) Persist ids on the intent
+    Store line_id alongside the lyrics in DeclaredIntent (a parallel
+    `line_ids` array, or inline markers) so the rebuild reads them as
+    truth. More invasive to the lyrics field, but ids are guaranteed
+    stable and the source of truth lives where the artist edits.
+
+LEAN: (A) with ordinal-as-tiebreaker. Less invasive; identical adjacent
+lines are rare enough that text+ordinal disambiguates cleanly. This is
+the call that decides whether the whole migration is safe.
+
+================================================================
+OTHER CONFIRMED DETAILS
+================================================================
+- New inserted line starts confidence_status: estimated (bar-math) until
+  the artist anchors it.
+- Refresh Order is the fix action for the existing out-of-order flag in
+  ActiveAnchorGuide — re-sorts lines by
+  (anchored_start_sec ?? predicted_start_sec) ascending.
+- Legacy records: assign ids to existing lines during backfill; keep
+  line_index as a display fallback during transition.
