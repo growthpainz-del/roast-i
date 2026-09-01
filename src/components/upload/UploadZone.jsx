@@ -2,13 +2,35 @@ import React, { useState, useRef } from 'react';
 import { Upload, Music, FileAudio } from 'lucide-react';
 import { motion } from 'framer-motion';
 
+// SIZE GUARD — the browser decodes the ENTIRE uploaded file into a float32
+// AudioBuffer before any analysis runs (downsample happens AFTER decode).
+// A large WAV/FLAC blows the tab's RAM ceiling and the OS hard-kills the
+// process — not a catchable JS exception, just a silent tab death. The guard
+// threshold is set well below the observed OOM point (42MB crashed in testing)
+// to leave margin across devices/mobile/heavier sessions: the same file that
+// survives on a loaded desktop can kill a phone tab. When tripped, route to
+// the SpecNo-direct + import path (server-side decode, browser only holds JSON).
+// NOTE: this is a guard, not the ceiling-raiser. The real fix is streaming/
+// chunked decode-and-downsample so the full-resolution buffer never exists in
+// RAM — keep that on the roadmap.
+const MAX_SAFE_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB — margin below observed 42MB OOM
+
 export default function UploadZone({ onUpload, isLoading }) {
   const [dragOver, setDragOver] = useState(false);
+  const [sizeWarning, setSizeWarning] = useState(null);
   const fileInputRef = useRef(null);
 
   const handleFileChange = (e) => {
     if (e.target.files?.[0]) {
-      onUpload(e.target.files[0]);
+      const f = e.target.files[0];
+      if (f.size > MAX_SAFE_UPLOAD_BYTES) {
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
+        setSizeWarning(`${mb}MB is too large for in-browser decode — this tab can crash. Run SpecNo direct on the file and import the measured JSON instead.`);
+        e.target.value = '';
+        return;
+      }
+      setSizeWarning(null);
+      onUpload(f);
       // Reset so selecting the same file again still fires onChange
       e.target.value = '';
     }
@@ -18,7 +40,14 @@ export default function UploadZone({ onUpload, isLoading }) {
     e.preventDefault();
     setDragOver(false);
     if (e.dataTransfer.files?.[0]) {
-      onUpload(e.dataTransfer.files[0]);
+      const f = e.dataTransfer.files[0];
+      if (f.size > MAX_SAFE_UPLOAD_BYTES) {
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
+        setSizeWarning(`${mb}MB is too large for in-browser decode — this tab can crash. Run SpecNo direct on the file and import the measured JSON instead.`);
+        return;
+      }
+      setSizeWarning(null);
+      onUpload(f);
     }
   };
 
@@ -113,6 +142,19 @@ export default function UploadZone({ onUpload, isLoading }) {
           ))}
         </div>
       </div>
+
+      {sizeWarning && (
+        <div className="mt-6 px-4 py-3 bg-amber-500/10 border border-amber-500/50 rounded font-mono text-xs text-amber-300 text-left pointer-events-auto">
+          <p className="font-bold mb-1">⚠ TOO LARGE FOR BROWSER DECODE</p>
+          <p className="text-amber-300/80 leading-relaxed">{sizeWarning}</p>
+          <button
+            onClick={(e) => { e.stopPropagation(); setSizeWarning(null); }}
+            className="mt-2 text-amber-300/50 hover:text-amber-300"
+          >
+            [ dismiss ]
+          </button>
+        </div>
+      )}
     </motion.div>
   );
 }
