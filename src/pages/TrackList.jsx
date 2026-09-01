@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check, ShieldCheck } from 'lucide-react';
@@ -20,6 +20,12 @@ export default function TrackList() {
   const [lyricsBusy, setLyricsBusy] = useState(null);   // track name currently building
   const [lyricsMsg, setLyricsMsg] = useState('');        // last timed-lyrics result line
   const [showRoasts, setShowRoasts] = useState(false);
+  // Auto-expand RECENT ROASTS on the first load that finds existing sessions,
+  // so the landing page shows the user's prior work instead of defaulting to
+  // the "Start a new roast" CTA while their roasts stay hidden in a collapsed
+  // dropdown. Guarded by a ref so later focus-refetches don't re-expand after
+  // the user manually collapses it.
+  const autoExpanded = useRef(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showActions, setShowActions] = useState({ spectral: true, lyrics: true, reroast: true, resume: true });
 
@@ -33,6 +39,10 @@ export default function TrackList() {
         const recs = await base44.entities.SessionLibrary.filter(query, '-created_date', 30);
         const clean = (recs || []).filter(r => r.track_name && !r.track_name.startsWith('[COLD_STOP_FAIL'));
         setTracks(clean);
+        if (!autoExpanded.current && clean.length > 0) {
+          autoExpanded.current = true;
+          setShowRoasts(true);
+        }
       } catch (_) {}
       setLoading(false);
     };
