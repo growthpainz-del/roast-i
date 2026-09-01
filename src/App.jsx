@@ -21,6 +21,7 @@ import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
 import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
+import OAuthConsent from './pages/OAuthConsent';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -39,6 +40,15 @@ const AuthenticatedApp = () => {
     return (
       <Routes>
         <Route path="/roast/:id" element={<SharedRoast />} />
+      </Routes>
+    );
+  }
+
+  // MCP consent page — handles signed-in/out itself; must not be gated by the app auth check
+  if (location.pathname.startsWith('/oauth/consent')) {
+    return (
+      <Routes>
+        <Route path="/oauth/consent" element={<OAuthConsent />} />
       </Routes>
     );
   }
