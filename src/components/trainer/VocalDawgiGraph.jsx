@@ -602,20 +602,9 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const applyAnchor = () => {
     if (placing == null) return;
     const sec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : (zStart + zEnd) / 2;
-    const prevAnc = anchors.filter(a => a.line_index < placing).sort((a, b) => b.line_index - a.line_index)[0];
-    const nextAnc = anchors.filter(a => a.line_index > placing).sort((a, b) => a.line_index - b.line_index)[0];
-    if (prevAnc && sec < prevAnc.anchored_start_sec) {
-      const ok = window.confirm(
-        `Line ${placing + 1} would pin to ${sec.toFixed(2)}s — earlier than line ${prevAnc.line_index + 1} (${prevAnc.anchored_start_sec.toFixed(2)}s). That breaks time order and will drag the prediction. Pin anyway?`
-      );
-      if (!ok) return;
-    }
-    if (nextAnc && sec > nextAnc.anchored_start_sec) {
-      const ok = window.confirm(
-        `Line ${placing + 1} would pin to ${sec.toFixed(2)}s — later than line ${nextAnc.line_index + 1} (${nextAnc.anchored_start_sec.toFixed(2)}s). That breaks time order and will drag the prediction. Pin anyway?`
-      );
-      if (!ok) return;
-    }
+    // Overlap-friendly: pin at whatever the playhead is, no time-order dialog.
+    // Song order is preserved by the line_index sort in the lyric lane; lines
+    // that share/cross times simply stack at the same x instead of being blocked.
     setAnchor(placing, sec);
   };
 

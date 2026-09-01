@@ -239,14 +239,6 @@ export default function VocalDawgi() {
   const handleEditAnchor = useCallback(async (lineIndex, sec) => {
     if (!intentMeta) return;
     const prev = Array.isArray(intentMeta.delivery_anchors) ? intentMeta.delivery_anchors : [];
-    const prevAnc = prev.filter(a => a.line_index < lineIndex).sort((a, b) => b.line_index - a.line_index)[0];
-    const nextAnc = prev.filter(a => a.line_index > lineIndex).sort((a, b) => a.line_index - b.line_index)[0];
-    if (prevAnc && sec < prevAnc.anchored_start_sec) {
-      if (!window.confirm(`Line ${lineIndex + 1} at ${sec.toFixed(2)}s is earlier than line ${prevAnc.line_index + 1} (${prevAnc.anchored_start_sec.toFixed(2)}s). Break time order?`)) return;
-    }
-    if (nextAnc && sec > nextAnc.anchored_start_sec) {
-      if (!window.confirm(`Line ${lineIndex + 1} at ${sec.toFixed(2)}s is later than line ${nextAnc.line_index + 1} (${nextAnc.anchored_start_sec.toFixed(2)}s). Break time order?`)) return;
-    }
     const now = new Date().toISOString();
     const next = prev.filter(a => a.line_index !== lineIndex).concat([{
       line_index: lineIndex,
