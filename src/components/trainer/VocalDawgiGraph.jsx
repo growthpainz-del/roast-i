@@ -2,10 +2,11 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
-import { buildDeliveryPrediction, applyLyricLineEdits } from '@/lib/deliveryPrediction';
+import { buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
-import { persistLyricEdits } from '@/lib/anchorPersistence';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw } from 'lucide-react';
+import { persistLyricEdits, persistLyricLineInsert } from '@/lib/anchorPersistence';
+import LineIdsIntegrityBanner from '@/components/trainer/LineIdsIntegrityBanner';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -101,6 +102,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [editingLine, setEditingLine] = useState(null); // line_index currently being typed, or null
   const [editDraft, setEditDraft] = useState('');
   const [lyricSyncStatus, setLyricSyncStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
+  const [insertStatus, setInsertStatus] = useState(null); // 'saving' | 'saved' | 'repaired' | 'error' | null
 
   const intentId = intentMeta?.id;
   useEffect(() => {
@@ -141,6 +143,88 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     }
   };
 
+  // INSERT AT PLAYHEAD — mint a new line_id + splice lyrics/line_ids, written
+  // atomically. The new line lands right after the line nearest the playhead
+  // (or before the first line if the playhead precedes everything), with a
+  // '(new line)' placeholder the artist then edits via the pencil + SYNC.
+  // Gated by integrity: a line_ids/lyrics length mismatch REFUSES the insert
+  // and surfaces LineIdsIntegrityBanner with a repair action — never a silent
+  // no-op and never a guess that papers over an upstream desync.
+  const nearestLineIndexToPlayhead = () => {
+    const lines = prediction?.lines || [];
+    if (!lines.length) return -1;
+    const refSec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : 0;
+    if (refSec < (lines[0].predicted_start_sec ?? 0)) return -1;
+    let best = lines[0], bestD = Infinity;
+    for (const l of lines) {
+      const d = Math.abs((l.predicted_start_sec ?? 0) - refSec);
+      if (d < bestD) { bestD = d; best = l; }
+    }
+    return best.line_index;
+  };
+
+  const handleInsertAtPlayhead = async () => {
+    if (!intentMeta?.lyrics) { setInsertStatus('error'); return; }
+    if (integrity.mismatch) return; // banner already visible — refuse, don't guess
+    const after = nearestLineIndexToPlayhead();
+    const res = insertLineAtPlayhead({
+      lyrics: intentMeta.lyrics,
+      lineIds: intentMeta.line_ids,
+      afterLineIndex: after,
+      newText: '(new line)',
+      knownSections,
+    });
+    if (!res.ok) { setInsertStatus('error'); return; }
+    setInsertStatus('saving');
+    try {
+      const result = await persistLyricLineInsert({
+        intentMeta,
+        prevLyrics: intentMeta.lyrics,
+        nextLyrics: res.lyrics,
+        prevLineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : [],
+        nextLineIds: res.lineIds,
+      });
+      // Reflect into the local intentMeta copy so the prediction re-parses
+      // with the new line immediately (no reload needed), then auto-select
+      // the new line so the artist can anchor / type it next.
+      intentMeta.lyrics = result.lyrics;
+      intentMeta.line_ids = result.line_ids;
+      setPlacing(res.newLineIndex);
+      setInsertStatus('saved');
+      setTimeout(() => setInsertStatus(null), 2000);
+    } catch (err) {
+      console.warn('[insert] failed:', err.message);
+      setInsertStatus('error');
+      setTimeout(() => setInsertStatus(null), 2400);
+    }
+  };
+
+  // Repair a desynced line_ids array: re-mint L0..Ln-1 from the current lyrics
+  // and re-key existing anchors by ordinal. Explicit (the banner's action),
+  // never automatic — re-minting discards the old (broken) identities, so the
+  // artist confirms via the button after the warning makes the tradeoff clear.
+  const repairLineIds = async () => {
+    if (!intentMeta?.lyrics) return;
+    const fresh = mintLineIdsForLyrics(intentMeta.lyrics, knownSections);
+    const reStamped = (Array.isArray(intentMeta.delivery_anchors) ? intentMeta.delivery_anchors : [])
+      .map(a => ({ ...a, line_id: (a.line_index != null && fresh[a.line_index] != null) ? fresh[a.line_index] : (a.line_id ?? null) }));
+    setInsertStatus('saving');
+    try {
+      const targetId = await resolveWriteTargetId();
+      if (!targetId) { setInsertStatus('error'); return; }
+      await base44.entities.DeclaredIntent.update(targetId, { line_ids: fresh, delivery_anchors: reStamped });
+      intentMeta.line_ids = fresh;
+      intentMeta.delivery_anchors = reStamped;
+      setAnchors(reStamped);
+      setInsertStatus('repaired');
+      setTimeout(() => setInsertStatus(null), 2000);
+    } catch (err) {
+      console.warn('[repair-line-ids] failed:', err.message);
+      setInsertStatus('error');
+      setTimeout(() => setInsertStatus(null), 2400);
+    }
+  };
+
   // Measure the lyric strip width so 'all' (staggered) mode can assign rows
   // without label overlap. ResizeObserver keeps it current across zoom/resize.
   useEffect(() => {
@@ -168,8 +252,28 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       arrangementStructure: intentMeta.arrangement_structure,
       trackName: intentMeta.track_name,
       anchors,
+      // Pass the persisted line_ids so every prediction line carries its
+      // stable identity — setAnchor reads it to stamp line_id on new pins,
+      // and a freshly-inserted line's prediction line gets its minted id.
+      lineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : null,
     });
   }, [intentMeta, anchors]);
+
+  // Known section names (normalized) so insertLineAtPlayhead parses the
+  // lyrics with the SAME knownSections the prediction used — line counts
+  // must agree or the minted line_ids would desync immediately.
+  const knownSections = useMemo(() => {
+    const arr = Array.isArray(intentMeta?.arrangement_structure) ? intentMeta.arrangement_structure : [];
+    return new Set(arr.map(s => normSection(s?.name)).filter(Boolean));
+  }, [intentMeta?.arrangement_structure]);
+
+  // Load-time integrity: line_ids vs parseLines(lyrics). A mismatch is a
+  // prior-write desync — the insert path refuses and the banner surfaces it
+  // with a repair action instead of minting against a broken array.
+  const integrity = useMemo(
+    () => checkLineIdsIntegrity(intentMeta?.lyrics, intentMeta?.line_ids, knownSections),
+    [intentMeta?.lyrics, intentMeta?.line_ids, knownSections]
+  );
 
   // Per-line predicted onset at the current anchor state — captured into each
   // audit entry at apply time so the drift (predicted vs anchored) is frozen
@@ -247,27 +351,38 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // PSDS drift datum is captured as a byproduct of normal anchoring, not
   // recomputed (unrecoverably) later.
   const auditEntriesFor = (from, to, now, predictedByLine) => {
-    const fromMap = new Map((from || []).map(a => [a.line_index, a]));
-    const toMap = new Map((to || []).map(a => [a.line_index, a]));
+    // Key by line_id (stable across inserts/reorders) with a line_index
+    // fallback for legacy anchors — same transition-tolerant rule as the
+    // shared anchorPersistence.auditEntriesFor. Keying by line_index alone
+    // would make a re-pin of an inserted line look like a remove+set pair
+    // under a shifted index, inflating anchor_history with phantom entries.
+    const anchorKey = a => {
+      if (!a) return null;
+      if (a.line_id != null) return a.line_id;
+      if (a.line_index != null) return `__li:${a.line_index}`;
+      return null;
+    };
+    const fromMap = new Map((from || []).map(a => [anchorKey(a), a]).filter(([k]) => k != null));
+    const toMap = new Map((to || []).map(a => [anchorKey(a), a]).filter(([k]) => k != null));
     const trackName = intentMeta?.track_name || '';
     const entries = [];
     for (const a of (from || [])) {
-      if (!toMap.has(a.line_index)) {
+      if (!toMap.has(anchorKey(a))) {
         const pred = predictedByLine?.get(a.line_index);
-        entries.push({ line_index: a.line_index, action: 'remove', anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null, predicted_start_sec: pred ?? null, delta_sec: null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+        entries.push({ line_id: a.line_id ?? null, line_index: a.line_index, action: 'remove', anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null, predicted_start_sec: pred ?? null, delta_sec: null, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
       }
     }
     for (const a of (to || [])) {
-      const f = fromMap.get(a.line_index);
+      const f = fromMap.get(anchorKey(a));
       const isNew = !f;
       const isChanged = !!f && (f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null);
       if (isNew || isChanged) {
         const pred = predictedByLine?.get(a.line_index);
         const delta = (pred != null && a.anchored_start_sec != null) ? Math.round((a.anchored_start_sec - pred) * 1000) / 1000 : null;
-        entries.push({ line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: f ? (f.anchored_start_sec ?? null) : null, predicted_start_sec: pred ?? null, delta_sec: delta, set_by: 'artist', set_at: now, method: 'graph_tap', track_name: trackName });
+        entries.push({ line_id: a.line_id ?? null, line_index: a.line_index, action: 'set', anchored_start_sec: a.anchored_start_sec, prev_start_sec: f ? (f.anchored_start_sec ?? null) : null, predicted_start_sec: pred ?? null, delta_sec: delta, set_by: 'artist', set_at: now, method: a.method || 'graph_tap', track_name: trackName });
       }
     }
-    return entries.sort((a, b) => a.line_index - b.line_index);
+    return entries.sort((a, b) => (a.line_index ?? 0) - (b.line_index ?? 0));
   };
 
   // Persist the new anchor set + append audit entries to anchor_history on the
@@ -378,8 +493,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
 
   const setAnchor = (lineIndex, sec) => {
     const now = new Date().toISOString();
+    // Stamp the stable line_id from the prediction line so applyAnchors keys
+    // this pin by identity, not a position that shifts on the next insert.
+    const lineId = (prediction?.lines?.find(l => l.line_index === lineIndex))?.line_id ?? null;
     const existing = anchors.filter(a => a.line_index !== lineIndex);
     const next = [...existing, {
+      line_id: lineId,
       line_index: lineIndex,
       anchored_start_sec: Math.round(sec * 100) / 100,
       set_by: 'artist',
@@ -507,6 +626,15 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
           )}
         </div>
       </div>
+
+      {/* line_ids integrity refusal — visible + actionable, never a silent block */}
+      {integrity.mismatch && (
+        <LineIdsIntegrityBanner
+          expected={integrity.expected}
+          actual={integrity.actual}
+          onRepair={repairLineIds}
+        />
+      )}
 
       {/* section zoom buttons */}
       {sections.length > 0 && (
@@ -823,6 +951,19 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             </span>
           )}
 
+          <button
+            onClick={handleInsertAtPlayhead}
+            disabled={!intentMeta?.lyrics || integrity.mismatch || insertStatus === 'saving'}
+            className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Insert a new lyric line at the playhead position (mints a stable line_id)"
+          >
+            <Plus className="w-2.5 h-2.5" /> INSERT
+          </button>
+          {insertStatus && (
+            <span className={`font-mono text-[9px] ${insertStatus === 'saving' ? 'text-white/40' : insertStatus === 'saved' ? 'text-emerald-400' : insertStatus === 'repaired' ? 'text-cyan-400' : 'text-red-400'}`}>
+              {insertStatus === 'saving' ? '…' : insertStatus === 'saved' ? 'inserted ✓' : insertStatus === 'repaired' ? 'repaired ✓' : 'failed'}
+            </span>
+          )}
           <button
             onClick={handleSyncLyrics}
             disabled={dirtyLines.size === 0 || lyricSyncStatus === 'saving'}

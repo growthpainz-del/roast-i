@@ -134,3 +134,31 @@ export async function persistLyricEdits({ intentMeta, prevLyrics, nextLyrics }) 
   await base44.entities.DeclaredIntent.update(targetId, update);
   return { targetId, lyrics: nextLyrics, lyrics_version_history: update.lyrics_version_history };
 }
+
+// Persist an inserted lyric line: writes lyrics + line_ids ATOMICALLY (one
+// update call — the two fields must never be written separately or they can
+// desync, same bug class as piano lingering in style_spec after lock_map
+// removal). Snapshots the PREVIOUS lyrics (and its line_ids) into
+// lyrics_version_history (source 'dawgi_insert') so an insert is recoverable
+// like any other lyric edit. Returns the new values so the graph can update
+// its local intentMeta snapshot in lockstep.
+export async function persistLyricLineInsert({ intentMeta, prevLyrics, nextLyrics, prevLineIds, nextLineIds }) {
+  const now = new Date().toISOString();
+  const targetId = await resolveWriteTargetId(intentMeta);
+  if (!targetId) throw new Error('No intent record found to save insert to');
+  const priorHistory = Array.isArray(intentMeta?.lyrics_version_history) ? intentMeta.lyrics_version_history : [];
+  const snapshot = {
+    lyrics: prevLyrics || '',
+    line_ids: Array.isArray(prevLineIds) ? prevLineIds : [],
+    version_label: intentMeta?.version || null,
+    changed_at: now,
+    source: 'dawgi_insert',
+  };
+  const update = {
+    lyrics: nextLyrics,
+    line_ids: nextLineIds,
+    lyrics_version_history: [...priorHistory, snapshot],
+  };
+  await base44.entities.DeclaredIntent.update(targetId, update);
+  return { targetId, lyrics: nextLyrics, line_ids: nextLineIds, lyrics_version_history: update.lyrics_version_history };
+}

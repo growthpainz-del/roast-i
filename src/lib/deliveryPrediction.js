@@ -91,7 +91,7 @@ function deriveSignature({ rungKey, stretch, hasStress, trailing, emphasis }) {
 
 // Normalize a section name for matching: lowercase, strip non-alphanumerics.
 // "Pre-Chorus 2" / "pre-chorus 2" / "[PRE-CHORUS 2]" all → "prechorus2".
-function normSection(s) {
+export function normSection(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
@@ -225,6 +225,89 @@ export function applyLyricLineEditById(lyricsText, lineId, newText, lineIds, kno
   const rawLines = (lyricsText || '').split('\n');
   rawLines[rawIdx] = newText;
   return rawLines.join('\n');
+}
+
+// ── line_id management (Stage 3) ──────────────────────────────────────────
+// Insert-at-playhead mints a fresh line_id and writes lyrics + line_ids
+// atomically. SYNC LYRICS (applyLyricLineEdits) never inserts/deletes, so it
+// stays a pure consumer of the existing line_ids array and never touches it.
+// A length mismatch between line_ids and parseLines(lyrics) is a corruption
+// signal — insert REFUSES (never guesses) and surfaces a visible, actionable
+// warning rather than papering over an upstream desync.
+
+// Mint a line_id guaranteed unique against the existing array. Defaults to
+// `L{count}` (next ordinal past the existing L0..L(n-1) range) and bumps past
+// any collision so it stays unique across rebuilds and inserts.
+export function mintFreshLineId(existingIds) {
+  const arr = Array.isArray(existingIds) ? existingIds : [];
+  const taken = new Set(arr.filter(Boolean));
+  let n = arr.length;
+  let candidate = `L${n}`;
+  while (taken.has(candidate)) { n++; candidate = `L${n}`; }
+  return candidate;
+}
+
+// Mint the full L0..L(n-1) array for a lyric string — used to backfill a
+// legacy intent that has no persisted line_ids, and to REPAIR a desynced one
+// (the call site re-keys anchors by ordinal alongside this).
+export function mintLineIdsForLyrics(lyrics, knownSections = null) {
+  const n = parseLines(lyrics, knownSections).length;
+  return Array.from({ length: n }, (_, i) => `L${i}`);
+}
+
+// Load-time + pre-insert integrity check. Returns the shape the graph's
+// refusal banner consumes: mismatch=true means a prior write desynced the
+// two fields — the insert path refuses and surfaces the banner rather than
+// minting ids against a broken array.
+export function checkLineIdsIntegrity(lyrics, lineIds, knownSections = null) {
+  const expected = parseLines(lyrics, knownSections).length;
+  if (!Array.isArray(lineIds) || lineIds.length === 0) {
+    return { ok: true, missing: true, mismatch: false, expected, actual: 0 };
+  }
+  if (lineIds.length !== expected) {
+    return { ok: false, missing: false, mismatch: true, expected, actual: lineIds.length };
+  }
+  return { ok: true, missing: false, mismatch: false, expected, actual: expected };
+}
+
+// Insert a new lyric line immediately AFTER the line nearest the playhead
+// (afterLineIndex = -1 / null inserts before the first content line). Mints a
+// fresh line_id, splices both the raw lyrics string and the line_ids array in
+// the SAME call (atomic at the data level; the persistence layer writes both
+// fields in one update). newText must be non-empty and non-bracket-only so
+// parseLines counts it (an empty or [bracket-only] line would be skipped and
+// desync the array). Returns the new line_index (its position among parsed
+// lines) so the caller can auto-select it for anchoring/editing.
+export function insertLineAtPlayhead({ lyrics, lineIds, afterLineIndex, newText, knownSections = null }) {
+  const parsed = parseLines(lyrics, knownSections);
+  const n = parsed.length;
+  const integrity = checkLineIdsIntegrity(lyrics, lineIds, knownSections);
+  if (integrity.mismatch) {
+    return { ok: false, error: 'mismatch', expected: integrity.expected, actual: integrity.actual };
+  }
+  // Absent line_ids → mint fresh for existing lines (no prior identity to
+  // collide with); present+ok → keep. Never guess on a mismatch.
+  const baseIds = (!Array.isArray(lineIds) || lineIds.length === 0)
+    ? Array.from({ length: n }, (_, i) => `L${i}`)
+    : lineIds.slice();
+  const after = (afterLineIndex == null || afterLineIndex < 0) ? -1 : Math.min(afterLineIndex, n - 1);
+  const newId = mintFreshLineId(baseIds);
+  const insertAt = after + 1; // parsed-line position of the new line
+  const nextIds = [...baseIds.slice(0, insertAt), newId, ...baseIds.slice(insertAt)];
+  // Map to a raw split('\n') insertion point so the new line lands right after
+  // the `after` content line (or before the first content line), leaving
+  // section headers and stage-direction lines in place.
+  const rawMap = mapLineIndexToRawIndex(lyrics, knownSections);
+  const rawLines = (lyrics || '').split('\n');
+  let rawInsertAt;
+  if (after < 0) {
+    rawInsertAt = rawMap.length ? rawMap[0] : 0;
+  } else {
+    const rawIdx = rawMap[after];
+    rawInsertAt = rawIdx != null ? rawIdx + 1 : rawLines.length;
+  }
+  rawLines.splice(rawInsertAt, 0, newText || '(new line)');
+  return { ok: true, lyrics: rawLines.join('\n'), lineIds: nextIds, newLineId: newId, newLineIndex: insertAt };
 }
 
 function parseLines(lyricsText, knownSections = null) {
