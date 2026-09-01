@@ -462,6 +462,18 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     return intentId;
   };
 
+  // Serializes every DB write from this graph (APPLY, UNDO, removeAnchor, any
+  // future caller) into a strict promise chain, so writes always land in the
+  // order they were INVOKED, never in whatever order their network responses
+  // happen to resolve. Without this, a fast mis-tap-then-undo can fire two
+  // overlapping DeclaredIntent.update() calls; if the mis-tap's response
+  // arrives after the undo's, it silently overwrites the correction in the
+  // DB even though the UI already shows the reverted state — looks fixed,
+  // then desyncs on reload. Chaining off a ref (not state) survives re-renders
+  // and never needs a UI-disabling flicker; the user can keep tapping freely,
+  // each write just waits its turn.
+  const writeQueueRef = useRef(Promise.resolve());
+
   const persistAnchors = async (next, now, pushUndo = true) => {
     const ts = now || new Date().toISOString();
     const entries = auditEntriesFor(anchors, next, ts, predictedByLine);
@@ -473,20 +485,25 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       setHistory(nextHistory);
     }
     setSaving('saving');
-    try {
-      const targetId = await resolveWriteTargetId();
-      if (!targetId) { setSaving('error'); setTimeout(() => setSaving(null), 2200); return; }
-      const update = { delivery_anchors: next };
-      if (entries.length) update.anchor_history = nextHistory;
-      await base44.entities.DeclaredIntent.update(targetId, update);
-      setSaving('saved');
-      // Lift the persisted anchor state to the parent so the Active Anchor guide
-      // (which reads intentMeta.delivery_anchors) stays current after in-graph
-      // pin/remove actions — without this the guide goes stale vs the graph.
-      if (onAnchorsChanged) onAnchorsChanged({ delivery_anchors: next, anchor_history: nextHistory });
-      setTimeout(() => setSaving(null), 1400);
-    } catch (e) {
-      setSaving('error');
+    // Chain this write behind whatever is already queued. entries/nextHistory
+    // are captured now (correct relative to the anchors state at call time);
+    // resolveWriteTargetId is re-run per write since a version bump between
+    // queued writes could change which record is live.
+    const runWrite = async () => {
+      try {
+        const targetId = await resolveWriteTargetId();
+        if (!targetId) { setSaving('error'); setTimeout(() => setSaving(null), 2200); return; }
+        const update = { delivery_anchors: next };
+        if (entries.length) update.anchor_history = nextHistory;
+        await base44.entities.DeclaredIntent.update(targetId, update);
+        setSaving('saved');
+        // Lift the persisted anchor state to the parent so the Active Anchor guide
+        // (which reads intentMeta.delivery_anchors) stays current after in-graph
+        // pin/remove actions — without this the guide goes stale vs the graph.
+        if (onAnchorsChanged) onAnchorsChanged({ delivery_anchors: next, anchor_history: nextHistory });
+        setTimeout(() => setSaving(null), 1400);
+      } catch (e) {
+        setSaving('error');
       setTimeout(() => setSaving(null), 2200);
     }
   };
