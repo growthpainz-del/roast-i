@@ -664,24 +664,44 @@ ${buildRoleBoundaryAddendum()}
       // + autoSample takes ~18s on a full scan, and the CORS-fallback path has NO
       // local DSP to fall back on, so a race shorter than the backend timeout
       // guarantees a false "scan skipped" banner even when SpecNo would succeed.
+      //
+      // UNHANDLED-REJECTION GUARD: a bare Promise.race leaves the LOSING promise
+      // dangling — when its setTimeout eventually rejects (or the still-pending
+      // SpecNo invoke rejects after the timeout won), nothing awaits it, so the
+      // browser raises an unhandled promise rejection. On the upload path this
+      // lands exactly while the overlay reads "Fetching SpecNo analysis…" and can
+      // trip an error overlay / crash. Attach a no-op .catch to both racers and
+      // clear the timer on settle so neither can reject unobserved.
+      let timer;
       const specnoPromise = base44.functions.invoke('fetchSpectralAnalysis', {
         track_id: resolvedName,
         audio_source: publicAudioUrl,
         auto_sample_results: sampledForMerge || null,
         lock_map: lockMap,
         declared_bpm: declaredIntent?.bpm || null,
+      }).catch(e => { throw e; });
+      const timeoutPromise = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('SpecNo timeout (25s) — server-side decode exceeded window')), 25000);
       });
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('SpecNo timeout (25s) — server-side decode exceeded window')), 25000)
-      );
-      const res = await Promise.race([specnoPromise, timeoutPromise]);
-      if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
-        return res.data.spectral_analysis;
+      try {
+        const res = await Promise.race([
+          specnoPromise.then(v => v, e => { throw e; }),
+          timeoutPromise,
+        ]);
+        if (res.data?.success && res.data?.spectral_analysis?.elements?.length > 0) {
+          return res.data.spectral_analysis;
+        }
+        if (res.data?.error) {
+          console.warn('[runLocalSpectralScan] SpecNo auto-call failed:', res.data.error);
+        }
+        return null;
+      } finally {
+        clearTimeout(timer);
+        // Swallow the losing racer's eventual rejection so it can never surface
+        // as an unhandled promise rejection after this function has returned.
+        specnoPromise.catch(() => {});
+        timeoutPromise.catch(() => {});
       }
-      if (res.data?.error) {
-        console.warn('[runLocalSpectralScan] SpecNo auto-call failed:', res.data.error);
-      }
-      return null;
     } catch (specnoErr) {
       console.warn('[runLocalSpectralScan] SpecNo auto-call error:', specnoErr.message);
       return null;
