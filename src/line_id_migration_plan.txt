@@ -1,0 +1,89 @@
+LINE-ID MIGRATION — INSERT-AT-PLAYHEAD + REFRESH ORDER
+Design notes (staging + LOCKED decisions), saved for reference.
+
+================================================================
+LOCKED DECISION — line_id persistence: OPTION B (parallel array)
+================================================================
+CONFIRMED: B, parallel array, NOT inline markers.
+
+Why A is rejected (the concrete failure case):
+The dominant editing pattern in this project is iterative phonetic
+re-wording — "on E" -> "on Empty", "Camo miles" -> "Camo meals", adding
+"always Gets ya awnn the sneak up" back into a hook line. Those are small
+TEXT edits to a line that keeps the SAME position and the SAME intended
+anchor timing. If line_id is derived by matching new lyrics against prior
+lines by text content, every routine wordsmithing pass fails to match,
+mints a new id, and orphans the anchor that line already had — exactly the
+drift bug this migration exists to prevent, re-introduced through
+content-matching instead of position-shifting. You edit line text
+constantly and reorder lines rarely, so A trades one drift mechanism for
+a worse one for this workflow.
+
+Why B is correct:
+line_id belongs in the SAME category as delivery_anchors,
+declared_exclusions, lock_map — persisted artist-declared truth that only
+changes when you act on it, never re-derived from parsing on every load.
+Assigned once, stored, stable regardless of what the line's text becomes.
+
+Implementation constraint:
+Store ids in a PARALLEL ARRAY / field on DeclaredIntent — NOT as inline
+markers embedded in the lyrics string. Inline markers would pollute the
+one field meant to stay clean for Suno/phonetics — same reasoning already
+built into the bracket-stripping logic in parseLines. A parallel array
+keyed the same way mapLineIndexToRawIndex already resolves positions
+keeps `lyrics` untouched while being real persisted state.
+
+================================================================
+OTHER CONFIRMED DECISIONS
+================================================================
+- Insert gesture: "Insert at playhead" as PRIMARY (audio-first flow).
+  "+ between lines" is a fast-follow, not both at once.
+- Insert MUST write back to the vaulted `lyrics` string (single source of
+  truth) AND to the parallel line_ids array in the same operation, so
+  position and id stay in lockstep.
+- mapLineIndexToRawIndex (and every sibling position-based reconstruction
+  in deliveryPrediction.js / sync-lyrics path) migrates to line_id-based
+  lookup in the SAME change — not a follow-up.
+
+================================================================
+STAGING
+================================================================
+
+STAGE 1 — Engine foundation (src/lib/deliveryPrediction.js)
+- Mint `line_id` per line; applyAnchors matches by `line_id` (falls back
+  to `line_index` for legacy anchors — transition-tolerant).
+- buildDeliveryPrediction reads persisted line_ids from the parallel
+  array on the intent (Option B); mints fresh ids only for lines with no
+  stored id (new inserts / legacy backfill).
+- Migrate mapLineIndexToRawIndex -> mapLineIdToRawIndex;
+  add applyLyricLineEditById. Old line_index functions stay as thin
+  wrappers during transition.
+- buildLine emits BOTH line_id and line_index (line_index kept as a
+  display fallback).
+
+STAGE 2 — Persistence + schema
+- line_id onto delivery_prediction.lines (Analysis).
+- Parallel `line_ids` array on DeclaredIntent (sibling to lyrics), plus
+  line_id on the anchor/timed_lyrics fields.
+- anchorPersistence.js, CandidateAnchorPicker, timedLyricsExport,
+  captionsExport -> id-based.
+- Legacy backfill: line_id = 'L' + line_index; anchors rewritten to match;
+  parallel arrays populated from existing line order.
+
+STAGE 3 — UI
+- Insert-at-playhead button (writes back to `lyrics` + appends id to
+  parallel `line_ids` array + inserts into delivery_prediction +
+  timed_lyrics — all in one operation).
+- Refresh Order button (re-sort by anchored_start_sec ?? predicted_start_sec).
+- VocalDawgiGraph + ActiveAnchorGuide render/match by line_id.
+
+================================================================
+DETAILS
+================================================================
+- New inserted line starts confidence_status: estimated (bar-math) until
+  the artist anchors it.
+- Refresh Order is the fix action for the existing out-of-order flag in
+  ActiveAnchorGuide — re-sorts lines by
+  (anchored_start_sec ?? predicted_start_sec) ascending.
+- Legacy records: assign ids to existing lines during backfill; keep
+  line_index as a display fallback during transition.
