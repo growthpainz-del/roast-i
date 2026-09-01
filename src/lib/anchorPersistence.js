@@ -162,3 +162,39 @@ export async function persistLyricLineInsert({ intentMeta, prevLyrics, nextLyric
   await base44.entities.DeclaredIntent.update(targetId, update);
   return { targetId, lyrics: nextLyrics, line_ids: nextLineIds, lyrics_version_history: update.lyrics_version_history };
 }
+
+// Persist a Refresh Order: writes lyrics + line_ids + re-keyed delivery_anchors
+// ATOMICALLY (one update — the three fields must never be written separately or
+// they desync, same bug class as the insert's lyrics/line_ids pair). Anchors
+// keep their line_id (stable) and pinned time; only line_index moves to the new
+// position. Snapshots the PREVIOUS lyrics + line_ids into lyrics_version_history
+// (source 'dawgi_refresh_order') so a reorder is recoverable like any lyric
+// edit. anchor_history is NOT touched — Refresh Order changes line positions,
+// not pinned times (no set/remove), so there is no artist-pin event to audit.
+export async function persistRefreshOrder({ intentMeta, prevLyrics, nextLyrics, prevLineIds, nextLineIds, prevAnchors, nextAnchors }) {
+  const now = new Date().toISOString();
+  const targetId = await resolveWriteTargetId(intentMeta);
+  if (!targetId) throw new Error('No intent record found to save refresh order to');
+  const priorHistory = Array.isArray(intentMeta?.lyrics_version_history) ? intentMeta.lyrics_version_history : [];
+  const snapshot = {
+    lyrics: prevLyrics || '',
+    line_ids: Array.isArray(prevLineIds) ? prevLineIds : [],
+    version_label: intentMeta?.version || null,
+    changed_at: now,
+    source: 'dawgi_refresh_order',
+  };
+  const update = {
+    lyrics: nextLyrics,
+    line_ids: nextLineIds,
+    delivery_anchors: nextAnchors,
+    lyrics_version_history: [...priorHistory, snapshot],
+  };
+  await base44.entities.DeclaredIntent.update(targetId, update);
+  return {
+    targetId,
+    lyrics: nextLyrics,
+    line_ids: nextLineIds,
+    delivery_anchors: nextAnchors,
+    lyrics_version_history: update.lyrics_version_history,
+  };
+}

@@ -310,6 +310,109 @@ export function insertLineAtPlayhead({ lyrics, lineIds, afterLineIndex, newText,
   return { ok: true, lyrics: rawLines.join('\n'), lineIds: nextIds, newLineId: newId, newLineIndex: insertAt };
 }
 
+// REFRESH ORDER — re-sort ANCHORED lines chronologically WITHIN each section.
+// The bounded fix for a bounded problem: lines tapped out of sequence (line 5
+// pinned at 10s, line 2 at 20s) get put back into time order. Two hard rules,
+// both consequences of the project's "system proposes, artist confirms;
+// nothing acts on an estimate alone" doctrine:
+//
+//   1. UNANCHORED LINES NEVER MOVE. A line with no pin stays in its exact
+//      original position — Refresh Order never repositions a line the artist
+//      didn't anchor. Sorting unanchored lines by predicted_start_sec would
+//      move them based on a bar-math ESTIMATE (confidence_status:'estimated',
+//      the lowest tier), the same inference-for-fact category of bug the
+//      line-id content-matching already rejected. Only the anchored slots
+//      reorder; the anchored lines, sorted by pinned time, fill those same
+//      slots in order.
+//
+//   2. SECTIONS NEVER REORDER. A chorus line pinned early stays in the chorus
+//      — section identity is the thing arrangement_structure /
+//      gap_authoring_map keys off, so a timestamp anomaly can't silently
+//      reassign a line to the wrong section. Groups (consecutive same-section
+//      lines) are reordered independently and stay in their original order.
+//
+// Returns the new lyrics + line_ids (parallel permutation) + re-keyed
+// delivery_anchors (line_id unchanged, line_index → new position). Refuses on
+// a line_ids/lyrics mismatch — same doctrine as insert: never act on a broken
+// array. `changed:false` means the order was already correct (no write needed).
+export function refreshOrderWithinSections({ lyrics, lineIds, anchors, knownSections = null }) {
+  const integrity = checkLineIdsIntegrity(lyrics, lineIds, knownSections);
+  if (integrity.mismatch) {
+    return { ok: false, error: 'mismatch', expected: integrity.expected, actual: integrity.actual };
+  }
+  const parsed = parseLines(lyrics, knownSections);
+  const N = parsed.length;
+  if (N === 0) return { ok: true, changed: false, lyrics, lineIds: lineIds || [], anchors: anchors || [], newOrder: [] };
+  const baseIds = (!Array.isArray(lineIds) || lineIds.length === 0)
+    ? Array.from({ length: N }, (_, i) => `L${i}`)
+    : lineIds.slice();
+
+  // Resolve each anchor to its ORIGINAL parsed line_index (line_id first, the
+  // same transition-tolerant resolution applyAnchors uses).
+  const idToIndex = new Map();
+  baseIds.forEach((id, i) => { if (id != null) idToIndex.set(id, i); });
+  const anchorTime = new Map(); // origLineIndex -> anchored_start_sec
+  const resolveOrig = (a) => {
+    if (!a) return null;
+    if (a.line_id != null && idToIndex.has(a.line_id)) return idToIndex.get(a.line_id);
+    if (a.line_index != null && a.line_index >= 0 && a.line_index < N) return a.line_index;
+    return null;
+  };
+  (anchors || []).forEach(a => {
+    const idx = resolveOrig(a);
+    if (idx != null) anchorTime.set(idx, a.anchored_start_sec);
+  });
+
+  // Per group (consecutive same-section lines): unanchored positions keep
+  // their line; anchored lines sorted by pinned time fill the anchored slots.
+  const groups = groupLinesBySection(parsed);
+  const newOrder = new Array(N);
+  let cursor = 0;
+  for (const g of groups) {
+    const len = g.lines.length;
+    const indices = Array.from({ length: len }, (_, k) => cursor + k);
+    const anchoredSorted = indices
+      .filter(i => anchorTime.has(i))
+      .sort((a, b) => (anchorTime.get(a) ?? 0) - (anchorTime.get(b) ?? 0));
+    let ai = 0;
+    for (let k = 0; k < len; k++) {
+      const gi = indices[k];
+      newOrder[cursor + k] = anchorTime.has(gi) ? anchoredSorted[ai++] : gi;
+    }
+    cursor += len;
+  }
+
+  const changed = newOrder.some((idx, k) => idx !== k);
+  if (!changed) {
+    return { ok: true, changed: false, lyrics, lineIds: baseIds, anchors: anchors || [], newOrder };
+  }
+
+  // Reassemble the raw lyrics: the k-th raw lyric slot (in original parsed
+  // order) receives the text of the line now at position k. Section headers,
+  // blanks, and stage-direction lines (the non-rawMap slots) are untouched.
+  const rawMap = mapLineIndexToRawIndex(lyrics, knownSections);
+  const rawLines = (lyrics || '').split('\n');
+  for (let k = 0; k < N; k++) {
+    const rawIdx = rawMap[k];
+    if (rawIdx != null) rawLines[rawIdx] = parsed[newOrder[k]].text;
+  }
+  const newLyrics = rawLines.join('\n');
+  const newLineIds = newOrder.map(idx => baseIds[idx]);
+
+  // Re-key delivery_anchors: line_id is stable, line_index moves to the new
+  // position of its line. Sort by new line_index (= time order within section).
+  const newIndexOf = new Map();
+  newOrder.forEach((idx, k) => newIndexOf.set(idx, k));
+  const nextAnchors = (anchors || []).map(a => {
+    if (!a) return a;
+    const origIdx = resolveOrig(a);
+    const newPos = (origIdx != null && newIndexOf.has(origIdx)) ? newIndexOf.get(origIdx) : a.line_index;
+    return { ...a, line_index: newPos };
+  }).sort((a, b) => (a.line_index ?? 0) - (b.line_index ?? 0));
+
+  return { ok: true, changed: true, lyrics: newLyrics, lineIds: newLineIds, anchors: nextAnchors, newOrder };
+}
+
 function parseLines(lyricsText, knownSections = null) {
   const out = [];
   let section = null;

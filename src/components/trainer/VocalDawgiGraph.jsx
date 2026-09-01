@@ -2,11 +2,11 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
-import { buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection } from '@/lib/deliveryPrediction';
+import { buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection, refreshOrderWithinSections } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
-import { persistLyricEdits, persistLyricLineInsert } from '@/lib/anchorPersistence';
+import { persistLyricEdits, persistLyricLineInsert, persistRefreshOrder } from '@/lib/anchorPersistence';
 import LineIdsIntegrityBanner from '@/components/trainer/LineIdsIntegrityBanner';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus } from 'lucide-react';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus, ArrowUpDown } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -103,6 +103,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [editDraft, setEditDraft] = useState('');
   const [lyricSyncStatus, setLyricSyncStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
   const [insertStatus, setInsertStatus] = useState(null); // 'saving' | 'saved' | 'repaired' | 'error' | null
+  const [refreshStatus, setRefreshStatus] = useState(null); // 'saving' | 'refreshed' | 'nochange' | 'error' | null
 
   const intentId = intentMeta?.id;
   useEffect(() => {
@@ -222,6 +223,48 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       console.warn('[repair-line-ids] failed:', err.message);
       setInsertStatus('error');
       setTimeout(() => setInsertStatus(null), 2400);
+    }
+  };
+
+  // REFRESH ORDER — re-sort ANCHORED lines chronologically within each
+  // section. Unanchored lines stay in their exact positions (the system never
+  // repositions a line the artist didn't pin — predicted_start_sec is an
+  // estimate, not ground truth), and sections never reorder (a chorus line
+  // pinned early stays in the chorus, so arrangement_structure / gap_authoring
+  // section identity is never corrupted). Writes lyrics + line_ids + re-keyed
+  // delivery_anchors atomically; anchors keep line_id, only line_index moves.
+  // Refuses on a line_ids/lyrics mismatch (the integrity banner handles that).
+  const handleRefreshOrder = async () => {
+    if (!intentMeta?.lyrics) { setRefreshStatus('error'); setTimeout(() => setRefreshStatus(null), 2400); return; }
+    if (integrity.mismatch) return;
+    setRefreshStatus('saving');
+    try {
+      const res = refreshOrderWithinSections({
+        lyrics: intentMeta.lyrics,
+        lineIds: intentMeta.line_ids,
+        anchors: intentMeta.delivery_anchors,
+        knownSections,
+      });
+      if (!res.ok) { setRefreshStatus('error'); setTimeout(() => setRefreshStatus(null), 2400); return; }
+      if (!res.changed) { setRefreshStatus('nochange'); setTimeout(() => setRefreshStatus(null), 2000); return; }
+      const result = await persistRefreshOrder({
+        intentMeta,
+        prevLyrics: intentMeta.lyrics, nextLyrics: res.lyrics,
+        prevLineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : [], nextLineIds: res.lineIds,
+        prevAnchors: intentMeta.delivery_anchors, nextAnchors: res.anchors,
+      });
+      intentMeta.lyrics = result.lyrics;
+      intentMeta.line_ids = result.line_ids;
+      intentMeta.delivery_anchors = result.delivery_anchors;
+      setAnchors(result.delivery_anchors);
+      setPlacing(null);
+      setDirtyLines(new Map());
+      setRefreshStatus('refreshed');
+      setTimeout(() => setRefreshStatus(null), 2000);
+    } catch (err) {
+      console.warn('[refresh-order] failed:', err.message);
+      setRefreshStatus('error');
+      setTimeout(() => setRefreshStatus(null), 2400);
     }
   };
 
@@ -981,6 +1024,20 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
           {lyricSyncStatus && (
             <span className={`font-mono text-[9px] ${lyricSyncStatus === 'saving' ? 'text-white/40' : lyricSyncStatus === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
               {lyricSyncStatus === 'saving' ? '…' : lyricSyncStatus === 'saved' ? 'synced ✓' : 'sync failed'}
+            </span>
+          )}
+
+          <button
+            onClick={handleRefreshOrder}
+            disabled={!intentMeta?.lyrics || integrity.mismatch || !anchors.length || anchors.length < 2 || refreshStatus === 'saving'}
+            className="font-mono text-[9px] px-2 py-1 rounded border border-violet-500/40 text-violet-300 hover:bg-violet-500/10 flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
+            title="Re-sort anchored lines chronologically within each section. Unanchored lines stay in place; sections never reorder."
+          >
+            <ArrowUpDown className="w-2.5 h-2.5" /> REFRESH ORDER
+          </button>
+          {refreshStatus && (
+            <span className={`font-mono text-[9px] ${refreshStatus === 'saving' ? 'text-white/40' : refreshStatus === 'refreshed' ? 'text-emerald-400' : refreshStatus === 'nochange' ? 'text-white/40' : 'text-red-400'}`}>
+              {refreshStatus === 'saving' ? '…' : refreshStatus === 'refreshed' ? 'refreshed ✓' : refreshStatus === 'nochange' ? 'already in order' : 'failed'}
             </span>
           )}
         </div>
