@@ -46,6 +46,23 @@ export default async function(req) {
     if (bytes.length === 0) {
       return Response.json({ error: 'Suno returned an empty body' }, { status: 502 });
     }
+    // Reject HTML responses. Suno page links (suno.com/s/…), expired CDN links,
+    // and auth/error walls can return HTTP 200 with an HTML body — without this
+    // check the proxy reports success and ships the HTML page as audio_base64,
+    // the browser then fails to decode it, and the roast falls back to LLM-only
+    // with a misleading "proxy couldn't fetch it" message. Sniff both the
+    // content-type and the leading bytes (the CDN sometimes serves HTML with an
+    // audio content-type on bad links).
+    const sniff = bytes.slice(0, 64);
+    const sniffStr = String.fromCharCode(...sniff).toLowerCase();
+    const looksLikeHtml = /html/i.test(contentType)
+      || sniffStr.includes('<!doctype') || sniffStr.includes('<html') || sniffStr.startsWith('<');
+    if (looksLikeHtml) {
+      return Response.json(
+        { error: 'Suno returned an HTML page, not audio — the link is a page URL or an expired/blocked CDN link, not a playable audio file.' },
+        { status: 502 }
+      );
+    }
     // Cap at 30MB to stay within the response budget — Suno MP3s are typically
     // 3-8MB, so this only rejects abnormally large payloads.
     if (bytes.length > 30 * 1024 * 1024) {
