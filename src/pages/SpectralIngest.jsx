@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { autoSample, detectCollisions, clusterCollisions } from '@/lib/spectralAnalysis';
 import { getFrequencyLockMap } from '@/utils/freqLockMap';
@@ -9,6 +9,7 @@ import DawgiTimeline from '@/components/trainer/DawgiTimeline';
 import VocalDeliveryCurve from '@/components/trainer/VocalDeliveryCurve';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import AudioSourceSelector from '@/components/trainer/AudioSourceSelector';
+import AudioPlayer from '@/components/audio/AudioPlayer';
 import TargetElementModal from '@/components/trainer/TargetElementModal';
 import DriveSyncNotification from '@/components/trainer/DriveSyncNotification';
 import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
@@ -39,6 +40,16 @@ export default function SpectralIngest() {
   const [backendProcessing, setBackendProcessing] = useState(false);
   const [intentLoaded, setIntentLoaded] = useState(false);
   const [specnoData, setSpecnoData] = useState(null);
+  const playerRef = useRef(null);
+
+  // Drive the audio element from timeline/curve/graph seeks, and keep the
+  // shared playhead in sync with real playback so the lock-map / vocal lanes
+  // stay aligned to what the artist actually hears.
+  const handleSeek = useCallback((sec) => {
+    setPlayhead(sec);
+    if (playerRef.current?.seekTo) playerRef.current.seekTo(sec);
+  }, []);
+  const handleTimeUpdate = useCallback((sec) => setPlayhead(sec), []);
 
   // ─── Resolve lock map from DeclaredIntent / Analysis / freq data ───────────
   const resolveLockMap = async (name) => {
@@ -366,8 +377,22 @@ export default function SpectralIngest() {
           collisions={collisions}
           duration={duration}
           playhead={playhead}
-          onSeek={setPlayhead}
+          onSeek={handleSeek}
         />
+      )}
+
+      {/* Audio player — sticky so it stays reachable while calibrating the
+          lock map and anchoring vocals below. Placed between the DAWgI
+          timeline and the vocal delivery / DAWgI graph. */}
+      {audioBuffer && audioUrl && (
+        <div className="sticky top-12 z-20 mx-4 my-2 pb-2 bg-[#0a0a0c] border-b border-[#00ff00]/15">
+          <AudioPlayer
+            ref={playerRef}
+            fileUrl={audioUrl}
+            fileName={trackName || 'Audio Track'}
+            onTimeUpdate={handleTimeUpdate}
+          />
+        </div>
       )}
 
       {/* Vocal Delivery Speed Curve */}
@@ -376,7 +401,7 @@ export default function SpectralIngest() {
           autoSampleResults={autoSampleResults}
           duration={duration}
           playhead={playhead}
-          onSeek={setPlayhead}
+          onSeek={handleSeek}
           intentMeta={intentMeta}
         />
       )}
@@ -388,7 +413,7 @@ export default function SpectralIngest() {
           autoSampleResults={autoSampleResults}
           duration={duration}
           playhead={playhead}
-          onSeek={setPlayhead}
+          onSeek={handleSeek}
           intentMeta={intentMeta}
         />
       )}

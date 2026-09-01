@@ -355,7 +355,7 @@ export default function VocalDawgi() {
       {/* Audio player — play status bar moves with playback time; seeking from
           the graph drives this element so bar + playhead stay in sync. */}
       {audioBuffer && audioUrl && (
-        <div className="mx-4 mt-3">
+        <div className="sticky top-12 z-20 mx-4 mt-3 pb-2 bg-[#0a0a0c] border-b border-[#00ff00]/15">
           <AudioPlayer
             ref={playerRef}
             fileUrl={audioUrl}
