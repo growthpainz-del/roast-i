@@ -399,10 +399,11 @@ export default function Home() {
     let cancelled = false;
     (async () => {
       try {
+        console.log('[HOME-MOUNT] effect fired, fetching latest intent...');
         const latest = await base44.entities.DeclaredIntent.list('-created_date', 1);
         const rec = latest?.[0];
-        if (cancelled || !rec) return;
-
+        console.log('[HOME-MOUNT] fetch returned', { cancelled, recCount: latest?.length, recId: rec?.id, recName: rec?.track_name });
+        if (cancelled || !rec) { console.log('[HOME-MOUNT] bailing: cancelled or no rec'); return; }
         // PATH (b): cached intent exists — only swap if the DB has a genuinely
         // newer one. Compare id + updated_date so a same-record refresh (lock_map
         // edit on another page) also re-syncs. Skip if the cached copy is a draft
@@ -442,11 +443,13 @@ export default function Home() {
 
         // PATH (a): nothing cached — load the latest intent fresh.
         const intent = buildIntentFromDb(rec);
+        console.log('[HOME-MOUNT] PATH (a) — built intent, setting state', { name: intent?.track_name, lockMap: intent?.lock_map?.length });
         setDeclaredIntent(intent);
         sessionStorage.setItem('currentIntentId', rec.id);
         setIntentLocked(true);
         setStage('analyze');
-      } catch (_) {}
+        console.log('[HOME-MOUNT] PATH (a) — setStage(analyze) called');
+      } catch (e) { console.error('[HOME-MOUNT] CAUGHT ERROR:', e?.message || e, e?.stack || ''); }
     })();
     return () => { cancelled = true; };
   }, []);
