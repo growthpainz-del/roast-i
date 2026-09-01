@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -17,6 +17,7 @@ import DawgiSrtPanel from '../components/roast/DawgiSrtPanel';
 import LiveDawgiTimeline from '../components/roast/LiveDawgiTimeline';
 import SpecNoCollisionReport from '../components/roast/SpecNoCollisionReport';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
+import CaptionBar from '@/components/trainer/CaptionBar';
 import RemixPrompt from '../components/roast/RemixPrompt';
 import ComparisonView from '../components/roast/ComparisonView';
 import RevisionComparisonTable from '../components/roast/RevisionComparisonTable';
@@ -1940,6 +1941,33 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
     return { ...(base || {}), shared_peak_warnings: sharedPeakWarnings };
   })();
 
+  // Live closed-captioning — the lyric line whose predicted window contains the
+  // playhead, synced to the AudioPlayer during the roast listen. Prefers the
+  // persisted delivery_prediction (the prediction the roast scored against, kept
+  // fresh by RECOMPUTE TIMING / re-roast); falls back to building live from the
+  // intent's delivery_anchors so freshly-set Vocal DAWgI anchors show captions
+  // even before a re-roast. CaptionBar renders null when there are no cues.
+  const captions = useMemo(() => {
+    const persisted = roastData?.delivery_prediction;
+    if (persisted && Array.isArray(persisted.lines) && persisted.lines.length > 0) {
+      return buildCaptions(persisted);
+    }
+    const lyrics = declaredIntent?.lyrics || declaredIntent?._lyrics || roastData?.lyrics || '';
+    if (!lyrics.trim()) return buildCaptions(null);
+    const bpm = Number(declaredIntent?.bpm ?? roastData?.metrics?.detected_bpm ?? roastData?.bpm) || 0;
+    let pred = null;
+    try {
+      pred = buildDeliveryPrediction({
+        lyrics,
+        bpm,
+        arrangementStructure: declaredIntent?.arrangement_structure,
+        trackName: roastData?.track_name || declaredIntent?.track_name,
+        anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+      });
+    } catch (_) { pred = null; }
+    return buildCaptions(pred);
+  }, [roastData?.delivery_prediction, roastData?.lyrics, roastData?.track_name, roastData?.bpm, roastData?.metrics?.detected_bpm, declaredIntent]);
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white overflow-x-hidden">
       <div className="fixed inset-0 opacity-5 pointer-events-none" style={{ backgroundImage: `linear-gradient(rgba(0,255,0,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,0,0.1) 1px, transparent 1px)`, backgroundSize: '50px 50px' }} />
@@ -2134,6 +2162,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                 )}
                 {analyzeTab === 'roast' && (
                   <div className="space-y-4">
+                    <CaptionBar captions={captions} playhead={currentTime} />
                     {roastData?.spectral_analysis?.elements?.length > 0 && (
                       <>
                         <LiveDawgiTimeline spectralAnalysis={roastData.spectral_analysis} currentTime={currentTime} onSeek={seekFunction} />
