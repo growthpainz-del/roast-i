@@ -399,11 +399,14 @@ export default function Home() {
     let cancelled = false;
     (async () => {
       try {
-        console.log('[HOME-MOUNT] effect fired, fetching latest intent...');
         const latest = await base44.entities.DeclaredIntent.list('-created_date', 1);
         const rec = latest?.[0];
-        console.log('[HOME-MOUNT] fetch returned', { cancelled, recCount: latest?.length, recId: rec?.id, recName: rec?.track_name });
-        if (cancelled || !rec) { console.log('[HOME-MOUNT] bailing: cancelled or no rec'); return; }
+        // Don't bail on `cancelled` — React StrictMode (dev) double-invokes effects,
+        // and the first run's cleanup sets cancelled=true before the fetch resolves.
+        // Bailing the WHOLE flow on `cancelled` meant the intent never loaded in dev
+        // and the page fell back to "Start a new roast". Only bail when there's no
+        // record; letting setState proceed after unmount is a harmless no-op in React 18.
+        if (!rec) return;
         // PATH (b): cached intent exists — only swap if the DB has a genuinely
         // newer one. Compare id + updated_date so a same-record refresh (lock_map
         // edit on another page) also re-syncs. Skip if the cached copy is a draft
