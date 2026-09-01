@@ -40,13 +40,21 @@ export default function CandidateAnchorPicker({ intentMeta, onApplied }) {
     }
   };
 
-  // Detect which candidate currently matches the active set (same line_index + time pairs)
+  // Detect which candidate currently matches the active set. Signature is
+  // keyed by line_id (stable across inserts/reorders/text edits) with a
+  // line_index fallback for legacy anchors minted before the line_id
+  // migration — so a candidate saved against the pre-insert line order still
+  // matches the active set by identity, not by a now-shifted index. Keying
+  // by line_index alone would make every insert look like an edit and hide
+  // the real match.
+  const sigKey = a => (a && a.line_id != null) ? a.line_id : `__li:${a?.line_index}`;
+  const sigCmp = (x, y) => String(x[0]).localeCompare(String(y[0]));
   const activeSignature = JSON.stringify(
-    activeAnchors.map(a => [a.line_index, a.anchored_start_sec]).sort((x, y) => x[0] - y[0])
+    activeAnchors.map(a => [sigKey(a), a.anchored_start_sec]).sort(sigCmp)
   );
   const activeCandidateIdx = candidates.findIndex(c =>
     JSON.stringify(
-      (c.anchors || []).map(a => [a.line_index, a.anchored_start_sec]).sort((x, y) => x[0] - y[0])
+      (c.anchors || []).map(a => [sigKey(a), a.anchored_start_sec]).sort(sigCmp)
     ) === activeSignature
   );
 

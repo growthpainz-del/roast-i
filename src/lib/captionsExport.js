@@ -50,13 +50,13 @@ export function buildCaptions(prediction, options = {}) {
     const usable = usableForCaptions(status);
     if (!usable && !includeEstimated) {
       skipped++;
-      audit.push({ line_index: l.line_index, text: l.text, status, reason: status === 'estimated' ? 'estimated_excluded' : 'not_included' });
+      audit.push({ line_id: l.line_id ?? null, line_index: l.line_index, text: l.text, status, reason: status === 'estimated' ? 'estimated_excluded' : 'not_included' });
       continue;
     }
     const start = l.predicted_start_sec;
     if (start == null || !isFinite(start)) {
       skipped++;
-      audit.push({ line_index: l.line_index, text: l.text, status, reason: 'no_onset' });
+      audit.push({ line_id: l.line_id ?? null, line_index: l.line_index, text: l.text, status, reason: 'no_onset' });
       continue;
     }
     let end;
@@ -69,6 +69,7 @@ export function buildCaptions(prediction, options = {}) {
     if (end <= start) end = start + 0.4; // minimum visible duration
     cues.push({
       index: cues.length,
+      line_id: l.line_id ?? null,
       line_index: l.line_index,
       start,
       end,
@@ -98,7 +99,7 @@ export function buildCaptions(prediction, options = {}) {
   // the audit: never lose the information, flag it).
   const flagged = cues
     .filter(c => c.confidence_status === 'extrapolated')
-    .map(c => ({ line_index: c.line_index, text: c.text, start: c.start }));
+    .map(c => ({ line_id: c.line_id ?? null, line_index: c.line_index, text: c.text, start: c.start }));
 
   return { cues, skipped, total, audit, flagged };
 }

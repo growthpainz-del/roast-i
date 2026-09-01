@@ -50,6 +50,13 @@ export async function downloadTimedLyricsSrt(trackName, fallbackIntent) {
     arrangementStructure: usable.arrangement_structure,
     trackName,
     anchors: usable.delivery_anchors,
+    // Feed the persisted line_ids so the engine resolves anchors by their
+    // stable identity (applyAnchors keys line_id first). Without this the
+    // engine mints 'L'+ordinal fallback ids — a newly-inserted line carrying
+    // its real line_id would miss idToIndex and fall back to line_index,
+    // which is exactly when an inserted line can silently vanish from the
+    // export after the line order shifts.
+    lineIds: Array.isArray(usable.line_ids) ? usable.line_ids : null,
   });
   if (!prediction) return { ok: false, reason: 'prediction-failed' };
 
