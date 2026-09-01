@@ -504,8 +504,11 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         setTimeout(() => setSaving(null), 1400);
       } catch (e) {
         setSaving('error');
-      setTimeout(() => setSaving(null), 2200);
-    }
+        setTimeout(() => setSaving(null), 2200);
+      }
+    };
+    writeQueueRef.current = writeQueueRef.current.then(runWrite);
+    return writeQueueRef.current;
   };
 
   // Load a saved candidate's anchors into the ACTIVE slot (delivery_anchors),
