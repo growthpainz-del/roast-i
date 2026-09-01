@@ -148,6 +148,75 @@ export function activeCueAt(captions, t, usableOnly = true) {
   return null;
 }
 
+// ── SRT IMPORT (reverse of toSRT) ──────────────────────────────────────────
+// Parse an .srt string into cues [{ start, end, text }]. Tolerant of blank
+// lines, CRLF, and index numbers; only the timestamp + text block matter.
+export function parseSRT(text) {
+  const cues = [];
+  const blocks = String(text || '').replace(/\r/g, '').split(/\n\s*\n/);
+  for (const block of blocks) {
+    const lines = block.split('\n').filter((l) => l.trim().length > 0);
+    if (lines.length < 2) continue;
+    const tsIdx = lines.findIndex((l) => l.includes('-->'));
+    if (tsIdx < 0) continue;
+    const m = lines[tsIdx].match(/(\d{2}:\d{2}:\d{2})[,.](\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2})[,.](\d{3})/);
+    if (!m) continue;
+    const start = tsToSec(m[1], m[2]);
+    const end = tsToSec(m[3], m[4]);
+    const cueText = lines.slice(tsIdx + 1).join(' ').trim();
+    if (!cueText) continue;
+    cues.push({ start, end, text: cueText });
+  }
+  return cues;
+}
+function tsToSec(hms, ms) {
+  const [h, m, s] = hms.split(':').map(Number);
+  return h * 3600 + m * 60 + s + (Number(ms) || 0) / 1000;
+}
+function normText(t) {
+  return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+// Match parsed SRT cues to a delivery prediction's lyric lines by text, so an
+// SRT exported with "estimated excluded" (fewer cues than lines) still re-locks
+// the right lines instead of ordinal-guessing and shifting every anchor. Each
+// cue anchors the line whose text matches (exact, then substring); cues with no
+// match are returned as unmatched so the panel can show them instead of silent
+// misalignment. Returns { anchors, matched, unmatched }.
+export function anchorsFromSrtCues(cues, prediction) {
+  const lines = (prediction && Array.isArray(prediction.lines)) ? prediction.lines : [];
+  const used = new Set();
+  const matched = [];
+  const unmatched = [];
+  for (const cue of cues) {
+    const ct = normText(cue.text);
+    if (!ct) { unmatched.push({ cue, reason: 'empty' }); continue; }
+    let line = null;
+    for (const l of lines) {
+      if (used.has(l.line_index)) continue;
+      if (normText(l.text) === ct) { line = l; break; }
+    }
+    if (!line) {
+      for (const l of lines) {
+        if (used.has(l.line_index)) continue;
+        const lt = normText(l.text);
+        if (lt && (lt.includes(ct) || ct.includes(lt))) { line = l; break; }
+      }
+    }
+    if (line) {
+      used.add(line.line_index);
+      matched.push({
+        line_index: line.line_index,
+        line_id: line.line_id ?? null,
+        anchored_start_sec: Math.round(cue.start * 100) / 100,
+        cue_text: cue.text,
+      });
+    } else {
+      unmatched.push({ cue, reason: 'no_lyric_match' });
+    }
+  }
+  return { matched, unmatched };
+}
+
 export function downloadCaptions(content, filename, mime) {
   const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);

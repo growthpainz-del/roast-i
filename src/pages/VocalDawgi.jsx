@@ -9,6 +9,7 @@ import IntentUploadPanel from '@/components/trainer/IntentUploadPanel';
 import VocalDawgiGraph from '@/components/trainer/VocalDawgiGraph';
 import CaptionBar from '@/components/trainer/CaptionBar';
 import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
+import CaptionsImportPanel from '@/components/trainer/CaptionsImportPanel';
 import CandidateAnchorPicker from '@/components/trainer/CandidateAnchorPicker';
 import ActiveAnchorGuide from '@/components/trainer/ActiveAnchorGuide';
 import AudioPlayer from '@/components/audio/AudioPlayer';
@@ -175,6 +176,15 @@ export default function VocalDawgi() {
   // highlight tracks the newly-written delivery_anchors without a full reload.
   const handleCandidateApplied = useCallback((updated) => {
     setIntentMeta(prev => (prev ? { ...prev, ...updated } : prev));
+  }, []);
+
+  // SRT import → same persist path as a graph tap, then bump graphKey so the
+  // graph remounts and reloads the freshly-locked anchor set.
+  const handleImportAnchors = useCallback((res) => {
+    setIntentMeta(prev => prev
+      ? { ...prev, delivery_anchors: res.delivery_anchors, anchor_history: res.anchor_history }
+      : prev);
+    setGraphKey(k => k + 1);
   }, []);
 
   const handleRefresh = () => {
@@ -388,6 +398,16 @@ export default function VocalDawgi() {
           onPlayPause={handlePlayPause}
           onRestart={handleRestart}
           onAnchorsChanged={handleAnchorsChanged}
+        />
+      )}
+
+      {/* Caption import — reverse of export: lock an .srt's timings as anchors */}
+      {prediction && intentMeta && (
+        <CaptionsImportPanel
+          prediction={prediction}
+          intentMeta={intentMeta}
+          predictedByLine={predictedByLine}
+          onAnchorsChanged={handleImportAnchors}
         />
       )}
 
