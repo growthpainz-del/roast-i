@@ -164,6 +164,69 @@ export function applyLyricLineEdits(lyricsText, editsByLineIndex, knownSections 
   return rawLines.join('\n');
 }
 
+// line_ids — the parallel stable-identity array (Option B). Sibling to the
+// index-based helpers above: SYNC LYRICS only rewrites existing line text in
+// place (applyLyricLineEdits, untouched by this migration) and never inserts
+// or deletes, so it never mints or removes an id. Only insert-at-playhead
+// (mint) and delete-line (remove) manage this array. Every write path that
+// touches `lyrics` must update `line_ids` in the SAME call — never two
+// separate writes — or the two fields desync (same bug class as piano
+// lingering in style_spec after lock_map removal).
+let __lineIdsLengthWarned = false;
+
+// Load-time sanity check: line_ids and lyrics are two fields both representing
+// "the lines of this song" — a length mismatch means a prior write desynced
+// them. LOUD warning, never silent truncation. Mint stable ordinal ids
+// ('L0','L1',…) for legacy records that have no persisted array yet; the
+// Stage 2 backfill persists these onto the intent so they survive rebuilds.
+export function reconcileLineIds(lineIds, lineCount) {
+  if (!Array.isArray(lineIds) || lineIds.length === 0) {
+    return Array.from({ length: lineCount }, (_, i) => `L${i}`);
+  }
+  if (lineIds.length !== lineCount) {
+    if (!__lineIdsLengthWarned) {
+      __lineIdsLengthWarned = true;
+      console.warn(
+        `[deliveryPrediction] line_ids.length (${lineIds.length}) !== parsed lyrics line count (${lineCount}) — the parallel array and lyrics have desynced. Falling back to ordinal ids; correct the source intent.`
+      );
+    }
+    return Array.from({ length: lineCount }, (_, i) => lineIds[i] || `L${i}`);
+  }
+  return lineIds;
+}
+
+// Map a line_id to its raw lyrics.split('\n') index — the id-based sibling of
+// mapLineIndexToRawIndex. lineIds is parallel to parsed line_index, so the
+// parsed index for lineIds[i] is i, and rawMap[i] gives the raw line. Returns a
+// Map<line_id, rawIndex>.
+export function mapLineIdToRawIndex(lyricsText, lineIds, knownSections = null) {
+  const rawMap = mapLineIndexToRawIndex(lyricsText, knownSections);
+  const m = new Map();
+  for (let i = 0; i < rawMap.length; i++) {
+    const id = lineIds && lineIds[i] ? lineIds[i] : `L${i}`;
+    m.set(id, rawMap[i]);
+  }
+  return m;
+}
+
+// id-based sibling of applyLyricLineEdit — rewrites ONE line by its stable
+// line_id. Used by the (future) insert/delete paths; SYNC LYRICS keeps the
+// index-based applyLyricLineEdits.
+export function applyLyricLineEditById(lyricsText, lineId, newText, lineIds, knownSections = null) {
+  const rawMap = mapLineIndexToRawIndex(lyricsText, knownSections);
+  let idx = -1;
+  for (let i = 0; i < rawMap.length; i++) {
+    const id = lineIds && lineIds[i] ? lineIds[i] : `L${i}`;
+    if (id === lineId) { idx = i; break; }
+  }
+  if (idx < 0) return null;
+  const rawIdx = rawMap[idx];
+  if (rawIdx == null) return null;
+  const rawLines = (lyricsText || '').split('\n');
+  rawLines[rawIdx] = newText;
+  return rawLines.join('\n');
+}
+
 function parseLines(lyricsText, knownSections = null) {
   const out = [];
   let section = null;
@@ -199,7 +262,7 @@ function groupLinesBySection(lines) {
   return groups;
 }
 
-function buildLine({ line, lineIndex, ordinal, section, lineStart, lineEnd, bpm, barsPerLine }) {
+function buildLine({ line, lineId, lineIndex, ordinal, section, lineStart, lineEnd, bpm, barsPerLine }) {
   const text = line.text;
   const wordsRaw = text.split(/\s+/).filter(Boolean);
 
@@ -261,6 +324,7 @@ function buildLine({ line, lineIndex, ordinal, section, lineStart, lineEnd, bpm,
   }
 
   return {
+    line_id: lineId,
     line_index: lineIndex,
     ordinal,
     section: section || null,
@@ -352,8 +416,27 @@ function applyAnchors(lines, anchors, barDuration) {
   if (!anchors || anchors.length === 0) {
     return lines.map(l => ({ ...l, confidence_status: 'estimated' }));
   }
-  const sorted = [...anchors].sort((a, b) => a.line_index - b.line_index);
-  const anchorByLine = new Map(sorted.map(a => [a.line_index, a]));
+  // Resolve each anchor to a line index — line_id first (stable across
+  // inserts/reorders/text edits), line_index fallback for legacy anchors
+  // minted before the line_id migration. Same transition-tolerant rule as
+  // the lock-map proposed_range sibling pattern.
+  const idToIndex = new Map();
+  lines.forEach((l, i) => { if (l.line_id) idToIndex.set(l.line_id, i); });
+  const resolved = anchors.map(a => {
+    if (!a) return null;
+    if (a.line_id != null && idToIndex.has(a.line_id)) {
+      return { ...a, _idx: idToIndex.get(a.line_id) };
+    }
+    if (a.line_index != null) {
+      return { ...a, _idx: a.line_index };
+    }
+    return null;
+  }).filter(Boolean);
+  if (!resolved.length) {
+    return lines.map(l => ({ ...l, confidence_status: 'estimated' }));
+  }
+  const sorted = resolved.sort((a, b) => a._idx - b._idx);
+  const anchorByLine = new Map(sorted.map(a => [a._idx, a]));
   const out = lines.map((l, i) => {
     const a = anchorByLine.get(i);
     if (a) {
@@ -370,7 +453,7 @@ function applyAnchors(lines, anchors, barDuration) {
   // Interpolate between consecutive anchors — linear across the real span.
   for (let k = 0; k < sorted.length - 1; k++) {
     const a = sorted[k], b = sorted[k + 1];
-    const la = a.line_index, lb = b.line_index;
+    const la = a._idx, lb = b._idx;
     if (lb - la <= 1) continue;
     const span = b.anchored_start_sec - a.anchored_start_sec;
     const step = span / (lb - la);
@@ -382,13 +465,13 @@ function applyAnchors(lines, anchors, barDuration) {
   }
   // Extrapolate before the first anchor (bar-math spacing backward from it).
   const first = sorted[0];
-  for (let i = first.line_index - 1; i >= 0; i--) {
+  for (let i = first._idx - 1; i >= 0; i--) {
     const onset = out[i + 1].predicted_start_sec - barDuration;
     out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
   }
   // Extrapolate after the last anchor.
   const last = sorted[sorted.length - 1];
-  for (let i = last.line_index + 1; i < out.length; i++) {
+  for (let i = last._idx + 1; i < out.length; i++) {
     const onset = out[i - 1].predicted_start_sec + barDuration;
     out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
   }
@@ -416,7 +499,7 @@ function rollupConfidence(lines) {
 //   arrangementStructure — DeclaredIntent.arrangement_structure (optional)
 //   trackName           — string (optional, for identification)
 //   barsPerLine         — default 1
-export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors, bpmSource = null, crossCheck = null }) {
+export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors, bpmSource = null, crossCheck = null, lineIds = null }) {
   if (!lyrics || !String(lyrics).trim() || !bpm) return null;
   const spb = secondsPerBar(bpm);
   const barDuration = barsPerLine * spb;
@@ -430,6 +513,12 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
 
   const lines = parseLines(lyrics, knownSections);
   if (!lines.length) return null;
+
+  // line_ids: parallel array to parsed lyric lines (Option B). Assigned once,
+  // persisted on the intent, stable across rebuilds regardless of text edits.
+  // Length mismatch = the parallel array and lyrics desynced — loud warning,
+  // never silent truncation (reconcileLineIds).
+  const safeLineIds = reconcileLineIds(lineIds, lines.length);
 
   const groups = groupLinesBySection(lines);
   let cumulativeSec = 0;
@@ -448,7 +537,7 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
       const lineStart = anchorSec + j * barsPerLine * spb;
       const lineEnd = lineStart + barsPerLine * spb;
       outLines.push(buildLine({
-        line, lineIndex, ordinal: lineIndex + 1, section: group.section,
+        line, lineId: safeLineIds[lineIndex], lineIndex, ordinal: lineIndex + 1, section: group.section,
         lineStart, lineEnd, bpm, barsPerLine,
       }));
       lineIndex++;

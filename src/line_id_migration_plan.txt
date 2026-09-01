@@ -46,6 +46,31 @@ OTHER CONFIRMED DECISIONS
   lookup in the SAME change — not a follow-up.
 
 ================================================================
+BUILD CONDITIONS (non-negotiable)
+================================================================
+1. ATOMIC WRITE RULE: every write path that touches `lyrics` must update
+   `line_ids` in the SAME call, never as two separate writes. line_ids and
+   lyrics are two fields both representing "the lines of this song" — any
+   path that writes one without the other silently desyncs them. Same bug
+   class as piano staying in style_spec after lock_map removal, cello range
+   not carrying across version forks, declared_exclusions vanishing on the
+   last version bump. Enforced by routing ALL lyric+id mutations through
+   one helper, not by hoping callers remember.
+
+2. LOAD-TIME LENGTH CHECK: line_ids.length !== parseLines(lyrics).length
+   fires a LOUD warning, never a silent truncation. Catch desync at the
+   earliest point, not after an anchor has already written to the wrong id.
+
+3. SCOPE — only TWO write paths ever manage line_ids:
+   - insert-at-playhead  -> mint a new id
+   - delete-line (future) -> remove one id
+   The SYNC LYRICS feature stays UNTOUCHED — it only rewrites existing
+   line text in place (applyLyricLineEdits / persistLyricEdits), never
+   inserts or deletes, so it never mints or removes an id. It is a pure
+   consumer of the existing array. Nothing outside those two paths gets
+   to touch line_ids.
+
+================================================================
 STAGING
 ================================================================
 
