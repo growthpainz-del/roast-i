@@ -24,6 +24,24 @@ function mixToMono(audioBuffer) {
   return out;
 }
 
+// Downsample a mono Float32Array to a lower sample rate via OfflineAudioContext.
+// Large WAVs (4+ min / 40MB+) make 5 sequential full-length bandpass renders OOM
+// or hang the tab — rendering at 22050 Hz halves memory and render time with no
+// loss for elements below 11 kHz (vocals, bass, mids). Skipped when already low-rate.
+async function downsampleMono(monoData, srcRate, targetRate = 22050) {
+  if (!monoData || srcRate <= targetRate) return { data: monoData, rate: srcRate };
+  const outLen = Math.max(1, Math.floor(monoData.length * targetRate / srcRate));
+  const offlineCtx = new OfflineAudioContext(1, outLen, targetRate);
+  const inBuf = offlineCtx.createBuffer(1, monoData.length, srcRate);
+  inBuf.getChannelData(0).set(monoData);
+  const src = offlineCtx.createBufferSource();
+  src.buffer = inBuf;
+  src.connect(offlineCtx.destination);
+  src.start(0);
+  const rendered = await offlineCtx.startRendering();
+  return { data: rendered.getChannelData(0), rate: targetRate };
+}
+
 // Render pre-mixed mono PCM through a bandpass filter and return filtered PCM.
 // Uses copyToChannel to avoid re-mixing per element.
 async function renderBandpass(monoData, sampleRate, centerFreq, q) {
@@ -302,12 +320,17 @@ function applySharedPeakWarnings(results, source) {
 // allocating multiple full-length OfflineAudioContext buffers simultaneously —
 // that caused tab crashes on large WAV files (12 parallel contexts × 30MB+ each).
 export async function autoSample(audioBuffer, lockMap, source) {
-  const monoData = mixToMono(audioBuffer);
+  const fullMono = mixToMono(audioBuffer);
   const sr = audioBuffer.sampleRate;
+  // Downsample once before the element loop so 5 bandpass renders run at half
+  // length/memory — the difference between completing and OOM-crashing on a
+  // 4-minute / 40MB+ WAV. Original full-rate buffer stays referenced by
+  // autoSampleElement only when monoData is null (not the case here).
+  const { data: monoData, rate: effectiveSr } = await downsampleMono(fullMono, sr);
   const results = [];
   for (const entry of lockMap) {
     const hz = entry.hz_range || entry.hzRange || [0, 0];
-    const result = await autoSampleElement(audioBuffer, entry.element, hz, monoData, sr);
+    const result = await autoSampleElement(audioBuffer, entry.element, hz, monoData, effectiveSr);
     results.push(result);
   }
   return applySharedPeakWarnings(results, source);
