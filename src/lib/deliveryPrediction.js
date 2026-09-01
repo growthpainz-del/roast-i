@@ -659,16 +659,30 @@ function applyAnchors(lines, anchors, barDuration) {
     }
   }
   // Extrapolate before the first anchor (bar-math spacing backward from it).
+  // OVERLAP GUARD (symmetric to the interpolation skip): when the first anchor
+  // shares/crosses the second (first.time >= second.time), it's part of an
+  // overlap — extrapolating backward from it would yank every earlier line left
+  // out of song position, the "outer lyrics rearrange when I overlap" symptom.
+  // Skip and let those lines keep their bar-math onsets. Single anchor is never
+  // an overlap, so it still seeds the beat grid outward.
   const first = sorted[0];
-  for (let i = first._idx - 1; i >= 0; i--) {
-    const onset = out[i + 1].predicted_start_sec - barDuration;
-    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
+  const firstIsOverlap = sorted.length >= 2 && first.anchored_start_sec >= sorted[1].anchored_start_sec;
+  if (!firstIsOverlap) {
+    for (let i = first._idx - 1; i >= 0; i--) {
+      const onset = out[i + 1].predicted_start_sec - barDuration;
+      out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
+    }
   }
-  // Extrapolate after the last anchor.
+  // Extrapolate after the last anchor — same overlap guard: when the last
+  // anchor shares/crosses the prior one, extrapolating forward would pull
+  // every later line left. Skip so they stay at bar-math.
   const last = sorted[sorted.length - 1];
-  for (let i = last._idx + 1; i < out.length; i++) {
-    const onset = out[i - 1].predicted_start_sec + barDuration;
-    out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
+  const lastIsOverlap = sorted.length >= 2 && last.anchored_start_sec <= sorted[sorted.length - 2].anchored_start_sec;
+  if (!lastIsOverlap) {
+    for (let i = last._idx + 1; i < out.length; i++) {
+      const onset = out[i - 1].predicted_start_sec + barDuration;
+      out[i] = { ...out[i], predicted_start_sec: round3(onset), predicted_end_sec: round3(onset + barDuration), confidence_status: 'extrapolated' };
+    }
   }
   return out;
 }
