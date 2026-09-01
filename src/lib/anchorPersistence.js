@@ -35,14 +35,27 @@ export async function resolveWriteTargetId(intentMeta) {
 // entry freezes the drift datum (predicted vs anchored) at apply time, per the
 // anchor_history schema. Method defaults to 'guide' for guide-origin changes.
 export function auditEntriesFor(from, to, now, predictedByLine, trackName) {
-  const fromMap = new Map((from || []).map(a => [a.line_index, a]));
-  const toMap = new Map((to || []).map(a => [a.line_index, a]));
+  // Key by line_id (stable) when present, fall back to a line_index synthetic
+  // key for legacy anchors minted before the line_id migration — same
+  // transition-tolerant rule as applyAnchors. Keying by line_index alone here
+  // would silently corrupt the audit trail once delivery_anchors moves to
+  // line_id-keyed storage (the quiet bug this migration exists to prevent):
+  // a re-pin would look like a remove+set pair under the wrong key, inflating
+  // anchor_history with phantom entries instead of one clean 'set'.
+  const anchorKey = a => {
+    if (!a) return null;
+    if (a.line_id != null) return a.line_id;
+    if (a.line_index != null) return `__li:${a.line_index}`;
+    return null;
+  };
+  const fromMap = new Map((from || []).map(a => [anchorKey(a), a]).filter(([k]) => k != null));
+  const toMap = new Map((to || []).map(a => [anchorKey(a), a]).filter(([k]) => k != null));
   const entries = [];
   for (const a of (from || [])) {
-    if (!toMap.has(a.line_index)) {
+    if (!toMap.has(anchorKey(a))) {
       const pred = predictedByLine?.get(a.line_index);
       entries.push({
-        line_index: a.line_index, action: 'remove',
+        line_id: a.line_id ?? null, line_index: a.line_index, action: 'remove',
         anchored_start_sec: null, prev_start_sec: a.anchored_start_sec ?? null,
         predicted_start_sec: pred ?? null, delta_sec: null,
         set_by: 'artist', set_at: now, method: 'guide', track_name: trackName || '',
@@ -50,7 +63,7 @@ export function auditEntriesFor(from, to, now, predictedByLine, trackName) {
     }
   }
   for (const a of (to || [])) {
-    const f = fromMap.get(a.line_index);
+    const f = fromMap.get(anchorKey(a));
     const isNew = !f;
     const isChanged = !!f && (f.anchored_start_sec ?? null) !== (a.anchored_start_sec ?? null);
     if (isNew || isChanged) {
@@ -58,7 +71,7 @@ export function auditEntriesFor(from, to, now, predictedByLine, trackName) {
       const delta = (pred != null && a.anchored_start_sec != null)
         ? Math.round((a.anchored_start_sec - pred) * 1000) / 1000 : null;
       entries.push({
-        line_index: a.line_index, action: 'set',
+        line_id: a.line_id ?? null, line_index: a.line_index, action: 'set',
         anchored_start_sec: a.anchored_start_sec,
         prev_start_sec: f ? (f.anchored_start_sec ?? null) : null,
         predicted_start_sec: pred ?? null, delta_sec: delta,
@@ -66,7 +79,7 @@ export function auditEntriesFor(from, to, now, predictedByLine, trackName) {
       });
     }
   }
-  return entries.sort((a, b) => a.line_index - b.line_index);
+  return entries.sort((a, b) => (a.line_index ?? 0) - (b.line_index ?? 0));
 }
 
 // Persist nextAnchors + appended audit entries to the resolved intent record.

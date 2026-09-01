@@ -165,13 +165,17 @@
     },
     "delivery_anchors": {
       "type": "array",
-      "description": "Artist-pinned timing anchors for lyric lines \u2014 the INPUT half of the Vocal DAWgI graph. Each anchor pins a known lyric line to a real measured time, upgrading that line's predicted onset from bar-math (estimated) to artist-anchored. Lives on the intent file (not session state) so anchors persist across re-roasts and travel with the track \u2014 same category as arrangement_structure and lock_map: artist-declared truth about the track. The delivery prediction layer interpolates line onsets linearly between two anchors (kills accumulated drift \u2014 error can't propagate past an anchor) and extrapolates bar-math outward from the nearest anchor before the first / after the last. Per-line confidence_status mirrors the lock-map range_status progression: estimated \u2192 interpolated (between two anchors) \u2192 anchored (this exact line). Artist-sovereign: the system may PROPOSE an anchor but never auto-write one (same rule as proposed_range on hz_range).",
+      "description": "Artist-pinned timing anchors for lyric lines \u2014 the INPUT half of the Vocal DAWgI graph. Each anchor pins a known lyric line to a real measured time, upgrading that line's predicted onset from bar-math (estimated) to artist-anchored. Lives on the intent file (not session state) so anchors persist across re-roasts and travel with the track \u2014 same category as arrangement_structure and lock_map: artist-declared truth about the track. The delivery prediction layer interpolates line onsets linearly between two anchors (kills accumulated drift \u2014 error can't propagate past an anchor) and extrapolates bar-math outward from the nearest anchor before the first / after the last. Per-line confidence_status mirrors the lock-map range_status progression: estimated \u2192 interpolated (between two anchors) \u2192 anchored (this exact line). Artist-sovereign: the system may PROPOSE an anchor but never auto-write one (same rule as proposed_range on hz_range). Each anchor carries a stable line_id (Option B) identifying the pinned line; legacy anchors minted before the line_id migration carry line_index only and are matched via line_index fallback (transition-tolerant).",
       "items": {
         "type": "object",
         "properties": {
+          "line_id": {
+            "type": "string",
+            "description": "Stable identity of the pinned lyric line (parallel to the line_ids array). Survives text edits, inserts, and reorders \u2014 assigned once, never re-derived from content. Null on legacy anchors minted before the line_id migration; matched via line_index fallback."
+          },
           "line_index": {
             "type": "number",
-            "description": "Index into delivery_prediction.lines (0-based) of the anchored line."
+            "description": "Index into delivery_prediction.lines (0-based) of the anchored line. Retained as a display/legacy fallback alongside line_id."
           },
           "anchored_start_sec": {
             "type": "number",
@@ -199,13 +203,17 @@
     },
     "anchor_history": {
       "type": "array",
-      "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_index, action, the pinned time, the previous time it replaced (prev_start_sec), the prediction's onset AT apply time (predicted_start_sec) and the drift (delta_sec = anchored - predicted), plus full provenance (set_by='artist', set_at, method, track_name snapshot). Capturing predicted_start_sec at apply time \u2014 BEFORE the new anchor re-interpolates the prediction around it \u2014 turns every anchor into a labelled drift datum (predicted X, actual Y, delta Z) for the PSDS study, accumulated as a byproduct of normal work. Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE so the sync can be re-loaded or audited later. Never trimmed by the system \u2014 only appended to.",
+      "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_id and line_index, action, the pinned time, the previous time it replaced (prev_start_sec), the prediction's onset AT apply time (predicted_start_sec) and the drift (delta_sec = anchored - predicted), plus full provenance (set_by='artist', set_at, method, track_name snapshot). Capturing predicted_start_sec at apply time \u2014 BEFORE the new anchor re-interpolates the prediction around it \u2014 turns every anchor into a labelled drift datum (predicted X, actual Y, delta Z) for the PSDS study, accumulated as a byproduct of normal work. Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE so the sync can be re-loaded or audited later. Never trimmed by the system \u2014 only appended to.",
       "items": {
         "type": "object",
         "properties": {
+          "line_id": {
+            "type": "string",
+            "description": "Stable identity of the affected line at the time of this change. Null on legacy entries minted before the line_id migration."
+          },
           "line_index": {
             "type": "number",
-            "description": "Index into delivery_prediction.lines (0-based) of the affected line."
+            "description": "Index into delivery_prediction.lines (0-based) of the affected line. Retained for legacy compatibility and display ordering."
           },
           "action": {
             "type": "string",
@@ -272,10 +280,14 @@
           },
           "anchors": {
             "type": "array",
-            "description": "The full delivery_anchors snapshot for this candidate \u2014 same shape as delivery_anchors items (line_index, anchored_start_sec, set_by, set_at, method).",
+            "description": "The full delivery_anchors snapshot for this candidate \u2014 same shape as delivery_anchors items (line_id, line_index, anchored_start_sec, set_by, set_at, method).",
             "items": {
               "type": "object",
               "properties": {
+                "line_id": {
+                  "type": "string",
+                  "description": "Stable identity of the pinned line. Null on legacy candidate anchors minted before the line_id migration."
+                },
                 "line_index": {
                   "type": "number"
                 },
@@ -721,17 +733,28 @@
     },
     "lyrics": {
       "type": "string",
-      "description": "Vaulted lyrics (phonetic spelling preserved)"
+      "description": "Vaulted lyrics (phonetic spelling preserved). Single source of truth for line text. line_ids is the parallel array of stable per-line identities \u2014 the two are written together atomically (insert/delete mint/remove an id in the same call) so they never desync."
+    },
+    "line_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Parallel array of stable per-line identities, indexed identically to parseLines(lyrics) (the parsed-lyric line order, NOT the raw split('\\n') order \u2014 section headers, blank lines, and stage-direction-only lines are skipped, matching mapLineIndexToRawIndex). Option B: assigned once, persisted, stable across rebuilds regardless of what a line's text becomes \u2014 the SAME category as delivery_anchors / lock_map / anchor_history (artist-declared truth, never re-derived from parsing on every load). Distinct from the engine's runtime reconciliation (reconcileLineIds mints 'L'+ordinal only as a legacy/backfill fallback when this array is absent). Atomic-write rule: every write path that touches `lyrics` must update `line_ids` in the same call \u2014 only insert-at-playhead (mint) and delete-line (remove) manage this array; SYNC LYRICS rewrites existing line text in place without changing count and is a pure consumer. Load-time length check: line_ids.length !== parseLines(lyrics).length fires a loud warning, never silent truncation."
     },
     "timed_lyrics": {
       "type": "array",
-      "description": "Synced/timed lyrics \u2014 the per-line timing counterpart to the plain `lyrics` string. Each entry is {line_index, text, start_sec, end_sec} (SRT-like). line_index aligns to delivery_prediction.lines. Phonetics stay in `lyrics`; this carries timing only. Source priority: (1) artist-authored import (paste/import .lrc/.srt in the wizard) \u2014 when present this is the field's value verbatim; (2) when no authored file exists the roast auto-populates from the delivery_prediction snapshot so the field is never empty for a roast (resolved at roast time, not persisted back, so authored/predicted stays distinguishable).",
+      "description": "Synced/timed lyrics \u2014 the per-line timing counterpart to the plain `lyrics` string. Each entry is {line_id, line_index, text, start_sec, end_sec} (SRT-like). line_id aligns to delivery_prediction.lines.line_id (stable); line_index retained as a legacy fallback. Phonetics stay in `lyrics`; this carries timing only. Source priority: (1) artist-authored import (paste/import .lrc/.srt in the wizard) \u2014 when present this is the field's value verbatim; (2) when no authored file exists the roast auto-populates from the delivery_prediction snapshot so the field is never empty for a roast (resolved at roast time, not persisted back, so authored/predicted stays distinguishable).",
       "items": {
         "type": "object",
         "properties": {
+          "line_id": {
+            "type": "string",
+            "description": "Stable identity of this lyric line (parallel to line_ids). Null on legacy entries minted before the line_id migration."
+          },
           "line_index": {
             "type": "number",
-            "description": "Index into delivery_prediction.lines (0-based)"
+            "description": "Index into delivery_prediction.lines (0-based). Retained as a legacy fallback alongside line_id."
           },
           "text": {
             "type": "string",
