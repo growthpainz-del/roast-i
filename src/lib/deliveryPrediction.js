@@ -637,11 +637,20 @@ function applyAnchors(lines, anchors, barDuration) {
     return { ...l, confidence_status: 'estimated' };
   });
   // Interpolate between consecutive anchors — linear across the real span.
+  // OVERLAP / OUT-OF-ORDER GUARD: only interpolate across a strictly POSITIVE
+  // span. When two anchors share a time (overlap) or cross (a later line pinned
+  // earlier than an earlier line), the span is ≤ 0 and a naive linear interp
+  // would re-stamp every line between them with DECREASING times — their ticks
+  // sweep right-to-left on the timeline, which reads as the section "flipping"
+  // the moment you tag it. Skip those segments: the in-between lines keep their
+  // bar-math estimated onsets (already set above) and stay put. Only genuinely
+  // ordered anchor pairs drag their neighbors, and only forward.
   for (let k = 0; k < sorted.length - 1; k++) {
     const a = sorted[k], b = sorted[k + 1];
     const la = a._idx, lb = b._idx;
     if (lb - la <= 1) continue;
     const span = b.anchored_start_sec - a.anchored_start_sec;
+    if (span <= 0) continue;
     const step = span / (lb - la);
     for (let i = la + 1; i < lb; i++) {
       if (i < 0 || i >= out.length) continue;
