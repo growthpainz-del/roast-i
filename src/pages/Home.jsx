@@ -446,13 +446,11 @@ export default function Home() {
 
         // PATH (a): nothing cached — load the latest intent fresh.
         const intent = buildIntentFromDb(rec);
-        console.log('[HOME-MOUNT] PATH (a) — built intent, setting state', { name: intent?.track_name, lockMap: intent?.lock_map?.length });
         setDeclaredIntent(intent);
         sessionStorage.setItem('currentIntentId', rec.id);
         setIntentLocked(true);
         setStage('analyze');
-        console.log('[HOME-MOUNT] PATH (a) — setStage(analyze) called');
-      } catch (e) { console.error('[HOME-MOUNT] CAUGHT ERROR:', e?.message || e, e?.stack || ''); }
+      } catch (e) { console.error('[Home intent-load] failed:', e?.message || e); }
     })();
     return () => { cancelled = true; };
   }, []);
