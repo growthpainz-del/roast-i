@@ -1968,9 +1968,12 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
   // intent's delivery_anchors so freshly-set Vocal DAWgI anchors show captions
   // even before a re-roast. CaptionBar renders null when there are no cues.
   const captions = useMemo(() => {
+    // includeEstimated:true so the live eyeball tool surfaces bar-math-only lines
+    // (dimmed via CaptionBar's estimated style) instead of rendering nothing when
+    // no Vocal DAWgI anchors are set yet — the SRT export still excludes them.
     const persisted = roastData?.delivery_prediction;
     if (persisted && Array.isArray(persisted.lines) && persisted.lines.length > 0) {
-      return buildCaptions(persisted);
+      return buildCaptions(persisted, { includeEstimated: true });
     }
     const lyrics = declaredIntent?.lyrics || declaredIntent?._lyrics || roastData?.lyrics || '';
     if (!lyrics.trim()) return buildCaptions(null);
@@ -1985,7 +1988,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
       });
     } catch (_) { pred = null; }
-    return buildCaptions(pred);
+    return buildCaptions(pred, { includeEstimated: true });
   }, [roastData?.delivery_prediction, roastData?.lyrics, roastData?.track_name, roastData?.bpm, roastData?.metrics?.detected_bpm, declaredIntent]);
 
   return (
