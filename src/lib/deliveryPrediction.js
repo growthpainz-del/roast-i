@@ -95,6 +95,31 @@ export function normSection(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+// Tolerant section-header match against the declared arrangement sections.
+// Lyric headers often carry a description after the canonical name —
+// "[Hook - ad-libbed and half-spoken, beat drops sparser]" vs the declared
+// "hook (ad-libbed, sparser)" — and an exact-only match treats those headers
+// as stage directions, so their lines silently inherit the PREVIOUS section.
+// That scrambles section grouping end-to-end: delivery placement (per-group
+// cumulative anchoring), REFRESH ORDER boundaries, the timing audit, and the
+// arrangement verifier's transcript map all key off the parsed section.
+// Match when the header's full text OR its leading name (before a " - " dash
+// or comma) is a declared section name, or a declared name extends the
+// leading name ("hook" also matches declared "hook (ad-libbed, sparser)").
+// Purely descriptive brackets ("[piano single note climb]", "[END]") with no
+// declared counterpart still stay stage directions.
+export function matchesKnownSection(candidate, knownSections) {
+  if (!knownSections) return true; // no declared structure — legacy: every bracket is a header
+  const full = normSection(candidate);
+  if (knownSections.has(full)) return true;
+  const head = String(candidate || '').split(/\s[-–]\s|,/)[0];
+  const headNorm = normSection(head);
+  if (!headNorm) return false;
+  if (knownSections.has(headNorm)) return true;
+  for (const k of knownSections) if (k.startsWith(headNorm)) return true;
+  return false;
+}
+
 // Parse lyric text into ordered content lines, tracking the active [section header].
 // When `knownSections` (a Set of normalized arrangement-structure section names)
 // is provided, ONLY bracket lines that match a declared section name are treated
@@ -118,7 +143,7 @@ function mapLineIndexToRawIndex(lyricsText, knownSections = null) {
     const trimmed = rawLines[rawIdx].trim();
     if (/^\[.+\]$/.test(trimmed)) {
       const candidate = trimmed.replace(/[\[\]]/g, '');
-      if (!knownSections || knownSections.has(normSection(candidate))) section = candidate;
+      if (matchesKnownSection(candidate, knownSections)) section = candidate;
       continue;
     }
     if (!trimmed) continue;
@@ -420,7 +445,7 @@ function parseLines(lyricsText, knownSections = null) {
     const trimmed = raw.trim();
     if (/^\[.+\]$/.test(trimmed)) {
       const candidate = trimmed.replace(/[\[\]]/g, '');
-      if (!knownSections || knownSections.has(normSection(candidate))) {
+      if (matchesKnownSection(candidate, knownSections)) {
         section = candidate;
       }
       // else: stage-direction bracket — leave `section` unchanged
