@@ -75,7 +75,11 @@ export default function SpectralIngestInput({ onIngest, isLoading }) {
       if (!el.element) return `Element missing "element" field: ${JSON.stringify(el).slice(0, 80)}`;
       if (!el.declared_range) return `Element "${el.element}" missing "declared_range" field`;
       if (typeof el.measured_peak_hz !== 'number') return `Element "${el.element}" missing or invalid "measured_peak_hz" (must be number)`;
-      if (typeof el.measured_energy !== 'number') return `Element "${el.element}" missing or invalid "measured_energy" (must be number)`;
+      // measured_energy may be null/absent — SpecNo can't always measure an
+      // element's energy on a given pass (e.g. cello absent from that render).
+      // Reject wrong-typed values, but let unmeasured (null) pass through —
+      // every downstream consumer guards with a typeof-number check.
+      if (el.measured_energy != null && typeof el.measured_energy !== 'number') return `Element "${el.element}" invalid "measured_energy" (must be number or null — null = not measured)`;
       if (typeof el.within_lock !== 'boolean') return `Element "${el.element}" missing or invalid "within_lock" (must be boolean)`;
     }
     return null;

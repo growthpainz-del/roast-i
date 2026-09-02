@@ -26,7 +26,10 @@ Deno.serve(async (req) => {
       if (!el.element) reasons.push('missing element name');
       if (!el.declared_range) reasons.push('missing declared_range');
       if (typeof el.measured_peak_hz !== 'number') reasons.push('measured_peak_hz must be a number');
-      if (typeof el.measured_energy !== 'number') reasons.push('measured_energy must be a number');
+      // null/absent energy is valid — SpecNo can't always measure an element's
+      // energy on a given pass. Wrong-typed values still reject. The burial
+      // check below already guards with a typeof-number test.
+      if (el.measured_energy != null && typeof el.measured_energy !== 'number') reasons.push('measured_energy must be a number or null');
       if (typeof el.within_lock !== 'boolean') reasons.push('within_lock must be a boolean');
       if (reasons.length > 0) rejected_elements.push({ element: el.element || '(unnamed)', reasons });
       else validElements.push(el);
