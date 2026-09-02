@@ -788,6 +788,7 @@ ${buildRoleBoundaryAddendum()}
             arrangementStructure: sections,
             trackName: resolvedName,
             anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+            sectionBoundaries: Array.isArray(declaredIntent?.section_boundaries) ? declaredIntent.section_boundaries : undefined,
           });
         } catch (_) { /* transcript is advisory — fall back to declared/estimated windows */ }
         const verdictStr = renderArrangementVerdict(buildArrangementTable(sections, sampled, transcript));
@@ -1737,6 +1738,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         arrangementStructure: intent?.arrangement_structure,
         trackName: roastData.track_name || intent.track_name,
         anchors: Array.isArray(intent?.delivery_anchors) ? intent.delivery_anchors : undefined,
+        sectionBoundaries: Array.isArray(intent?.section_boundaries) ? intent.section_boundaries : undefined,
       });
 
       let dawgi_srt = '';
@@ -1994,6 +1996,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
         arrangementStructure: declaredIntent?.arrangement_structure,
         trackName: roastData?.track_name || declaredIntent?.track_name,
         anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+        sectionBoundaries: Array.isArray(declaredIntent?.section_boundaries) ? declaredIntent.section_boundaries : undefined,
       });
     } catch (_) { pred = null; }
     return buildCaptions(pred, { includeEstimated: true });

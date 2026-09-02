@@ -201,6 +201,48 @@
         ]
       }
     },
+    "section_boundaries": {
+      "type": "array",
+      "description": "Artist-pinned section windows from the Vocal DAWgI section lane \u2014 the section-level sibling of delivery_anchors. Each entry pins ONE lyric section occurrence's real start (and optionally end) time, overriding the estimated windows the delivery prediction otherwise derives from declared start_sec hints / cumulative bar-math. Keyed by section_key = `<normName>#<occurrence>` (normalized section name + ordinal of that group in parsed lyric order, e.g. 'hook#2' = the second Hook group), so repeated headers pin independently and match delivery_prediction.lines[].section_key. Resolution order per group: pinned start > declared start_sec hint > cumulative bar-math; a pinned end hands the NEXT unpinned group a forward anchor instead of estimated accumulation. Unpinned sections keep their estimates untouched \u2014 pins never move a section the artist didn't pin. Overlapping pinned windows warn in the UI, never block. Artist-sovereign: never AI-generated. Caveat: keys are occurrence-ordinal \u2014 restructuring the lyric's section headers can shift occurrences and require re-pinning.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "description": "Occurrence key `<normName>#<occurrence>` of the pinned section group (must match delivery_prediction.lines[].section_key)."
+          },
+          "label": {
+            "type": "string",
+            "description": "Display name of the section as its [header] appears in the lyrics."
+          },
+          "start_sec": {
+            "type": "number",
+            "description": "Artist-pinned section start time (seconds)."
+          },
+          "end_sec": {
+            "type": "number",
+            "description": "Artist-pinned section end time (seconds). Null while only the start is pinned."
+          },
+          "set_by": {
+            "type": "string",
+            "description": "Always 'artist' \u2014 section pins are never AI-generated."
+          },
+          "set_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO timestamp when this pin was set."
+          },
+          "method": {
+            "type": "string",
+            "description": "How the pin was set (e.g. 'section_lane_pin')."
+          }
+        },
+        "required": [
+          "section_key",
+          "start_sec"
+        ]
+      }
+    },
     "anchor_history": {
       "type": "array",
       "description": "Append-only audit log of every delivery-anchor change (set / remove / undo). Each entry records the line_id and line_index, action, the pinned time, the previous time it replaced (prev_start_sec), the prediction's onset AT apply time (predicted_start_sec) and the drift (delta_sec = anchored - predicted), plus full provenance (set_by='artist', set_at, method, track_name snapshot). Capturing predicted_start_sec at apply time \u2014 BEFORE the new anchor re-interpolates the prediction around it \u2014 turns every anchor into a labelled drift datum (predicted X, actual Y, delta Z) for the PSDS study, accumulated as a byproduct of normal work. Distinct from delivery_anchors: that holds the CURRENT anchor state (overwritten on re-pin); this holds the full TIMELINE so the sync can be re-loaded or audited later. Never trimmed by the system \u2014 only appended to.",

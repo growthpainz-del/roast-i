@@ -477,7 +477,7 @@ function groupLinesBySection(lines) {
   return groups;
 }
 
-function buildLine({ line, lineId, lineIndex, ordinal, section, lineStart, lineEnd, bpm, barsPerLine }) {
+function buildLine({ line, lineId, lineIndex, ordinal, section, sectionKey, lineStart, lineEnd, bpm, barsPerLine }) {
   const text = line.text;
   const wordsRaw = text.split(/\s+/).filter(Boolean);
 
@@ -543,6 +543,7 @@ function buildLine({ line, lineId, lineIndex, ordinal, section, lineStart, lineE
     line_index: lineIndex,
     ordinal,
     section: section || null,
+    section_key: sectionKey || null,
     text,
     syllable_count: syllableCount,
     capacity,
@@ -737,7 +738,7 @@ function rollupConfidence(lines) {
 //   arrangementStructure — DeclaredIntent.arrangement_structure (optional)
 //   trackName           — string (optional, for identification)
 //   barsPerLine         — default 1
-export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors, bpmSource = null, crossCheck = null, lineIds = null }) {
+export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, trackName, barsPerLine = DEFAULT_BARS_PER_LINE, anchors, bpmSource = null, crossCheck = null, lineIds = null, sectionBoundaries = null }) {
   if (!lyrics || !String(lyrics).trim() || !bpm) return null;
   const spb = secondsPerBar(bpm);
   const barDuration = barsPerLine * spb;
@@ -814,30 +815,60 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
   // never silent truncation (reconcileLineIds).
   const safeLineIds = reconcileLineIds(lineIds, lines.length);
 
+  // Artist-pinned section windows (Vocal DAWgI section lane) — the section-level
+  // sibling of delivery_anchors. Keyed by OCCURRENCE: `<normName>#<n>` of the
+  // n-th group carrying that section name in parsed lyric order ('hook#2' =
+  // the second Hook group), so repeated headers pin independently. Pinned start
+  // overrides BOTH the declared start_sec hint and cumulative bar-math; a pinned
+  // end hands the next unpinned group a forward anchor instead of estimated
+  // accumulation. Unpinned groups keep their estimates untouched — a pin never
+  // moves a section the artist didn't pin.
+  const boundaryBySection = new Map();
+  if (Array.isArray(sectionBoundaries)) {
+    for (const b of sectionBoundaries) {
+      if (b && b.section_key != null) boundaryBySection.set(b.section_key, b);
+    }
+  }
+
   const groups = groupLinesBySection(lines);
   let cumulativeSec = 0;
   const outLines = [];
   let lineIndex = 0;
+  const groupOccurrence = new Map(); // normName -> occurrences seen so far (for section_key)
 
   for (const group of groups) {
     const declared = resolveDeclared(group.section);
-    // Section anchor: declared start_sec hint wins; otherwise accumulate from prior
-    // groups' declared bar-durations. This is the section-anchoring — a group's
-    // internal line positions are relative to this anchor.
-    const anchorSec = (declared && declared.start_sec != null) ? declared.start_sec : cumulativeSec;
+    // Occurrence key — the n-th group with this section name in parsed order.
+    // Null-section groups (lyrics before the first header) get no key and are
+    // never pinnable.
+    const groupNorm = group.section ? normSection(group.section) : '';
+    const occ = groupNorm ? (groupOccurrence.get(groupNorm) || 0) + 1 : 0;
+    if (groupNorm) groupOccurrence.set(groupNorm, occ);
+    const sectionKey = groupNorm ? `${groupNorm}#${occ}` : null;
+    const pinned = sectionKey != null ? boundaryBySection.get(sectionKey) : null;
+    // Section anchor: artist pin wins; then the declared start_sec hint;
+    // otherwise accumulate from prior groups' durations.
+    const anchorSec = (pinned && pinned.start_sec != null)
+      ? pinned.start_sec
+      : (declared && declared.start_sec != null) ? declared.start_sec : cumulativeSec;
     const groupDuration = group.lines.length * barsPerLine * spb;
 
     group.lines.forEach((line, j) => {
       const lineStart = anchorSec + j * barsPerLine * spb;
       const lineEnd = lineStart + barsPerLine * spb;
       outLines.push(buildLine({
-        line, lineId: safeLineIds[lineIndex], lineIndex, ordinal: lineIndex + 1, section: group.section,
+        line, lineId: safeLineIds[lineIndex], lineIndex, ordinal: lineIndex + 1, section: group.section, sectionKey,
         lineStart, lineEnd, bpm, barsPerLine,
       }));
       lineIndex++;
     });
 
-    cumulativeSec = anchorSec + groupDuration;
+    // A pinned end anchors the NEXT unpinned group forward in time; without one,
+    // cumulative bar-math continues as before. Per-line timing inside the pinned
+    // window stays bar-math (the artist pins individual lines via
+    // delivery_anchors for precision — the section pin fixes the boundary, not
+    // every line).
+    cumulativeSec = (pinned && pinned.end_sec != null) ? pinned.end_sec : anchorSec + groupDuration;
   }
 
   const safeAnchors = anchors && Array.isArray(anchors) ? normalizeAnchors(anchors) : anchors;

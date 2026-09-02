@@ -213,7 +213,7 @@ export default function VocalDawgi() {
   // remove / candidate-load so the Active Anchor guide never goes stale.
   const handleAnchorsChanged = useCallback((updated) => {
     setIntentMeta(prev => prev
-      ? { ...prev, delivery_anchors: updated.delivery_anchors, anchor_history: updated.anchor_history }
+      ? { ...prev, ...updated }
       : prev);
   }, []);
 

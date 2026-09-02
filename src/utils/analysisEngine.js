@@ -970,6 +970,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
     arrangementStructure: declaredIntent?.arrangement_structure,
     trackName: resolvedName,
     anchors: Array.isArray(declaredIntent?.delivery_anchors) ? declaredIntent.delivery_anchors : undefined,
+    sectionBoundaries: Array.isArray(declaredIntent?.section_boundaries) ? declaredIntent.section_boundaries : undefined,
   });
 
   // DAWgI SRT — render the delivery prediction (which carries the artist's

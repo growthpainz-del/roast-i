@@ -314,6 +314,7 @@ export function buildTimingAuditForRoast({ intent, spectralAnalysis, trackName, 
     arrangementStructure: intent?.arrangement_structure,
     trackName,
     anchors: Array.isArray(intent?.delivery_anchors) ? intent.delivery_anchors : undefined,
+    sectionBoundaries: Array.isArray(intent?.section_boundaries) ? intent.section_boundaries : undefined,
   });
   const timingAudit = buildTimingAudit({ intent, deliveryPrediction, spectralAnalysis, bpm, densityProfile });
   return { timingAudit, deliveryPrediction };

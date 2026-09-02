@@ -57,6 +57,7 @@ export async function downloadTimedLyricsSrt(trackName, fallbackIntent) {
     // which is exactly when an inserted line can silently vanish from the
     // export after the line order shifts.
     lineIds: Array.isArray(usable.line_ids) ? usable.line_ids : null,
+    sectionBoundaries: Array.isArray(usable.section_boundaries) ? usable.section_boundaries : undefined,
   });
   if (!prediction) return { ok: false, reason: 'prediction-failed' };
 

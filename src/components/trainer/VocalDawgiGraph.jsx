@@ -27,6 +27,7 @@ const WORD_ROW_H = 26;
 const WORD_LABEL_THRESHOLD_SEC = 30; // per-word labels only when zoom window < this
 const DIVERGENCE_SEC = 1.0;
 const PHRASE_H = 14; // dedicated measured-phrase band strip (Lane A) — separate from the energy curve and lyric text
+const SECTION_H = 22; // artist-pinnable section window strip (Lane S) — section-level sibling of the line-anchor lane
 
 const CONFIDENCE_STYLE = {
   anchored:     { color: '#22d3ee', dash: '0',    label: 'ANCHORED' },
@@ -94,6 +95,13 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const [candidates, setCandidates] = useState([]); // per-render anchor snapshots (candidate_anchors)
   const [selCand, setSelCand] = useState(0); // selected candidate index in the picker
   const [candStatus, setCandStatus] = useState(null); // 'saving' | 'saved' | 'loaded' | 'error' | null
+  // Artist-pinned section windows (section lane). Local state mirrors
+  // intentMeta.section_boundaries and persists through the same serialized write
+  // queue as anchors — a pinned start/end overrides the prediction's estimated
+  // section windows (pinned > declared hint > cumulative bar-math).
+  const [boundaries, setBoundaries] = useState([]);
+  const [placingSection, setPlacingSection] = useState(null); // section_key selected in the section lane
+  const [secStatus, setSecStatus] = useState(null); // 'saving' | 'saved' | 'error' | null
   // Inline lyric line editing — click the pencil on the current-line label to
   // rewrite that line's text in place. Edits accumulate locally (dirtyLines)
   // until SYNC LYRICS is pressed, so a slip of the finger never half-writes
@@ -110,6 +118,8 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     setAnchors(Array.isArray(intentMeta?.delivery_anchors) ? intentMeta.delivery_anchors : []);
     setHistory(Array.isArray(intentMeta?.anchor_history) ? intentMeta.anchor_history : []);
     setCandidates(Array.isArray(intentMeta?.candidate_anchors) ? intentMeta.candidate_anchors : []);
+    setBoundaries(Array.isArray(intentMeta?.section_boundaries) ? intentMeta.section_boundaries : []);
+    setPlacingSection(null);
     setSelCand(0);
     setZoom(null);
     setPlacing(null);
@@ -295,8 +305,11 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       // stable identity — setAnchor reads it to stamp line_id on new pins,
       // and a freshly-inserted line's prediction line gets its minted id.
       lineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : null,
+      // Artist-pinned section windows override the estimated section anchors
+      // (pinned start > declared start_sec hint > cumulative bar-math).
+      sectionBoundaries: boundaries,
     });
-  }, [intentMeta, anchors]);
+  }, [intentMeta, anchors, boundaries]);
 
   // Timeline span must cover every predicted line, even when the extrapolated
   // tail runs past the measured spectral audio — lines beyond the scan were
@@ -357,6 +370,35 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     if (!prediction || !phrases.length) return [];
     return computeAllDivergences(prediction.lines, phrases);
   }, [prediction, phrases]);
+
+  // Section groups for the section lane — consecutive prediction lines sharing
+  // a section_key (the prediction stamps occurrence keys: 'hook#2' …). Each
+  // group's ESTIMATED window is the min/max of its lines' predicted onsets; an
+  // artist-pinned boundary with the same key overrides it.
+  const sectionGroups = useMemo(() => {
+    const out = [];
+    let cur = null;
+    for (const l of (prediction?.lines || [])) {
+      if (!l.section_key) { cur = null; continue; }
+      if (!cur || cur.key !== l.section_key) {
+        cur = { key: l.section_key, label: l.section || l.section_key, start: l.predicted_start_sec, end: l.predicted_end_sec };
+        out.push(cur);
+      } else if (l.predicted_end_sec > cur.end) {
+        cur.end = l.predicted_end_sec;
+      }
+    }
+    return out;
+  }, [prediction]);
+  const boundaryBySection = useMemo(() => new Map(boundaries.map(b => [b.section_key, b])), [boundaries]);
+  // Overlap warning — pinned windows that cross show amber in the lane,
+  // never block: cross-section drift can be the art.
+  const pinnedOverlap = useMemo(() => {
+    const p = boundaries.filter(b => b.start_sec != null && b.end_sec != null).sort((a, b) => a.start_sec - b.start_sec);
+    for (let i = 0; i < p.length - 1; i++) {
+      if (p[i + 1].start_sec < p[i].end_sec - 0.01) return [p[i], p[i + 1]];
+    }
+    return null;
+  }, [boundaries]);
 
   // Energy area path (viewBox 0..1000 wide, preserveAspectRatio none).
   // Computed BEFORE the no-vocal early return so hook order stays stable
@@ -622,6 +664,48 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     setAnchor(placing, sec);
   };
 
+  // ── Section-lane pinning (same two-step doctrine as line anchors):
+  // select a section band, scrub the playhead to where the section really
+  // starts / ends, then PIN START / PIN END. Persists through the same
+  // serialized write queue + live-record target resolution as anchors, so a
+  // fast double-pin never races the DB. Overlaps warn, never block.
+  const playheadSec = () => (playhead != null && playhead >= 0 && playhead <= timelineDuration) ? playhead : (zStart + zEnd) / 2;
+  const persistBoundaries = (next) => {
+    setBoundaries(next);
+    intentMeta.section_boundaries = next;
+    setSecStatus('saving');
+    const runWrite = async () => {
+      try {
+        const targetId = await resolveWriteTargetId();
+        if (!targetId) { setSecStatus('error'); setTimeout(() => setSecStatus(null), 2200); return; }
+        await base44.entities.DeclaredIntent.update(targetId, { section_boundaries: next });
+        if (onAnchorsChanged) onAnchorsChanged({ section_boundaries: next });
+        setSecStatus('saved');
+        setTimeout(() => setSecStatus(null), 1400);
+      } catch {
+        setSecStatus('error');
+        setTimeout(() => setSecStatus(null), 2200);
+      }
+    };
+    writeQueueRef.current = writeQueueRef.current.then(runWrite);
+  };
+  const pinSectionEdge = (key, field) => {
+    const sec = Math.round(Math.max(0, Math.min(timelineDuration, playheadSec())) * 100) / 100;
+    const grp = sectionGroups.find(g => g.key === key);
+    const prev = boundaryBySection.get(key);
+    const entry = {
+      section_key: key,
+      label: grp?.label || prev?.label || key,
+      start_sec: field === 'start_sec' ? sec : (prev?.start_sec ?? sec),
+      end_sec: field === 'end_sec' ? sec : (prev?.end_sec ?? null),
+      set_by: 'artist',
+      set_at: new Date().toISOString(),
+      method: 'section_lane_pin',
+    };
+    persistBoundaries([...boundaries.filter(b => b.section_key !== key), entry]);
+  };
+  const unpinSection = (key) => persistBoundaries(boundaries.filter(b => b.section_key !== key));
+
   const handleCanvasClick = (e) => {
     const rect = containerRef.current.getBoundingClientRect();
     const pct = ((e.clientX - rect.left) / rect.width) * 100;
@@ -775,6 +859,49 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
           return <div key={i} className="absolute top-0 h-full bg-emerald-500/25 border-x border-emerald-500/40" style={{ left: `${x}%`, width: `${Math.max(0.3, w)}%` }} />;
         })}
       </div>
+
+      {/* Lane S: artist-pinnable section windows — click a band to select, scrub
+          the playhead, then PIN START / PIN END in the action bar. Estimated
+          bands are dashed/indigo; pinned bands are solid/cyan with an anchor. */}
+      {sectionGroups.length > 0 && (
+        <div className="relative border-t border-white/5 bg-indigo-950/20" style={{ height: SECTION_H }}>
+          {sectionGroups.map(g => {
+            if (g.end < zStart || g.start > zEnd) return null;
+            const b = boundaryBySection.get(g.key);
+            const x = ((Math.max(g.start, zStart) - zStart) / zSpan) * 100;
+            const w = ((Math.min(g.end, zEnd) - Math.max(g.start, zStart)) / zSpan) * 100;
+            const isSel = placingSection === g.key;
+            const occ = g.key.match(/#(\d+)$/);
+            const shownName = `${g.label.split(/\s[-–]\s|,/)[0]}${occ && Number(occ[1]) > 1 ? ` #${occ[1]}` : ''}`;
+            return (
+              <button
+                key={g.key}
+                onClick={(e) => { e.stopPropagation(); setPlacingSection(isSel ? null : g.key); }}
+                className={`absolute top-0 h-full overflow-hidden text-left ${isSel ? 'z-10 outline outline-1 outline-cyan-300' : ''}`}
+                title={`${shownName} · est ${fmt(g.start)}–${fmt(g.end)}${b ? ` · PINNED ${fmt(b.start_sec)}–${b.end_sec != null ? fmt(b.end_sec) : 'open'}` : ' · click to pin'}`}
+                style={{
+                  left: `${x}%`, width: `${Math.max(1.2, w)}%`,
+                  background: b ? 'rgba(34,211,238,0.22)' : 'rgba(99,102,241,0.10)',
+                  border: `1px ${b ? 'solid' : 'dashed'} ${b ? 'rgba(34,211,238,0.55)' : 'rgba(99,102,241,0.35)'}`,
+                  borderRadius: 2,
+                }}
+              >
+                <span className="font-mono text-[8px] px-1 inline-block max-w-full truncate" style={{ color: b ? '#67e8f9' : 'rgba(165,180,252,0.8)' }}>
+                  {b && <Anchor className="inline w-2 h-2 -translate-y-0.5" />}{shownName}
+                </span>
+              </button>
+            );
+          })}
+          {pinnedOverlap && (
+            <span className="absolute right-1 top-0.5 font-mono text-[8px] text-amber-400 z-10 pointer-events-none">
+              ⚠ overlap {pinnedOverlap[0].section_key} / {pinnedOverlap[1].section_key}
+            </span>
+          )}
+          {placingSection == null && sectionGroups.length > 0 && (
+            <span className="absolute left-1 top-0.5 font-mono text-[8px] text-white/25 pointer-events-none">SECTION WINDOWS</span>
+          )}
+        </div>
+      )}
 
       {/* Lane B: lyric text — clean, nothing drawn over it */}
       <div ref={stripRef} className="relative border-t border-white/5 bg-black/20" style={{ height: LABEL_H }}>
@@ -967,7 +1094,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       </div>
 
       {/* APPLY / UNDO action bar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-t border-white/5 bg-black/30">
+      <div className="flex items-center gap-2 flex-wrap px-3 py-2 border-t border-white/5 bg-black/30">
         <button
           onClick={applyAnchor}
           disabled={placing == null}
@@ -982,6 +1109,44 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         >
           <Undo2 className="w-3.5 h-3.5" /> UNDO
         </button>
+
+        {/* Section-window pinning — active when a section band is selected in
+            the section lane. Two-step like line anchors: scrub the playhead to
+            where the section starts/ends, then PIN. Overlaps warn, never block. */}
+        {placingSection != null && (
+          <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
+            <span className="font-mono text-[9px] text-cyan-300 truncate max-w-[110px]" title={placingSection}>
+              §{placingSection}
+            </span>
+            <button
+              onClick={() => pinSectionEdge(placingSection, 'start_sec')}
+              className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
+              title="Pin this section's START at the playhead"
+            >
+              PIN START @{fmt(playheadSec())}
+            </button>
+            <button
+              onClick={() => pinSectionEdge(placingSection, 'end_sec')}
+              className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
+              title="Pin this section's END at the playhead"
+            >
+              PIN END @{fmt(playheadSec())}
+            </button>
+            <button
+              onClick={() => { unpinSection(placingSection); setPlacingSection(null); }}
+              disabled={!boundaryBySection.has(placingSection)}
+              className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/60 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
+              title="Remove this section's pinned window (back to estimates)"
+            >
+              UNPIN
+            </button>
+            {secStatus && (
+              <span className={`font-mono text-[9px] ${secStatus === 'saving' ? 'text-white/40' : secStatus === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
+                {secStatus === 'saving' ? '…' : secStatus === 'saved' ? 'pinned ✓' : 'failed'}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Candidate anchors picker — swap which render's timing feeds the roast.
             delivery_anchors (the active set the roast reads) is the only thing the
@@ -1131,6 +1296,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         <span className="text-blue-400">┄ interpolated</span>
         <span className="text-white/40">┄ estimated (bar-math)</span>
         <span className="text-emerald-400">▮ measured phrase</span>
+        <span className="text-cyan-300">▤ pinned section</span>
         <span className="text-red-400 flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> divergent (&gt;{DIVERGENCE_SEC}s)</span>
         {divergences.length > 0 && (
           <span className="ml-auto text-white/50">
