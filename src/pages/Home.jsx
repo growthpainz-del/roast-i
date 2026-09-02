@@ -340,6 +340,13 @@ export default function Home() {
           setDeclaredIntent(prev => prev ? {
             ...prev,
             lock_map: lockMapStale ? dbMap : prev.lock_map,
+            // Provenance travels with the lock map: a map re-derived on another
+            // page carries a fresh stamp, and an intent missing its stamp adopts
+            // the DB one so the roast-time check never reports a phantom
+            // 'no_provenance_stamp' on a stamped record.
+            lock_map_provenance: lockMapStale
+              ? (rec.lock_map_provenance || prev.lock_map_provenance || null)
+              : (prev.lock_map_provenance?.spec_fingerprint ? prev.lock_map_provenance : (rec.lock_map_provenance || prev.lock_map_provenance || null)),
             spectral_anchor: lockMapStale ? dbMap.length >= 2 : prev.spectral_anchor,
             delivery_anchors: anchorsStale ? dbAnchors : prev.delivery_anchors,
             anchor_history: anchorsStale ? (Array.isArray(rec.anchor_history) ? rec.anchor_history : []) : prev.anchor_history,
@@ -377,6 +384,7 @@ export default function Home() {
     sanctioned_collisions: Array.isArray(rec.sanctioned_collisions) ? rec.sanctioned_collisions : [],
     status: rec.status || null, audit_summary: rec.audit_summary || null,
     lock_map: Array.isArray(rec.lock_map) ? rec.lock_map : [],
+    lock_map_provenance: rec.lock_map_provenance || null,
     spectral_anchor: Array.isArray(rec.lock_map) && rec.lock_map.length >= 2,
     lyrics: rec.lyrics || '', _lyrics: rec.lyrics || '', energy_type: '',
     _intent_id: rec.id,

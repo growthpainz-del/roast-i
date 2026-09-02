@@ -347,8 +347,25 @@ export async function refreshSanctionsFromDB(intent, trackName) {
     const currentRec = allRecords.find(r => r.is_current) || allRecords[0];
     const sanctionedRec = allRecords.find(r => Array.isArray(r.sanctioned_collisions) && r.sanctioned_collisions.length > 0);
     const metaRec = sanctionedRec || currentRec;
+    // LOCK-MAP PROVENANCE BACKFILL: session intents reach the roast through
+    // field whitelists (Home buildIntentFromDb, IntentGate handleConfirm) that
+    // historically dropped lock_map_provenance — so verifyLockMapProvenance
+    // fell through to 'no_provenance_stamp' (expected_fingerprint null) even
+    // when the DeclaredIntent record carries a valid spec_fingerprint. This
+    // DB read is the choke point both roast handlers pass through right
+    // before normalizeResult, so the stamp is backfilled here: prefer the
+    // intent's own record, then is_current, then any record with a stamp.
+    // Never fabricated — no stamp anywhere means the check stays unverified.
+    const provenanceRec =
+      allRecords.find(r => r.id === intent?._intent_id && r?.lock_map_provenance?.spec_fingerprint) ||
+      allRecords.find(r => r.is_current && r?.lock_map_provenance?.spec_fingerprint) ||
+      allRecords.find(r => r?.lock_map_provenance?.spec_fingerprint) ||
+      null;
     return {
       ...intent,
+      lock_map_provenance: intent?.lock_map_provenance?.spec_fingerprint
+        ? intent.lock_map_provenance
+        : (provenanceRec?.lock_map_provenance || intent?.lock_map_provenance || null),
       sanctioned_collisions: unionedSanctions,
       sanction_count: unionedSanctions.length,
       intent_source: `db_union:${sourceIds.length}src:${allRecords.length}rec:${nameVariants.length}var`,

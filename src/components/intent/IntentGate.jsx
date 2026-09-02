@@ -77,6 +77,7 @@ export default function IntentGate({ intent, onLoad, onFresh, trackName }) {
       // the audio source link every time. delivery_anchors/anchor_history/
       // candidate_anchors added too so alignment work carried over the same way.
       lock_map: Array.isArray(selected.lock_map) ? selected.lock_map : [],
+      lock_map_provenance: selected.lock_map_provenance || null,
       spectral_anchor: Array.isArray(selected.lock_map) && selected.lock_map.length >= 2,
       suno_link: selected.suno_link || null,
       delivery_anchors: Array.isArray(selected.delivery_anchors) ? selected.delivery_anchors : [],
