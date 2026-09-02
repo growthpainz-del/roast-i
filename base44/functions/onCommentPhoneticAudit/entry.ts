@@ -78,11 +78,57 @@ Deno.serve(async (req) => {
     }
   }
 
+  const nowIso = new Date().toISOString();
+
+  // CATALYST CAPTURE: every human, non-reaction comment in a co-listen room
+  // is staged as a PendingRuling — the same pipeline AnnotatedListenPanel
+  // uses on the solo Home roast view. This is NOT gated on a phonetic match:
+  // a live comment about arrangement, mix, timing, whatever, becomes a
+  // candidate ruling that needs artist review before it can touch
+  // remix_prompt or anything else render-bound. flag_ref captures the
+  // comment's own context verbatim, since co-listen has no discrete AI flag
+  // object to attach to the way the solo panel does.
+  let catalystCaptured = false;
+  if (!comment.is_reaction && comment.message.trim()) {
+    try {
+      const analyses = await db.entities.Analysis.filter(
+        { track_name: session.track_name }, '-created_date', 1
+      );
+      const analysis = analyses?.[0];
+
+      const rulingPayload = {
+        track_name: session.track_name,
+        flag_ref: {
+          source: 'colisten_comment',
+          session_id: comment.session_id,
+          comment_id: comment.id || null,
+          playback_timestamp: comment.timestamp ?? null,
+          user_name: comment.user_name || null,
+          is_challenge: !!comment.is_challenge,
+          reply_to: comment.reply_to || null,
+        },
+        artist_text: comment.message,
+        captured_at: nowIso,
+        render_id: analysis?.spectral_analysis?.suno_link || session.track_url || null,
+        status: 'pending',
+        origin: 'catalyst',
+      };
+      if (analysis?.id) rulingPayload.analysis_id = analysis.id;
+
+      await db.entities.PendingRuling.create(rulingPayload);
+      catalystCaptured = true;
+    } catch (err) {
+      // Log but never fail the whole handler on a capture error
+      console.error('[colisten catalyst capture] failed:', err);
+    }
+  }
+
   if (appliedReplacements.length === 0) {
     return Response.json({
       status: 'NO_MATCHES',
       session_id: comment.session_id,
       track_name: session.track_name,
+      catalyst_captured: catalystCaptured,
     });
   }
 
@@ -95,10 +141,10 @@ Deno.serve(async (req) => {
   });
 
   // Write-back: mark every matched library entry as cleared + stamp the ruling time.
-  // This is the feedback loop that was missing — without it every audit started
-  // from zero and the clearance rate stayed flat. clearance_status is now the
-  // real freshness signal; rev_history stays a permanent source tag.
-  const nowIso = new Date().toISOString();
+  // clearance_status is the real freshness signal; rev_history stays a permanent
+  // source tag. This is deliberately separate from catalyst capture above — a
+  // phonetic mention still logs/clears the library entry, AND (independently)
+  // stages the comment as a pending ruling if it's substantive.
   const matchedEntryIds = new Set(
     phoneticLibrary
       .filter((entry) => {
@@ -132,5 +178,6 @@ Deno.serve(async (req) => {
     track_name: session.track_name,
     matches_found: appliedReplacements.length,
     replacements: appliedReplacements.map(r => r.matched_term),
+    catalyst_captured: catalystCaptured,
   });
 });
