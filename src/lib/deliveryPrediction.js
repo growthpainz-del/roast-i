@@ -743,8 +743,64 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
   const barDuration = barsPerLine * spb;
 
   const sections = Array.isArray(arrangementStructure) ? arrangementStructure : [];
-  const byName = new Map();
-  sections.forEach(s => { if (s?.name) byName.set(String(s.name).toLowerCase(), s); });
+  // OCCURRENCE-BASED declared-section resolution. Repeated headers are a
+  // normal song shape — "build" and "hook" each appear twice in Fay'Zahh's
+  // arrangement — but a name-keyed lookup (the old byName.get) resolved EVERY
+  // occurrence to the SAME declared entry, so a repeated group re-anchored at
+  // that section's start_sec and the back half of the lyrics folded back over
+  // the front: the "starts over at verse 1 / lyrics never complete" symptom.
+  // Instead each header text maps to the declared name it matched on FIRST
+  // occurrence, and repeats consume that name's declared occurrences IN
+  // ORDINAL ORDER (first "[build]" group → declared build #1, second →
+  // declared build #2). Exhausted → declared=null → the group continues at
+  // cumulativeSec (forward, never restart).
+  const declaredByName = new Map(); // normName -> declared sections in ordinal order
+  sections.forEach(s => {
+    const n = normSection(s?.name);
+    if (!n) return;
+    if (!declaredByName.has(n)) declaredByName.set(n, []);
+    declaredByName.get(n).push(s);
+  });
+  const consumedByName = new Map(); // normName -> occurrences consumed so far
+  const headerDeclaredName = new Map(); // normFull(header) -> declared normName matched on first occurrence
+  const resolveDeclared = (sectionText) => {
+    if (!sectionText) return null;
+    const full = normSection(sectionText);
+    // Repeat of a header we've already resolved: consume the NEXT occurrence
+    // of the same declared name; exhausted means continue forward, not restart.
+    const prevName = headerDeclaredName.get(full);
+    if (prevName) {
+      const list = declaredByName.get(prevName);
+      const i = consumedByName.get(prevName) || 0;
+      if (list && i < list.length) {
+        consumedByName.set(prevName, i + 1);
+        return list[i];
+      }
+      return null;
+    }
+    const take = (n) => {
+      const list = declaredByName.get(n);
+      if (!list) return null;
+      const i = consumedByName.get(n) || 0;
+      if (i >= list.length) return null;
+      consumedByName.set(n, i + 1);
+      return list[i];
+    };
+    const headNorm = normSection(String(sectionText).split(/\s[-–]\s|,/)[0]);
+    // Same tolerant match as matchesKnownSection: exact full, exact head,
+    // then any declared name extending the head (ordinal order). Each match
+    // is a one-time grant recorded per header text — repeats never re-anchor.
+    let hit = take(full);
+    let hitName = full;
+    if (!hit && headNorm && headNorm !== full) { hit = take(headNorm); hitName = headNorm; }
+    if (!hit && headNorm) {
+      for (const [n] of declaredByName) {
+        if (n.startsWith(headNorm)) { hit = take(n); hitName = n; if (hit) break; }
+      }
+    }
+    if (hit) headerDeclaredName.set(full, hitName);
+    return hit;
+  };
   // Known section names (normalized) so parseLines can distinguish real
   // [SECTION] headers from descriptive stage-direction brackets.
   const knownSections = new Set(sections.map(s => normSection(s?.name)).filter(Boolean));
@@ -764,7 +820,7 @@ export function buildDeliveryPrediction({ lyrics, bpm, arrangementStructure, tra
   let lineIndex = 0;
 
   for (const group of groups) {
-    const declared = group.section ? byName.get(group.section.toLowerCase()) : null;
+    const declared = resolveDeclared(group.section);
     // Section anchor: declared start_sec hint wins; otherwise accumulate from prior
     // groups' declared bar-durations. This is the section-anchoring — a group's
     // internal line positions are relative to this anchor.
