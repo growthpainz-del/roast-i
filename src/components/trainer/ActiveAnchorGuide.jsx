@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { MapPin, Clock, AlertTriangle, Trash2, Pencil, Check, X } from 'lucide-react';
+import { parseLines } from '@/lib/deliveryPrediction';
 
 // Small visual guide showing the ACTIVE delivery anchors — the exact set that
 // will feed the roast's delivery_prediction when the user commits. Rendered in
@@ -16,7 +17,11 @@ function fmt(sec) {
 // Resolve the text for a given line index, in trust order:
 //   1. prediction.lines[idx].text (the delivery prediction — same split as the graph)
 //   2. timed_lyrics[line_index].text (artist-authored .lrc/.srt import)
-//   3. raw lyrics string split by newline (the source the prediction is built from)
+//   3. parseLines(lyrics) — the parsed CONTENT lines (headers, blanks, and
+//      stage-direction-only lines skipped). Anchors key by PARSED line_index,
+//      so indexing the raw split('\n') array instead showed a section header
+//      ("[Instrumental Intro - acoustic guitar chug builds…]") in place of
+//      the pinned lyric — the L1/L5 mislabel symptom.
 // prediction is null until audio loads + the graph runs, so without the raw-lyrics
 // fallback the guide would show "(no lyric text yet)" for every pinned line even
 // though the intent carries lyrics — which is what users saw on the DAWgI page.
@@ -32,8 +37,8 @@ function buildLineLookup(prediction, lyrics, timedLyrics) {
     });
   }
   if (typeof lyrics === 'string' && lyrics.trim()) {
-    lyrics.split(/\r?\n/).forEach((text, i) => {
-      if (text && byIdx[i] == null) byIdx[i] = text;
+    parseLines(lyrics).forEach((l, i) => {
+      if (l?.text && byIdx[i] == null) byIdx[i] = l.text;
     });
   }
   return byIdx;

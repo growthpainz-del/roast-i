@@ -438,7 +438,11 @@ export function refreshOrderWithinSections({ lyrics, lineIds, anchors, knownSect
   return { ok: true, changed: true, lyrics: newLyrics, lineIds: newLineIds, anchors: nextAnchors, newOrder };
 }
 
-function parseLines(lyricsText, knownSections = null) {
+// Exported for consumers that need the PARSED content lines (headers, blanks,
+// and stage-direction-only lines skipped) — e.g. ActiveAnchorGuide's text
+// lookup, where indexing the raw split('\n') array by parsed line_index shows
+// a section header instead of the pinned lyric.
+export function parseLines(lyricsText, knownSections = null) {
   const out = [];
   let section = null;
   for (const raw of (lyricsText || '').split('\n')) {
