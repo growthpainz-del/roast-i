@@ -6,6 +6,7 @@ import { buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, in
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
 import { persistLyricEdits, persistLyricLineInsert, persistRefreshOrder } from '@/lib/anchorPersistence';
 import LineIdsIntegrityBanner from '@/components/trainer/LineIdsIntegrityBanner';
+import SectionPinControls from '@/components/trainer/SectionPinControls';
 import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus, ArrowUpDown } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
@@ -689,20 +690,32 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
     };
     writeQueueRef.current = writeQueueRef.current.then(runWrite);
   };
-  const pinSectionEdge = (key, field) => {
-    const sec = Math.round(Math.max(0, Math.min(timelineDuration, playheadSec())) * 100) / 100;
+  // Set one edge of a section window. `sec` comes from the playhead (lane pin /
+  // crosshair grab, typed=false) or from a typed time in SectionPinControls
+  // (typed=true; sec=null means the artist CLEARED that edge). An entry always
+  // keeps a concrete start_sec (schema-required): pinning/clearing an end
+  // without a pinned start seeds it from the group's estimated start. Both
+  // edges null → the boundary is removed (same as UNPIN).
+  const setSectionEdge = (key, field, sec, typed = false) => {
+    const clamped = (sec != null) ? Math.round(Math.max(0, Math.min(timelineDuration, sec)) * 100) / 100 : null;
     const grp = sectionGroups.find(g => g.key === key);
     const prev = boundaryBySection.get(key);
-    const entry = {
-      section_key: key,
-      label: grp?.label || prev?.label || key,
-      start_sec: field === 'start_sec' ? sec : (prev?.start_sec ?? sec),
-      end_sec: field === 'end_sec' ? sec : (prev?.end_sec ?? null),
-      set_by: 'artist',
-      set_at: new Date().toISOString(),
-      method: 'section_lane_pin',
-    };
-    persistBoundaries([...boundaries.filter(b => b.section_key !== key), entry]);
+    let start = (field === 'start_sec') ? clamped : (prev?.start_sec ?? null);
+    let end = (field === 'end_sec') ? clamped : (prev?.end_sec ?? null);
+    if (end != null && start == null) start = grp ? Math.round(grp.start * 100) / 100 : 0;
+    const next = boundaries.filter(b => b.section_key !== key);
+    if (start != null) {
+      next.push({
+        section_key: key,
+        label: grp?.label || prev?.label || key,
+        start_sec: start,
+        end_sec: end,
+        set_by: 'artist',
+        set_at: new Date().toISOString(),
+        method: typed ? 'section_lane_type' : 'section_lane_pin',
+      });
+    }
+    persistBoundaries(next);
   };
   const unpinSection = (key) => persistBoundaries(boundaries.filter(b => b.section_key !== key));
 
@@ -733,9 +746,10 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         // Prevent clicks inside the graph from stealing focus and triggering
         // the browser's scroll-into-view — on mobile that yanked the page to
         // the bottom mid-anchoring, forcing a scroll-back-up race. Exempt
-        // <select> so its native dropdown still opens. mousedown preventDefault
-        // does NOT cancel the subsequent click, so every onClick still fires.
-        if (!e.target.closest?.('select')) e.preventDefault();
+        // <select>/<input>/<textarea> so native dropdowns open and the section
+        // pin inputs take focus. mousedown preventDefault does NOT cancel the
+        // subsequent click, so every onClick still fires.
+        if (!e.target.closest?.('select, input, textarea')) e.preventDefault();
       }}
     >
       {/* header */}
@@ -1111,42 +1125,27 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         </button>
 
         {/* Section-window pinning — active when a section band is selected in
-            the section lane. Two-step like line anchors: scrub the playhead to
-            where the section starts/ends, then PIN. Overlaps warn, never block. */}
-        {placingSection != null && (
-          <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
-            <span className="font-mono text-[9px] text-cyan-300 truncate max-w-[110px]" title={placingSection}>
-              §{placingSection}
-            </span>
-            <button
-              onClick={() => pinSectionEdge(placingSection, 'start_sec')}
-              className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
-              title="Pin this section's START at the playhead"
-            >
-              PIN START @{fmt(playheadSec())}
-            </button>
-            <button
-              onClick={() => pinSectionEdge(placingSection, 'end_sec')}
-              className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
-              title="Pin this section's END at the playhead"
-            >
-              PIN END @{fmt(playheadSec())}
-            </button>
-            <button
-              onClick={() => { unpinSection(placingSection); setPlacingSection(null); }}
-              disabled={!boundaryBySection.has(placingSection)}
-              className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/60 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
-              title="Remove this section's pinned window (back to estimates)"
-            >
-              UNPIN
-            </button>
-            {secStatus && (
-              <span className={`font-mono text-[9px] ${secStatus === 'saving' ? 'text-white/40' : secStatus === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
-                {secStatus === 'saving' ? '…' : secStatus === 'saved' ? 'pinned ✓' : 'failed'}
-              </span>
-            )}
-          </div>
-        )}
+            the section lane. START/END can be TYPED (m:ss or raw seconds,
+            empty clears the edge) or grabbed at the playhead via the crosshair.
+            Overlaps warn, never block. */}
+        {placingSection != null && (() => {
+          const g = sectionGroups.find(x => x.key === placingSection);
+          if (!g) return null;
+          return (
+            <SectionPinControls
+              sectionKey={placingSection}
+              label={g.label}
+              boundary={boundaryBySection.get(placingSection) || null}
+              estStart={g.start}
+              estEnd={g.end}
+              playheadSec={playheadSec()}
+              maxSec={timelineDuration}
+              onCommitEdge={(field, sec, typed) => setSectionEdge(placingSection, field, sec, typed)}
+              onUnpin={() => { unpinSection(placingSection); setPlacingSection(null); }}
+              status={secStatus}
+            />
+          );
+        })()}
 
         {/* Candidate anchors picker — swap which render's timing feeds the roast.
             delivery_anchors (the active set the roast reads) is the only thing the
