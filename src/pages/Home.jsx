@@ -2198,7 +2198,8 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                           intentMeta={{
                             id: declaredIntent?._intent_id || roastData?.declared_intent?.id || sessionStorage.getItem('currentIntentId') || null,
                             track_name: roastData?.track_name,
-                            lyrics: roastData?.lyrics || declaredIntent?._lyrics || declaredIntent?.lyrics || roastData?.declared_intent?.lyrics || '',
+                            lyrics: declaredIntent?._lyrics || declaredIntent?.lyrics || roastData?.lyrics || roastData?.declared_intent?.lyrics || '',
+                            line_ids: declaredIntent?.line_ids || [],
                             bpm: declaredIntent?.bpm ?? roastData?.declared_intent?.bpm ?? roastData?.metrics?.detected_bpm ?? roastData?.bpm ?? null,
                             arrangement_structure: declaredIntent?.arrangement_structure || roastData?.declared_intent?.arrangement_structure || [],
                             delivery_anchors: declaredIntent?.delivery_anchors || roastData?.declared_intent?.delivery_anchors || [],

@@ -154,7 +154,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const nearestLineIndexToPlayhead = () => {
     const lines = prediction?.lines || [];
     if (!lines.length) return -1;
-    const refSec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : 0;
+    const refSec = (playhead != null && playhead >= 0 && playhead <= timelineDuration) ? playhead : 0;
     if (refSec < (lines[0].predicted_start_sec ?? 0)) return -1;
     let best = lines[0], bestD = Infinity;
     for (const l of lines) {
@@ -283,10 +283,6 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const vocalSeries = useMemo(() => extractVocalEnergySeries(autoSampleResults), [autoSampleResults]);
   const hasVocal = !!vocalSeries && vocalSeries.timeSeries.length > 0;
 
-  const zStart = zoom?.start ?? 0;
-  const zEnd = zoom?.end ?? (duration || 0);
-  const zSpan = Math.max(0.001, zEnd - zStart);
-
   const prediction = useMemo(() => {
     if (!intentMeta?.lyrics || !intentMeta?.bpm) return null;
     return buildDeliveryPrediction({
@@ -301,6 +297,24 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       lineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : null,
     });
   }, [intentMeta, anchors]);
+
+  // Timeline span must cover every predicted line, even when the extrapolated
+  // tail runs past the measured spectral audio — lines beyond the scan were
+  // silently clipped (the "lyrics stop at #49" symptom), leaving the artist
+  // no way to see or pin the outro lines. Measured-energy features (vocal
+  // curve, phrase bands) still use the real audio duration.
+  const timelineDuration = useMemo(() => {
+    let last = 0;
+    for (const l of (prediction?.lines || [])) {
+      const end = l.predicted_end_sec ?? l.predicted_start_sec ?? 0;
+      if (end > last) last = end;
+    }
+    return Math.max(duration || 0, last);
+  }, [prediction, duration]);
+
+  const zStart = zoom?.start ?? 0;
+  const zEnd = zoom?.end ?? timelineDuration;
+  const zSpan = Math.max(0.001, zEnd - zStart);
 
   // Known section names (normalized) so insertLineAtPlayhead parses the
   // lyrics with the SAME knownSections the prediction used — line counts
@@ -373,7 +387,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // widens the window around the playhead (or window center when the playhead
   // is outside the view), clamped to the track bounds. Zooming out past the
   // full span resets to full-track.
-  const fullSpan = duration || 0;
+  const fullSpan = timelineDuration;
   const zoomLevel = fullSpan > 0 ? fullSpan / zSpan : 1;
   const zoomBy = (factor) => {
     const center = (playhead != null && playhead >= zStart && playhead <= zEnd) ? playhead : (zStart + zEnd) / 2;
@@ -601,7 +615,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   // silently.
   const applyAnchor = () => {
     if (placing == null) return;
-    const sec = (playhead != null && playhead >= 0 && playhead <= duration) ? playhead : (zStart + zEnd) / 2;
+    const sec = (playhead != null && playhead >= 0 && playhead <= timelineDuration) ? playhead : (zStart + zEnd) / 2;
     // Overlap-friendly: pin at whatever the playhead is, no time-order dialog.
     // Song order is preserved by the line_index sort in the lyric lane; lines
     // that share/cross times simply stack at the same x instead of being blocked.
@@ -611,7 +625,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const handleCanvasClick = (e) => {
     const rect = containerRef.current.getBoundingClientRect();
     const pct = ((e.clientX - rect.left) / rect.width) * 100;
-    const sec = Math.max(0, Math.min(duration, pctToSec(pct)));
+    const sec = Math.max(0, Math.min(timelineDuration, pctToSec(pct)));
     // Curve clicks always seek (scrub to where you hear the lyric), then APPLY.
     if (onSeek) onSeek(sec);
   };
@@ -692,7 +706,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       {sections.length > 0 && (
         <div className="flex gap-1 px-3 py-1.5 border-b border-white/5 overflow-x-auto">
           {sections.map(s => {
-            const w = deriveSectionWindow(s, sections, duration);
+            const w = deriveSectionWindow(s, sections, timelineDuration);
             const active = zoom && zoom.start === w.startSec && zoom.end === w.endSec;
             return (
               <button
