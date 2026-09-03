@@ -9,6 +9,24 @@ const COLLISION_MIN_ELEMENTS = 3;
 
 // ─── Browser-only DSP ─────────────────────────────────────────────────────────
 
+// Scan-rate decode context: pinned to 22050 Hz, the rate autoSample's
+// downsampleMono would produce anyway. Decoding directly at this rate keeps
+// the decoded PCM at ~1/4 the size of a full-rate stereo decode (a 4-minute
+// track drops from ~92MB+ of float32 to ~21MB) — the transient allocation
+// peak that was killing the tab during MP3 uploads. Browsers resample inside
+// decodeAudioData when the context carries an explicit sampleRate; engines
+// that reject the option fall back to a default-rate context (the scan then
+// downsamples as before).
+const SCAN_SAMPLE_RATE = 22050;
+export function createScanAudioContext() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  try {
+    return new AudioCtx({ sampleRate: SCAN_SAMPLE_RATE });
+  } catch (_) {
+    return new AudioCtx();
+  }
+}
+
 // Mix an AudioBuffer down to mono Float32Array. Computed ONCE in autoSample and
 // shared across all element renders — avoids re-mixing the full track per element.
 function mixToMono(audioBuffer) {
@@ -362,8 +380,7 @@ export async function decodeAudioFromUrl(url) {
     throw err;
   }
   const arrayBuffer = await response.arrayBuffer();
-  const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AudioCtx();
+  const ctx = createScanAudioContext();
   try {
     const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
     return audioBuffer;
@@ -395,8 +412,7 @@ export async function decodeAudioWithProxyRescue(url, invokeProxy) {
     const binStr = atob(audioB64);
     const bytes = new Uint8Array(binStr.length);
     for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new AudioCtx();
+    const ctx = createScanAudioContext();
     try {
       return await ctx.decodeAudioData(bytes.buffer);
     } finally {

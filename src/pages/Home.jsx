@@ -68,7 +68,7 @@ import { normalizeResult, buildSpectralGroundTruthContext, buildRoleBoundaryAdde
 import { resolveRemixOrigin } from '@/utils/remixChain';
 import { getLockMapForIntent, getRawLockMapForIntent, buildLockMapPrompt } from '@/utils/freqLockMap';
 import { normalizeLockMapForSubmit } from '@/utils/freqSuggest';
-import { decodeAudioFromUrl, autoSample } from '@/lib/spectralAnalysis';
+import { decodeAudioFromUrl, autoSample, createScanAudioContext } from '@/lib/spectralAnalysis';
 import { buildTimingAuditForRoast, buildTimingAuditContextBlock } from '@/lib/timingAudit';
 import { detectBpm } from '@/lib/bpmDetect';
 import { detectKickBpm, crossCheckBpm, findKickElement } from '@/lib/kickBpmCrossCheck';
@@ -894,8 +894,7 @@ ${buildRoleBoundaryAddendum()}
             const binStr = atob(proxyRes.data.audio_base64);
             const bytes = new Uint8Array(binStr.length);
             for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AudioCtx();
+            const ctx = createScanAudioContext();
             try {
               const audioBuffer = await ctx.decodeAudioData(bytes.buffer);
               console.log('[runLocalSpectralScan] Proxy rescue: decoded', proxyRes.data.byte_length, 'bytes via server proxy');
