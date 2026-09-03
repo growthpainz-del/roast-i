@@ -438,6 +438,79 @@ export function refreshOrderWithinSections({ lyrics, lineIds, anchors, knownSect
   return { ok: true, changed: true, lyrics: newLyrics, lineIds: newLineIds, anchors: nextAnchors, newOrder };
 }
 
+// MANUAL REORDER (drag-and-drop) — the artist's hand explicitly moves ONE
+// line to a new position within its OWN section group. Same two hard rules as
+// refreshOrderWithinSections apply to the STRUCTURE: sections never reorder
+// (cross-section drops refuse with error:'cross_section') and the write is
+// atomic (lyrics + line_ids + re-keyed delivery_anchors in one result, same
+// shape so the caller persists through the same path). Unlike refresh order,
+// unanchored lines MAY move here — the drag is an artist action, not an
+// estimate-based inference, so the "system never acts on an estimate alone"
+// doctrine is satisfied by the gesture itself.
+export function applyManualReorder({ lyrics, lineIds, anchors, fromIndex, toIndex, knownSections = null }) {
+  const integrity = checkLineIdsIntegrity(lyrics, lineIds, knownSections);
+  if (integrity.mismatch) {
+    return { ok: false, error: 'mismatch', expected: integrity.expected, actual: integrity.actual };
+  }
+  const parsed = parseLines(lyrics, knownSections);
+  const N = parsed.length;
+  if (N === 0 || fromIndex == null || toIndex == null) return { ok: false, error: 'bad_index' };
+  if (fromIndex < 0 || fromIndex >= N || toIndex < 0 || toIndex >= N) return { ok: false, error: 'bad_index' };
+  if (fromIndex === toIndex) {
+    return { ok: true, changed: false, lyrics, lineIds: lineIds || [], anchors: anchors || [] };
+  }
+
+  // Same-section guard: both indices must live in the same consecutive
+  // same-section group (the "sections never reorder" rule).
+  const groups = groupLinesBySection(parsed);
+  let cursor = 0;
+  let gFrom = -1, gTo = -1;
+  for (let gi = 0; gi < groups.length; gi++) {
+    const len = groups[gi].lines.length;
+    if (fromIndex >= cursor && fromIndex < cursor + len) gFrom = gi;
+    if (toIndex >= cursor && toIndex < cursor + len) gTo = gi;
+    cursor += len;
+  }
+  if (gFrom !== gTo || gFrom < 0) return { ok: false, error: 'cross_section' };
+
+  const baseIds = (!Array.isArray(lineIds) || lineIds.length === 0)
+    ? Array.from({ length: N }, (_, i) => `L${i}`)
+    : lineIds.slice();
+
+  // Permutation: remove `fromIndex`, insert at `toIndex`. newOrder[k] =
+  // ORIGINAL parsed index of the line now sitting at position k.
+  const rest = [];
+  for (let i = 0; i < N; i++) if (i !== fromIndex) rest.push(i);
+  const newOrder = [...rest.slice(0, toIndex), fromIndex, ...rest.slice(toIndex)];
+
+  // Reassemble the raw lyrics — raw lyric slot k receives the text of the line
+  // now at position k; section headers, blanks, stage directions untouched.
+  const rawMap = mapLineIndexToRawIndex(lyrics, knownSections);
+  const rawLines = (lyrics || '').split('\n');
+  for (let k = 0; k < N; k++) {
+    const rawIdx = rawMap[k];
+    if (rawIdx != null) rawLines[rawIdx] = parsed[newOrder[k]].text;
+  }
+  const newLyrics = rawLines.join('\n');
+  const newLineIds = newOrder.map(idx => baseIds[idx]);
+
+  // Re-key delivery_anchors by stable line_id (same transition-tolerant
+  // resolution as refreshOrderWithinSections): line_id never changes, only
+  // line_index moves to the line's new position.
+  const idToIndex = new Map();
+  baseIds.forEach((id, i) => { if (id != null) idToIndex.set(id, i); });
+  const newIndexOf = new Map();
+  newOrder.forEach((idx, k) => newIndexOf.set(idx, k));
+  const nextAnchors = (anchors || []).map(a => {
+    if (!a) return a;
+    const origIdx = (a.line_id != null && idToIndex.has(a.line_id)) ? idToIndex.get(a.line_id) : a.line_index;
+    const newPos = (origIdx != null && newIndexOf.has(origIdx)) ? newIndexOf.get(origIdx) : a.line_index;
+    return { ...a, line_index: newPos };
+  }).sort((a, b) => (a.line_index ?? 0) - (b.line_index ?? 0));
+
+  return { ok: true, changed: true, lyrics: newLyrics, lineIds: newLineIds, anchors: nextAnchors, newOrder };
+}
+
 // Exported for consumers that need the PARSED content lines (headers, blanks,
 // and stage-direction-only lines skipped) — e.g. ActiveAnchorGuide's text
 // lookup, where indexing the raw split('\n') array by parsed line_index shows

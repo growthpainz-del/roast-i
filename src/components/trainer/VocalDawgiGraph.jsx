@@ -2,11 +2,13 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
 import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
-import { buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection, refreshOrderWithinSections } from '@/lib/deliveryPrediction';
+import { applyManualReorder, buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection, refreshOrderWithinSections } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
 import { persistLyricEdits, persistLyricLineInsert, persistRefreshOrder } from '@/lib/anchorPersistence';
 import LineIdsIntegrityBanner from '@/components/trainer/LineIdsIntegrityBanner';
 import SectionPinControls from '@/components/trainer/SectionPinControls';
+import LyricLinesColumn from '@/components/trainer/LyricLinesColumn';
+import { DragDropContext, Droppable } from '@hello-pangea/dnd';
 import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus, ArrowUpDown } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
@@ -276,6 +278,83 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       console.warn('[refresh-order] failed:', err.message);
       setRefreshStatus('error');
       setTimeout(() => setRefreshStatus(null), 2400);
+    }
+  };
+
+  // MANUAL REORDER (drag-and-drop from the lyric-lines column) — the artist
+  // explicitly moves ONE line to a new position within its own section. Same
+  // atomic persistence path as REFRESH ORDER (lyrics + line_ids + re-keyed
+  // anchors in one write); cross-section drops refuse and spring back.
+  const handleManualReorder = async (fromIndex, toIndex) => {
+    if (!intentMeta?.lyrics) { setRefreshStatus('error'); setTimeout(() => setRefreshStatus(null), 2400); return; }
+    if (integrity.mismatch) return;
+    setRefreshStatus('saving');
+    try {
+      const res = applyManualReorder({
+        lyrics: intentMeta.lyrics,
+        lineIds: intentMeta.line_ids,
+        anchors: intentMeta.delivery_anchors,
+        fromIndex, toIndex,
+        knownSections,
+      });
+      if (!res.ok && res.error === 'cross_section') {
+        setRefreshStatus('cross_section');
+        setTimeout(() => setRefreshStatus(null), 2600);
+        return;
+      }
+      if (!res.ok) { setRefreshStatus('error'); setTimeout(() => setRefreshStatus(null), 2400); return; }
+      if (!res.changed) { setRefreshStatus('nochange'); setTimeout(() => setRefreshStatus(null), 2000); return; }
+      const result = await persistRefreshOrder({
+        intentMeta,
+        prevLyrics: intentMeta.lyrics, nextLyrics: res.lyrics,
+        prevLineIds: Array.isArray(intentMeta.line_ids) ? intentMeta.line_ids : [], nextLineIds: res.lineIds,
+        prevAnchors: intentMeta.delivery_anchors, nextAnchors: res.anchors,
+      });
+      intentMeta.lyrics = result.lyrics;
+      intentMeta.line_ids = result.line_ids;
+      intentMeta.delivery_anchors = result.delivery_anchors;
+      setAnchors(result.delivery_anchors);
+      setPlacing(null);
+      setDirtyLines(new Map());
+      setRefreshStatus('refreshed');
+      setTimeout(() => setRefreshStatus(null), 2000);
+    } catch (err) {
+      console.warn('[manual-reorder] failed:', err.message);
+      setRefreshStatus('error');
+      setTimeout(() => setRefreshStatus(null), 2400);
+    }
+  };
+
+  // ── Drag-and-drop wiring (one DragDropContext, two gestures) ──────────
+  //  · drop a line ONTO THE TIMELINE LANE → pin it at the dropped time
+  //    (same setAnchor path as select + APPLY — the drop x is the artist's
+  //    ear ruling, persisted verbatim like any graph tap)
+  //  · drop a line ONTO ANOTHER ROW in the column → manual reorder within
+  //    the section (cross-section drops refuse and spring back)
+  // hello-pangea doesn't expose pointer coordinates in onDragEnd, so track the
+  // pointer x during the drag and convert it to a time against the lane rect.
+  const pointerXRef = useRef(null);
+  const trackPointerX = (e) => { pointerXRef.current = e.clientX; };
+  const handleDragStart = () => {
+    pointerXRef.current = null;
+    window.addEventListener('pointermove', trackPointerX);
+  };
+  const handleDragEnd = (result) => {
+    window.removeEventListener('pointermove', trackPointerX);
+    const { source, destination } = result;
+    if (!destination) return;
+    if (destination.droppableId === 'dawgi-timeline') {
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const x = (pointerXRef.current != null) ? pointerXRef.current : rect.left + rect.width / 2;
+      const pct = ((x - rect.left) / rect.width) * 100;
+      const sec = Math.max(0, Math.min(timelineDuration, pctToSec(pct)));
+      if (onSeek) onSeek(sec);
+      setAnchor(source.index, sec);
+      return;
+    }
+    if (destination.droppableId === 'lyric-column' && source.index !== destination.index) {
+      handleManualReorder(source.index, destination.index);
     }
   };
 
@@ -736,10 +815,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
   const playheadPct = (playhead != null && playhead >= zStart && playhead <= zEnd) ? secToPct(playhead) : null;
   const divByLine = new Map(divergences.map(d => [d.line_index, d]));
   const anchorLines = new Set(anchors.map(a => a.line_index));
+  const anchorTimes = new Map(anchors.map(a => [a.line_index, a.anchored_start_sec]));
 
   const totalH = LANE_H + PHRASE_H + LABEL_H + (showWords ? WORD_ROW_H : 0);
 
   return (
+    <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
     <div
       className="mx-4 mt-3 rounded-lg bg-[#0b0e14] border border-white/10 overflow-hidden"
       onMouseDown={(e) => {
@@ -819,10 +900,17 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         </div>
       )}
 
-      {/* the lane */}
+      {/* lanes stack + lyric-lines column side by side */}
+      <div className="flex flex-col md:flex-row">
+      <div className="flex-1 min-w-0">
+
+      {/* the lane — also the drag-drop target: drop a lyric line here to pin it at the dropped time */}
+      <Droppable droppableId="dawgi-timeline" type="LYRIC">
+        {(provided, snapshot) => (
       <div
-        ref={containerRef}
-        className="relative cursor-pointer"
+        ref={(el) => { containerRef.current = el; provided.innerRef(el); }}
+        {...provided.droppableProps}
+        className={`relative cursor-pointer ${snapshot.isDraggingOver ? 'ring-1 ring-cyan-400/70 bg-cyan-400/5' : ''}`}
         style={{ height: LANE_H }}
         onClick={handleCanvasClick}
         onMouseMove={handleMove}
@@ -862,7 +950,12 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         {playheadPct != null && (
           <div className="absolute top-0 w-px h-full bg-white/70 pointer-events-none" style={{ left: `${playheadPct}%` }} />
         )}
+        {/* hello-pangea placeholder — absolute + overflow-hidden so the drop-in
+            spacer never disturbs the lane's fixed-height layout */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">{provided.placeholder}</div>
       </div>
+        )}
+      </Droppable>
 
       {/* Lane A: measured phrase bands — own strip, separate from the energy curve and the lyric text */}
       <div className="relative border-t border-white/5 bg-emerald-950/10" style={{ height: PHRASE_H }}>
@@ -1113,6 +1206,23 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         )}
       </div>
 
+      </div>{/* end lanes stack */}
+
+      {/* Lyric lines column — every line (pinned + unpinned) beside the graph.
+          Drag onto the timeline to pin at the dropped time; drag rows to
+          reorder within a section; click to select + APPLY. */}
+      {prediction && (
+        <div className="shrink-0 border-t md:border-t-0 md:border-l border-white/5 md:w-[250px]">
+          <LyricLinesColumn
+            lines={prediction.lines}
+            anchorTimes={anchorTimes}
+            placing={placing}
+            onSelectLine={(i) => setPlacing(p => (p === i ? null : i))}
+          />
+        </div>
+      )}
+      </div>{/* end lanes + column flex row */}
+
       {/* APPLY / UNDO action bar */}
       <div className="flex items-center gap-2 flex-wrap px-3 py-2 border-t border-white/5 bg-black/30">
         <button
@@ -1236,8 +1346,8 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             <ArrowUpDown className="w-2.5 h-2.5" /> REFRESH ORDER
           </button>
           {refreshStatus && (
-            <span className={`font-mono text-[9px] ${refreshStatus === 'saving' ? 'text-white/40' : refreshStatus === 'refreshed' ? 'text-emerald-400' : refreshStatus === 'nochange' ? 'text-white/40' : 'text-red-400'}`}>
-              {refreshStatus === 'saving' ? '…' : refreshStatus === 'refreshed' ? 'refreshed ✓' : refreshStatus === 'nochange' ? 'already in order' : 'failed'}
+            <span className={`font-mono text-[9px] ${refreshStatus === 'saving' ? 'text-white/40' : refreshStatus === 'refreshed' ? 'text-emerald-400' : refreshStatus === 'nochange' ? 'text-white/40' : refreshStatus === 'cross_section' ? 'text-amber-400' : 'text-red-400'}`}>
+              {refreshStatus === 'saving' ? '…' : refreshStatus === 'refreshed' ? 'reordered ✓' : refreshStatus === 'nochange' ? 'already in order' : refreshStatus === 'cross_section' ? 'same section only' : 'failed'}
             </span>
           )}
         </div>
@@ -1310,5 +1420,6 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
         )}
       </div>
     </div>
+    </DragDropContext>
   );
 }
