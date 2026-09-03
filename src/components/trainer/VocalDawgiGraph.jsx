@@ -880,10 +880,16 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       {sectionGroups.length > 0 && (
         <div className="relative border-t border-white/5 bg-indigo-950/20" style={{ height: SECTION_H }}>
           {sectionGroups.map(g => {
-            if (g.end < zStart || g.start > zEnd) return null;
             const b = boundaryBySection.get(g.key);
-            const x = ((Math.max(g.start, zStart) - zStart) / zSpan) * 100;
-            const w = ((Math.min(g.end, zEnd) - Math.max(g.start, zStart)) / zSpan) * 100;
+            // A pinned window overrides the estimated band position — the band
+            // must sit where the ARTIST pinned it, not where the estimated lines
+            // happen to fall (line anchors inside the section can sit later than
+            // the pinned start, which made the pinned band render "late").
+            const bandStart = b && b.start_sec != null ? b.start_sec : g.start;
+            const bandEnd = b && b.end_sec != null ? b.end_sec : g.end;
+            if (bandEnd < zStart || bandStart > zEnd) return null;
+            const x = ((Math.max(bandStart, zStart) - zStart) / zSpan) * 100;
+            const w = ((Math.min(bandEnd, zEnd) - Math.max(bandStart, zStart)) / zSpan) * 100;
             const isSel = placingSection === g.key;
             const occ = g.key.match(/#(\d+)$/);
             const shownName = `${g.label.split(/\s[-–]\s|,/)[0]}${occ && Number(occ[1]) > 1 ? ` #${occ[1]}` : ''}`;
