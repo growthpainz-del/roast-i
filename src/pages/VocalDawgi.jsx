@@ -11,6 +11,7 @@ import CaptionBar from '@/components/trainer/CaptionBar';
 import CaptionsExportPanel from '@/components/trainer/CaptionsExportPanel';
 import CaptionsImportPanel from '@/components/trainer/CaptionsImportPanel';
 import CandidateAnchorPicker from '@/components/trainer/CandidateAnchorPicker';
+import IntentLinkPicker from '@/components/trainer/IntentLinkPicker';
 import ActiveAnchorGuide from '@/components/trainer/ActiveAnchorGuide';
 import AudioPlayer from '@/components/audio/AudioPlayer';
 import { persistAnchors } from '@/lib/anchorPersistence';
@@ -163,6 +164,35 @@ export default function VocalDawgi() {
       setSampling(false);
     }
   }, [trackName, intentLoaded, lockMap, intentMeta]);
+
+  // Manual intent link — when audio loaded but the filename didn't match any
+  // intent (the mismatch case), the artist picks one from the link picker.
+  // Loads its lock map and re-runs the vocal-energy sample against the
+  // already-decoded audio so the graph builds without re-uploading.
+  const handleLinkIntent = useCallback(async (intent) => {
+    setIntentMeta(intent);
+    if (intent.track_name) setTrackName(intent.track_name);
+    const lm = (Array.isArray(intent.lock_map) && intent.lock_map.length > 0)
+      ? intent.lock_map
+      : buildLockMapFromStyleSpec(intent.style_spec);
+    setLockMap(lm);
+    setIntentLoaded(lm.length > 0);
+    setError('');
+    if (!audioBuffer) return;
+    if (lm.length === 0) {
+      setError(`No lock map for "${intent.track_name}" — prediction-only mode. Anchor lyrics and export SRT without a spectral scan; run a scan later to add the measured vocal energy lane.`);
+      return;
+    }
+    setSampling(true);
+    try {
+      const results = await autoSample(audioBuffer, lm);
+      setAutoSampleResults(results);
+    } catch (e) {
+      setError(e.message || 'Vocal scan failed — prediction-only mode active.');
+    } finally {
+      setSampling(false);
+    }
+  }, [audioBuffer]);
 
   const handleIntentLoaded = useCallback(({ trackName: name, lockMap: lm, intentMeta: meta }) => {
     setTrackName(name);
@@ -418,11 +448,12 @@ export default function VocalDawgi() {
           </p>
         </div>
       )}
-      {audioBuffer && !intentMeta && !sampling && !error && (
+      {audioBuffer && !intentMeta && !sampling && (
         <div className="mx-4 mt-4 p-4 rounded-lg bg-[#0b0e14] border border-amber-500/30">
           <p className="font-mono text-[11px] text-amber-300/80 leading-relaxed">
-            No intent loaded for this track — load a DeclaredIntent with lyrics + BPM to build the delivery graph and anchor timing.
+            No intent matched this file name — pick a DeclaredIntent below to link it to this audio.
           </p>
+          <IntentLinkPicker onLink={handleLinkIntent} />
         </div>
       )}
     </div>
