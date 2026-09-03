@@ -10,7 +10,8 @@ import { Anchor, GripVertical } from 'lucide-react';
 //   · drag a row onto the timeline lane → pin that line at the dropped time
 //   · drag a row onto another row → reorder within the SAME section
 //     (cross-section drops refuse and spring back — sections never reorder)
-// Click a row to select it for the existing select→APPLY flow, as before.
+// Tap a row to LOCK it: the line is anchored at the playhead instantly —
+// the artist's ear ruling, persisted verbatim like a graph tap. No APPLY step.
 
 const CONF_COLOR = {
   anchored: '#22d3ee',
@@ -26,7 +27,7 @@ function fmt(sec) {
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
 
-function LyricRow({ l, anchorTime, isPlacing, onSelectLine }) {
+function LyricRow({ l, anchorTime, isPlacing, onLockLine }) {
   const color = CONF_COLOR[l.confidence_status] || CONF_COLOR.estimated;
   return (
     <Draggable draggableId={`lyric-${l.line_index}`} index={l.line_index}>
@@ -35,8 +36,8 @@ function LyricRow({ l, anchorTime, isPlacing, onSelectLine }) {
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
-          onClick={() => onSelectLine(l.line_index)}
-          title={`#${l.line_index} · ${l.confidence_status} — drag onto the timeline to pin, or onto another row to reorder`}
+          onClick={() => onLockLine(l.line_index)}
+          title={`#${l.line_index} · ${l.confidence_status} — tap to LOCK at the playhead · drag onto the timeline to pin at a time · drag onto another row to reorder`}
           className="flex items-start gap-1.5 px-2 py-1 rounded cursor-grab active:cursor-grabbing"
           style={{
             ...provided.draggableProps.style,
@@ -57,7 +58,7 @@ function LyricRow({ l, anchorTime, isPlacing, onSelectLine }) {
   );
 }
 
-export default function LyricLinesColumn({ lines, anchorTimes, placing, onSelectLine }) {
+export default function LyricLinesColumn({ lines, anchorTimes, placing, onLockLine }) {
   if (!Array.isArray(lines) || lines.length === 0) return null;
   return (
     <div className="h-full flex flex-col max-h-[320px] md:max-h-none bg-[#0b0e14]">
@@ -67,7 +68,7 @@ export default function LyricLinesColumn({ lines, anchorTimes, placing, onSelect
         <span className="ml-auto font-mono text-[8px] text-white/30">{lines.length}</span>
       </div>
       <p className="px-2 py-1 font-mono text-[8px] text-white/35 leading-snug border-b border-white/5 shrink-0">
-        drag onto the timeline to pin · drag rows to reorder (same section) · click to select + APPLY
+        tap a line to LOCK it at the playhead · drag onto the timeline to pin at a time · drag rows to reorder (same section)
       </p>
       <Droppable droppableId="lyric-column" type="LYRIC">
         {(provided) => (
@@ -83,7 +84,7 @@ export default function LyricLinesColumn({ lines, anchorTimes, placing, onSelect
                   l={l}
                   anchorTime={anchorTimes?.get(l.line_index)}
                   isPlacing={placing === l.line_index}
-                  onSelectLine={onSelectLine}
+                  onLockLine={onLockLine}
                 />
               </React.Fragment>
             ))}

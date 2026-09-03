@@ -1,15 +1,18 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { extractVocalEnergySeries } from '@/lib/vocalDeliveryCurve';
-import { detectVocalGaps, deriveSectionWindow } from '@/lib/arrangementVerifier';
+import { detectVocalGaps } from '@/lib/arrangementVerifier';
 import { applyManualReorder, buildDeliveryPrediction, applyLyricLineEdits, checkLineIdsIntegrity, insertLineAtPlayhead, mintLineIdsForLyrics, normSection, refreshOrderWithinSections } from '@/lib/deliveryPrediction';
 import { gapsToPhrases, computeAllDivergences } from '@/lib/anchorTelemetry';
 import { persistLyricEdits, persistLyricLineInsert, persistRefreshOrder } from '@/lib/anchorPersistence';
 import LineIdsIntegrityBanner from '@/components/trainer/LineIdsIntegrityBanner';
-import SectionPinControls from '@/components/trainer/SectionPinControls';
 import LyricLinesColumn from '@/components/trainer/LyricLinesColumn';
+import DawgiActionBar from '@/components/trainer/DawgiActionBar';
+import DawgiSectionZoom from '@/components/trainer/DawgiSectionZoom';
+import DawgiWordTicks from '@/components/trainer/DawgiWordTicks';
+import DawgiLegend from '@/components/trainer/DawgiLegend';
 import { DragDropContext, Droppable } from '@hello-pangea/dnd';
-import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Undo2, Check, Play, Pause, RotateCcw, Pencil, RefreshCw, Plus, ArrowUpDown } from 'lucide-react';
+import { Anchor, Crosshair, Maximize2, AlertTriangle, X, Pencil } from 'lucide-react';
 
 // Vocal DAWgI Graph + Anchoring — Item 3 of the PSDS build plan.
 // The input tool the artist uses to set real timing anchors on the vocal curve.
@@ -882,23 +885,7 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
       )}
 
       {/* section zoom buttons */}
-      {sections.length > 0 && (
-        <div className="flex gap-1 px-3 py-1.5 border-b border-white/5 overflow-x-auto">
-          {sections.map(s => {
-            const w = deriveSectionWindow(s, sections, timelineDuration);
-            const active = zoom && zoom.start === w.startSec && zoom.end === w.endSec;
-            return (
-              <button
-                key={s.ordinal}
-                onClick={() => setZoom({ start: w.startSec, end: w.endSec })}
-                className={`font-mono text-[9px] px-2 py-1 rounded border whitespace-nowrap ${active ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300' : 'border-white/10 text-white/50 hover:bg-white/5'}`}
-              >
-                {s.name || `§${s.ordinal}`} · {s.energy || '?'}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <DawgiSectionZoom sections={sections} zoom={zoom} timelineDuration={timelineDuration} onZoom={setZoom} />
 
       {/* lanes stack + lyric-lines column side by side */}
       <div className="flex flex-col md:flex-row">
@@ -1217,208 +1204,64 @@ export default function VocalDawgiGraph({ autoSampleResults, duration, playhead,
             lines={prediction.lines}
             anchorTimes={anchorTimes}
             placing={placing}
-            onSelectLine={(i) => setPlacing(p => (p === i ? null : i))}
+            onLockLine={(i) => {
+              // Tap lock: pin this line at the playhead immediately — same
+              // setAnchor path as APPLY / a graph tap (line_id stamped, audit
+              // entry appended, serialized write queue), just without the
+              // select→APPLY hop.
+              const sec = (playhead != null && playhead >= 0 && playhead <= timelineDuration)
+                ? playhead : (zStart + zEnd) / 2;
+              setAnchor(i, sec);
+            }}
           />
         </div>
       )}
       </div>{/* end lanes + column flex row */}
 
       {/* APPLY / UNDO action bar */}
-      <div className="flex items-center gap-2 flex-wrap px-3 py-2 border-t border-white/5 bg-black/30">
-        <button
-          onClick={applyAnchor}
-          disabled={placing == null}
-          className={`flex items-center gap-1.5 font-mono text-[11px] font-bold px-4 py-2 rounded-md transition ${placing != null ? 'bg-emerald-500 text-black hover:bg-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.6)]' : 'bg-white/5 text-white/30 cursor-not-allowed'}`}
-        >
-          <Check className="w-4 h-4" /> APPLY
-        </button>
-        <button
-          onClick={undoAnchor}
-          disabled={!undoStack.length}
-          className={`flex items-center gap-1.5 font-mono text-[10px] px-3 py-2 rounded-md border ${undoStack.length ? 'border-white/20 text-white/70 hover:bg-white/5' : 'border-white/10 text-white/25 cursor-not-allowed'}`}
-        >
-          <Undo2 className="w-3.5 h-3.5" /> UNDO
-        </button>
-
-        {/* Section-window pinning — active when a section band is selected in
-            the section lane. START/END can be TYPED (m:ss or raw seconds,
-            empty clears the edge) or grabbed at the playhead via the crosshair.
-            Overlaps warn, never block. */}
-        {placingSection != null && (() => {
-          const g = sectionGroups.find(x => x.key === placingSection);
-          if (!g) return null;
-          return (
-            <SectionPinControls
-              sectionKey={placingSection}
-              label={g.label}
-              boundary={boundaryBySection.get(placingSection) || null}
-              estStart={g.start}
-              estEnd={g.end}
-              playheadSec={playheadSec()}
-              maxSec={timelineDuration}
-              onCommitEdge={(field, sec, typed) => setSectionEdge(placingSection, field, sec, typed)}
-              onUnpin={() => { unpinSection(placingSection); setPlacingSection(null); }}
-              status={secStatus}
-            />
-          );
-        })()}
-
-        {/* Candidate anchors picker — swap which render's timing feeds the roast.
-            delivery_anchors (the active set the roast reads) is the only thing the
-            pipeline consumes; candidate_anchors is the side store of per-render
-            snapshots. Load = copy a candidate into the active slot. Save current =
-            snapshot the active anchors as a new candidate tagged to this render. */}
-        <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
-          <select
-            value={selCand}
-            onChange={(e) => setSelCand(Number(e.target.value))}
-            disabled={!candidates.length}
-            className="font-mono text-[9px] bg-[#0b0e14] border border-white/15 rounded px-1.5 py-1 text-white/70 max-w-[140px]"
-            title="Saved per-render anchor sets"
-          >
-            {!candidates.length && <option value={0}>no candidates</option>}
-            {candidates.map((c, i) => {
-              const tag = c.label || (c.suno_link ? c.suno_link.split('/').pop().slice(0, 12) : `Candidate ${i + 1}`);
-              return <option key={i} value={i}>{tag} · {c.anchors?.length || 0}⚓</option>;
-            })}
-          </select>
-          <button
-            onClick={() => loadCandidate(selCand)}
-            disabled={!candidates.length || selCand >= candidates.length}
-            className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/70 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Load the selected candidate's anchors into the active slot"
-          >
-            LOAD
-          </button>
-          <button
-            onClick={saveCandidate}
-            disabled={!anchors.length}
-            className="font-mono text-[9px] px-2 py-1 rounded border border-white/15 text-white/70 hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Save the current anchors as a new render candidate"
-          >
-            SAVE AS
-          </button>
-          {candStatus && (
-            <span className={`font-mono text-[9px] ${candStatus === 'saving' ? 'text-white/40' : candStatus === 'saved' ? 'text-emerald-400' : candStatus === 'loaded' ? 'text-cyan-400' : 'text-red-400'}`}>
-              {candStatus === 'saving' ? '…' : candStatus === 'saved' ? 'saved ✓' : candStatus === 'loaded' ? 'loaded ✓' : 'failed'}
-            </span>
-          )}
-
-          <button
-            onClick={handleInsertAtPlayhead}
-            disabled={!intentMeta?.lyrics || integrity.mismatch || insertStatus === 'saving'}
-            className="font-mono text-[9px] px-2 py-1 rounded border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Insert a new lyric line at the playhead position (mints a stable line_id)"
-          >
-            <Plus className="w-2.5 h-2.5" /> INSERT
-          </button>
-          {insertStatus && (
-            <span className={`font-mono text-[9px] ${insertStatus === 'saving' ? 'text-white/40' : insertStatus === 'saved' ? 'text-emerald-400' : insertStatus === 'repaired' ? 'text-cyan-400' : 'text-red-400'}`}>
-              {insertStatus === 'saving' ? '…' : insertStatus === 'saved' ? 'inserted ✓' : insertStatus === 'repaired' ? 'repaired ✓' : 'failed'}
-            </span>
-          )}
-          <button
-            onClick={handleSyncLyrics}
-            disabled={dirtyLines.size === 0 || lyricSyncStatus === 'saving'}
-            className="font-mono text-[9px] px-2 py-1 rounded border flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
-            style={{
-              borderColor: dirtyLines.size > 0 ? 'rgba(251,191,36,0.5)' : 'rgba(255,255,255,0.15)',
-              color: dirtyLines.size > 0 ? '#fbbf24' : 'rgba(255,255,255,0.7)',
-              background: dirtyLines.size > 0 ? 'rgba(251,191,36,0.08)' : 'transparent',
-            }}
-            title={dirtyLines.size > 0 ? 'Sync pending lyric edits back to the intent lyrics' : 'No pending lyric edits'}
-          >
-            <RefreshCw className={'w-2.5 h-2.5' + (lyricSyncStatus === 'saving' ? ' animate-spin' : '')} />
-            SYNC LYRICS{dirtyLines.size > 0 ? ' (' + dirtyLines.size + ')' : ''}
-          </button>
-          {lyricSyncStatus && (
-            <span className={`font-mono text-[9px] ${lyricSyncStatus === 'saving' ? 'text-white/40' : lyricSyncStatus === 'saved' ? 'text-emerald-400' : 'text-red-400'}`}>
-              {lyricSyncStatus === 'saving' ? '…' : lyricSyncStatus === 'saved' ? 'synced ✓' : 'sync failed'}
-            </span>
-          )}
-
-          <button
-            onClick={handleRefreshOrder}
-            disabled={!intentMeta?.lyrics || integrity.mismatch || !anchors.length || anchors.length < 2 || refreshStatus === 'saving'}
-            className="font-mono text-[9px] px-2 py-1 rounded border border-violet-500/40 text-violet-300 hover:bg-violet-500/10 flex items-center gap-1 disabled:opacity-30 disabled:cursor-not-allowed"
-            title="Re-sort anchored lines chronologically within each section. Unanchored lines stay in place; sections never reorder."
-          >
-            <ArrowUpDown className="w-2.5 h-2.5" /> REFRESH ORDER
-          </button>
-          {refreshStatus && (
-            <span className={`font-mono text-[9px] ${refreshStatus === 'saving' ? 'text-white/40' : refreshStatus === 'refreshed' ? 'text-emerald-400' : refreshStatus === 'nochange' ? 'text-white/40' : refreshStatus === 'cross_section' ? 'text-amber-400' : 'text-red-400'}`}>
-              {refreshStatus === 'saving' ? '…' : refreshStatus === 'refreshed' ? 'reordered ✓' : refreshStatus === 'nochange' ? 'already in order' : refreshStatus === 'cross_section' ? 'same section only' : 'failed'}
-            </span>
-          )}
-        </div>
-
-        {/* Player console — play/pause + restart, right beside APPLY.
-            Lets the artist stop/loop the song while pinning lyric anchors
-            without reaching up to the full AudioPlayer bar. */}
-        {onPlayPause && (
-          <div className="flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
-            <button
-              onClick={onPlayPause}
-              className="flex items-center justify-center w-9 h-9 rounded-md bg-[#d4ff00] text-black hover:bg-[#bfe000] transition"
-              title={isPlaying ? 'Pause' : 'Play'}
-            >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 translate-x-0.5" />}
-            </button>
-            <button
-              onClick={onRestart}
-              className="flex items-center justify-center w-9 h-9 rounded-md border border-white/20 text-white/70 hover:bg-white/5 transition"
-              title="Restart from beginning"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-            <span className="font-mono text-[9px] text-white/40 ml-1">{fmt(playhead)}</span>
-          </div>
-        )}
-
-        {placing != null ? (
-          <span className="font-mono text-[9px] text-cyan-400 ml-auto">active: line {placing} · anchor at playhead</span>
-        ) : (
-          <span className="font-mono text-[9px] text-white/40 ml-auto">click a lyric line, scrub to where you hear it, then APPLY</span>
-        )}
-      </div>
+      <DawgiActionBar
+        placing={placing}
+        applyAnchor={applyAnchor}
+        canUndo={undoStack.length > 0}
+        undoAnchor={undoAnchor}
+        placingSection={placingSection}
+        sectionGroups={sectionGroups}
+        boundaryBySection={boundaryBySection}
+        playheadSec={playheadSec()}
+        timelineDuration={timelineDuration}
+        setSectionEdge={setSectionEdge}
+        unpinSection={unpinSection}
+        setPlacingSection={setPlacingSection}
+        secStatus={secStatus}
+        candidates={candidates}
+        selCand={selCand}
+        setSelCand={setSelCand}
+        loadCandidate={loadCandidate}
+        saveCandidate={saveCandidate}
+        anchorCount={anchors.length}
+        candStatus={candStatus}
+        handleInsertAtPlayhead={handleInsertAtPlayhead}
+        canInsert={!!intentMeta?.lyrics && !integrity.mismatch}
+        insertStatus={insertStatus}
+        handleSyncLyrics={handleSyncLyrics}
+        dirtyCount={dirtyLines.size}
+        lyricSyncStatus={lyricSyncStatus}
+        handleRefreshOrder={handleRefreshOrder}
+        canRefreshOrder={!!intentMeta?.lyrics && !integrity.mismatch && anchors.length >= 2}
+        refreshStatus={refreshStatus}
+        onPlayPause={onPlayPause}
+        isPlaying={isPlaying}
+        onRestart={onRestart}
+        playhead={playhead}
+      />
 
       {/* per-word ticks (only when zoomed in) */}
       {showWords && (
-        <div className="relative border-t border-white/5 bg-black/30" style={{ height: WORD_ROW_H }}>
-          {prediction?.lines.map(l => {
-            const visibleWords = (l.words || []).filter(w => w.predicted_onset_sec >= zStart && w.predicted_onset_sec <= zEnd);
-            return visibleWords.map((w, wi) => {
-              const pct = secToPct(w.predicted_onset_sec);
-              const sigColor = {
-                sustained: '#f59e0b', drawn_out: '#a78bfa', broken: '#60a5fa',
-                compressed_elided: '#22d3ee', stressed_peak: '#ef4444',
-                terminal_landed: '#34d399', normal: 'rgba(255,255,255,0.5)',
-              }[w.predicted_signature] || 'rgba(255,255,255,0.5)';
-              return (
-                <div key={`${l.line_index}-${wi}`} className="absolute top-1" style={{ left: `${pct}%`, transform: 'translateX(-50%)' }}>
-                  <div style={{ width: 0, height: 6, borderLeft: `1px solid ${sigColor}` }} />
-                  <span className="font-mono text-[8px] whitespace-nowrap" style={{ color: sigColor }}>{w.word.slice(0, 8)}</span>
-                </div>
-              );
-            });
-          })}
-        </div>
+        <DawgiWordTicks lines={prediction?.lines} secToPct={secToPct} zStart={zStart} zEnd={zEnd} rowHeight={WORD_ROW_H} />
       )}
 
       {/* legend + divergence summary */}
-      <div className="flex items-center gap-3 px-3 py-1.5 border-t border-white/5 text-[9px] font-mono flex-wrap">
-        <span className="text-cyan-400">━ anchored</span>
-        <span className="text-blue-400">┄ interpolated</span>
-        <span className="text-white/40">┄ estimated (bar-math)</span>
-        <span className="text-emerald-400">▮ measured phrase</span>
-        <span className="text-cyan-300">▤ pinned section</span>
-        <span className="text-red-400 flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> divergent (&gt;{DIVERGENCE_SEC}s)</span>
-        {divergences.length > 0 && (
-          <span className="ml-auto text-white/50">
-            {divergences.filter(d => d.status === 'aligned').length} aligned · {divergences.filter(d => d.status === 'near').length} near · {divergences.filter(d => d.status === 'divergent').length} divergent
-          </span>
-        )}
-      </div>
+      <DawgiLegend divergences={divergences} divergenceThresholdSec={DIVERGENCE_SEC} />
     </div>
     </DragDropContext>
   );
