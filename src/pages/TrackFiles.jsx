@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { Download } from 'lucide-react';
 import TrackFilesRow from '@/components/files/TrackFilesRow';
 
 // SONG FILES — a separate file menu with exactly ONE entry per song.
@@ -48,6 +49,28 @@ export default function TrackFiles() {
     load();
   }, []);
 
+  // One-click batch export — packs every song's LATEST roast, spectral, and
+  // intent into a single JSON download (same deduped set the menu shows).
+  const exportAll = () => {
+    const payload = {
+      exported_at: new Date().toISOString(),
+      count: songs.length,
+      songs: songs.map(({ track_name, roast, spectral, intent }) => ({
+        track_name,
+        roast: roast || null,
+        spectral: spectral?.spectral_analysis || null,
+        intent: intent || null,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `song_files_${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
       <div className="max-w-2xl mx-auto px-4 py-8">
@@ -57,6 +80,14 @@ export default function TrackFiles() {
             One entry per song — the latest roast, spectral scan, and intent for each. Older versions stay in their archives.
           </p>
         </div>
+
+        <button
+          onClick={exportAll}
+          disabled={loading || songs.length === 0}
+          className="w-full mb-4 flex items-center justify-center gap-2 py-3 bg-[#00ff00]/10 border border-[#00ff00]/40 text-[#00ff00] font-mono text-xs rounded-lg hover:bg-[#00ff00]/20 transition-all disabled:opacity-40"
+        >
+          <Download className="w-3.5 h-3.5" /> EXPORT ALL — ONE PER SONG ({songs.length})
+        </button>
 
         {loading && (
           <div className="text-[#00ff00]/40 font-mono text-xs text-center py-8">Loading…</div>
