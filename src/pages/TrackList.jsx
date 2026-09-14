@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check, ShieldCheck } from 'lucide-react';
+import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check, ShieldCheck, FolderOpen } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
 import { useAuth } from '@/lib/AuthContext';
@@ -397,6 +397,13 @@ export default function TrackList() {
             className="w-full mt-3 flex items-center justify-center gap-2 py-3 bg-black/50 border border-[#00ff00]/30 text-[#00ff00]/80 font-mono text-xs rounded-lg hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all disabled:opacity-40"
           >
             <Archive className="w-3.5 h-3.5" /> {backfilling ? backfillMsg : 'BACKFILL ROAST ARCHIVE'}
+          </button>
+
+          <button
+            onClick={() => navigate('/TrackFiles')}
+            className="w-full mt-3 flex items-center justify-center gap-2 py-3 bg-black/50 border border-[#00ff00]/30 text-[#00ff00]/80 font-mono text-xs rounded-lg hover:border-[#00ff00]/60 hover:text-[#00ff00] transition-all"
+          >
+            <FolderOpen className="w-3.5 h-3.5" /> SONG FILES — ONE PER SONG
           </button>
 
           {showImport && (

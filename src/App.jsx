@@ -21,6 +21,7 @@ import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
 import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
+import TrackFiles from './pages/TrackFiles';
 import OAuthConsent from './pages/OAuthConsent';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -155,6 +156,11 @@ const AuthenticatedApp = () => {
       <Route path="/BattleSessions" element={
         <LayoutWrapper currentPageName="BattleSessions">
           <BattleSessions />
+        </LayoutWrapper>
+      } />
+      <Route path="/TrackFiles" element={
+        <LayoutWrapper currentPageName="TrackFiles">
+          <TrackFiles />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
