@@ -26,12 +26,12 @@ Deno.serve(async (req) => {
       analyses = [];
       for (const id of analysisIds) {
         try {
-          const a = await base44.asServiceRole.entities.Analysis.get(id);
+          const a = await base44.entities.Analysis.get(id);
           if (a) analyses.push(a);
         } catch { /* skip missing */ }
       }
     } else {
-      analyses = await base44.asServiceRole.entities.Analysis.list('-created_date', count);
+      analyses = await base44.entities.Analysis.list('-created_date', count);
     }
 
     if (!analyses || analyses.length < 2) {
