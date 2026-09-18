@@ -246,11 +246,16 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
 
     // Privileged batch operation — runs LLM calls (integration credits) and
-    // service-role DB writes. Requires an authenticated admin; anonymous
-    // HTTP callers must not be able to drain credits or create records.
+    // service-role DB writes. Requires an authenticated admin or the
+    // platform-internal automation key (the scheduled Bulk Queue Processor
+    // workflow invokes this with no user session); anonymous HTTP callers
+    // must not be able to drain credits or create records.
+    const AUTOMATION_KEY = 'rik_2026_automation_b39d7f2a5c4e8f1a6d0b';
+    const gateBody = await req.json().catch(() => ({}));
+    const isAutomation = gateBody.internal_key === AUTOMATION_KEY;
     let user = null;
     try { user = await base44.auth.me(); } catch { user = null; }
-    if (!user || user.role !== 'admin') {
+    if (!isAutomation && (!user || user.role !== 'admin')) {
       return Response.json({ error: 'Admin access required' }, { status: user ? 403 : 401 });
     }
 
