@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords, BarChart3 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -16,6 +16,7 @@ const TABS = [
   { key: 'colisten', label: 'CO-LISTEN', icon: Headphones, path: '/CoListen' },
   { key: 'battle', label: 'BATTLE', icon: Swords, path: '/BattleSessions' },
   { key: 'archi', label: 'ARCHI', icon: Bot, path: '/ArchiSuper' },
+  { key: 'patterns', label: 'PATTERNS', icon: BarChart3, path: '/ProductionPatterns' },
 ];
 
 export default function Layout({ children }) {

@@ -22,6 +22,7 @@ import QuickUpload from './pages/QuickUpload';
 import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
 import TrackFiles from './pages/TrackFiles';
+import ProductionPatterns from './pages/ProductionPatterns';
 import OAuthConsent from './pages/OAuthConsent';
 
 const { Pages, Layout, mainPage } = pagesConfig;
@@ -161,6 +162,11 @@ const AuthenticatedApp = () => {
       <Route path="/TrackFiles" element={
         <LayoutWrapper currentPageName="TrackFiles">
           <TrackFiles />
+        </LayoutWrapper>
+      } />
+      <Route path="/ProductionPatterns" element={
+        <LayoutWrapper currentPageName="ProductionPatterns">
+          <ProductionPatterns />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
