@@ -27,6 +27,10 @@
       "format": "date-time",
       "description": "Timestamp when this roast was successfully archived to Drive. Null when archiving hasn't completed or failed \u2014 distinguishes a record still awaiting archive from one that never will (e.g. archive error)."
     },
+    "share_token": {
+      "type": "string",
+      "description": "Random per-record token gating anonymous access through the public shared-roast endpoint (getSharedRoast). Minted once by createShareLink when the artist shares the roast; the public link carries ?t=<token> and getSharedRoast refuses anonymous reads unless the presented token matches. Authenticated admins bypass the token check. Null/empty = not shareable anonymously."
+    },
     "previous_names": {
       "type": "array",
       "items": {

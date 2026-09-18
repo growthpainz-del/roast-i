@@ -3,6 +3,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
+    // LLM invocations bill the app owner's integration credits — must not be
+    // anonymously callable.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     const { message, sessionContext, history } = await req.json();
 
     const systemPrompt = `You are Archi — a sharp, direct AI beta session guide for RoAst.It, an AI music track analysis app.

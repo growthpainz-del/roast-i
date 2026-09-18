@@ -1,18 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
+import { escapeHtml } from '../../shared/htmlEscape.ts';
 
 const ADMIN_EMAIL = 'GrowthpAInz@protonmail.com';
-
-// HTML-encode untrusted text before interpolating into the email body to
-// prevent HTML/script injection (CWE-79). Coerces non-strings to string.
-function escapeHtml(input) {
-  if (input === null || input === undefined) return '';
-  return String(input)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 Deno.serve(async (req) => {
   try {

@@ -21,7 +21,8 @@ export default function SharedRoast() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await base44.functions.invoke('getSharedRoast', { analysis_id: id });
+        const urlParams = new URLSearchParams(window.location.search);
+        const res = await base44.functions.invoke('getSharedRoast', { analysis_id: id, share_token: urlParams.get('t') });
         if (cancelled) return;
         if (res.data?.error) { setError(res.data.error); }
         else { setRoast(res.data); }

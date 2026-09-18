@@ -15,7 +15,23 @@ Deno.serve(async (req) => {
     } catch (_) {
       return Response.json({ error: 'Roast not found' }, { status: 404 });
     }
-    // Return only public-safe fields — strip internal IDs / ownership
+
+    // Access control: this endpoint backs the PUBLIC shared-roast page, so a
+    // raw record ID alone must not be enough — anonymous callers must present
+    // the record's share token (minted by createShareLink when the artist
+    // shares the roast). An authenticated admin may read without a token.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    const isAdmin = !!user && user.role === 'admin';
+    const tokenOk = !!body.share_token
+      && typeof analysis.share_token === 'string'
+      && analysis.share_token.length > 0
+      && body.share_token === analysis.share_token;
+    if (!isAdmin && !tokenOk) {
+      return Response.json({ error: 'This roast is not shared, or the share link is invalid.' }, { status: 403 });
+    }
+
+    // Return only public-safe fields — strip internal IDs / ownership / token
     return Response.json({
       id: analysis.id,
       track_name: analysis.track_name,

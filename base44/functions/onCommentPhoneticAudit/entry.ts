@@ -9,11 +9,26 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
  * and writes a PhoneticAuditLog entry. Word-boundary matching (v1.1).
  */
 
+// Shared secret presented by the platform workflow that invokes this handler
+// (base44/workflows/Comment → PhoneticAuditLog Trigger.jsonc). Anonymous
+// HTTP callers cannot know it; authenticated admins bypass it.
+const INTERNAL_AUTOMATION_KEY = 'rik_2026_automation_b39d7f2a5c4e8f1a6d0b';
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const db = base44.asServiceRole;
 
   const body = await req.json();
+
+  // Auth gate: platform-internal entity-automation invocation (internal key)
+  // or an authenticated admin. Anonymous callers must not be able to forge
+  // PendingRuling / PhoneticAuditLog / library write-back records.
+  let user = null;
+  try { user = await base44.auth.me(); } catch { user = null; }
+  if (body.internal_key !== INTERNAL_AUTOMATION_KEY && (!user || user.role !== 'admin')) {
+    return Response.json({ error: 'Forbidden' }, { status: user ? 403 : 401 });
+  }
+
   const comment = body.data;
 
   if (!comment || !comment.session_id || !comment.message) {

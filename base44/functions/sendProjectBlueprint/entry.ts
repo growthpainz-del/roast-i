@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.20';
+import { escapeHtml } from '../../shared/htmlEscape.ts';
 
 const ADMIN_EMAIL = 'GrowthpAInz@protonmail.com';
 
@@ -9,6 +10,14 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const { projectName, styleBox, lyrics, projectJson, archId } = await req.json();
+
+    // Subject lines are plain text — strip line breaks/control chars so the
+    // caller can't spoof a multiline subject. Body values are HTML-escaped
+    // below (CWE-79) since they render in the recipient's email client.
+    const safeSubjectName = String(projectName || 'Untitled Project')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, 120) || 'Untitled Project';
 
     // Pull latest revision data from ArchitectProject if archId provided
     let liveProjectData = projectJson;
@@ -33,32 +42,32 @@ Deno.serve(async (req) => {
   <div style="max-width:680px;margin:0 auto;border:1px solid #00ff0033;border-radius:8px;overflow:hidden">
     <div style="background:#000;padding:20px;border-bottom:1px solid #00ff0033">
       <h1 style="color:#00ff00;margin:0;font-size:18px;letter-spacing:4px">[ PROJECT BLUEPRINT ]</h1>
-      <p style="color:#00ff0060;margin:4px 0 0;font-size:12px">${new Date().toLocaleString('en-CA', { timeZone: 'America/Toronto' })} EST — sent by ${user.full_name || user.email}</p>
+      <p style="color:#00ff0060;margin:4px 0 0;font-size:12px">${new Date().toLocaleString('en-CA', { timeZone: 'America/Toronto' })} EST — sent by ${escapeHtml(user.full_name || user.email)}</p>
     </div>
 
     <div style="padding:24px;background:#0a0a0a;space-y:20px">
 
       <div style="background:#000;border:1px solid #00ff0020;border-radius:6px;padding:16px;margin-bottom:20px">
         <p style="color:#00ff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">PROJECT</p>
-        <p style="color:#fff;font-size:16px;font-weight:bold;margin:0">${projectName || 'Untitled'}</p>
+        <p style="color:#fff;font-size:16px;font-weight:bold;margin:0">${escapeHtml(projectName || 'Untitled')}</p>
       </div>
 
       ${styleBox ? `
       <div style="background:#000;border:1px solid #9333ea40;border-radius:6px;padding:16px;margin-bottom:20px">
         <p style="color:#9333ea80;font-size:11px;letter-spacing:2px;margin:0 0 8px">STYLE / GENRE BOX</p>
-        <p style="color:#fff;font-size:12px;margin:0;line-height:1.8;white-space:pre-wrap">${styleBox}</p>
+        <p style="color:#fff;font-size:12px;margin:0;line-height:1.8;white-space:pre-wrap">${escapeHtml(styleBox)}</p>
       </div>` : ''}
 
       ${lyrics ? `
       <div style="background:#000;border:1px solid #00ffff30;border-radius:6px;padding:16px;margin-bottom:20px">
         <p style="color:#00ffff80;font-size:11px;letter-spacing:2px;margin:0 0 8px">LYRICS / MASTER LOGIC</p>
-        <pre style="color:#fff;font-size:11px;margin:0;line-height:1.8;white-space:pre-wrap;font-family:monospace">${lyrics}</pre>
+        <pre style="color:#fff;font-size:11px;margin:0;line-height:1.8;white-space:pre-wrap;font-family:monospace">${escapeHtml(lyrics)}</pre>
       </div>` : ''}
 
       ${projectJson ? `
       <div style="background:#000;border:1px solid #ffff0030;border-radius:6px;padding:16px">
         <p style="color:#ffff0080;font-size:11px;letter-spacing:2px;margin:0 0 8px">PROJECT STATUS (JSON)</p>
-        <pre style="color:#ffff00;font-size:11px;margin:0;line-height:1.6;white-space:pre-wrap;font-family:monospace">${JSON.stringify(liveProjectData, null, 2)}</pre>
+        <pre style="color:#ffff00;font-size:11px;margin:0;line-height:1.6;white-space:pre-wrap;font-family:monospace">${escapeHtml(JSON.stringify(liveProjectData, null, 2))}</pre>
       </div>` : ''}
 
     </div>
@@ -73,7 +82,7 @@ Deno.serve(async (req) => {
     await base44.asServiceRole.integrations.Core.SendEmail({
       to: ADMIN_EMAIL,
       from_name: 'RoAst.It Architect',
-      subject: `[Blueprint] ${projectName || 'Untitled Project'}`,
+      subject: `[Blueprint] ${safeSubjectName}`,
       body: emailBody
     });
 

@@ -123,17 +123,23 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
+    // Writes rows to the owner's audit spreadsheet and reads Analysis records
+    // via the service role — admin-only on every path (direct ID, inline
+    // data, automation payload). Anonymous callers must not be able to forge
+    // audit rows or read arbitrary records.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Admin access required' }, { status: user ? 403 : 401 });
+    }
+
     const body = await req.json().catch(() => ({}));
 
     // Resolve the analysis record — from automation payload, direct ID, or inline data.
-    // The direct-ID path (body.analysis_id) is callable from the browser and
-    // requires an authenticated user. The automation paths (body.data /
-    // body.event) fire server-side from an entity automation as the service
-    // role and carry no user session.
+    // Resolve the analysis record — from inline data, direct ID, or
+    // automation payload. Every path passed the admin gate above.
     let analysis = body.data;
     if (!analysis && body.analysis_id) {
-      const user = await base44.auth.me();
-      if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
       analysis = await base44.asServiceRole.entities.Analysis.get(body.analysis_id);
     }
     if (!analysis && body.event?.entity_id) {

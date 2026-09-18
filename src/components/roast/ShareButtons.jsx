@@ -1,31 +1,55 @@
 import React, { useState } from 'react';
 import { Link, Twitter, Facebook, Check } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { base44 } from '@/api/base44Client';
 
 export default function ShareButtons({ trackName, verdict, analysisId }) {
   const [copied, setCopied] = useState(false);
+  // Resolved lazily: sharing mints/fetches the record's share token via the
+  // backend so public links are token-gated (a raw record ID no longer opens
+  // a roast). Anonymous visitors (on a public shared page) fall back to the
+  // URL they are on, which already carries its token.
+  const [shareUrl, setShareUrl] = useState(analysisId ? null : window.location.href);
+
+  const resolveShareUrl = async () => {
+    if (shareUrl) return shareUrl;
+    let url = window.location.href;
+    if (analysisId) {
+      try {
+        const res = await base44.functions.invoke('createShareLink', { analysis_id: analysisId });
+        const d = res.data || res;
+        if (d?.share_token) {
+          url = `${window.location.origin}/roast/${analysisId}?t=${d.share_token}`;
+        }
+      } catch (_) {
+        // Anonymous visitor — keep the current URL (already token-gated).
+      }
+    }
+    setShareUrl(url);
+    return url;
+  };
 
   const shareText = `🤖 AI just roasted my track "${trackName}" — ${verdict?.slice(0, 100)}... #AIRoaster #MusicRoast`;
-  const shareUrl = analysisId
-    ? `${window.location.origin}/roast/${analysisId}`
-    : window.location.href;
 
-  const handleTwitter = () => {
+  const handleTwitter = async () => {
+    const url = await resolveShareUrl();
     window.open(
-      `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`,
+      `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`,
       '_blank'
     );
   };
 
-  const handleFacebook = () => {
+  const handleFacebook = async () => {
+    const url = await resolveShareUrl();
     window.open(
-      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(shareText)}`,
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(shareText)}`,
       '_blank'
     );
   };
 
   const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
+    const url = await resolveShareUrl();
+    await navigator.clipboard.writeText(url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

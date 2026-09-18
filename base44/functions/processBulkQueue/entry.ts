@@ -245,6 +245,15 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
+    // Privileged batch operation — runs LLM calls (integration credits) and
+    // service-role DB writes. Requires an authenticated admin; anonymous
+    // HTTP callers must not be able to drain credits or create records.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Admin access required' }, { status: user ? 403 : 401 });
+    }
+
     // Fetch pending queue items (limit to 5 per run to avoid timeout)
     const pendingItems = await base44.asServiceRole.entities.BulkQueueItem.filter({
       status: 'pending'

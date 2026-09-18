@@ -24,7 +24,10 @@
           "call": "invoke_backend_function",
           "with": {
             "function_name": "onCommentPhoneticAudit",
-            "args": {}
+            "args": {
+              "internal_key": "rik_2026_automation_b39d7f2a5c4e8f1a6d0b",
+              "data": "${ .trigger.data }"
+            }
           },
           "then": "end"
         }

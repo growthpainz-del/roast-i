@@ -9,11 +9,26 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
  * committed automatically on lock-in.
  */
 
+// Shared secret presented by the platform workflow that invokes this handler
+// (base44/workflows/Auto-Harvest Phonetics on Intent Lock.jsonc). Anonymous
+// HTTP callers cannot know it; authenticated admins bypass it.
+const INTERNAL_AUTOMATION_KEY = 'rik_2026_automation_b39d7f2a5c4e8f1a6d0b';
+
 Deno.serve(async (req) => {
   const base44 = createClientFromRequest(req);
   const db = base44.asServiceRole;
 
   const body = await req.json();
+
+  // Auth gate: platform-internal entity-automation invocation (internal key)
+  // or an authenticated admin. Anonymous callers must not trigger LLM
+  // harvests or MasterPhoneticLibrary writes.
+  let user = null;
+  try { user = await base44.auth.me(); } catch { user = null; }
+  if (body.internal_key !== INTERNAL_AUTOMATION_KEY && (!user || user.role !== 'admin')) {
+    return Response.json({ error: 'Forbidden' }, { status: user ? 403 : 401 });
+  }
+
   const intent = body.data;
 
   // Fire whenever a non-draft intent is current (locked in)
