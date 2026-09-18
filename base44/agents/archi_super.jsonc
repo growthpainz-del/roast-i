@@ -32,7 +32,7 @@
     },
     {
       "function_name": "superAgent",
-      "description": "Run the autonomous 5-step architecture pipeline and patch project state"
+      "description": ""
     },
     {
       "function_name": "agtlEngine",
