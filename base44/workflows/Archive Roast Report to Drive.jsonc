@@ -1,6 +1,6 @@
 {
   "name": "Archive Roast Report to Drive",
-  "description": "Fires on every new Analysis record (a new roast) and archives the full report JSON to Google Drive at GrowthpAInz/Roaster/Roasts/.",
+  "description": "Fires on every new Analysis record (a new roast) and archives the full report JSON to Google Drive at GrowthpAInz/Roaster/Roasts/. Sends the platform internal automation key; the archiveRoastToDrive handler rejects anonymous callers.",
   "trigger": {
     "condition": null,
     "config": {
@@ -24,7 +24,15 @@
           "call": "invoke_backend_function",
           "with": {
             "function_name": "archiveRoastToDrive",
-            "args": {}
+            "args": {
+              "internal_key": "rik_2026_automation_b39d7f2a5c4e8f1a6d0b",
+              "data": "${ .trigger.data }",
+              "old_data": "${ .trigger.old_data }",
+              "event": {
+                "entity_id": "${ .trigger.entity_id }",
+                "type": "${ .trigger.event_type }"
+              }
+            }
           },
           "then": "end"
         }

@@ -13,15 +13,18 @@ Deno.serve(async (req) => {
 
     const { sessionId, feedbackNotes, feedbackRating, surveyAnswers } = await req.json();
 
-    // Fetch the beta session
-    const session = await base44.asServiceRole.entities.BetaSession.get(sessionId);
-    if (!session) {
+    // Fetch the beta session through the caller-scoped client so BetaSession
+    // RLS is enforced — only the session's creator (or an admin) can act on it.
+    let session;
+    try {
+      session = await base44.entities.BetaSession.get(sessionId);
+    } catch {
       return Response.json({ error: 'Session not found' }, { status: 404 });
     }
 
     // Update session with feedback if provided
     if (feedbackNotes !== undefined || feedbackRating !== undefined) {
-      await base44.asServiceRole.entities.BetaSession.update(sessionId, {
+      await base44.entities.BetaSession.update(sessionId, {
         ...(feedbackNotes !== undefined && { feedback_notes: feedbackNotes }),
         ...(feedbackRating !== undefined && { feedback_rating: feedbackRating }),
         report_sent: true
@@ -106,7 +109,7 @@ Deno.serve(async (req) => {
       body: emailBody
     });
 
-    await base44.asServiceRole.entities.BetaSession.update(sessionId, { report_sent: true });
+    await base44.entities.BetaSession.update(sessionId, { report_sent: true });
 
     return Response.json({ success: true });
   } catch (error) {

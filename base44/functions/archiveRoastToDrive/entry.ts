@@ -2,6 +2,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { resolveRoasterSubfolder, uploadJsonNew, snakeName } from '../../shared/driveFolders.ts';
 import { buildRoastArchivePayload } from '../../shared/roastArchive.ts';
 
+// Shared secret presented by the platform workflows that invoke this handler
+// (Archive Roast Report to Drive / Archive Re-Roast to Drive). Anonymous HTTP
+// callers cannot know it; authenticated admins bypass it.
+const INTERNAL_AUTOMATION_KEY = 'rik_2026_automation_b39d7f2a5c4e8f1a6d0b';
+
 // Archives every generated roast report to a permanent Google Drive folder:
 //   GrowthpAInz/Roaster/Roasts/roast_<snake_name>_<timestamp>.json
 //
@@ -15,6 +20,16 @@ export default async function(req) {
 
     // Entity-automation payload: { event, data, old_data, payload_too_large }
     const body = await req.json().catch(() => ({}));
+
+    // Auth gate: platform-internal automation invocation (internal key, set by
+    // the Archive workflows) or an authenticated admin. Anonymous HTTP callers
+    // must not reach the service-role read/update or the Drive upload.
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (body?.internal_key !== INTERNAL_AUTOMATION_KEY && (!user || user.role !== 'admin')) {
+      return Response.json({ error: 'Forbidden' }, { status: user ? 403 : 401 });
+    }
+
     let analysis = body?.data;
     const entityId = body?.event?.entity_id;
 
