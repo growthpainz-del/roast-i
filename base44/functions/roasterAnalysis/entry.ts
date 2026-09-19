@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { secrets } from 'base44:runtime';
+import { secrets, waitUntil } from 'base44:runtime';
 
 // ─── Pure logic (Deno-safe) ───────────────────────────────────────────────────
 
@@ -514,6 +514,16 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
         driveResult = { error: driveErr.message };
       }
     }
+
+    // KPI: Weekly roast sessions — one event per completed roast analysis.
+    // waitUntil: non-critical ping, never blocks the response; the try/catch
+    // covers shared-secret cross-app calls that carry no user token.
+    try {
+      waitUntil(Promise.resolve(base44.analytics.track({
+        eventName: 'roast_completed',
+        properties: { track_name },
+      })));
+    } catch (_) {}
 
     return Response.json({
       success: true,

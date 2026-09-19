@@ -25,7 +25,10 @@ export default function SharedRoast() {
         const res = await base44.functions.invoke('getSharedRoast', { analysis_id: id, share_token: urlParams.get('t') });
         if (cancelled) return;
         if (res.data?.error) { setError(res.data.error); }
-        else { setRoast(res.data); }
+        else {
+          setRoast(res.data);
+          base44.analytics.track({ eventName: 'shared_roast_viewed' });
+        }
       } catch (e) {
         if (!cancelled) setError(e.message || 'Failed to load roast');
       } finally {
