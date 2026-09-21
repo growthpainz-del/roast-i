@@ -57,7 +57,7 @@ const SECTIONS = [
     title: '5. SPECTRAL — Real-Time Ground Truth Ingest',
     body: [
       { h: 'Dual-mode ingestion', p: 'Spectral data is ingested via two paths: (1) manual DSP entry from the Spectral Ingest page (post-facto spectrogram trainer upload), and (2) real-time stream interception in the Co-Listen module via a continuous-feed Web Audio API AnalyserNode that maps audio buffers to the Analysis entity live during playback.' },
-      { h: 'Real-time AnalyserNode', p: 'The Co-Listen room taps the audio element through a MediaElementSource → AnalyserNode → destination chain. FFT runs at 2048 bins with 0.7 smoothing. Zone-level energy and element-level peak/energy measurements are sampled every 250ms and key-framed to the backend every 5 seconds via ingestSpectralAnalysis.' },
+      { h: 'Real-time AnalyserNode', p: 'The Co-Listen room taps the audio element through a MediaElementSource → AnalyserNode → destination chain. FFT is 2048-point (fftSize 2048, so 1024 bins, about 23.4 Hz per bin at 48 kHz) with 0.7 smoothing. Zone-level energy and element-level peak/energy measurements are sampled every 250ms and key-framed to the backend every 5 seconds via ingestSpectralAnalysis.' },
       { h: 'Spectral anchor', p: 'When real spectral data is ingested, SPECTRAL_ANCHOR_ACTIVE is forced true. In Co-Listen, this activates dynamically during the listening session — the anchor goes live the moment playback starts, not after a manual upload.' },
       { h: 'Live buried-vocal detection', p: 'An element within its lock range but with measured energy below 0.30 is flagged as buried in the mix. In real-time mode, these flags fire instantly as red-flag pop-up toasts (e.g. "Buried vocal: lead energy 0.18 below 0.30 at 1:23") — no waiting for a full roast pass.' },
       { h: 'Live mud detection', p: 'The low-mid zone (250–800Hz) is monitored continuously. When energy exceeds 0.75 saturation, a "Mud Detected" toast fires at the exact timestamp — allowing the producer to catch mix congestion during the first listen.' },
@@ -155,7 +155,7 @@ const SECTIONS = [
       { h: 'Spectral anchor supremacy', p: 'When DSP-measured spectral data exists, it overrides LLM-estimated frequency commentary. Measured data always wins. The SPECTRAL_ANCHOR_ACTIVE flag is forced true on ingest.' },
       { h: 'Phonetic protect', p: 'Custom phonetic spellings are preserved across all analysis and remix operations. The system never "corrects" them back to standard spelling.' },
       { h: 'Remix chain-break', p: 'Origin tracking, BPM locking, and chain-depth warnings prevent drift across remix-of-remix generations. The original source is always the chain root.' },
-      { h: 'Catalyst interceptor', p: 'Banned words are blocked from remix prompts. The catalyst_status must read CLEARED before a prompt is finalized.' },
+      { h: 'Banned-word gate', p: 'Banned words are blocked from remix prompts. The catalyst_status must read CLEARED before a prompt is finalized.' },
       { h: 'Cold-stop tracking', p: 'Tracks declaring a cold stop but detected with a fade are automatically logged as cold-stop failures for protocol review.' },
       { h: 'Deviation classification derives from measured deltas only', p: 'The deviation_classification field (INTENTIONAL / UNINTENTIONAL) is derived exclusively from measured spectral and metric deltas. LLM commentary tone — roast, praise, analysis — can never flip the classification. The classification is a data-driven outcome, not a tone-driven opinion.' },
       { h: 'Artist ruling is final', p: 'When deviation_is_intentional: true exists on the DeclaredIntent, the classification cannot be forced to UNINTENTIONAL for the ruled aspects. The artist ruling is sovereign — once a deviation is marked intentional, the system respects it across all subsequent passes and remixes. No downstream layer may override an artist ruling.' },
@@ -240,9 +240,9 @@ const SECTIONS = [
   {
     id: 'qa_protocol',
     icon: Bug,
-    title: '16. QA Debugging Protocol — Three Focal Systems',
+    title: '16. QA Debugging Protocol — Four Focal Systems',
     body: [
-      { h: 'Overview', p: 'During the QA/debugging phase, three systems from this manual are the focal points. Each has a defined bug signature, a root-cause function, and a deterministic fix path. When debugging a Deno function, perform a Protocol Audit against this section to locate where the deviation occurs.' },
+      { h: 'Overview', p: 'During the QA/debugging phase, four systems from this manual are the focal points. Each has a defined bug signature, a root-cause function, and a deterministic fix path. When debugging a Deno function, perform a Protocol Audit against this section to locate where the deviation occurs.' },
       { h: 'Focal 1 — Spectral Anchor Supremacy (root function: ingestSpectralAnalysis)', p: 'The hierarchy of truth: DSP-measured data overrides LLM-estimated data, always. Bug signature: the roaster flags mud where there is none, or misses buried vocals that DSP data would catch. Root cause: SPECTRAL_ANCHOR_ACTIVE is not forced true when real spectral ingest data is present, so LLM-estimated frequency commentary is not suppressed. Fix: verify that ingestSpectralAnalysis forces SPECTRAL_ANCHOR_ACTIVE = true on every write path where spectral_analysis is attached to the Analysis entity. If the flag is absent, LLM guesses are treated as ground truth — which violates the hierarchy.' },
       { h: 'Focal 2 — The Machete Rule / Syllable-Math Engine (root function: superAgent)', p: 'The core density guardrail for vocal clarity. Bug signature: vocals are cluttered or mushy in the generated output. Root cause: the Syllable-Math Engine is not correctly applying the Machete Rule (>3.2 syllables/beat triggers elision/trimming flag). Fix: audit the PHONETIC DNA INJECTION step in the superAgent pipeline. Ensure the regex fallback (three-stage suffix stripping: tion/sion, ed-after-consonant, es/e-suffix) runs BEFORE the audit grid calculates FIT / OVERFLOW / DEAD ZONE status. If the suffix stripping runs after the grid calculation, syllable counts are inflated and OVERFLOW flags fire incorrectly — or worse, the grid never fires at all.' },
       { h: 'Focal 3 — AGTL Gap Lifecycle (root function: agtlEngine)', p: 'The brain of the platform. Bug signature: the system forgets why it fixed a specific problem — the same gap reappears on subsequent renders without a ratified fix. Root cause: AGTLPatternRegistry is not persisting correctly, or the max-3-attempts threshold is not being enforced before classifying a gap as a Suno ceiling. Fix: verify that AGTLTestQueue logs exactly 3 attempts before status transitions to suno_ceiling. If the app keeps trying to fix the same 44Hz frequency bleed without ratifying a protocol amendment, the loop is broken — check that confirmed fixes call ratify_amendment on the agtlEngine, which creates a new AGTLProtocolVersion and marks the prior version non-current. A gap without a ratified amendment is a gap the system will re-detect forever.' },
@@ -292,6 +292,11 @@ const SECTIONS = [
   },
 ];
 
+const pdfSafe = (s) => String(s)
+  .replace(/→/g, '->').replace(/Δ/g, 'Delta')
+  .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/≠/g, '!=')
+  .replace(/[^\x00-\xFF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]/g, '?');
+
 export function exportPDF() {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
@@ -325,7 +330,7 @@ export function exportPDF() {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.setTextColor(20, 20, 20);
-    const titleLines = doc.splitTextToSize(s.title, maxW);
+    const titleLines = doc.splitTextToSize(pdfSafe(s.title), maxW);
     doc.text(titleLines, margin, y);
     y += titleLines.length * 16 + 4;
 
@@ -335,13 +340,15 @@ export function exportPDF() {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
       doc.setTextColor(40, 40, 40);
-      doc.text(`> ${item.h}`, margin, y);
-      y += 14;
+      const headLines = doc.splitTextToSize(pdfSafe(`> ${item.h}`), maxW);
+      ensureSpace(headLines.length * 12 + 8);
+      doc.text(headLines, margin, y);
+      y += headLines.length * 12 + 2;
       // Body
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(70, 70, 70);
-      const bodyLines = doc.splitTextToSize(item.p, maxW);
+      const bodyLines = doc.splitTextToSize(pdfSafe(item.p), maxW);
       bodyLines.forEach((line) => {
         ensureSpace(12);
         doc.text(line, margin, y);
