@@ -220,12 +220,14 @@ Deno.serve(async (req) => {
     const isSharedSecretValid = sharedSecret && headerSecret && headerSecret === sharedSecret;
 
     const base44 = createClientFromRequest(req);
+    let requesterEmail = null;
     if (!isSharedSecretValid) {
       const user = await base44.auth.me();
       if (!user) return Response.json(
         { error: 'Unauthorized — provide a valid session token or X-Roast-Secret header' },
         { status: 401 }
       );
+      requesterEmail = user.email || null;
     }
 
     const body = await req.json();
@@ -246,6 +248,17 @@ Deno.serve(async (req) => {
     if (!Array.isArray(auto_sample_results) || auto_sample_results.length === 0) {
       return Response.json({ error: 'auto_sample_results array is required' }, { status: 400 });
     }
+
+    // KPI: roast_requested — logged the moment a valid request lands, before any
+    // analysis runs. Covers every entry path (app UI, shared-secret cross-app,
+    // and MCP/voice-agent asks such as Frenzy), with the requesting account
+    // noted so external asks are distinguishable from direct sessions.
+    try {
+      waitUntil(Promise.resolve(base44.analytics.track({
+        eventName: 'roast_requested',
+        properties: { track_name, requested_by: requesterEmail },
+      })));
+    } catch (_) {}
 
     const parsedLockMap = parseLockMapJSON(lock_map);
     const intentMeta = extractIntentMetadata(intent_metadata);
