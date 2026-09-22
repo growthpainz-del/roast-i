@@ -1,3 +1,74 @@
 {
-  "auth": "oauth"
+  "auth": "oauth",
+  "tools": {
+    "functions": [
+      {
+        "name": "run_roast",
+        "title": "Run a roast",
+        "description": "Runs the Roast-i spectral roast for a track: collision clustering, sanction/shared-band gating, advisory LLM commentary, and persistence to the Analysis record and Drive. Call when the artist asks to roast or re-roast a track AND you have DSP-measured spectral results (auto_sample_results) — e.g. from a SpecNo scan or a prior in-app scan. Never invent spectral values: every element needs a measured_peak_hz and measured_energy from a real scan. If no scan data exists yet, tell the artist to run the scan in the Roast-i app first.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "track_name": {
+              "type": "string",
+              "description": "Name of the track to roast. Should match an existing Analysis/DeclaredIntent record."
+            },
+            "auto_sample_results": {
+              "type": "array",
+              "description": "REQUIRED. DSP-measured spectral sample results, passed verbatim from a scan. Each item: {element, declared_range: [lowHz, highHz], measured_peak_hz, measured_energy (0-1), time_series: number[] (250ms-window energy series, used for collision detection), peak_timestamp}. Never fabricate these values.",
+              "items": {
+                "type": "object"
+              }
+            },
+            "lock_map": {
+              "type": "array",
+              "description": "Frequency lock map: [{element, hz_range: [low, high]}]. Used for shared-band detection and the LLM's context. Pull from the track's DeclaredIntent when available.",
+              "items": {
+                "type": "object"
+              }
+            },
+            "intent_metadata": {
+              "type": "object",
+              "description": "Declared intent context: {emotional_arc: string[], arrangement_intent, style_spec, ending_type, genre, subgenre, sanctioned_collisions: object[]}. Pull from the track's DeclaredIntent when available."
+            },
+            "suno_link": {
+              "type": "string",
+              "description": "Optional render source URL for this roast."
+            },
+            "analysis_id": {
+              "type": "string",
+              "description": "Optional existing Analysis record ID to update. Falls back to the latest Analysis for the track_name."
+            },
+            "collision_report": {
+              "type": "object",
+              "description": "Optional pre-computed collision report (e.g. SpecNo RI-00x report) to attach to the persisted spectral analysis."
+            },
+            "spectral_source": {
+              "type": "string",
+              "description": "Where the spectral data came from, e.g. 'specno' or 'local_dsp'. Defaults to 'local_dsp'.",
+              "default": "local_dsp",
+              "enum": ["local_dsp", "specno", "spectrogram_trainer"]
+            },
+            "save_to_analysis": {
+              "type": "boolean",
+              "description": "Persist results onto the Analysis record. Defaults to true.",
+              "default": true
+            },
+            "save_to_drive": {
+              "type": "boolean",
+              "description": "Archive the spectral JSON to the Roaster Drive folder. Defaults to true.",
+              "default": true
+            }
+          },
+          "required": ["track_name", "auto_sample_results"]
+        },
+        "handler": "roasterAnalysis",
+        "annotations": {
+          "read_only_hint": false,
+          "destructive_hint": false,
+          "idempotent_hint": false
+        }
+      }
+    ]
+  }
 }
