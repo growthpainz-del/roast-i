@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Search, Loader2, ExternalLink } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
@@ -79,6 +80,14 @@ export default function StatusChecker() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  {r.calibration_status === 'needs_calibration' && (
+                    <Link
+                      to={`/EarVerify?handle=${encodeURIComponent(handle.replace(/^@+/, '').trim().toLowerCase())}`}
+                      className="text-[#00ff00] font-mono text-[10px] underline hover:text-[#ccff00]"
+                    >
+                      EAR-VERIFY
+                    </Link>
+                  )}
                   <span className={`border rounded-full px-2.5 py-1 font-mono text-[10px] ${meta.cls}`}>
                     {meta.label}
                   </span>

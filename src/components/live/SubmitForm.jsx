@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Upload, Loader2, CheckCircle2, Music2 } from 'lucide-react';
 import { autoSample, createScanAudioContext } from '@/lib/spectralAnalysis';
 import { buildZoneLockMap } from '@/lib/elementPreScan';
@@ -109,6 +110,15 @@ export default function SubmitForm({ onSubmitted }) {
         <p className="text-zinc-400 font-mono text-xs mt-3 leading-relaxed">
           Frenzy pulls tracks in order on the live show. Bookmark this page and check your status with
           your handle — your roast link lands there when she's done cooking.
+        </p>
+        <Link
+          to={`/EarVerify?handle=${encodeURIComponent(handle.replace(/^@+/, '').trim().toLowerCase())}`}
+          className="mt-5 flex items-center justify-center gap-2 w-full bg-[#00ff00] text-black font-mono font-bold text-sm rounded-lg py-3 hover:bg-[#ccff00] transition-colors min-h-[44px]"
+        >
+          FINISH YOUR SUBMISSION — EAR-VERIFY
+        </Link>
+        <p className="text-zinc-500 font-mono text-[10px] mt-2">
+          One more minute: your ear confirms what the machine read, then you're set for the queue.
         </p>
       </div>
     );

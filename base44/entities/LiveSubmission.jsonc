@@ -38,10 +38,24 @@
     },
     "auto_sample_results": {
       "type": "array",
-      "description": "Measured per-zone DSP results from the submitter's browser scan \u2014 {element, time_series (250ms windows), peak_timestamp, declared_range, measured_peak_hz, measured_energy}. This is the measured input Frenzy feeds into run_roast; auto_sample_results are never invented, only scanned.",
+      "description": "Measured per-zone DSP results from the submitter's browser scan \u2014 {element, time_series (250ms windows), peak_timestamp, declared_range, measured_peak_hz, measured_energy}. This is the measured input Frenzy feeds into run_roast; auto_sample_results are never invented, only scanned. Also the question source for the ear-verify wizard: each zone's own peak_timestamp + measured_peak_hz becomes one listening question.",
       "items": {
         "type": "object"
       }
+    },
+    "intent_id": {
+      "type": "string",
+      "description": "ID of the DeclaredIntent version currently attached to this submission \u2014 locked by the ear-verify wizard's intent step (needs_calibration), then superseded by the ear-verified version (queue_ready). Set server-side by the frenzySubmission lock_intent / complete_ear_verify actions."
+    },
+    "calibration_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "needs_calibration",
+        "queue_ready"
+      ],
+      "default": "none",
+      "description": "Ear-verification gate state for the live queue. none = intent not locked yet; needs_calibration = intent locked (new append-only version stamped at lock), fan ear-verify pending; queue_ready = ear wizard complete, calibrated lock_map written onto a new intent version \u2014 the live queue gate only lets Frenzy clear/roast queue_ready submissions."
     },
     "status": {
       "type": "string",
@@ -57,7 +71,7 @@
     },
     "intent_data": {
       "type": "object",
-      "description": "The declared intent Frenzy builds LIVE with the artist on stream \u2014 genre, bpm, feel, flavor_tags, emotional_arc, ending_type, style_spec, vocal_style. Saved via the frenzySubmission update_intent action (Frenzy's tool). Feeds run_roast as intent_metadata."
+      "description": "The declared intent Frenzy builds LIVE with the artist on stream \u2014 genre, bpm, feel, flavor_tags, emotional arc, ending_type, style_spec, vocal_style. Saved via the frenzySubmission update_intent action (Frenzy's tool). Feeds run_roast as intent_metadata. The ear-verify wizard also stamps ear_verify completion info here."
     },
     "analysis_id": {
       "type": "string",

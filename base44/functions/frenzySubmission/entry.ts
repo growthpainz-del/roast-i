@@ -24,12 +24,30 @@ function cleanStr(v, max) {
   return String(v || '').trim().slice(0, max);
 }
 
+// arch_id slug — minted on first intent lock, carried forward on every version.
+function slugify(s) {
+  return (
+    String(s || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'track'
+  );
+}
+
+// Append-only version bump: 1.0 → 1.1 → 1.2 …
+function bumpVersion(v) {
+  const m = String(v || '').match(/^(\d+)\.(\d+)$/);
+  return m ? `${m[1]}.${parseInt(m[2], 10) + 1}` : '1.1';
+}
+
 export default async function (req) {
   try {
     if (req.method !== 'POST') return bad('POST only', 405);
     const base44 = createClientFromRequest(req);
     const svc = base44.asServiceRole;
     const Sub = svc.entities.LiveSubmission;
+    const Intent = svc.entities.DeclaredIntent;
     const contentType = req.headers.get('content-type') || '';
 
     // ─── Public: anonymous submission (multipart: fields + audio file + scan) ───
@@ -112,9 +130,188 @@ export default async function (req) {
           created_date: r.created_date,
           analysis_id: r.analysis_id || null,
           roast_url: r.roast_url || null,
+          calibration_status: r.calibration_status || 'none',
           queue_position:
             r.status === 'queued' ? queuedAll.findIndex((q) => q.id === r.id) + 1 : null,
         })),
+      });
+    }
+
+    // ─── Public: ear-verify wizard (anonymous, handle-keyed) ────────────────────
+    // The last leg of fan submission completion: intent lock → (the scan already
+    // ran at submit) → ear-verify. Fans have no login, so all writes are
+    // service-role and scoped to the requesting handle's own submission.
+
+    if (action === 'wizard_state') {
+      const handle = normHandle(body.tiktok_handle);
+      if (!handle) return bad('A valid TikTok handle is required.');
+      const rows = await Sub.filter({ tiktok_handle: handle }, '-created_date', 20);
+      if (rows.length === 0) return Response.json({ found: false, pending: false });
+      // Oldest queued submission still awaiting ear-verification (Frenzy roasts in order).
+      const pending = rows.filter(
+        (r) => r.status === 'queued' && (r.calibration_status || 'none') !== 'queue_ready'
+      );
+      const target = pending.length > 0 ? pending[pending.length - 1] : null;
+      const ready = rows.find((r) => r.calibration_status === 'queue_ready');
+      const row = target || ready || rows[0];
+      let intent = null;
+      if (row.intent_id) {
+        intent = await Intent.get(row.intent_id).catch(() => null);
+      }
+      return Response.json({
+        found: true,
+        pending: !!target,
+        submission: {
+          id: row.id,
+          track_name: row.track_name,
+          genre: row.genre || '',
+          vibe_tags: Array.isArray(row.vibe_tags) ? row.vibe_tags : [],
+          notes: row.notes || '',
+          audio_file_url: row.audio_file_url || '',
+          auto_sample_results: Array.isArray(row.auto_sample_results) ? row.auto_sample_results : [],
+          intent_data: row.intent_data || null,
+          status: row.status,
+          calibration_status: row.calibration_status || 'none',
+        },
+        intent,
+      });
+    }
+
+    if (action === 'lock_intent') {
+      const handle = normHandle(body.tiktok_handle);
+      if (!handle) return bad('A valid TikTok handle is required.');
+      const subId = cleanStr(body.submission_id, 60);
+      if (!subId) return bad('submission_id is required.');
+      const sub = await Sub.get(subId).catch(() => null);
+      if (!sub || sub.tiktok_handle !== handle) return bad('Submission not found for this handle.', 404);
+      if (sub.calibration_status === 'queue_ready') return bad('This submission is already queue-ready.');
+
+      const genre = cleanStr(body.genre, 60);
+      if (!genre) return bad('Genre is required.');
+      const vibeTags = (Array.isArray(body.vibe_tags) ? body.vibe_tags : [])
+        .map((v) => cleanStr(v, 40))
+        .filter(Boolean)
+        .slice(0, 8);
+      const instrumentation = (Array.isArray(body.instrumentation) ? body.instrumentation : [])
+        .map((v) => cleanStr(v, 40))
+        .filter(Boolean)
+        .slice(0, 10);
+
+      // Idempotent re-lock: an existing needs_calibration version is returned
+      // as-is — repeat taps never stack duplicate versions.
+      if (sub.intent_id) {
+        const existing = await Intent.get(sub.intent_id).catch(() => null);
+        if (existing && existing.status === 'needs_calibration') {
+          return Response.json({
+            ok: true,
+            intent_id: existing.id,
+            version: existing.version,
+            status: existing.status,
+          });
+        }
+      }
+
+      // Append-only versioning: arch_id minted on first lock, carried forward;
+      // prior versions stay untouched, is_current flips to the new record.
+      const archId = slugify(sub.track_name);
+      const priors = await Intent.filter({ arch_id: archId }, '-created_date', 50);
+      const version = priors.length > 0 ? bumpVersion(priors[0].version) : '1.0';
+      if (priors.length > 0) {
+        await Intent.updateMany({ arch_id: archId }, { $set: { is_current: false } });
+      }
+      const rec = await Intent.create({
+        track_name: sub.track_name,
+        arch_id: archId,
+        version,
+        genre,
+        subgenre: vibeTags.join(', ') || null,
+        flavor_tags: vibeTags,
+        style_spec: [genre, ...instrumentation].join(', '),
+        status: 'needs_calibration',
+        is_current: true,
+        is_draft: false,
+      });
+      await Sub.update(sub.id, {
+        intent_id: rec.id,
+        calibration_status: 'needs_calibration',
+      });
+      return Response.json({ ok: true, intent_id: rec.id, version, status: 'needs_calibration' });
+    }
+
+    if (action === 'complete_ear_verify') {
+      const handle = normHandle(body.tiktok_handle);
+      if (!handle) return bad('A valid TikTok handle is required.');
+      const subId = cleanStr(body.submission_id, 60);
+      if (!subId) return bad('submission_id is required.');
+      const sub = await Sub.get(subId).catch(() => null);
+      if (!sub || sub.tiktok_handle !== handle) return bad('Submission not found for this handle.', 404);
+      if (sub.calibration_status === 'queue_ready') return bad('This submission is already queue-ready.');
+      if (!sub.intent_id) return bad('Lock the intent first — the ear wizard runs after intent lock.');
+
+      const answers = Array.isArray(body.answers) ? body.answers : [];
+      if (answers.length > 8) return bad('Ear-verify answers are capped at 8.');
+      // Build the lock_map in the manual Tap Lock Audit shape, merging zones the
+      // fan labeled with the same element into one range (min lo, max hi).
+      const byElement = new Map();
+      for (const a of answers) {
+        const element = cleanStr(a?.element, 40);
+        const range = a?.hz_range;
+        if (!element) return bad('Each answer needs an element label.');
+        if (
+          !Array.isArray(range) ||
+          typeof range[0] !== 'number' ||
+          typeof range[1] !== 'number' ||
+          range[1] <= range[0]
+        ) {
+          return bad('Each answer needs a valid measured Hz range.');
+        }
+        const prev = byElement.get(element);
+        byElement.set(
+          element,
+          prev ? [Math.min(prev[0], range[0]), Math.max(prev[1], range[1])] : [range[0], range[1]]
+        );
+      }
+      const lockMap = [...byElement.entries()].map(([element, hzRange]) => ({
+        element,
+        hz_range: hzRange,
+        range_status: 'calibrated',
+        declared_estimate: hzRange,
+      }));
+
+      const current = await Intent.get(sub.intent_id).catch(() => null);
+      if (!current || current.status !== 'needs_calibration') {
+        return bad('This intent is not awaiting calibration.');
+      }
+
+      // Append-only version bump: the ear-verified map lives on a NEW version —
+      // the locked needs_calibration version is never edited in place.
+      const archId = current.arch_id || slugify(sub.track_name);
+      await Intent.updateMany({ arch_id: archId }, { $set: { is_current: false } });
+      const next = { ...current };
+      delete next.id;
+      delete next.created_date;
+      delete next.updated_date;
+      delete next.created_by_id;
+      next.arch_id = archId;
+      next.version = bumpVersion(current.version);
+      next.lock_map = lockMap;
+      next.status = 'queue_ready';
+      next.is_current = true;
+      const rec = await Intent.create(next);
+      await Sub.update(sub.id, {
+        intent_id: rec.id,
+        calibration_status: 'queue_ready',
+        intent_data: {
+          ...(sub.intent_data || {}),
+          ear_verify: { completed_at: new Date().toISOString(), lock_map_entries: lockMap.length },
+        },
+      });
+      return Response.json({
+        ok: true,
+        intent_id: rec.id,
+        version: rec.version,
+        status: 'queue_ready',
+        intent: rec,
       });
     }
 
@@ -141,6 +338,7 @@ export default async function (req) {
           tiktok_handle: r.tiktok_handle,
           track_name: r.track_name,
           genre: r.genre || null,
+          calibration_status: r.calibration_status || 'none',
         })),
       });
     }
@@ -158,6 +356,15 @@ export default async function (req) {
       const { submission_id, status } = body;
       if (!submission_id || !STATUSES.includes(status)) {
         return bad(`submission_id and a valid status (${STATUSES.join(', ')}) are required.`);
+      }
+      // Live queue gate — only queue_ready submissions may be cleared / roasted.
+      // The ear-verify wizard flips the intent's needs_calibration → queue_ready;
+      // until then Frenzy cannot pull this track on air.
+      if (status === 'cleared' || status === 'roasting') {
+        const gate = await Sub.get(submission_id).catch(() => null);
+        if (gate?.calibration_status !== 'queue_ready') {
+          return bad('This submission is not queue-ready yet — the fan has not finished the ear-verify wizard.');
+        }
       }
       const patch = { status };
       if (status === 'cleared') patch.cleared_at = new Date().toISOString();

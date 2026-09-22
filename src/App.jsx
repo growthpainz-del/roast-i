@@ -20,6 +20,7 @@ import AnalysisDashboard from './pages/AnalysisDashboard';
 import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
 import LiveSubmit from './pages/LiveSubmit';
+import EarVerify from './pages/EarVerify';
 import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
 import TrackFiles from './pages/TrackFiles';
@@ -54,6 +55,15 @@ const AuthenticatedApp = () => {
     return (
       <Routes>
         <Route path="/LiveSubmit" element={<LiveSubmit />} />
+      </Routes>
+    );
+  }
+
+  // Public route — fan ear-verify wizard (submission completion), no login required
+  if (location.pathname.startsWith('/EarVerify')) {
+    return (
+      <Routes>
+        <Route path="/EarVerify" element={<EarVerify />} />
       </Routes>
     );
   }
