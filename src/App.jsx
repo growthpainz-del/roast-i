@@ -26,6 +26,7 @@ import TrackFiles from './pages/TrackFiles';
 import ProductionPatterns from './pages/ProductionPatterns';
 import OAuthConsent from './pages/OAuthConsent';
 import StatusReport from './pages/StatusReport';
+import SpecSightLab from './pages/SpecSightLab';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -183,6 +184,11 @@ const AuthenticatedApp = () => {
       <Route path="/StatusReport" element={
         <LayoutWrapper currentPageName="StatusReport">
           <StatusReport />
+        </LayoutWrapper>
+      } />
+      <Route path="/SpecSightLab" element={
+        <LayoutWrapper currentPageName="SpecSightLab">
+          <SpecSightLab />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />

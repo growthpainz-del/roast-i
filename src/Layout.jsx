@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords, BarChart3 } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords, BarChart3, FlaskConical } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -8,6 +8,7 @@ const TABS = [
   { key: 'home', label: 'HOME', icon: Home, path: '/' },
   { key: 'scan', label: 'SCAN', icon: ScanLine, path: '/Home' },
   { key: 'spectral', label: 'SPECTRAL', icon: Waves, path: '/SpectralIngest' },
+  { key: 'specsight', label: 'SPECSIGHT', icon: FlaskConical, path: '/SpecSightLab' },
   { key: 'library', label: 'LIBRARY', icon: Library, path: '/SessionLibrary' },
   { key: 'intents', label: 'INTENTS', icon: Layers, path: '/IntentHistory' },
   { key: 'upload', label: 'UPLOAD', icon: Upload, path: '/QuickUpload' },

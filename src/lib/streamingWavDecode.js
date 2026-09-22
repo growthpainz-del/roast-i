@@ -278,12 +278,21 @@ function convertFrames(bytes, frames, meta) {
   return mono;
 }
 
-// Decode a frame byte stream into mono scan-rate PCM. getNextChunk resolves
-// consecutive Uint8Arrays or null at EOF. skipBytes drops the leading header
-// region (everything before the data chunk payload) so callers can feed the
-// stream from byte 0 — including bytes already read for header sniffing.
-async function decodeWavStream(meta, getNextChunk, { skipBytes = 0, onProgress } = {}) {
-  const resampler = createResampler(meta.sampleRate, STREAM_SCAN_RATE);
+// Decode a frame byte stream into mono PCM. getNextChunk resolves consecutive
+// Uint8Arrays or null at EOF. skipBytes drops the leading header region
+// (everything before the data chunk payload) so callers can feed the stream
+// from byte 0 — including bytes already read for header sniffing. targetRate
+// selects the output rate: STREAM_SCAN_RATE (default, the roast-scan path) or
+// 'native' / the source rate itself (the Spec-Sight full-scan path — keeps
+// the full spectrum, incl. hi-hats/air above 11kHz, measurable).
+async function decodeWavStream(meta, getNextChunk, { skipBytes = 0, onProgress, targetRate = STREAM_SCAN_RATE } = {}) {
+  const native = targetRate === 'native' || targetRate === meta.sampleRate;
+  const resampler = native ? null : createResampler(meta.sampleRate, targetRate);
+  const outBlocks = [];
+  let outLen = 0;
+  const accumulate = (mono) => {
+    if (mono && mono.length) { outBlocks.push(mono); outLen += mono.length; }
+  };
   const bytesPerFrame = (meta.bitsPerSample / 8) * meta.channels;
   let leftover = new Uint8Array(0);
   let toSkip = skipBytes;
@@ -300,27 +309,36 @@ async function decodeWavStream(meta, getNextChunk, { skipBytes = 0, onProgress }
     }
     const view = leftover.byteLength ? concatBytes(leftover, buf) : buf;
     const frames = Math.floor(view.byteLength / bytesPerFrame);
-    if (frames > 0) resampler.push(convertFrames(view, frames, meta));
+    if (frames > 0) {
+      const mono = convertFrames(view, frames, meta);
+      if (resampler) resampler.push(mono); else accumulate(mono);
+    }
     const consumed = frames * bytesPerFrame;
     // A trailing partial frame is not decodable audio — hold it for the next
     // chunk (leftover) rather than dropping it.
     leftover = consumed >= view.byteLength ? new Uint8Array(0) : view.slice(consumed);
     if (onProgress) onProgress(totalBytes);
   }
-  resampler.flush();
-  return resampler.collect();
+  if (resampler) {
+    resampler.flush();
+    return resampler.collect();
+  }
+  const out = new Float32Array(outLen);
+  let o = 0;
+  for (const b of outBlocks) { out.set(b, o); o += b.length; }
+  return out;
 }
 
-function makeAudioBuffer(pcm) {
+function makeAudioBuffer(pcm, sampleRate = STREAM_SCAN_RATE) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let ctx = null;
   try {
-    ctx = new AudioCtx({ sampleRate: STREAM_SCAN_RATE });
+    ctx = new AudioCtx({ sampleRate });
   } catch (_) {
     ctx = new AudioCtx();
   }
   try {
-    const buf = ctx.createBuffer(1, Math.max(pcm.length, 1), STREAM_SCAN_RATE);
+    const buf = ctx.createBuffer(1, Math.max(pcm.length, 1), sampleRate);
     if (pcm.length) buf.getChannelData(0).set(pcm);
     return buf;
   } finally {
@@ -334,8 +352,9 @@ function makeAudioBuffer(pcm) {
 // and returns { wav }. Otherwise returns { fallback } — the COMPLETE response
 // bytes as one ArrayBuffer (everything read during sniffing plus the rest),
 // so the caller's existing decodeAudioData path works unchanged on a body it
-// can no longer call arrayBuffer() on.
-export async function streamWavOrCollect(response, { onProgress } = {}) {
+// can no longer call arrayBuffer() on. nativeRate: true decodes a WAV at its
+// SOURCE rate instead of the scan rate — the Spec-Sight full-scan path.
+export async function streamWavOrCollect(response, { onProgress, nativeRate } = {}) {
   const reader = response.body.getReader();
   const chunks = [];
   let chunksLen = 0;
@@ -387,16 +406,18 @@ export async function streamWavOrCollect(response, { onProgress } = {}) {
     };
   })();
   try {
+    const outRate = nativeRate ? meta.sampleRate : STREAM_SCAN_RATE;
     const pcm = await decodeWavStream(meta, getNextChunk, {
       skipBytes: meta.dataStart,
       onProgress,
+      targetRate: outRate,
     });
     console.log(
       `[streamingWav] decoded PCM WAV (fmt ${meta.audioFormat}/${meta.bitsPerSample}bit ` +
-      `${meta.channels}ch @${meta.sampleRate}Hz) → mono ${STREAM_SCAN_RATE}Hz, ` +
-      `${pcm.length} samples (~${(pcm.length / STREAM_SCAN_RATE).toFixed(1)}s) — full-rate decode never materialized`
+      `${meta.channels}ch @${meta.sampleRate}Hz) → mono ${outRate}Hz, ` +
+      `${pcm.length} samples (~${(pcm.length / outRate).toFixed(1)}s) — full-rate decode never materialized`
     );
-    return { wav: makeAudioBuffer(pcm) };
+    return { wav: makeAudioBuffer(pcm, outRate) };
   } catch (e) {
     const err = new Error(`AUDIO_DECODE_FAILED (streaming WAV): ${e?.message || e}`);
     err.code = 'DECODE';
