@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { Plus, Upload, Download, Zap, Wand2, ExternalLink, FileText, RefreshCw, Archive, Captions, ChevronDown, Check, ShieldCheck, FolderOpen } from 'lucide-react';
 import ImportIntentPanel from '@/components/intent/ImportIntentPanel';
 import DownloadManualButton from '@/components/home/DownloadManualButton';
+import WhatsAppTrackSubmit from '@/components/home/WhatsAppTrackSubmit';
 import { useAuth } from '@/lib/AuthContext';
 import { downloadTimedLyricsSrt } from '@/lib/timedLyricsExport';
 
@@ -405,6 +406,8 @@ export default function TrackList() {
           >
             <FolderOpen className="w-3.5 h-3.5" /> SONG FILES — ONE PER SONG
           </button>
+
+          <WhatsAppTrackSubmit />
 
           {showImport && (
             <div className="mt-4 p-4 bg-black/60 border border-[#00ff00]/30 rounded-lg">
