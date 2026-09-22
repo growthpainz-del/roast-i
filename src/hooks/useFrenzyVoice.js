@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 
-// Frenzy's spoken-commentary voice. Swap 'spark' (energetic, quick) for
-// 'storm' (formal, authoritative) if you want a colder judge read.
-const FRENZY_VOICE = 'spark';
+// Frenzy's spoken-commentary voice — her custom ElevenLabs voice, generated
+// server-side by the frenzySpeak function (key + voice ID live in secrets).
 
 // Track volume while Frenzy is talking — she never gets buried (her own rule).
 const DUCK_LEVEL = 0.25;
@@ -62,10 +61,10 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     busyRef.current = true;
     setIsSpeaking(true);
     try {
-      const res = await base44.integrations.Core.GenerateSpeech({ text, voice: FRENZY_VOICE });
+      const res = await base44.functions.invoke('frenzySpeak', { text });
       if (!mountedRef.current || !enabledRef.current) return;
       await new Promise((resolve) => {
-        const audio = new Audio(res.url);
+        const audio = new Audio(`data:audio/mpeg;base64,${res.data.audio_b64}`);
         speechRef.current = audio;
         pendingResolveRef.current = resolve;
         duckTrack();
