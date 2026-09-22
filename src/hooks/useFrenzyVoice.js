@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+
+// Frenzy's spoken-commentary voice. Swap 'spark' (energetic, quick) for
+// 'storm' (formal, authoritative) if you want a colder judge read.
+const FRENZY_VOICE = 'spark';
+
+// Track volume while Frenzy is talking — she never gets buried (her own rule).
+const DUCK_LEVEL = 0.25;
+const MAX_QUEUE = 30;
+
+/**
+ * Speaks live AI roast commentary aloud in Frenzy's voice.
+ * Subscribes to the room's comment feed; every new is_ai_commentary comment
+ * is queued, converted to speech via GenerateSpeech, and played — with the
+ * co-listen track ducked underneath so her voice always cuts through.
+ */
+export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const queueRef = useRef([]);
+  const busyRef = useRef(false);
+  const mountedRef = useRef(true);
+  const enabledRef = useRef(enabled);
+  const speechRef = useRef(null);
+  const pendingResolveRef = useRef(null);
+
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
+
+  const duckTrack = () => {
+    const el = audioPlayerRef?.current?.getAudioElement?.();
+    if (el && el.volume > DUCK_LEVEL) {
+      el.dataset.frenzyPrevVolume = String(el.volume);
+      el.volume = DUCK_LEVEL;
+    }
+  };
+
+  const restoreTrack = () => {
+    const el = audioPlayerRef?.current?.getAudioElement?.();
+    if (el && el.dataset.frenzyPrevVolume !== undefined) {
+      el.volume = parseFloat(el.dataset.frenzyPrevVolume);
+      delete el.dataset.frenzyPrevVolume;
+    }
+  };
+
+  const stopSpeech = useCallback(() => {
+    if (speechRef.current) {
+      speechRef.current.pause();
+      speechRef.current.removeAttribute('src');
+      speechRef.current = null;
+    }
+    restoreTrack();
+    // Unblock the play promise so the worker loop can exit cleanly.
+    pendingResolveRef.current?.();
+    pendingResolveRef.current = null;
+  }, []);
+
+  const speakNext = useCallback(async () => {
+    if (busyRef.current || queueRef.current.length === 0) return;
+    const text = queueRef.current.shift();
+    busyRef.current = true;
+    setIsSpeaking(true);
+    try {
+      const res = await base44.integrations.Core.GenerateSpeech({ text, voice: FRENZY_VOICE });
+      if (!mountedRef.current || !enabledRef.current) return;
+      await new Promise((resolve) => {
+        const audio = new Audio(res.url);
+        speechRef.current = audio;
+        pendingResolveRef.current = resolve;
+        duckTrack();
+        audio.onended = resolve;
+        audio.onerror = resolve;
+        audio.play().catch(resolve);
+      });
+    } catch (error) {
+      console.error('Frenzy voice failed:', error);
+    } finally {
+      speechRef.current = null;
+      pendingResolveRef.current = null;
+      restoreTrack();
+      busyRef.current = false;
+      setIsSpeaking(false);
+      if (mountedRef.current && enabledRef.current && queueRef.current.length > 0) {
+        speakNext();
+      }
+    }
+  }, []);
+
+  const enqueue = useCallback((message) => {
+    if (!message || queueRef.current.length >= MAX_QUEUE) return;
+    queueRef.current.push(message);
+    speakNext();
+  }, [speakNext]);
+
+  // Listen for new AI commentary in this session and speak it live.
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsubscribe = base44.entities.Comment.subscribe((event) => {
+      if (event.type !== 'create') return;
+      const comment = event.data;
+      if (!comment || comment.session_id !== sessionId || !comment.is_ai_commentary) return;
+      if (!enabledRef.current) return;
+      enqueue(comment.message);
+    });
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+      stopSpeech();
+      queueRef.current = [];
+    };
+  }, [sessionId, enqueue, stopSpeech]);
+
+  // Muting her stops the current speech and clears the queue;
+  // unmuting resumes with anything still waiting.
+  useEffect(() => {
+    if (!enabled) {
+      stopSpeech();
+      queueRef.current = [];
+    } else if (queueRef.current.length > 0 && !busyRef.current) {
+      speakNext();
+    }
+  }, [enabled, speakNext, stopSpeech]);
+
+  return { isSpeaking };
+}

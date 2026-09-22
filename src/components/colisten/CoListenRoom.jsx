@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
+import { useFrenzyVoice } from '@/hooks/useFrenzyVoice';
 import CRTEffect from '../crt/CRTEffect';
 import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
 import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
@@ -21,6 +22,14 @@ export default function CoListenRoom({ session, onLeave }) {
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
   const currentTimeRef = useRef(0);
+  const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
+
+  // Frenzy speaks the live AI commentary aloud — track ducks under her voice.
+  const { isSpeaking: frenzySpeaking } = useFrenzyVoice({
+    sessionId: session.id,
+    audioPlayerRef,
+    enabled: frenzyVoiceOn,
+  });
 
   const { zones, flags, spectralActive, corsBlocked } = useLiveSpectralAnalysis({
     audioPlayerRef,
@@ -63,7 +72,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       for (const comment of (result.commentary || [])) {
         await base44.entities.Comment.create({
           session_id: sessionId,
-          user_name: '🤖 AI Analyst',
+          user_name: '🔥 FRENZY',
           message: comment.message,
           timestamp: comment.timestamp,
           is_ai_commentary: true,
@@ -209,6 +218,17 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
             >
               <Brain className="w-3 h-3" />
               {isAnalyzing ? 'ANALYZING...' : 'AI ANALYZE'}
+            </button>
+            <button
+              onClick={() => setFrenzyVoiceOn(v => !v)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 border font-mono text-xs rounded transition-all ${
+                frenzyVoiceOn
+                  ? 'bg-pink-500/20 border-pink-500/40 text-pink-400 hover:bg-pink-500/30'
+                  : 'bg-transparent border-[#00ff00]/30 text-[#00ff00]/40 hover:text-[#00ff00]/70'
+              }`}
+            >
+              {frenzyVoiceOn ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+              {frenzySpeaking ? 'FRENZY ON AIR...' : frenzyVoiceOn ? 'FRENZY VOICE' : 'FRENZY MUTED'}
             </button>
             <div className="flex items-center gap-2 text-[#00ff00] font-mono text-sm">
               <Users className="w-4 h-4" />
