@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { secrets } from 'base44:runtime';
 
 // Read-only lookup for the FRENZY voice agent (ElevenLabs server tool).
-// Auth: X-Roast-Secret must equal FRENZY_TOOL_SECRET. No writes; whitelisted fields only.
+// Auth: X-Roast-Secret must equal SPECNO_SHARED_SECRET (same secret as roasterAnalysis — one shared-secret family for all external tool calls). No writes; whitelisted fields only.
 const safeEqual = (a: string, b: string) => {
   if (a.length !== b.length) return false;
   let d = 0;
@@ -13,7 +13,7 @@ const safeEqual = (a: string, b: string) => {
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') return Response.json({ error: 'POST only' }, { status: 405 });
-    const secret = secrets.get('FRENZY_TOOL_SECRET');
+    const secret = secrets.get('SPECNO_SHARED_SECRET');
     const given = req.headers.get('x-roast-secret') || '';
     if (!secret || !safeEqual(given, secret)) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
