@@ -6,7 +6,7 @@ import { Bot } from 'lucide-react';
 // the embed snippet, and paste it below. Requirements on the ElevenLabs side:
 // Frenzy must be PUBLIC with authentication disabled (Advanced tab), and this
 // app's domain must be added to her widget Allowlist (Security tab).
-const ELEVENLABS_AGENT_ID = '';
+const ELEVENLABS_AGENT_ID = 'agent_0901kfp2vzr8efssbk8ps2a8xq54';
 
 export default function FrenzyChatEmbed() {
   useEffect(() => {
