@@ -3,10 +3,14 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, useLocation, Navigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
-import { AuthProvider, useAuth } from '@/lib/AuthContext';
-import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import { AuthProvider } from '@/lib/AuthContext';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import ForgotPassword from '@/pages/ForgotPassword';
+import ResetPassword from '@/pages/ResetPassword';
 import SharedRoast from './pages/SharedRoast';
 import PhoneticRoaster from './pages/PhoneticRoaster';
 import ArchiSuper from './pages/ArchiSuper';
@@ -38,7 +42,6 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   : <>{children}</>;
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
   const location = useLocation();
 
   // Public route — shared roasts are viewable without login
@@ -77,130 +80,116 @@ const AuthenticatedApp = () => {
     );
   }
 
-  // Show loading spinner while checking app public settings or auth
-  if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-
-  // Handle authentication errors
-  if (authError) {
-    if (authError.type === 'user_not_registered') {
-      return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
-      navigateToLogin();
-      return null;
-    }
-  }
-
-  // Render the main app
+  // Custom auth pages (public) + the full app behind the login gate
   return (
     <Routes>
-      <Route path="/" element={
-        <LayoutWrapper currentPageName={mainPageKey}>
-          <MainPage />
-        </LayoutWrapper>
-      } />
-      {Object.entries(Pages).map(([path, Page]) => (
-        <Route
-          key={path}
-          path={`/${path}`}
-          element={
-            <LayoutWrapper currentPageName={path}>
-              <Page />
-            </LayoutWrapper>
-          }
-        />
-      ))}
-      <Route path="/PhoneticRoaster" element={
-        <LayoutWrapper currentPageName="PhoneticRoaster">
-          <PhoneticRoaster />
-        </LayoutWrapper>
-      } />
-      <Route path="/ArchiSuper" element={
-        <LayoutWrapper currentPageName="ArchiSuper">
-          <ArchiSuper />
-        </LayoutWrapper>
-      } />
-      <Route path="/PhoneticExtraction" element={
-        <LayoutWrapper currentPageName="PhoneticExtraction">
-          <PhoneticExtractionReview />
-        </LayoutWrapper>
-      } />
-      <Route path="/PhoneticCoverage" element={
-        <LayoutWrapper currentPageName="PhoneticCoverage">
-          <PhoneticCoverage />
-        </LayoutWrapper>
-      } />
-      <Route path="/PhoneticLibrary" element={
-        <LayoutWrapper currentPageName="PhoneticLibrary">
-          <PhoneticLibrary />
-        </LayoutWrapper>
-      } />
-      <Route path="/VocalDeliveryDashboard" element={
-        <LayoutWrapper currentPageName="VocalDeliveryDashboard">
-          <VocalDeliveryDashboard />
-        </LayoutWrapper>
-      } />
-      <Route path="/PhoneticRecovery" element={
-        <LayoutWrapper currentPageName="PhoneticRecovery">
-          <PhoneticRecovery />
-        </LayoutWrapper>
-      } />
-      <Route path="/PhoneticAudit" element={
-        <LayoutWrapper currentPageName="PhoneticAudit">
-          <PhoneticAudit />
-        </LayoutWrapper>
-      } />
-      <Route path="/AnalysisDashboard" element={
-        <LayoutWrapper currentPageName="AnalysisDashboard">
-          <AnalysisDashboard />
-        </LayoutWrapper>
-      } />
-      <Route path="/IntentHistory" element={
-        <LayoutWrapper currentPageName="IntentHistory">
-          <IntentHistory />
-        </LayoutWrapper>
-      } />
-      <Route path="/QuickUpload" element={
-        <LayoutWrapper currentPageName="QuickUpload">
-          <QuickUpload />
-        </LayoutWrapper>
-      } />
-      <Route path="/VocalDawgi" element={
-        <LayoutWrapper currentPageName="VocalDawgi">
-          <VocalDawgi />
-        </LayoutWrapper>
-      } />
-      <Route path="/BattleSessions" element={
-        <LayoutWrapper currentPageName="BattleSessions">
-          <BattleSessions />
-        </LayoutWrapper>
-      } />
-      <Route path="/TrackFiles" element={
-        <LayoutWrapper currentPageName="TrackFiles">
-          <TrackFiles />
-        </LayoutWrapper>
-      } />
-      <Route path="/ProductionPatterns" element={
-        <LayoutWrapper currentPageName="ProductionPatterns">
-          <ProductionPatterns />
-        </LayoutWrapper>
-      } />
-      <Route path="/StatusReport" element={
-        <LayoutWrapper currentPageName="StatusReport">
-          <StatusReport />
-        </LayoutWrapper>
-      } />
-      <Route path="/SpecSightLab" element={
-        <LayoutWrapper currentPageName="SpecSightLab">
-          <SpecSightLab />
-        </LayoutWrapper>
-      } />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+        <Route path="/" element={
+          <LayoutWrapper currentPageName={mainPageKey}>
+            <MainPage />
+          </LayoutWrapper>
+        } />
+        {Object.entries(Pages).map(([path, Page]) => (
+          <Route
+            key={path}
+            path={`/${path}`}
+            element={
+              <LayoutWrapper currentPageName={path}>
+                <Page />
+              </LayoutWrapper>
+            }
+          />
+        ))}
+        <Route path="/PhoneticRoaster" element={
+          <LayoutWrapper currentPageName="PhoneticRoaster">
+            <PhoneticRoaster />
+          </LayoutWrapper>
+        } />
+        <Route path="/ArchiSuper" element={
+          <LayoutWrapper currentPageName="ArchiSuper">
+            <ArchiSuper />
+          </LayoutWrapper>
+        } />
+        <Route path="/PhoneticExtraction" element={
+          <LayoutWrapper currentPageName="PhoneticExtraction">
+            <PhoneticExtractionReview />
+          </LayoutWrapper>
+        } />
+        <Route path="/PhoneticCoverage" element={
+          <LayoutWrapper currentPageName="PhoneticCoverage">
+            <PhoneticCoverage />
+          </LayoutWrapper>
+        } />
+        <Route path="/PhoneticLibrary" element={
+          <LayoutWrapper currentPageName="PhoneticLibrary">
+            <PhoneticLibrary />
+          </LayoutWrapper>
+        } />
+        <Route path="/VocalDeliveryDashboard" element={
+          <LayoutWrapper currentPageName="VocalDeliveryDashboard">
+            <VocalDeliveryDashboard />
+          </LayoutWrapper>
+        } />
+        <Route path="/PhoneticRecovery" element={
+          <LayoutWrapper currentPageName="PhoneticRecovery">
+            <PhoneticRecovery />
+          </LayoutWrapper>
+        } />
+        <Route path="/PhoneticAudit" element={
+          <LayoutWrapper currentPageName="PhoneticAudit">
+            <PhoneticAudit />
+          </LayoutWrapper>
+        } />
+        <Route path="/AnalysisDashboard" element={
+          <LayoutWrapper currentPageName="AnalysisDashboard">
+            <AnalysisDashboard />
+          </LayoutWrapper>
+        } />
+        <Route path="/IntentHistory" element={
+          <LayoutWrapper currentPageName="IntentHistory">
+            <IntentHistory />
+          </LayoutWrapper>
+        } />
+        <Route path="/QuickUpload" element={
+          <LayoutWrapper currentPageName="QuickUpload">
+            <QuickUpload />
+          </LayoutWrapper>
+        } />
+        <Route path="/VocalDawgi" element={
+          <LayoutWrapper currentPageName="VocalDawgi">
+            <VocalDawgi />
+          </LayoutWrapper>
+        } />
+        <Route path="/BattleSessions" element={
+          <LayoutWrapper currentPageName="BattleSessions">
+            <BattleSessions />
+          </LayoutWrapper>
+        } />
+        <Route path="/TrackFiles" element={
+          <LayoutWrapper currentPageName="TrackFiles">
+            <TrackFiles />
+          </LayoutWrapper>
+        } />
+        <Route path="/ProductionPatterns" element={
+          <LayoutWrapper currentPageName="ProductionPatterns">
+            <ProductionPatterns />
+          </LayoutWrapper>
+        } />
+        <Route path="/StatusReport" element={
+          <LayoutWrapper currentPageName="StatusReport">
+            <StatusReport />
+          </LayoutWrapper>
+        } />
+        <Route path="/SpecSightLab" element={
+          <LayoutWrapper currentPageName="SpecSightLab">
+            <SpecSightLab />
+          </LayoutWrapper>
+        } />
+      </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
