@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import {
   BookOpen, ScanLine, Waves, Database, Cpu, GitBranch, Mic2,
   ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music, Download,
-  BookMarked, Bug
+  BookMarked, Bug, Activity, FileText
 } from 'lucide-react';
 
 const SECTIONS = [
@@ -124,6 +125,7 @@ const SECTIONS = [
       { h: 'styleTransfer', p: 'Gemini-powered reference track analysis. Extracts genre, sub-genre, mood, BPM, vocal style, and generates a copy-ready Suno prompt.' },
       { h: 'generateManifest', p: 'Builds a vaulted session manifest from an Analysis: lyrical data, technical fixes (Mud Cleaner, BPM Lock), metrics, verdict, and hybrid classification.' },
       { h: 'vaultSession', p: 'Vaults an Architecture\'s swagger rating and last-sync timestamp to the cloud registry.' },
+      { h: 'Frenzy & live stack', p: 'frenzySubmission — public TikTok submission queue API (anonymous submit + status lookup by handle; secret-authenticated queue management: list_queue, update_intent, clear, mark_roasting, skip, set_result). frenzyLookup — read-only intent lookup for the Frenzy agent, whitelisted response fields only. frenzySpeak — ElevenLabs TTS proxy for Frenzy\'s custom voice; the API key and voice ID live in secrets, the browser only receives the generated audio. createShareLink / getSharedRoast — token-gated public roast sharing. All Frenzy / ElevenLabs webhook tools authenticate against SPECNO_SHARED_SECRET via the static X-Roast-Secret header (Bearer auth is rejected by the endpoint).' },
       { h: 'Automations', p: 'weeklyAnalysisSummary, weeklyPhoneticValidation, onCommentPhoneticAudit, syncArchitectProjectsToLibrary, syncPhoneticEntry — scheduled and entity-triggered automations that keep the system self-maintaining.' },
     ],
   },
@@ -144,6 +146,8 @@ const SECTIONS = [
       { h: 'FrequencyGuide', p: 'Master frequency table, roaster rules, prompt word map, and frequency spectrum reference.' },
       { h: 'AGTLDashboard', p: 'The learning system dashboard: gap logs, test queue, pattern registry, protocol versions, and cause-effect library.' },
       { h: 'BetaAdmin', p: 'Beta tester management, feedback collection, and email report dispatch.' },
+      { h: 'LiveSubmit (public)', p: 'No-login TikTok Live submission page served outside the auth gate: handle-based submission with a browser-side DSP pre-scan, embedded Frenzy voice chat (ElevenLabs), and a status checker keyed on the TikTok handle.' },
+      { h: 'VocalDawgi', p: 'The Vocal DAWgI delivery graph: tap-to-anchor timing, inline per-line editing, insert-at-playhead, section pins, per-render candidate anchor sets, and captions/SRT export.' },
     ],
   },
   {
@@ -290,6 +294,22 @@ const SECTIONS = [
       { h: 'Refresh Order — section-preserving, anchored-only reorder', p: 'Added (2026-08-31): a bounded fix for a bounded problem — lines tapped out of sequence (line 5 pinned at 10s, line 2 at 20s) get put back into time order. Two hard rules, both consequences of the project\'s "system proposes, artist confirms; nothing acts on an estimate alone" doctrine. (1) UNANCHORED LINES NEVER MOVE: a line with no pin stays in its exact original position, because sorting unanchored lines by predicted_start_sec would move them based on a bar-math ESTIMATE (confidence_status \'estimated\', the lowest tier) — the same inference-for-fact bug the line-id content-matching already rejected. Only the anchored slots reorder; the anchored lines, sorted by pinned time, fill those same slots in order. (2) SECTIONS NEVER REORDER: a chorus line pinned early stays in the chorus, so arrangement_structure / gap_authoring_map section identity is never corrupted; groups (consecutive same-section lines) are reordered independently and stay in their original order. persistRefreshOrder writes lyrics + line_ids + re-keyed delivery_anchors atomically; anchors keep their line_id and pinned time, only line_index moves to the new position. anchor_history is not touched (Refresh Order changes line positions, not pinned times — no set/remove event to audit). Refuses on a line_ids/lyrics mismatch; "already in order" is a detected no-op (no write). Verified end-to-end with a real audio-loaded click-through: out-of-order pins across two sections plus an early-pinned chorus line — verse re-sorted by time with the unanchored middle line untouched, the chorus line stayed in the chorus (did not jump ahead of the verse), line_ids permuted in parallel, anchors re-keyed; a second click reported "already in order" with no write.' },
     ],
   },
+  {
+    id: 'pipeline_state',
+    icon: Activity,
+    title: '19. State of the System — Intent → TikTok Roast (2026-09-22)',
+    body: [
+      { h: 'The chain, end to end', p: 'Snapshot of the full production pipeline as of 2026-09-22 (a dated copy of this state lives on the Status Report page, /StatusReport): DECLARE (Wizard / Wash intent entry) → AUDIO LOAD (local upload, per-render BPM, pre-scan) → VOCAL DAWgI (artist-sovereign anchoring) → ROAST (DSP-anchored, intent-scored analysis) → ACT (preserve-first ETP remix prompts) → SHARE (token-gated public roast links) → LIVE (TikTok submission queue + Frenzy voice agent on stream) → LEARN (AGTL gap detection, registries, weekly automations). Every stage writes append-only state, so any render can be diffed against the intent that produced it.' },
+      { h: 'Intent declaration — Wizard & The Wash', p: 'Two entry modes: the full Wizard (13-step declaration, cross-device draft persistence, auto-incrementing version labels on lock) and The Wash (fast restatement on an existing track). Prior-intent recovery uses fuzzy title matching, shows a dated/versioned pick-list, requires explicit confirmation to load, and always offers a Declare Fresh Intent escape. DeclaredIntent is append-only — every lock is a new version; arch_id carries architecture lineage across renames, version bumps, and remixes.' },
+      { h: 'Audio load', p: 'Suno share-page resolution is dead by policy (Cloudflare-walled pages, 403-restricted unsigned audio CDN) — the standing strategy is local file upload via QuickUpload or the Wizard. Upload guards carry a generous safety margin for device RAM variance; BPM is resolved per-render rather than chain-root locked; and a browser pre-scan proposes candidate elements (registry-matched against the Master Frequency Table lookup order) that the artist confirms — proposals are never auto-written into lock_map.' },
+      { h: 'Vocal DAWgI — the timing layer', p: 'The artist anchors delivery on the Vocal DAWgI graph: tap-to-pin delivery_anchors (never AI-generated), stable line_ids that survive text edits and inserts, timed_lyrics (.lrc/.srt) imports, section pins, insert-at-playhead, integrity refusal + repair, and the section-preserving anchored-only Refresh Order. The PSDS timing audit tags every line with its onset source (authored > anchored > spectral > interpolated > predicted) so the roast distinguishes measured drift from estimated drift. Roasting without DAWgI anchoring is allowed, but the artist is explicitly notified first.' },
+      { h: 'The roast', p: 'roasterAnalysis scores the render against the locked intent with DSP-measured spectral data as ground truth (SPECTRAL_ANCHOR_ACTIVE). Collisions are clustered and evidence-gated; sanctioned collisions (artist rulings with full provenance) are exempted from corrective output; the catalyst flow captures artist intent verbatim; the P6 output gate neutralizes unevidenced corrective phrases into preserve-blocks. Output is the v2 Analysis schema: delta score, timestamped commentary, timing_audit, dawgi_srt, and the preserve-first ETP remix prompt pair (etp_remix_prompt + etp_remix_exclude). Every roast archives its full JSON to Drive with the drive_link written back to the record.' },
+      { h: 'Sharing & telemetry', p: 'createShareLink mints a per-record share_token and getSharedRoast serves the public /roast/:id view — anonymous reads are token-gated. The marketing funnel is instrumented at its conversion points: roast_requested fires at the entry of every roast request (including external API/secret calls), roast_completed fires when the verdict is persisted, shared_roast_viewed fires when a shared roast loads. KPIs: weekly roast sessions and shared roast links clicked.' },
+      { h: 'Live TikTok pipeline', p: 'LiveSubmit is a public, no-login page: TikTok viewers submit by handle (normalized, no leading @) — the handle is their submission ID across streams, no account required. The submitter\'s browser runs the same DSP pre-scan the trainer uses (auto_sample_results are measured, never invented) before upload, and frenzySubmission stores the queued record server-side. On stream, the Frenzy agent (ElevenLabs live conversation) manages the queue through secret-authenticated tools: list_queue, update_intent (locks intent live with the artist), clear / mark_roasting / skip, set_result (publishes the roast share link). WhatsApp remains the out-of-app submission channel for artist-led flows. All external tools authenticate against SPECNO_SHARED_SECRET via the static X-Roast-Secret header — Bearer is rejected.' },
+      { h: 'Frenzy voice layer', p: 'In the Co-Listen room, AI commentary is spoken aloud: comments are queued, converted to speech by the frenzySpeak function (Frenzy\'s custom ElevenLabs voice; the API key and voice ID stay server-side in secrets, the browser receives generated audio only), and played while the underlying track ducks to 25% so her voice always cuts through. Muting stops the current speech and clears the queue. Verified end-to-end 2026-09-22 in a live room: comment → ON AIR → speech completed → zero errors.' },
+      { h: 'The learning loop, current posture', p: 'AGTL gap detection logs every scoring miss with a generated Suno test prompt, validates CLOSED / PARTIAL / PERSISTS (max 3 attempts before Suno-ceiling classification), and confirmed fixes ratify into AGTLProtocolVersion and the cause-effect library. The Master Phonetic Library grows toward its 700-entry target (PhoneticCoverage dashboard); phonetic audit rulings are confirmed by the artist via onCommentPhoneticAudit (clearance_status is the only freshness signal). Weekly automations summarize analysis activity and cross-validate phonetics.' },
+    ],
+  },
 ];
 
 const pdfSafe = (s) => String(s)
@@ -387,6 +407,12 @@ export default function TechnicalManual() {
             <p className="text-[#00ff00]/50 font-mono text-[10px]">AI ROASTER · Production & Intent-Fidelity Platform</p>
           </div>
         </div>
+        <Link
+          to="/StatusReport"
+          className="flex items-center gap-1.5 px-3 py-2 bg-transparent border border-[#00ff00]/30 text-[#00ff00]/70 hover:text-[#00ff00] hover:border-[#00ff00]/50 font-mono text-xs rounded transition-all shrink-0"
+        >
+          <FileText className="w-3.5 h-3.5" /> TODAY'S REPORT
+        </Link>
         <button onClick={exportPDF} className="flex items-center gap-1.5 px-3 py-2 bg-[#00ff00]/20 border border-[#00ff00]/50 text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/30 transition-all shrink-0">
           <Download className="w-3.5 h-3.5" /> PDF
         </button>

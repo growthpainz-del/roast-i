@@ -25,6 +25,7 @@ import BattleSessions from './pages/BattleSessions';
 import TrackFiles from './pages/TrackFiles';
 import ProductionPatterns from './pages/ProductionPatterns';
 import OAuthConsent from './pages/OAuthConsent';
+import StatusReport from './pages/StatusReport';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -177,6 +178,11 @@ const AuthenticatedApp = () => {
       <Route path="/ProductionPatterns" element={
         <LayoutWrapper currentPageName="ProductionPatterns">
           <ProductionPatterns />
+        </LayoutWrapper>
+      } />
+      <Route path="/StatusReport" element={
+        <LayoutWrapper currentPageName="StatusReport">
+          <StatusReport />
         </LayoutWrapper>
       } />
       <Route path="*" element={<PageNotFound />} />
