@@ -1,0 +1,103 @@
+{
+  "name": "LiveSubmission",
+  "type": "object",
+  "properties": {
+    "tiktok_handle": {
+      "type": "string",
+      "description": "Submitter's TikTok handle \u2014 normalized (lowercase, no leading @). Doubles as their submission ID across streams: the status checker looks submissions up by this field, no account needed."
+    },
+    "track_name": {
+      "type": "string",
+      "description": "Name of the submitted track"
+    },
+    "genre": {
+      "type": "string",
+      "description": "Genre chip or free-text genre the submitter picked"
+    },
+    "vibe_tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Short vibe / mood descriptors the submitter chose"
+    },
+    "notes": {
+      "type": "string",
+      "description": "The submitter's own words on what they were going for \u2014 Frenzy reads this on stream before the roast"
+    },
+    "audio_file_url": {
+      "type": "string",
+      "description": "Public storage URL of the submitted audio file (uploaded server-side by frenzySubmission)"
+    },
+    "scan_lock_map": {
+      "type": "array",
+      "description": "The synthetic frequency-zone lock map the pre-submit browser scan ran against (one element per FREQ_ZONES band)",
+      "items": {
+        "type": "object"
+      }
+    },
+    "auto_sample_results": {
+      "type": "array",
+      "description": "Measured per-zone DSP results from the submitter's browser scan \u2014 {element, time_series (250ms windows), peak_timestamp, declared_range, measured_peak_hz, measured_energy}. This is the measured input Frenzy feeds into run_roast; auto_sample_results are never invented, only scanned.",
+      "items": {
+        "type": "object"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "cleared",
+        "roasting",
+        "roasted",
+        "skipped"
+      ],
+      "default": "queued",
+      "description": "Queue lifecycle: queued = waiting in the roast pan; cleared = host/Frenzy cleared it for the show; roasting = on air right now; roasted = roast complete (analysis_id set); skipped = not roasted this stream."
+    },
+    "intent_data": {
+      "type": "object",
+      "description": "The declared intent Frenzy builds LIVE with the artist on stream \u2014 genre, bpm, feel, flavor_tags, emotional_arc, ending_type, style_spec, vocal_style. Saved via the frenzySubmission update_intent action (Frenzy's tool). Feeds run_roast as intent_metadata."
+    },
+    "analysis_id": {
+      "type": "string",
+      "description": "ID of the Analysis entity created when Frenzy ran the roast on this submission"
+    },
+    "roast_url": {
+      "type": "string",
+      "description": "Shareable URL where the submitter can view their roast (set via set_result once the roast is shared)"
+    },
+    "cleared_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this submission was cleared for the live show"
+    },
+    "roasted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the roast completed on stream"
+    }
+  },
+  "required": [
+    "tiktok_handle",
+    "track_name"
+  ],
+  "rls": {
+    "read": true,
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

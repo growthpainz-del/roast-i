@@ -19,6 +19,7 @@ import PhoneticAudit from './pages/PhoneticAudit';
 import AnalysisDashboard from './pages/AnalysisDashboard';
 import IntentHistory from './pages/IntentHistory';
 import QuickUpload from './pages/QuickUpload';
+import LiveSubmit from './pages/LiveSubmit';
 import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
 import TrackFiles from './pages/TrackFiles';
@@ -42,6 +43,15 @@ const AuthenticatedApp = () => {
     return (
       <Routes>
         <Route path="/roast/:id" element={<SharedRoast />} />
+      </Routes>
+    );
+  }
+
+  // Public route — TikTok Live submissions from anonymous viewers, no login required
+  if (location.pathname.startsWith('/LiveSubmit')) {
+    return (
+      <Routes>
+        <Route path="/LiveSubmit" element={<LiveSubmit />} />
       </Routes>
     );
   }

@@ -1,0 +1,249 @@
+import React, { useRef, useState } from 'react';
+import { Upload, Loader2, CheckCircle2, Music2 } from 'lucide-react';
+import { autoSample, createScanAudioContext } from '@/lib/spectralAnalysis';
+import { buildZoneLockMap } from '@/lib/elementPreScan';
+
+const GENRE_CHIPS = ['Rap / Hip-Hop', 'Trap', 'Drill', 'R&B', 'Pop', 'EDM', 'Afrobeats', 'Rock', 'Other'];
+const MAX_FILE_MB = 60;
+
+const inputCls =
+  'w-full bg-black border border-[#00ff00]/30 rounded-lg px-3 py-2.5 text-white placeholder:text-zinc-600 font-mono text-sm focus:outline-none focus:border-[#00ff00] transition-colors';
+
+export default function SubmitForm({ onSubmitted }) {
+  const [handle, setHandle] = useState('');
+  const [trackName, setTrackName] = useState('');
+  const [genre, setGenre] = useState('');
+  const [customGenre, setCustomGenre] = useState('');
+  const [vibes, setVibes] = useState('');
+  const [notes, setNotes] = useState('');
+  const [file, setFile] = useState(null);
+  const [stage, setStage] = useState('idle'); // idle | scanning | uploading | done
+  const [stageNote, setStageNote] = useState('');
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const validHandle = /^[a-zA-Z0-9._-]{2,30}$/.test(handle.replace(/^@+/, '').trim());
+
+  const onFileChange = (e) => {
+    const f = e.target.files?.[0];
+    setError('');
+    if (!f) return;
+    const looksAudio = f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac|webm)$/i.test(f.name);
+    if (!looksAudio) {
+      setError('That file is not audio — drop an MP3, WAV or M4A of your track.');
+      return;
+    }
+    if (f.size > MAX_FILE_MB * 1024 * 1024) {
+      setError(`Track too big — keep it under ${MAX_FILE_MB}MB.`);
+      return;
+    }
+    setFile(f);
+  };
+
+  const scanTrack = async (f) => {
+    setStageNote('Decoding your audio…');
+    const ctx = createScanAudioContext();
+    let buffer;
+    try {
+      buffer = await ctx.decodeAudioData(await f.arrayBuffer());
+    } finally {
+      ctx.close();
+    }
+    setStageNote('Measuring your frequencies (15–60s)…');
+    const lockMap = buildZoneLockMap();
+    const results = await autoSample(buffer, lockMap, 'local_dsp');
+    const measured = results.filter((r) => Array.isArray(r.time_series) && r.time_series.length > 0);
+    if (measured.length === 0) throw new Error('the scan found no measurable audio — check the file plays.');
+    return { lock_map: lockMap, results: measured };
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!validHandle) return setError('Drop your TikTok handle — letters, numbers, dots and dashes only.');
+    if (!trackName.trim()) return setError('Name your track.');
+    if (!file) return setError('Upload your track file.');
+
+    let scan;
+    try {
+      setStage('scanning');
+      scan = await scanTrack(file);
+    } catch (err) {
+      setStage('idle');
+      return setError(`Scan failed: ${err?.message || err}`);
+    }
+
+    try {
+      setStage('uploading');
+      setStageNote('Sending to the roast pan…');
+      const form = new FormData();
+      form.append('tiktok_handle', handle.replace(/^@+/, '').trim());
+      form.append('track_name', trackName);
+      form.append('genre', genre === 'Other' ? customGenre : genre);
+      form.append('vibe_tags', vibes);
+      form.append('notes', notes);
+      form.append('scan', JSON.stringify(scan));
+      form.append('file', file);
+      const res = await fetch('/functions/frenzySubmission', { method: 'POST', body: form });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || 'Submission failed — try again.');
+      setResult(data.submission);
+      setStage('done');
+      if (onSubmitted) onSubmitted();
+    } catch (err) {
+      setStage('idle');
+      setError(err?.message || 'Submission failed — try again.');
+    }
+  };
+
+  if (stage === 'done' && result) {
+    return (
+      <div className="border border-[#00ff00]/40 rounded-xl p-6 bg-black">
+        <CheckCircle2 className="w-10 h-10 text-[#00ff00] mb-3" />
+        <h3 className="text-[#00ff00] font-mono font-bold text-lg">YOU'RE IN THE PAN</h3>
+        <p className="text-zinc-300 font-mono text-sm mt-2">
+          <span className="text-white">{result.track_name}</span> is queued at position{' '}
+          <span className="text-[#00ff00] font-bold">#{result.position}</span>.
+        </p>
+        <p className="text-zinc-400 font-mono text-xs mt-3 leading-relaxed">
+          Frenzy pulls tracks in order on the live show. Bookmark this page and check your status with
+          your handle — your roast link lands there when she's done cooking.
+        </p>
+      </div>
+    );
+  }
+
+  const busy = stage === 'scanning' || stage === 'uploading';
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">YOUR TIKTOK HANDLE *</label>
+          <input
+            className={inputCls}
+            placeholder="e.g. beatmaker.jay"
+            value={handle}
+            onChange={(e) => setHandle(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div>
+          <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">TRACK NAME *</label>
+          <input
+            className={inputCls}
+            placeholder="e.g. Midnight Static"
+            value={trackName}
+            onChange={(e) => setTrackName(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">GENRE</label>
+        <div className="flex flex-wrap gap-2 mb-2">
+          {GENRE_CHIPS.map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setGenre(g)}
+              disabled={busy}
+              className={`px-3 py-1.5 rounded-full border font-mono text-xs transition-all ${
+                genre === g
+                  ? 'border-[#00ff00] text-[#00ff00] bg-[#00ff00]/10'
+                  : 'border-zinc-700 text-zinc-400 hover:border-[#00ff00]/50 hover:text-[#00ff00]/70'
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+        {genre === 'Other' && (
+          <input
+            className={inputCls}
+            placeholder="What genre is it?"
+            value={customGenre}
+            onChange={(e) => setCustomGenre(e.target.value)}
+            disabled={busy}
+          />
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">VIBE (COMMA SEPARATED)</label>
+          <input
+            className={inputCls}
+            placeholder="e.g. dark, bouncy, aggressive"
+            value={vibes}
+            onChange={(e) => setVibes(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div>
+          <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">YOUR TRACK FILE *</label>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={busy}
+            className={`w-full flex items-center gap-2 border rounded-lg px-3 py-2.5 font-mono text-sm transition-all ${
+              file
+                ? 'border-[#00ff00]/60 text-[#00ff00] bg-[#00ff00]/5'
+                : 'border-dashed border-zinc-700 text-zinc-400 hover:border-[#00ff00]/50 hover:text-[#00ff00]/70'
+            }`}
+          >
+            {file ? <Music2 className="w-4 h-4 shrink-0" /> : <Upload className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{file ? file.name : 'Drop your MP3 / WAV / M4A'}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+            className="hidden"
+            onChange={onFileChange}
+          />
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">
+          WHAT WERE YOU GOING FOR? (FRENZY READS THIS ON AIR)
+        </label>
+        <textarea
+          className={`${inputCls} min-h-[80px] resize-y`}
+          placeholder="Tell her the vision — she roasts against what you were aiming for, not a generic checklist."
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          disabled={busy}
+        />
+      </div>
+
+      {busy && (
+        <div className="flex items-center gap-2 text-[#00ff00] font-mono text-sm border border-[#00ff00]/30 rounded-lg px-3 py-2.5 bg-[#00ff00]/5">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          {stageNote}
+        </div>
+      )}
+
+      {error && (
+        <p className="text-red-400 font-mono text-xs border border-red-400/30 rounded-lg px-3 py-2.5 bg-red-400/5">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full bg-[#00ff00] text-black font-mono font-bold text-sm rounded-lg py-3 hover:bg-[#ccff00] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+      >
+        {busy ? 'COOKING…' : 'SUBMIT TO THE ROAST PAN'}
+      </button>
+      <p className="text-zinc-500 font-mono text-[10px] leading-relaxed">
+        Your browser measures the track's actual frequencies before submitting — Frenzy roasts against
+        real measurements, not guesses. Keep the tab open until it finishes.
+      </p>
+    </form>
+  );
+}
