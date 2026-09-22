@@ -4,16 +4,21 @@ import { motion } from 'framer-motion';
 
 // SIZE GUARD — the browser decodes the ENTIRE uploaded file into a float32
 // AudioBuffer before any analysis runs (downsample happens AFTER decode).
-// A large WAV/FLAC blows the tab's RAM ceiling and the OS hard-kills the
-// process — not a catchable JS exception, just a silent tab death. The guard
-// threshold is set well below the observed OOM point (42MB crashed in testing)
-// to leave margin across devices/mobile/heavier sessions: the same file that
-// survives on a loaded desktop can kill a phone tab. When tripped, route to
+// A large compressed file (MP3/FLAC/M4A) blows the tab's RAM ceiling and the
+// OS hard-kills the process — not a catchable JS exception, just a silent tab
+// death. The guard threshold is set well below the observed OOM point (42MB
+// crashed in testing) to leave margin across devices/mobile/heavier sessions.
+// WAV EXEMPTION: uncompressed PCM WAVs no longer take that path — the streaming
+// decoder (lib/streamingWavDecode.js) reads them chunk-by-chunk and downsamples
+// on the fly, so the full-resolution buffer never exists in RAM. Large WAVs
+// are accepted up to a sanity ceiling (the scan still materializes the final
+// scan-rate mono buffer). When the guard trips on a compressed file, route to
 // the SpecNo-direct + import path (server-side decode, browser only holds JSON).
-// NOTE: this is a guard, not the ceiling-raiser. The real fix is streaming/
-// chunked decode-and-downsample so the full-resolution buffer never exists in
-// RAM — keep that on the roadmap.
 const MAX_SAFE_UPLOAD_BYTES = 25 * 1024 * 1024; // 25MB — margin below observed 42MB OOM
+const MAX_STREAMABLE_WAV_BYTES = 400 * 1024 * 1024; // 400MB sanity ceiling for streaming WAVs
+const isWavFile = (f) => /\.wav$/i.test(f.name || '') || /wav|wave/i.test(f.type || '');
+const exceedsGuard = (f) =>
+  f.size > MAX_SAFE_UPLOAD_BYTES && !(isWavFile(f) && f.size <= MAX_STREAMABLE_WAV_BYTES);
 
 export default function UploadZone({ onUpload, isLoading }) {
   const [dragOver, setDragOver] = useState(false);
@@ -23,7 +28,7 @@ export default function UploadZone({ onUpload, isLoading }) {
   const handleFileChange = (e) => {
     if (e.target.files?.[0]) {
       const f = e.target.files[0];
-      if (f.size > MAX_SAFE_UPLOAD_BYTES) {
+      if (exceedsGuard(f)) {
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         setSizeWarning(`${mb}MB is too large for in-browser decode — this tab can crash. Run SpecNo direct on the file and import the measured JSON instead.`);
         e.target.value = '';
@@ -41,7 +46,7 @@ export default function UploadZone({ onUpload, isLoading }) {
     setDragOver(false);
     if (e.dataTransfer.files?.[0]) {
       const f = e.dataTransfer.files[0];
-      if (f.size > MAX_SAFE_UPLOAD_BYTES) {
+      if (exceedsGuard(f)) {
         const mb = (f.size / (1024 * 1024)).toFixed(1);
         setSizeWarning(`${mb}MB is too large for in-browser decode — this tab can crash. Run SpecNo direct on the file and import the measured JSON instead.`);
         return;

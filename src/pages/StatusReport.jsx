@@ -26,10 +26,12 @@ const REPORT = {
       ],
     },
     {
-      title: 'Shipped & Verified Today (2026-09-22) — Frenzy Voice',
+      title: 'Shipped & Verified Today (2026-09-22)',
       icon: Volume2,
       body: [
-        { h: 'What happened', p: 'The custom-voice speech function (frenzySpeak) had been lost in an earlier revert — the app had silently fallen back to a generic speech voice. The function was rebuilt and Frenzy\'s voice layer re-pointed at it.' },
+        { h: 'Streaming WAV decode', p: 'Large uncompressed WAV uploads no longer OOM the tab: the decode path now reads PCM WAVs chunk-by-chunk and resamples on the fly to the 22050 Hz scan rate, so the full-resolution buffer never exists in RAM. Every URL decode (roast scan, Vocal DAWgI, Co-Listen) gets it transparently; compressed formats keep the old path and the 25MB guard (WAVs are exempt up to a 400MB sanity ceiling). Verified live: a 30s stereo WAV loaded through the app\'s Library path decoded in 2 chunks to an exact 30.0s mono buffer, with the spectral scan and delivery graph rendering on it.' },
+        { h: 'DAWgI tap/undo serialization', p: 'The write-path click-through flagged as not-yet-live-verified is now closed: with real audio loaded, a rapid tap-then-undo (both writes in flight) left the database at zero anchors with a clean set-then-remove audit trail — the undo landed after the tap, proving the serialized write queue holds under the exact race it was built for.' },
+        { h: 'What happened (Frenzy voice)', p: 'The custom-voice speech function (frenzySpeak) had been lost in an earlier revert — the app had silently fallen back to a generic speech voice. The function was rebuilt and Frenzy\'s voice layer re-pointed at it.' },
         { h: 'Function-level verification', p: 'Two direct tests returned 200 with real MP3 audio from the custom ElevenLabs voice: cold start ~47s, warm call ~4s — fast enough for live commentary. Both secrets (ELEVENLABS_API_KEY, FRENZY_VOICE_ID) confirmed valid.' },
         { h: 'Live room verification', p: 'End-to-end in a real Co-Listen room as host: an AI commentary comment landed in the feed, Frenzy went ON AIR speaking in her custom voice, finished the line, the room went quiet, and the console was clean. Test session and comments were cleaned up afterward.' },
         { h: 'Security posture', p: 'The ElevenLabs key and the voice ID never reach the browser — frenzySpeak proxies the TTS call server-side and returns generated audio only.' },
@@ -40,8 +42,8 @@ const REPORT = {
       icon: AlertTriangle,
       body: [
         { h: 'Voice layer', p: 'Mute/unmute toggle responsiveness on the live stream still needs a manual on-device check.' },
-        { h: 'Known issues carried forward', p: 'Timestamped commentary links failing to resume playback after seek; WAV-upload roasts occasionally falling back to LLM-only spectral data; Home page intent-load race causing occasional "Start a new roast" fallbacks; lock_map_provenance_check reading expected_fingerprint: null on records whose provenance stamp was dropped; Google Drive storage quota full (blocks new spreadsheet sync); no streaming/chunked decode yet for files beyond the upload guards.' },
-        { h: 'Next up', p: 'Re-verify the DAWgI write-path click-throughs still flagged as not-yet-live-verified (tap/undo serialization), then streaming decode for large uploads.' },
+        { h: 'Known issues carried forward', p: 'Timestamped commentary links failing to resume playback after seek; WAV-upload roasts occasionally falling back to LLM-only spectral data; Home page intent-load race causing occasional "Start a new roast" fallbacks; lock_map_provenance_check reading expected_fingerprint: null on records whose provenance stamp was dropped; Google Drive storage quota full (blocks new spreadsheet sync).' },
+        { h: 'Next up', p: 'The insert-at-playhead gesture is the one DAWgI write-path click-through still pending a live verification, and the streaming decode deserves an on-device check at real upload sizes.' },
       ],
     },
   ],

@@ -2,6 +2,7 @@
 // Pure logic functions are also exported for frontend timeline rendering.
 // build: 2026-07-31 — bin-clamp fix (ceil(min)/floor(max)) confirmed in source;
 // this marker forces a fresh content-hashed bundle so cached pre-fix chunks bust.
+import { streamWavOrCollect } from '@/lib/streamingWavDecode';
 
 const WINDOW_SECONDS = 0.250;
 const COLLISION_THRESHOLD = 0.70;
@@ -379,19 +380,31 @@ export async function decodeAudioFromUrl(url) {
     err.code = `HTTP_${response.status}`;
     throw err;
   }
-  const arrayBuffer = await response.arrayBuffer();
-  const ctx = createScanAudioContext();
-  try {
-    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-    return audioBuffer;
-  } catch (decodeErr) {
-    const err = new Error(`AUDIO_DECODE_FAILED: ${decodeErr?.message || decodeErr} — url=${String(url).slice(0, 120)} (${arrayBuffer.byteLength} bytes received, likely not raw audio)`);
-    err.code = 'DECODE';
-    err.cause = decodeErr;
-    throw err;
-  } finally {
-    ctx.close();
+  const decodeArrayBuffer = async (arrayBuffer) => {
+    const ctx = createScanAudioContext();
+    try {
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      return audioBuffer;
+    } catch (decodeErr) {
+      const err = new Error(`AUDIO_DECODE_FAILED: ${decodeErr?.message || decodeErr} — url=${String(url).slice(0, 120)} (${arrayBuffer.byteLength} bytes received, likely not raw audio)`);
+      err.code = 'DECODE';
+      err.cause = decodeErr;
+      throw err;
+    } finally {
+      ctx.close();
+    }
+  };
+  // STREAMING WAV PATH (2026-09-22): uncompressed PCM WAVs — the format whose
+  // full-rate decode OOM-killed tabs on large uploads — decode chunk-by-chunk
+  // into the scan-rate mono buffer; the full-resolution decode never exists in
+  // RAM. Non-WAV payloads come back as a complete ArrayBuffer and take the
+  // exact same decodeAudioData path as before.
+  if (response.body && typeof response.body.getReader === 'function') {
+    const { wav, fallback } = await streamWavOrCollect(response);
+    if (wav) return wav;
+    return decodeArrayBuffer(fallback);
   }
+  return decodeArrayBuffer(await response.arrayBuffer());
 }
 
 // Decode an audio URL, falling back to a server-side proxy when the browser
