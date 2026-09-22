@@ -110,7 +110,7 @@ Be EXTREMELY SPECIFIC about production details.`,
       handleClose();
     } catch (error) {
       console.error('Failed to create session:', error);
-      alert('Failed to create session. Try again.');
+      alert(`Failed to create session — ${error?.message || 'check the file and try again'}`);
     } finally {
       setIsUploading(false);
     }
