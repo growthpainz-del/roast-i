@@ -58,6 +58,20 @@ export default function SpecSightLab() {
     setError(null);
   };
 
+  // Artist-sovereign relabeling: rename a scanned zone as the instrument it
+  // actually is. Remaps elements AND collision entries so the exported
+  // SpecNo ingest JSON carries the instrument names.
+  const renameElement = (oldName, newName) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        elements: prev.elements.map((el) => (el.element === oldName ? { ...el, element: newName } : el)),
+        collisions: prev.collisions.map((c) => ({ ...c, elements: c.elements.map((n) => (n === oldName ? newName : n)) })),
+      };
+    });
+  };
+
   const runScan = async () => {
     if (!audioUrl || scanning) return;
     setScanning(true);
@@ -158,7 +172,7 @@ export default function SpecSightLab() {
         </div>
       )}
 
-      {result && <ScanResults scan={result} trackName={lockMap !== null ? lockLabel : null} />}
+      {result && <ScanResults scan={result} trackName={lockMap !== null ? lockLabel : null} onRename={renameElement} />}
     </div>
   );
 }

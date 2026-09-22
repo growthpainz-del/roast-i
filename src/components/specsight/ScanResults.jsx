@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Check, AlertTriangle, Waves, Zap } from 'lucide-react';
+import { Copy, Check, AlertTriangle, Waves, Zap, Pencil } from 'lucide-react';
 import { toSpecnoIngestPayload } from '@/lib/specSightScan';
 
 const fmtSec = (s) => {
@@ -13,13 +13,43 @@ function decodedViaLabel(via) {
 }
 
 // One element row: separated peak, energy LED, lock badge, separation note.
-function ElementRow({ el }) {
+function ElementRow({ el, onRename }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(el.element);
   const pct = Math.round((el.measured_energy || 0) * 100);
   const separated = el.note && el.note.includes('separated');
+
+  const commitRename = (e) => {
+    e.preventDefault();
+    const n = name.trim();
+    if (n && n !== el.element && onRename) onRename(el.element, n);
+    setEditing(false);
+  };
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 py-2 border-b border-[#00ff00]/10 last:border-0">
       <div className="sm:w-40 shrink-0">
-        <p className="font-mono text-sm text-white truncate">{el.element}</p>
+        {editing ? (
+          <form onSubmit={commitRename} className="flex items-center gap-1">
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+              className="w-full min-w-0 bg-[#0a0a0a] border border-[#00ff00] rounded px-1.5 py-0.5 font-mono text-sm text-white focus:outline-none"
+            />
+          </form>
+        ) : (
+          <button
+            onClick={() => { setName(el.element); setEditing(true); }}
+            title="Relabel as instrument"
+            className="flex items-center gap-1 max-w-full text-left hover:text-[#00ff00] transition-colors"
+          >
+            <p className="font-mono text-sm text-white truncate">{el.element}</p>
+            <Pencil className="w-3 h-3 text-[#00ff00]/40 shrink-0" />
+          </button>
+        )}
         <p className="font-mono text-[10px] text-[#00ff00]/40">{el.declared_range[0]}–{el.declared_range[1]}Hz</p>
       </div>
       <div className="sm:w-28 shrink-0" data-testid={`peak-${el.element}`}>
@@ -46,7 +76,7 @@ function ElementRow({ el }) {
   );
 }
 
-export default function ScanResults({ scan, trackName }) {
+export default function ScanResults({ scan, trackName, onRename }) {
   const [copied, setCopied] = useState(false);
 
   const copyJson = async () => {
@@ -76,8 +106,8 @@ export default function ScanResults({ scan, trackName }) {
 
       {/* Elements — separated peaks */}
       <div className="bg-black border border-[#00ff00]/20 rounded-lg p-4">
-        <h3 className="font-mono text-sm font-bold text-[#00ff00] mb-2">MEASURED ELEMENTS — PER-FRAME PEAK SEPARATION</h3>
-        {scan.elements.map((el) => <ElementRow key={el.element} el={el} />)}
+        <h3 className="font-mono text-sm font-bold text-[#00ff00] mb-2">MEASURED ELEMENTS — TAP A NAME TO RELABEL IT AS THE INSTRUMENT</h3>
+        {scan.elements.map((el) => <ElementRow key={el.element} el={el} onRename={onRename} />)}
       </div>
 
       {/* Zone energy — the full scan */}
