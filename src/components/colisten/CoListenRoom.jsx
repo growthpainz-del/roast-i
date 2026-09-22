@@ -18,6 +18,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const [isHost, setIsHost] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const isHostRef = useRef(false);
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
@@ -95,11 +96,17 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
         setCurrentSession(event.data);
         setListenerCount(event.data.listener_count || 0);
         
-        // Sync playback state if not host
-        if (!isHost && audioPlayerRef.current) {
-          const timeDiff = Math.abs(event.data.current_playback_position - currentTime);
+        // Sync playback state if not host — follow the host's play/pause, not just position
+        if (!isHostRef.current && audioPlayerRef.current) {
+          const timeDiff = Math.abs(event.data.current_playback_position - currentTimeRef.current);
           if (timeDiff > 2) {
             audioPlayerRef.current.seekTo(event.data.current_playback_position);
+          }
+          const playingNow = audioPlayerRef.current.isPlaying;
+          if (event.data.is_playing && !playingNow) {
+            audioPlayerRef.current.play();
+          } else if (!event.data.is_playing && playingNow) {
+            audioPlayerRef.current.pause();
           }
         }
       }
@@ -116,22 +123,32 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
   const initializeSession = async () => {
     const user = await base44.auth.me();
     setCurrentUser(user);
-    setIsHost(user?.email === session.host_user);
-    
+    // Orphaned room (no host_user recorded) — whoever is present takes host control,
+    // otherwise nobody could ever start the track.
+    const host = !session.host_user || user?.email === session.host_user;
+    setIsHost(host);
+    isHostRef.current = host;
+
     updateListenerCount(1);
 
     // Host broadcasts playback position every 2 seconds
-    if (user?.email === session.host_user) {
+    if (host) {
       syncIntervalRef.current = setInterval(async () => {
         try {
           await base44.entities.Session.update(session.id, {
-            current_playback_position: currentTime,
+            current_playback_position: currentTimeRef.current,
             is_playing: audioPlayerRef.current?.isPlaying || false
           });
         } catch (error) {
           console.error('Failed to sync playback:', error);
         }
       }, 2000);
+    }
+
+    // The track should be playing while Frenzy reads the roast — the host
+    // starts it on entry; a listener starts it if the host already is.
+    if (audioPlayerRef.current && (host || session.is_playing)) {
+      audioPlayerRef.current.play();
     }
 
     // Trigger initial AI analysis on entry
