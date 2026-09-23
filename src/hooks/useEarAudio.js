@@ -10,6 +10,9 @@ export function useEarAudio(src) {
   const [blocked, setBlocked] = useState(false);
   const [time, setTime] = useState(0);
   const windowRef = useRef(null);
+  // True once the fan taps pause — auto-cues then re-seek silently instead
+  // of forcing playback back on. Only an explicit play clears it.
+  const userPausedRef = useRef(false);
 
   useEffect(() => {
     if (!src) return undefined;
@@ -44,6 +47,7 @@ export function useEarAudio(src) {
     const start = Math.max(0, peakTs - 1.5);
     windowRef.current = { start, end: peakTs + 4.5 };
     audio.currentTime = start;
+    if (userPausedRef.current) return;
     audio
       .play()
       .then(() => setBlocked(false))
@@ -54,6 +58,7 @@ export function useEarAudio(src) {
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
+      userPausedRef.current = false;
       const w = windowRef.current;
       if (w && (audio.currentTime < w.start || audio.currentTime >= w.end)) {
         audio.currentTime = w.start;
@@ -63,9 +68,19 @@ export function useEarAudio(src) {
         .then(() => setBlocked(false))
         .catch(() => setBlocked(true));
     } else {
+      userPausedRef.current = true;
       audio.pause();
     }
   }, []);
 
-  return { playing, blocked, time, cue, toggle };
+  // Hard stop — used when the wizard leaves the listening step, so the cued
+  // loop never keeps playing into the done screen.
+  const stop = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    userPausedRef.current = true;
+    audio.pause();
+  }, []);
+
+  return { playing, blocked, time, cue, toggle, stop };
 }

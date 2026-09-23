@@ -85,6 +85,12 @@ export default function EarVerifyWizard({ initialHandle }) {
   const audio = useEarAudio(submission?.audio_file_url || null);
 
   useEffect(() => {
+    // Leaving the listening step (or landing on it already done) kills the
+    // cued loop — the song must not keep playing into the done screen.
+    if (step === 'done') {
+      audio.stop();
+      return;
+    }
     if (step === 'ear' && current) audio.cue(current.peak_timestamp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, qIndex]);
