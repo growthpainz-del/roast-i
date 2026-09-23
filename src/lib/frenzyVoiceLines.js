@@ -29,7 +29,8 @@ export function cleanForSpeech(text) {
   t = t.replace(/[*_#`]/g, '');                // markdown
   t = t.replace(/;/g, ' —');                   // semicolons → spoken pause
   // Stretched letters, even across spaces/dashes: "real-llllllll l l l" → "real".
-  t = t.replace(/(\p{L})(?:[\s-]*\1){2,}/gu, '$1');
+  // 4+ in a row only, so real words like "less sassy" / "wall lamp" are untouched.
+  t = t.replace(/(\p{L})(?:[\s-]*\1){3,}/gu, '$1');
   t = t.replace(/\s+([,.!?'’])/g, '$1');
   t = t.replace(/\s{2,}/g, ' ').trim();
   return t;
