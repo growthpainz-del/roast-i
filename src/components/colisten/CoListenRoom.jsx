@@ -62,6 +62,12 @@ export default function CoListenRoom({ session, onLeave }) {
   const aiGonnaAiCountRef = useRef(0);
   const batchCountRef = useRef(0);
   const summaryDoneRef = useRef(false);
+  // Replay epochs: the no-stacking coverage counts only comments from the
+  // CURRENT pass of the track. A rewind of more than 10s starts a fresh
+  // pass — so a replayed room roasts again instead of going silent forever,
+  // while restarts/double-hosts within the same pass still dedupe.
+  const lastPlayheadRef = useRef(0);
+  const passEpochStartRef = useRef(Date.now());
 
   // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
@@ -167,6 +173,9 @@ export default function CoListenRoom({ session, onLeave }) {
     // offsets from now, and we stamp the absolute timestamp ourselves — so
     // timestamps can never drift back to 0 or ignore a moved playhead.
     const playheadTime = Math.floor(atTime ?? currentTimeRef.current);
+    // A big jump backwards = a new pass of the song: reset the coverage epoch.
+    if (playheadTime < lastPlayheadRef.current - 10) passEpochStartRef.current = Date.now();
+    lastPlayheadRef.current = playheadTime;
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     const trackDuration = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
     // Ground the comments in measured audio, best source first:
@@ -190,8 +199,12 @@ export default function CoListenRoom({ session, onLeave }) {
       existing = await base44.entities.Comment.filter({ session_id: sessionId, is_ai_commentary: true }, 'timestamp', 500);
     } catch (_) {}
     const isCritiqueType = (t) => !['reaction', 'lyrics', 'summary', 'challenge', 'reconciliation'].includes(t);
-    const existingCritiqueTs = existing.filter((c) => isCritiqueType(c.commentary_type)).map((c) => Number(c.timestamp) || 0);
-    const existingReactionTs = existing.filter((c) => c.commentary_type === 'reaction').map((c) => Number(c.timestamp) || 0);
+    // Coverage dedupe is scoped to THIS pass only — comments from earlier
+    // passes don't count, so replays get fresh commentary.
+    const epochStart = passEpochStartRef.current;
+    const fromThisPass = (c) => new Date(c.created_date).getTime() >= epochStart;
+    const existingCritiqueTs = existing.filter((c) => isCritiqueType(c.commentary_type) && fromThisPass(c)).map((c) => Number(c.timestamp) || 0);
+    const existingReactionTs = existing.filter((c) => c.commentary_type === 'reaction' && fromThisPass(c)).map((c) => Number(c.timestamp) || 0);
     for (const c of existing) {
       if (c.commentary_type === 'reaction' && !usedReactionsRef.current.includes(c.message)) usedReactionsRef.current.push(c.message);
     }
