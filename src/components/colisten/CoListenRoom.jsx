@@ -10,6 +10,7 @@ import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
 import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
 import LiveSpectralOverlay from './LiveSpectralOverlay';
 import SpectralFlagToasts from './SpectralFlagToasts';
+import { describeUpcomingFromScan, describeRecentLive } from '@/lib/commentaryGrounding';
 
 export default function CoListenRoom({ session, onLeave }) {
   const [currentSession, setCurrentSession] = useState(session);
@@ -31,6 +32,20 @@ export default function CoListenRoom({ session, onLeave }) {
   const commentaryWaitRef = useRef(null);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
+  // Measured audio the commentary is grounded in (see commentaryGrounding.js):
+  // the fan's full-track scan for rooms opened from the roast pan, plus the
+  // room's own live analyser readings (one snapshot per second).
+  const scanRef = useRef(null);
+  const liveHistoryRef = useRef([]);
+
+  useEffect(() => {
+    if (!session.live_submission_id) return;
+    let cancelled = false;
+    base44.entities.LiveSubmission.get(session.live_submission_id)
+      .then((sub) => { if (!cancelled) scanRef.current = sub?.auto_sample_results || null; })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [session.live_submission_id]);
 
   // Frenzy speaks the live AI commentary aloud — track ducks under her voice.
   const { isSpeaking: frenzySpeaking } = useFrenzyVoice({
@@ -46,6 +61,16 @@ export default function CoListenRoom({ session, onLeave }) {
     getCurrentTime: () => currentTimeRef.current,
   });
 
+  // Keep ~2 minutes of live readings, one per second of playhead time.
+  useEffect(() => {
+    if (!spectralActive || !zones?.length) return;
+    const t = Math.floor(currentTimeRef.current);
+    const hist = liveHistoryRef.current;
+    if (hist.length && hist[hist.length - 1].t === t) return;
+    // A seek backwards invalidates later readings.
+    liveHistoryRef.current = [...hist.filter((h) => h.t < t), { t, zones }].slice(-120);
+  }, [zones, spectralActive]);
+
   const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
     // Anchor every comment to where the song ACTUALLY is: the LLM only picks
@@ -54,17 +79,36 @@ export default function CoListenRoom({ session, onLeave }) {
     const playheadTime = Math.floor(atTime ?? currentTimeRef.current);
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     const trackDuration = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
+    // Ground the comments in measured audio. With the fan's scan we know the
+    // upcoming 50s; with only the live analyser we know the last 20s, so the
+    // comments react to what just played and land right now.
+    const upcoming = describeUpcomingFromScan(scanRef.current, playheadTime);
+    const recent = describeRecentLive(liveHistoryRef.current, playheadTime);
+    let measuredBlock;
+    let offsetRule;
+    if (upcoming) {
+      measuredBlock = `MEASURED ENERGY for the next stretch of the track (per element, 100 = that element's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
+      offsetRule = `Generate one comment per window above (4-6 total). Each comment's "offset" MUST be the offset of the window it describes, and it must describe what the numbers show in THAT window (a drop, a build, vocals falling out, bass taking over, etc.).`;
+    } else if (recent) {
+      measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
+      offsetRule = `Generate 2-4 comments REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.`;
+    } else {
+      measuredBlock = 'No measurements are available yet.';
+      offsetRule = 'Generate 1-2 short vibe-check comments with offset 0. Do NOT describe specific production events you cannot know (no drops, no "at 1:10 the bass...").';
+    }
+
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a live AI music critic in a co-listening session for the track "${trackName}".
-The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.${session.lyrics ? `
+The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
 
-The track's lyrics (reference and roast the ACTUAL words when the moment calls for it):
+${measuredBlock}${session.lyrics ? `
+
+The track's lyrics (untimed — quote or roast the ACTUAL words, but don't claim a line is sung at a specific second):
 ${session.lyrics.slice(0, 2500)}` : ''}
-Generate 4-6 sharp, punchy commentary moments for the moments the listeners are ABOUT TO hear.
-Each moment has an "offset" in seconds FROM NOW: use 0, 10, 20, 30, 40, 50s.
+
+${offsetRule}
 Mix: savage technical critique, genuine praise, vibe checks, production observations.
-Be SPECIFIC: mixing decisions, frequency balance, vocal presence, groove, arrangement choices.
 Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel real and reactive.`,
         response_json_schema: {
           type: "object",
