@@ -6,6 +6,9 @@ import { base44 } from '@/api/base44Client';
 
 // Track volume while Frenzy is talking — she never gets buried (her own rule).
 const DUCK_LEVEL = 0.25;
+// Quick reactions ("ok, I see") only dip the track a little — a full duck for
+// every interjection would keep yanking the song down.
+const LIGHT_DUCK_LEVEL = 0.6;
 const MAX_QUEUE = 30;
 
 /**
@@ -29,11 +32,11 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     enabledRef.current = enabled;
   }, [enabled]);
 
-  const duckTrack = () => {
+  const duckTrack = (level = DUCK_LEVEL) => {
     const el = audioPlayerRef?.current?.getAudioElement?.();
-    if (el && el.volume > DUCK_LEVEL) {
+    if (el && el.volume > level) {
       el.dataset.frenzyPrevVolume = String(el.volume);
-      el.volume = DUCK_LEVEL;
+      el.volume = level;
     }
   };
 
@@ -59,7 +62,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
 
   const speakNext = useCallback(async () => {
     if (busyRef.current || queueRef.current.length === 0) return;
-    const text = queueRef.current.shift();
+    const { text, light } = queueRef.current.shift();
     busyRef.current = true;
     setIsSpeaking(true);
     try {
@@ -69,7 +72,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
         const audio = new Audio(`data:audio/mpeg;base64,${res.data.audio_b64}`);
         speechRef.current = audio;
         pendingResolveRef.current = resolve;
-        duckTrack();
+        duckTrack(light ? LIGHT_DUCK_LEVEL : DUCK_LEVEL);
         audio.onended = resolve;
         audio.onerror = resolve;
         audio.play().catch(resolve);
@@ -88,9 +91,9 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     }
   }, []);
 
-  const enqueue = useCallback((message) => {
+  const enqueue = useCallback((message, light = false) => {
     if (!message || queueRef.current.length >= MAX_QUEUE) return;
-    queueRef.current.push(message);
+    queueRef.current.push({ text: message, light });
     speakNext();
   }, [speakNext]);
 
@@ -108,10 +111,11 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       if (!enabledRef.current) return;
       const el = audioPlayerRef?.current?.getAudioElement?.();
       const at = Number(comment.timestamp);
+      const light = comment.commentary_type === 'reaction';
       if (Number.isFinite(at) && (!el || el.paused || el.currentTime + 0.25 < at)) {
-        pendingRef.current.push({ text: comment.message, at });
+        pendingRef.current.push({ text: comment.message, at, light });
       } else {
-        enqueue(comment.message);
+        enqueue(comment.message, light);
       }
     });
     // Release pending comments as the playhead reaches them.
@@ -122,7 +126,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       const due = pendingRef.current.filter(p => p.at <= now);
       if (due.length === 0) return;
       pendingRef.current = pendingRef.current.filter(p => p.at > now);
-      due.forEach(p => enqueue(p.text));
+      due.forEach(p => enqueue(p.text, p.light));
     }, 500);
     return () => {
       mountedRef.current = false;
