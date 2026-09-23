@@ -1,67 +1,71 @@
 {
   "name": "Session",
-  "type": "object",
   "properties": {
-    "track_name": {
-      "type": "string",
-      "description": "Name of the track"
-    },
-    "track_url": {
-      "type": "string",
-      "description": "URL of the audio file"
-    },
-    "artist_name": {
-      "type": "string",
-      "description": "Name of the AI music maker"
-    },
-    "lyrics": {
-      "type": "string",
-      "description": "The track's lyrics, pasted at session creation. Fed to the AI roaster's context so live commentary and chat responses reference the actual words. Empty for instrumental tracks."
-    },
-    "host_code": {
-      "type": "string",
-      "description": "Host passcode \u2014 typing this code in the room claims host control of playback (play/pause authority + broadcast sync) from any device. Set at session creation; empty = host control stays with the session's creator only."
-    },
-    "is_active": {
-      "type": "boolean",
-      "default": true,
-      "description": "Whether the session is currently active"
-    },
-    "listener_count": {
-      "type": "number",
-      "default": 0,
-      "description": "Current number of listeners"
-    },
-    "current_playback_position": {
-      "type": "number",
-      "default": 0,
-      "description": "Current playback position in seconds for sync"
-    },
-    "is_playing": {
-      "type": "boolean",
-      "default": false,
-      "description": "Whether the track is currently playing"
-    },
-    "host_user": {
-      "type": "string",
-      "description": "Email of the session host who controls playback"
-    },
     "ai_personality": {
-      "type": "string",
+      "default": "brutal",
+      "description": "AI personality for this session",
       "enum": [
         "brutal",
         "sarcastic",
         "positive_troll",
         "technical"
       ],
-      "default": "brutal",
-      "description": "AI personality for this session"
+      "type": "string"
+    },
+    "artist_name": {
+      "description": "Name of the AI music maker",
+      "type": "string"
+    },
+    "current_playback_position": {
+      "default": 0,
+      "description": "Current playback position in seconds for sync",
+      "type": "number"
+    },
+    "host_code": {
+      "description": "Host passcode \u2014 typing this code in the room claims host control of playback (play/pause authority + broadcast sync) from any device. Set at session creation; empty = host control stays with the session's creator only.",
+      "type": "string"
+    },
+    "host_user": {
+      "description": "Email of the session host who controls playback",
+      "type": "string"
+    },
+    "is_active": {
+      "default": true,
+      "description": "Whether the session is currently active",
+      "type": "boolean"
+    },
+    "is_playing": {
+      "default": false,
+      "description": "Whether the track is currently playing",
+      "type": "boolean"
+    },
+    "listener_count": {
+      "default": 0,
+      "description": "Current number of listeners",
+      "type": "number"
+    },
+    "live_submission_id": {
+      "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via CREATE SESSION.",
+      "type": "string"
+    },
+    "lyrics": {
+      "description": "The track's lyrics, pasted at session creation. Fed to the AI roaster's context so live commentary and chat responses reference the actual words. Empty for instrumental tracks.",
+      "type": "string"
+    },
+    "track_name": {
+      "description": "Name of the track",
+      "type": "string"
+    },
+    "track_url": {
+      "description": "URL of the audio file",
+      "type": "string"
     }
   },
   "required": [
     "track_name",
     "track_url"
   ],
+  "type": "object",
   "rls": {
     "create": {
       "created_by_id": "{{user.id}}"
