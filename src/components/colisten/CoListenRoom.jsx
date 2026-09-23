@@ -375,11 +375,15 @@ Mix of tone across critiques: savage but fair, genuine praise when it's earned, 
       const past = await base44.entities.Comment.filter(
         { session_id: session.id, is_ai_commentary: true },
         '-created_date',
-        12
+        40
       );
+      // One wrap-up per room — a replay or a second host never adds another.
+      if (past.some((c) => c.commentary_type === 'summary')) return;
       const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. 4-5 sentences MAX, conversational, live-chat energy.
+        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly. 4-5 short spoken lines MAX.
+
+${SPOKEN_STYLE}
 
 YOUR OWN COMMENTS DURING THE LISTEN:
 ${heard || '(none logged)'}
@@ -393,12 +397,10 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
       });
       const msg = (result.summary || '').trim();
       if (msg) {
-        await base44.entities.Comment.create({
-          session_id: session.id,
-          user_name: '🔥 FRENZY',
+        await postFrenzyComment({
+          sessionId: session.id,
           message: `🏁 ${msg}`,
           timestamp: Math.max(0, (trackDuration || 1) - 1),
-          is_ai_commentary: true,
           commentary_type: 'summary'
         });
       }
