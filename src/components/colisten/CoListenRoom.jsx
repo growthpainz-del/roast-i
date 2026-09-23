@@ -28,6 +28,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
+  const commentaryWaitRef = useRef(null);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
 
@@ -140,6 +141,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       unsubscribe();
       if (syncIntervalRef.current) clearInterval(syncIntervalRef.current);
       if (aiIntervalRef.current) clearInterval(aiIntervalRef.current);
+      if (commentaryWaitRef.current) clearInterval(commentaryWaitRef.current);
     };
   }, []);
 
@@ -170,13 +172,18 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
 
     // AI roast comments are stored under an account — anonymous fans just listen
     if (user) {
-      // Trigger initial AI analysis on entry
-      await triggerLiveAIAnalysis(session.track_name, session.id, 0);
-
-      // AI drops a new batch of comments every 40 seconds, anchored to current playhead
-      aiIntervalRef.current = setInterval(() => {
+      // Commentary waits for the song to actually start — the roast reacts to
+      // playback, never to an idle room sitting at 0:00. Once the track is
+      // audibly running, the first batch fires and the 40s loop begins.
+      commentaryWaitRef.current = setInterval(() => {
+        if (!audioPlayerRef.current?.isPlaying) return;
+        clearInterval(commentaryWaitRef.current);
+        commentaryWaitRef.current = null;
         triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
-      }, 40000);
+        aiIntervalRef.current = setInterval(() => {
+          triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
+        }, 40000);
+      }, 1000);
     }
   };
 

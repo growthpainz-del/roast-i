@@ -17,6 +17,8 @@ const MAX_QUEUE = 30;
 export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const queueRef = useRef([]);
+  const pendingRef = useRef([]);
+  const tickerRef = useRef(null);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const enabledRef = useRef(enabled);
@@ -92,7 +94,11 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     speakNext();
   }, [speakNext]);
 
-  // Listen for new AI commentary in this session and speak it live.
+  // Listen for new AI commentary in this session and speak it live — but only
+  // once the playhead reaches the comment's timestamp. A comment created while
+  // the song is paused (or still ahead of the playhead) is held pending and
+  // spoken when the listener actually gets there; nothing is voiced over an
+  // idle room.
   useEffect(() => {
     mountedRef.current = true;
     const unsubscribe = base44.entities.Comment.subscribe((event) => {
@@ -100,13 +106,32 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       const comment = event.data;
       if (!comment || comment.session_id !== sessionId || !comment.is_ai_commentary) return;
       if (!enabledRef.current) return;
-      enqueue(comment.message);
+      const el = audioPlayerRef?.current?.getAudioElement?.();
+      const at = Number(comment.timestamp);
+      if (Number.isFinite(at) && (!el || el.paused || el.currentTime + 0.25 < at)) {
+        pendingRef.current.push({ text: comment.message, at });
+      } else {
+        enqueue(comment.message);
+      }
     });
+    // Release pending comments as the playhead reaches them.
+    tickerRef.current = setInterval(() => {
+      const el = audioPlayerRef?.current?.getAudioElement?.();
+      if (!el || el.paused) return;
+      const now = el.currentTime + 0.25;
+      const due = pendingRef.current.filter(p => p.at <= now);
+      if (due.length === 0) return;
+      pendingRef.current = pendingRef.current.filter(p => p.at > now);
+      due.forEach(p => enqueue(p.text));
+    }, 500);
     return () => {
       mountedRef.current = false;
       unsubscribe();
+      if (tickerRef.current) clearInterval(tickerRef.current);
+      tickerRef.current = null;
       stopSpeech();
       queueRef.current = [];
+      pendingRef.current = [];
     };
   }, [sessionId, enqueue, stopSpeech]);
 
@@ -116,6 +141,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     if (!enabled) {
       stopSpeech();
       queueRef.current = [];
+      pendingRef.current = [];
     } else if (queueRef.current.length > 0 && !busyRef.current) {
       speakNext();
     }
