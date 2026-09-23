@@ -61,8 +61,9 @@ export default function RoastPanQueue({ onOpenSession }) {
     try {
       const user = await base44.auth.me();
 
-      let lyrics = '';
-      if (sub.intent_id) {
+      // Fan's own pasted lyrics first, then the intent's.
+      let lyrics = (sub.lyrics || '').trim();
+      if (!lyrics && sub.intent_id) {
         try {
           const intent = await base44.entities.DeclaredIntent.get(sub.intent_id);
           lyrics = (intent?.lyrics || '').trim();
