@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { cleanForSpeech } from '@/lib/frenzyVoiceLines';
 
 // Frenzy's spoken-commentary voice — her custom ElevenLabs voice, generated
 // server-side by the frenzySpeak function (key + voice ID live in secrets).
@@ -62,14 +63,21 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
 
   const speakNext = useCallback(async () => {
     if (busyRef.current || queueRef.current.length === 0) return;
-    const { text, light } = queueRef.current.shift();
+    const { text, light, audioUrl, kind } = queueRef.current.shift();
     busyRef.current = true;
     setIsSpeaking(true);
     try {
-      const res = await base44.functions.invoke('frenzySpeak', { text });
+      // Every listener plays the SAME pre-rendered clip saved on the comment —
+      // anonymous fans included (they can't call frenzySpeak themselves).
+      // Older comments without a clip fall back to live synthesis (signed-in only).
+      let src = audioUrl || null;
+      if (!src) {
+        const res = await base44.functions.invoke('frenzySpeak', { text: cleanForSpeech(text), kind });
+        src = `data:audio/mpeg;base64,${res.data.audio_b64}`;
+      }
       if (!mountedRef.current || !enabledRef.current) return;
       await new Promise((resolve) => {
-        const audio = new Audio(`data:audio/mpeg;base64,${res.data.audio_b64}`);
+        const audio = new Audio(src);
         speechRef.current = audio;
         pendingResolveRef.current = resolve;
         duckTrack(light ? LIGHT_DUCK_LEVEL : DUCK_LEVEL);
@@ -91,9 +99,9 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     }
   }, []);
 
-  const enqueue = useCallback((message, light = false) => {
+  const enqueue = useCallback((message, light = false, audioUrl = null, kind = 'critique') => {
     if (!message || queueRef.current.length >= MAX_QUEUE) return;
-    queueRef.current.push({ text: message, light });
+    queueRef.current.push({ text: message, light, audioUrl, kind });
     speakNext();
   }, [speakNext]);
 
@@ -112,16 +120,18 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       const el = audioPlayerRef?.current?.getAudioElement?.();
       const at = Number(comment.timestamp);
       const light = comment.commentary_type === 'reaction';
+      const kind = light ? 'reaction' : comment.commentary_type === 'summary' ? 'summary' : 'critique';
+      const audioUrl = comment.audio_url || null;
       // The end-of-track summary speaks right away — the song is over,
       // so there's no playhead left to wait for.
       if (comment.commentary_type === 'summary') {
-        enqueue(comment.message, false);
+        enqueue(comment.message, false, audioUrl, kind);
         return;
       }
       if (Number.isFinite(at) && (!el || el.paused || el.currentTime + 0.25 < at)) {
-        pendingRef.current.push({ text: comment.message, at, light });
+        pendingRef.current.push({ text: comment.message, at, light, audioUrl, kind });
       } else {
-        enqueue(comment.message, light);
+        enqueue(comment.message, light, audioUrl, kind);
       }
     });
     // Release pending comments as the playhead reaches them.
@@ -132,7 +142,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       const due = pendingRef.current.filter(p => p.at <= now);
       if (due.length === 0) return;
       pendingRef.current = pendingRef.current.filter(p => p.at > now);
-      due.forEach(p => enqueue(p.text, p.light));
+      due.forEach(p => enqueue(p.text, p.light, p.audioUrl, p.kind));
     }, 500);
     return () => {
       mountedRef.current = false;
