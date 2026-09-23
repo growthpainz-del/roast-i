@@ -34,6 +34,7 @@ import ProductionPatterns from './pages/ProductionPatterns';
 import OAuthConsent from './pages/OAuthConsent';
 import StatusReport from './pages/StatusReport';
 import SpecSightLab from './pages/SpecSightLab';
+import ShowNightChecklist from './pages/ShowNightChecklist';
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -204,6 +205,11 @@ const AuthenticatedApp = () => {
         <Route path="/SpecSightLab" element={
           <LayoutWrapper currentPageName="SpecSightLab">
             <SpecSightLab />
+          </LayoutWrapper>
+        } />
+        <Route path="/ShowNightChecklist" element={
+          <LayoutWrapper currentPageName="ShowNightChecklist">
+            <ShowNightChecklist />
           </LayoutWrapper>
         } />
       </Route>
