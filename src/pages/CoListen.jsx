@@ -11,7 +11,8 @@ import RoastPanQueue from '../components/colisten/RoastPanQueue';
 
 export default function CoListen() {
   // Session creation is a host/artist action — anonymous fans only listen along,
-  // so the CREATE SESSION button stays hidden for logged-out visitors.
+  // Rooms for live-show tracks open from the roast pan (OPEN ROOM). The host's
+  // own-track room (ex-CREATE SESSION) is a secondary, admin-only side door.
   const { isAuthenticated, user: authUser } = useAuth();
   // The roast-pan queue is the show host's tool — admins only, not every signed-in artist.
   const isAdmin = authUser?.role === 'admin';
@@ -204,19 +205,6 @@ export default function CoListen() {
 
         {/* Actions */}
         <div className="flex flex-wrap gap-4 justify-center mb-8">
-          {isAuthenticated && (
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="px-6 py-3 bg-[#00ff00]/20 hover:bg-[#00ff00]/30 border-2 border-[#00ff00]/40 
-                     text-[#00ff00] font-mono rounded transition-all flex items-center gap-2
-                     hover:shadow-[0_0_25px_rgba(0,255,0,0.4)] min-h-[44px] select-none"
-            style={{ WebkitTapHighlightColor: 'transparent', userSelect: 'none' }}
-          >
-            <Plus className="w-5 h-5" />
-            CREATE SESSION
-          </button>
-          )}
-
           <button
             onClick={loadSessions}
             disabled={isLoading}
@@ -232,6 +220,20 @@ export default function CoListen() {
 
         {/* Host bridge: live submissions → one-click rooms */}
         {isAdmin && <RoastPanQueue onOpenSession={handleJoinSession} />}
+
+        {/* Secondary: the host's own track (not from the roast pan) — admin only */}
+        {isAdmin && (
+          <div className="max-w-4xl mx-auto -mt-6 mb-10 flex justify-end">
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-[#00ff00]/25 hover:border-[#00ff00]/50
+                       text-[#00ff00]/60 hover:text-[#00ff00] font-mono text-xs rounded transition-colors min-h-[36px]"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              ROOM FOR MY OWN TRACK
+            </button>
+          </div>
+        )}
 
         {/* Sessions grid */}
         <div className="max-w-4xl mx-auto">
