@@ -1,5 +1,10 @@
 {
   "name": "Session",
+  "type": "object",
+  "required": [
+    "track_name",
+    "track_url"
+  ],
   "properties": {
     "ai_personality": {
       "default": "brutal",
@@ -29,6 +34,10 @@
       "description": "Email of the session host who controls playback",
       "type": "string"
     },
+    "intent_id": {
+      "description": "DeclaredIntent linked to a host's own-track room (ROOM FOR MY OWN TRACK \u2192 link to intent). The room uses this intent's lock map and lyrics directly instead of matching by track name. Empty = fall back to name match.",
+      "type": "string"
+    },
     "is_active": {
       "default": true,
       "description": "Whether the session is currently active",
@@ -45,7 +54,7 @@
       "type": "number"
     },
     "live_submission_id": {
-      "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via CREATE SESSION.",
+      "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via ROOM FOR MY OWN TRACK.",
       "type": "string"
     },
     "lyrics": {
@@ -61,11 +70,6 @@
       "type": "string"
     }
   },
-  "required": [
-    "track_name",
-    "track_url"
-  ],
-  "type": "object",
   "rls": {
     "create": {
       "created_by_id": "{{user.id}}"
