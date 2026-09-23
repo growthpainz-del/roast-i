@@ -1,64 +1,75 @@
 {
   "name": "LiveSubmission",
-  "type": "object",
   "properties": {
-    "tiktok_handle": {
-      "type": "string",
-      "description": "Submitter's TikTok handle \u2014 normalized (lowercase, no leading @). Doubles as their submission ID across streams: the status checker looks submissions up by this field, no account needed."
-    },
-    "track_name": {
-      "type": "string",
-      "description": "Name of the submitted track"
-    },
-    "genre": {
-      "type": "string",
-      "description": "Genre chip or free-text genre the submitter picked"
-    },
-    "vibe_tags": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "Short vibe / mood descriptors the submitter chose"
-    },
-    "notes": {
-      "type": "string",
-      "description": "The submitter's own words on what they were going for \u2014 Frenzy reads this on stream before the roast"
+    "analysis_id": {
+      "description": "ID of the Analysis entity created when Frenzy ran the roast on this submission",
+      "type": "string"
     },
     "audio_file_url": {
-      "type": "string",
-      "description": "Public storage URL of the submitted audio file (uploaded server-side by frenzySubmission)"
-    },
-    "scan_lock_map": {
-      "type": "array",
-      "description": "The synthetic frequency-zone lock map the pre-submit browser scan ran against (one element per FREQ_ZONES band)",
-      "items": {
-        "type": "object"
-      }
+      "description": "Public storage URL of the submitted audio file (uploaded server-side by frenzySubmission)",
+      "type": "string"
     },
     "auto_sample_results": {
-      "type": "array",
       "description": "Measured per-zone DSP results from the submitter's browser scan \u2014 {element, time_series (250ms windows), peak_timestamp, declared_range, measured_peak_hz, measured_energy}. This is the measured input Frenzy feeds into run_roast; auto_sample_results are never invented, only scanned. Also the question source for the ear-verify wizard: each zone's own peak_timestamp + measured_peak_hz becomes one listening question.",
       "items": {
         "type": "object"
-      }
-    },
-    "intent_id": {
-      "type": "string",
-      "description": "ID of the DeclaredIntent version currently attached to this submission \u2014 locked by the ear-verify wizard's intent step (needs_calibration), then superseded by the ear-verified version (queue_ready). Set server-side by the frenzySubmission lock_intent / complete_ear_verify actions."
+      },
+      "type": "array"
     },
     "calibration_status": {
-      "type": "string",
+      "default": "none",
+      "description": "Ear-verification gate state for the live queue. none = intent not locked yet; needs_calibration = intent locked (new append-only version stamped at lock), fan ear-verify pending; queue_ready = ear wizard complete, calibrated lock_map written onto a new intent version \u2014 the live queue gate only lets Frenzy clear/roast queue_ready submissions.",
       "enum": [
         "none",
         "needs_calibration",
         "queue_ready"
       ],
-      "default": "none",
-      "description": "Ear-verification gate state for the live queue. none = intent not locked yet; needs_calibration = intent locked (new append-only version stamped at lock), fan ear-verify pending; queue_ready = ear wizard complete, calibrated lock_map written onto a new intent version \u2014 the live queue gate only lets Frenzy clear/roast queue_ready submissions."
+      "type": "string"
+    },
+    "cleared_at": {
+      "description": "When this submission was cleared for the live show",
+      "format": "date-time",
+      "type": "string"
+    },
+    "colisten_session_id": {
+      "description": "ID of the Co-Listen Session opened for this submission via OPEN ROOM. check_status returns it so the fan gets a JOIN THE ROOM link.",
+      "type": "string"
+    },
+    "genre": {
+      "description": "Genre chip or free-text genre the submitter picked",
+      "type": "string"
+    },
+    "intent_data": {
+      "description": "The declared intent Frenzy builds LIVE with the artist on stream \u2014 genre, bpm, feel, flavor_tags, emotional arc, ending_type, style_spec, vocal_style. Saved via the frenzySubmission update_intent action (Frenzy's tool). Feeds run_roast as intent_metadata. The ear-verify wizard also stamps ear_verify completion info here.",
+      "type": "object"
+    },
+    "intent_id": {
+      "description": "ID of the DeclaredIntent version currently attached to this submission \u2014 locked by the ear-verify wizard's intent step (needs_calibration), then superseded by the ear-verified version (queue_ready). Set server-side by the frenzySubmission lock_intent / complete_ear_verify actions.",
+      "type": "string"
+    },
+    "notes": {
+      "description": "The submitter's own words on what they were going for \u2014 Frenzy reads this on stream before the roast",
+      "type": "string"
+    },
+    "roast_url": {
+      "description": "Shareable URL where the submitter can view their roast (set via set_result once the roast is shared)",
+      "type": "string"
+    },
+    "roasted_at": {
+      "description": "When the roast completed on stream",
+      "format": "date-time",
+      "type": "string"
+    },
+    "scan_lock_map": {
+      "description": "The synthetic frequency-zone lock map the pre-submit browser scan ran against (one element per FREQ_ZONES band)",
+      "items": {
+        "type": "object"
+      },
+      "type": "array"
     },
     "status": {
-      "type": "string",
+      "default": "queued",
+      "description": "Queue lifecycle: queued = waiting in the roast pan; cleared = host/Frenzy cleared it for the show; roasting = on air right now; roasted = roast complete (analysis_id set); skipped = not roasted this stream.",
       "enum": [
         "queued",
         "cleared",
@@ -66,36 +77,29 @@
         "roasted",
         "skipped"
       ],
-      "default": "queued",
-      "description": "Queue lifecycle: queued = waiting in the roast pan; cleared = host/Frenzy cleared it for the show; roasting = on air right now; roasted = roast complete (analysis_id set); skipped = not roasted this stream."
+      "type": "string"
     },
-    "intent_data": {
-      "type": "object",
-      "description": "The declared intent Frenzy builds LIVE with the artist on stream \u2014 genre, bpm, feel, flavor_tags, emotional arc, ending_type, style_spec, vocal_style. Saved via the frenzySubmission update_intent action (Frenzy's tool). Feeds run_roast as intent_metadata. The ear-verify wizard also stamps ear_verify completion info here."
+    "tiktok_handle": {
+      "description": "Submitter's TikTok handle \u2014 normalized (lowercase, no leading @). Doubles as their submission ID across streams: the status checker looks submissions up by this field, no account needed.",
+      "type": "string"
     },
-    "analysis_id": {
-      "type": "string",
-      "description": "ID of the Analysis entity created when Frenzy ran the roast on this submission"
+    "track_name": {
+      "description": "Name of the submitted track",
+      "type": "string"
     },
-    "roast_url": {
-      "type": "string",
-      "description": "Shareable URL where the submitter can view their roast (set via set_result once the roast is shared)"
-    },
-    "cleared_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When this submission was cleared for the live show"
-    },
-    "roasted_at": {
-      "type": "string",
-      "format": "date-time",
-      "description": "When the roast completed on stream"
+    "vibe_tags": {
+      "description": "Short vibe / mood descriptors the submitter chose",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "required": [
     "tiktok_handle",
     "track_name"
   ],
+  "type": "object",
   "rls": {
     "read": true,
     "create": {
