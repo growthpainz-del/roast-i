@@ -47,6 +47,10 @@
       "description": "ID of the DeclaredIntent version currently attached to this submission \u2014 locked by the ear-verify wizard's intent step (needs_calibration), then superseded by the ear-verified version (queue_ready). Set server-side by the frenzySubmission lock_intent / complete_ear_verify actions.",
       "type": "string"
     },
+    "lyrics": {
+      "description": "Optional lyrics the fan pasted on LiveSubmit (Suno-style [Verse]/[Chorus]/[Bridge] tags kept). Carried into the Co-Listen room on OPEN ROOM so Frenzy can react to the words.",
+      "type": "string"
+    },
     "notes": {
       "description": "The submitter's own words on what they were going for \u2014 Frenzy reads this on stream before the roast",
       "type": "string"
