@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { Headphones } from 'lucide-react';
 import SubmitForm from '@/components/live/SubmitForm';
 import StatusChecker from '@/components/live/StatusChecker';
 import FrenzyChatEmbed from '@/components/live/FrenzyChatEmbed';
@@ -9,9 +11,17 @@ export default function LiveSubmit() {
       {/* Header */}
       <header className="border-b border-[#00ff00]/20 bg-black/90">
         <div className="max-w-2xl mx-auto px-4 py-6">
-          <h1 className="text-[#00ff00] font-mono font-bold text-2xl tracking-tight">
-            ROAST-I <span className="text-zinc-500 text-base">/ LIVE SUBMISSIONS</span>
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-[#00ff00] font-mono font-bold text-2xl tracking-tight">
+              ROAST-I <span className="text-zinc-500 text-base">/ LIVE SUBMISSIONS</span>
+            </h1>
+            <Link
+              to="/CoListen"
+              className="flex items-center gap-1.5 shrink-0 border border-[#00ff00]/30 text-[#00ff00] font-mono text-xs rounded-lg px-3 py-2 hover:bg-[#00ff00]/10 transition-colors"
+            >
+              <Headphones className="w-4 h-4" /> CO-LISTEN
+            </Link>
+          </div>
           <p className="text-zinc-400 font-mono text-xs mt-2 leading-relaxed">
             Drop your track in the pan. Frenzy pulls them live on TikTok, locks your intent with you,
             and roasts it against what YOU were going for — real measurements, real timestamps.
