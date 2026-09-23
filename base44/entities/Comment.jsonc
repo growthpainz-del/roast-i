@@ -1,30 +1,41 @@
 {
   "name": "Comment",
-  "type": "object",
   "properties": {
-    "session_id": {
-      "type": "string",
-      "description": "ID of the listening session"
+    "commentary_type": {
+      "description": "Type of AI commentary. reaction = Frenzy's short spoken interjection (2-6 words, e.g. 'ok, I see', 'ooh, snare crack') timed to a measured change \u2014 the track ducks only lightly under these.",
+      "enum": [
+        "analysis",
+        "roast",
+        "praise",
+        "technical",
+        "vibe_check",
+        "challenge",
+        "reconciliation",
+        "reaction"
+      ],
+      "type": "string"
     },
-    "user_name": {
-      "type": "string",
-      "description": "Name of the commenter"
+    "is_ai_commentary": {
+      "default": false,
+      "description": "Whether this is AI-generated live commentary",
+      "type": "boolean"
     },
-    "message": {
-      "type": "string",
-      "description": "Comment message"
-    },
-    "timestamp": {
-      "type": "number",
-      "description": "Audio timestamp when comment was made (seconds)"
+    "is_challenge": {
+      "default": false,
+      "description": "True when this is a user challenge to an AI roaster comment",
+      "type": "boolean"
     },
     "is_reaction": {
-      "type": "boolean",
       "default": false,
-      "description": "Whether this is a quick reaction"
+      "description": "Whether this is a quick reaction",
+      "type": "boolean"
+    },
+    "message": {
+      "description": "Comment message",
+      "type": "string"
     },
     "reaction_type": {
-      "type": "string",
+      "description": "Type of reaction emoji",
       "enum": [
         "fire",
         "heart",
@@ -33,49 +44,39 @@
         "mid",
         "trash"
       ],
-      "description": "Type of reaction emoji"
-    },
-    "is_ai_commentary": {
-      "type": "boolean",
-      "default": false,
-      "description": "Whether this is AI-generated live commentary"
-    },
-    "commentary_type": {
-      "type": "string",
-      "enum": [
-        "analysis",
-        "roast",
-        "praise",
-        "technical",
-        "vibe_check",
-        "challenge",
-        "reconciliation"
-      ],
-      "description": "Type of AI commentary"
+      "type": "string"
     },
     "reply_to": {
-      "type": "string",
-      "description": "ID of the comment this replies to (for challenge threads)"
-    },
-    "is_challenge": {
-      "type": "boolean",
-      "default": false,
-      "description": "True when this is a user challenge to an AI roaster comment"
+      "description": "ID of the comment this replies to (for challenge threads)",
+      "type": "string"
     },
     "resolution": {
-      "type": "string",
+      "description": "How the AI resolved a challenge \u2014 conceded, held firm, or met in the middle",
       "enum": [
         "concede",
         "hold_firm",
         "compromise"
       ],
-      "description": "How the AI resolved a challenge \u2014 conceded, held firm, or met in the middle"
+      "type": "string"
+    },
+    "session_id": {
+      "description": "ID of the listening session",
+      "type": "string"
+    },
+    "timestamp": {
+      "description": "Audio timestamp when comment was made (seconds)",
+      "type": "number"
+    },
+    "user_name": {
+      "description": "Name of the commenter",
+      "type": "string"
     }
   },
   "required": [
     "session_id",
     "message"
   ],
+  "type": "object",
   "rls": {
     "create": {
       "created_by_id": "{{user.id}}"
