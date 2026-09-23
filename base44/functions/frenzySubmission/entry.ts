@@ -101,6 +101,7 @@ export default async function (req) {
           .filter(Boolean)
           .slice(0, 8),
         notes: cleanStr(form.get('notes'), 2000),
+        lyrics: cleanStr(form.get('lyrics'), 8000),
         audio_file_url: up.file_url,
         scan_lock_map: Array.isArray(scan?.lock_map) ? scan.lock_map : [],
         auto_sample_results: measured,
