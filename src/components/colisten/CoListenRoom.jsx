@@ -76,6 +76,16 @@ export default function CoListenRoom({ session, onLeave }) {
             if (intent?.lock_map?.length) map = intent.lock_map;
           }
         }
+        // Host's own-track room linked to an intent: use it directly (exact lock map + lyrics).
+        if (!map && session.intent_id) {
+          const intent = await base44.entities.DeclaredIntent.get(session.intent_id).catch(() => null);
+          if (intent?.lock_map?.length) map = intent.lock_map;
+          if (!lyricsRef.current && intent?.lyrics) {
+            lyricsRef.current = intent.lyrics;
+            if (!cancelled) setLyricsDraft(intent.lyrics);
+          }
+        }
+        // Last resort: match by track name.
         if (!map) {
           const intents = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 1);
           if (intents?.[0]?.lock_map?.length) map = intents[0].lock_map;
