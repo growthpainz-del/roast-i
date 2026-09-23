@@ -28,8 +28,9 @@ export function cleanForSpeech(text) {
   t = t.replace(/\[[^\]]*\]/g, '');            // [tags]
   t = t.replace(/[*_#`]/g, '');                // markdown
   t = t.replace(/;/g, ' —');                   // semicolons → spoken pause
-  t = t.replace(/(\p{L})\1{3,}/gu, '$1$1');     // "realllllll" → "reall"
-  t = t.replace(/(\b\p{L}\b[\s-]*){3,}/gu, (m) => m.trim().split(/[\s-]+/)[0] + ' '); // "l l l l" → "l"
+  // Stretched letters, even across spaces/dashes: "real-llllllll l l l" → "real".
+  t = t.replace(/(\p{L})(?:[\s-]*\1){2,}/gu, '$1');
+  t = t.replace(/\s+([,.!?'’])/g, '$1');
   t = t.replace(/\s{2,}/g, ' ').trim();
   return t;
 }
@@ -66,7 +67,7 @@ export function quotesAreReal(msg, lyrics) {
 
 // Internal scores leaking into speech.
 export function leaksNumbers(msg) {
-  return /\b\d{1,3}\s*(%|percent|intensity|mix share|share|\/\s*100|out of 100)\b|\b(at|to|of)\s+\d{1,3}\b(?!\s*(s|sec|seconds|:\d))/i.test(String(msg || ''));
+  return /\b\d{1,3}\s*(%|percent|intensity|mix share|share|\/\s*100|out of 100)(?=\W|$)|\b(at|to|of)\s+\d{1,3}\b(?!\s*(s|sec|seconds|:\d))/i.test(String(msg || ''));
 }
 
 // Per-line voice feel: quick reactions looser and more expressive.
