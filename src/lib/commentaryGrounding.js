@@ -159,7 +159,8 @@ export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20)
     collisions: collisions
       .slice(0, 4)
       .map((c) => `${fmt(c.t)} (offset ${c.t - fromSec}s): ${c.elements.join(' + ')} peaking together for ${c.len.toFixed(1)}s`),
-    overlaps: overlappingPairs(els).map(([a, b]) => `${a} / ${b}`),
+    // " & " not " / " — element names like "808 / bass" contain slashes.
+    overlaps: overlappingPairs(els).map(([a, b]) => `${a} & ${b}`),
     elementNames: els.map((e) => e.element),
   };
 }
