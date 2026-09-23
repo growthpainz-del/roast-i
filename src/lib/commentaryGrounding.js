@@ -22,8 +22,17 @@ const pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
 // build-ups, drops and drop-outs visible regardless of absolute level.
 export function describeUpcomingFromScan(scanResults, fromSec, spanSec = 50, stepSec = 10) {
   if (!Array.isArray(scanResults) || scanResults.length === 0) return null;
+  // The fan's pre-submit scan runs at a 22,050 Hz scan rate, so it can't hear
+  // anything above ~11 kHz: "air"/top zones read as silence even when they're
+  // full. Drop them so Frenzy never claims "no air" from a blind spot.
+  const SCAN_NYQUIST_HZ = 11025;
+  const blindAbove = (r) => {
+    const lo = Array.isArray(r.declared_range) ? Number(r.declared_range[0]) : NaN;
+    if (Number.isFinite(lo)) return lo >= SCAN_NYQUIST_HZ * 0.9;
+    return /\b(air|brilliance|ultra)\b/i.test(String(r.element || ''));
+  };
   const elements = scanResults
-    .filter((r) => Array.isArray(r.time_series) && r.time_series.length > 0)
+    .filter((r) => Array.isArray(r.time_series) && r.time_series.length > 0 && !blindAbove(r))
     .map((r) => ({ name: r.element, series: r.time_series, max: Math.max(...r.time_series, 1e-9) }));
   if (elements.length === 0) return null;
 
