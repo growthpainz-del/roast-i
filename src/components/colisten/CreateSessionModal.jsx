@@ -3,6 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Upload, Music, Link } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
+// Host passcode for co-listen rooms — grants host control of playback from any device
+const HOST_CODE = 'Edcrfv54321#';
+
 export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }) {
   const [trackName, setTrackName] = useState('');
   const [artistName, setArtistName] = useState('');
@@ -110,6 +113,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
         track_url: file_url,
         artist_name: artistName || user?.full_name || 'Anonymous',
         lyrics: lyrics.trim(),
+        host_code: HOST_CODE,
         host_user: user?.email,
         is_active: true,
         listener_count: 0

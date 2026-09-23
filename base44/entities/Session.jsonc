@@ -18,6 +18,10 @@
       "type": "string",
       "description": "The track's lyrics, pasted at session creation. Fed to the AI roaster's context so live commentary and chat responses reference the actual words. Empty for instrumental tracks."
     },
+    "host_code": {
+      "type": "string",
+      "description": "Host passcode \u2014 typing this code in the room claims host control of playback (play/pause authority + broadcast sync) from any device. Set at session creation; empty = host control stays with the session's creator only."
+    },
     "is_active": {
       "type": "boolean",
       "default": true,

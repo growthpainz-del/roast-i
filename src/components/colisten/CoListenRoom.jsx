@@ -18,6 +18,8 @@ export default function CoListenRoom({ session, onLeave }) {
   const [isHost, setIsHost] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [hostCodeInput, setHostCodeInput] = useState('');
+  const [codeError, setCodeError] = useState(false);
   const isHostRef = useRef(false);
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
@@ -148,18 +150,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
     if (user) updateListenerCount(1);
 
     // Host broadcasts playback position every 2 seconds
-    if (host) {
-      syncIntervalRef.current = setInterval(async () => {
-        try {
-          await base44.entities.Session.update(session.id, {
-            current_playback_position: currentTimeRef.current,
-            is_playing: audioPlayerRef.current?.isPlaying || false
-          });
-        } catch (error) {
-          console.error('Failed to sync playback:', error);
-        }
-      }, 2000);
-    }
+    if (host) startHostBroadcast();
 
     // The track should be playing while Frenzy reads the roast — the host
     // starts it on entry; a listener starts it if the host already is.
@@ -176,6 +167,35 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       aiIntervalRef.current = setInterval(() => {
         triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
       }, 40000);
+    }
+  };
+
+  const startHostBroadcast = () => {
+    if (syncIntervalRef.current) return;
+    syncIntervalRef.current = setInterval(async () => {
+      try {
+        await base44.entities.Session.update(session.id, {
+          current_playback_position: currentTimeRef.current,
+          is_playing: audioPlayerRef.current?.isPlaying || false
+        });
+      } catch (error) {
+        console.error('Failed to sync playback:', error);
+      }
+    }, 2000);
+  };
+
+  // Claim host control with the session's host code — run the room from any
+  // device: play/pause authority plus the sync broadcast everyone follows.
+  const claimHost = () => {
+    const code = (session.host_code || '').trim();
+    if (code && hostCodeInput.trim() === code) {
+      setIsHost(true);
+      isHostRef.current = true;
+      setCodeError(false);
+      setHostCodeInput('');
+      startHostBroadcast();
+    } else {
+      setCodeError(true);
     }
   };
 
@@ -295,20 +315,48 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
 
                 <LiveSpectralOverlay zones={zones} spectralActive={spectralActive} corsBlocked={corsBlocked} />
 
-                {/* Audio player with sync — anyone in the room can start the song;
-                    when the host is live, listeners follow the host's position */}
+                {/* Audio player with sync — the host (or a valid host code) controls
+                    playback while the host is live; fans listen free otherwise */}
                 <AudioPlayer 
                   ref={audioPlayerRef}
                   fileUrl={session.track_url} 
                   fileName={session.track_name}
                   onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
                   initialTime={currentSession.current_playback_position || 0}
+                  disabled={!isHost && currentSession.is_playing}
                 />
                 
                 {!isHost && currentSession.is_playing && (
                   <div className="mt-2 flex items-center justify-center gap-2 text-[#00ff00]/50 font-mono text-xs">
                     <span className="animate-pulse">●</span>
                     Synced to host's playback
+                  </div>
+                )}
+
+                {/* Host code entry — claim host control of playback from any device */}
+                {!isHost && session.host_code && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <input
+                      type="password"
+                      value={hostCodeInput}
+                      onChange={(e) => { setHostCodeInput(e.target.value); setCodeError(false); }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') claimHost(); }}
+                      placeholder="HOST CODE"
+                      className="flex-1 bg-black border border-[#00ff00]/30 rounded px-3 py-1.5 
+                               text-[#00ff00] font-mono text-xs focus:border-[#00ff00] 
+                               focus:outline-none transition-colors"
+                    />
+                    <button
+                      onClick={claimHost}
+                      className="px-3 py-1.5 bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/40 
+                               text-yellow-400 font-mono text-xs rounded transition-all
+                               hover:shadow-[0_0_15px_rgba(234,179,8,0.3)]"
+                    >
+                      CLAIM HOST
+                    </button>
+                    {codeError && (
+                      <span className="text-red-400 font-mono text-xs">WRONG CODE</span>
+                    )}
                   </div>
                 )}
 
