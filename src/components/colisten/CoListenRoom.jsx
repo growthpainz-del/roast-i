@@ -56,6 +56,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const usedReactionsRef = useRef([]);
   const aiGonnaAiCountRef = useRef(0);
   const batchCountRef = useRef(0);
+  const summaryDoneRef = useRef(false);
 
   // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
@@ -157,11 +158,13 @@ export default function CoListenRoom({ session, onLeave }) {
     //  1. Spec-Sight scan (lock-map instruments, peak separation, collisions)
     //  2. the fan's zone scan (look-ahead, zones only)
     //  3. the live analyser's last 20s (reactive only)
-    // Batches cover 40s ahead in two 20s windows, matching the 40s loop.
-    const spec = describeFromSpecSight(specRef.current, playheadTime, 40, 20);
-    const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 40, 20);
+    // Batches cover 75s ahead in 25s windows, matching the 75s loop —
+    // a calmer cadence: roughly one comment every 15-20s, not a flood.
+    const spec = describeFromSpecSight(specRef.current, playheadTime, 75, 25);
+    const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 75, 25);
     const recent = spec || upcoming ? null : describeRecentLive(liveHistoryRef.current, playheadTime);
     batchCountRef.current += 1;
+    const lyrics = lyricsRef.current;
 
     let measuredBlock;
     let offsetRule;
@@ -178,28 +181,28 @@ ${spec.collisions.length ? spec.collisions.join('\n') : '(none)'}
 
 INSTRUMENTS WHOSE FREQUENCY RANGES OVERLAP (can't always tell them apart):
 ${spec.overlaps.length ? spec.overlaps.join(', ') : '(none)'}`;
-      offsetRule = `Write TWO kinds of items:
+      offsetRule = `Write THREE kinds of items:
 
-A) kind "critique": exactly one per 20s window above, offset = that window's offset. 1-2 sentences on what the numbers show in THAT window — name the instruments by their lock-map names (${spec.elementNames.join(', ')}).
+A) kind "critique": exactly one per 25s window above, offset = that window's offset. 1-2 sentences on what the numbers show in THAT window — name the instruments by their lock-map names (${spec.elementNames.join(', ')}).
 
-B) kind "reaction": 2-4 short spoken interjections, 2-8 words each, each at the offset of a TIMED EVENT or COLLISION above. Like a person listening along: "ok, I see", "yeah, cool", "I see what you're trying to do", "ooh, that's interesting", "oh, I heard that snare crack, good levels", "why is the snare busting my eardrums".
+B) kind "reaction": 1-2 short spoken interjections, 2-8 words each, each at the offset of a TIMED EVENT or COLLISION above. Like a person listening along: "ok, I see", "yeah, cool", "I see what you're trying to do", "ooh, that's interesting", "oh, I heard that snare crack, good levels", "why is the snare busting my eardrums".
 - Level calls: praise when the instrument sits well (mix share balanced); complain when it's dominating the mix.
 - Name an instrument only if it's in the lock map. "hits hard" on a drums/snare element = a crack or hit.
 - HONESTY: for a COLLISION, or an event on an instrument in an overlapping pair, do NOT pick one — name both suspects, e.g. "not sure if that was the bass or the kick, but something got out of hand there".
 ${aiGonnaAiCountRef.current < 2 && batchCountRef.current > 1 ? '- You MAY (once, only when hedging) add the self-aware line "my instrument isolation can be wonky, cause AI gonna AI".' : '- Do NOT use the "AI gonna AI" line in this batch.'}
+C) kind "lyrics" (only when the lyrics block above is present): AT MOST ONE item, offset 0 — weigh in on the LYRIC WRITING itself: word choice, a hook that lands or wears out, clunky lines, structure. Quote a short phrase. Never claim a line is sung at a specific second. Skip this item entirely if you have nothing new to say about the writing.
 ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repeat or closely echo: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (upcoming) {
       measuredBlock = `MEASURED ENERGY for the next stretch of the track (per frequency zone, 100 = that zone's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
-      offsetRule = `Write exactly one kind "critique" per window above (offset = that window's offset) describing what the numbers show there, plus 1-2 kind "reaction" interjections (2-8 words, e.g. "ok, I see", "yeah, cool") at offsets where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know.${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
+      offsetRule = `Write exactly one kind "critique" per window above (offset = that window's offset) describing what the numbers show there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) weighing in on the lyric writing — quote a short phrase, never claim timing.` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (recent) {
       measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
-      offsetRule = `Write 1-2 kind "critique" items and 1-2 kind "reaction" interjections REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.`;
+      offsetRule = `Write 1 kind "critique" item and at most 1 kind "reaction" interjection REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) weighing in on the lyric writing — quote a short phrase, never claim timing.` : ''}`;
     } else {
       measuredBlock = 'No measurements are available yet.';
-      offsetRule = 'Write 1-2 kind "reaction" vibe checks with offset 0. Do NOT describe specific production events you cannot know.';
+      offsetRule = `Write 1 kind "reaction" vibe check with offset 0. Do NOT describe specific production events you cannot know.${lyrics ? ' You MAY add one kind "lyrics" item (offset 0) weighing in on the lyric writing — quote a short phrase, never claim timing.' : ''}`;
     }
 
-    const lyrics = lyricsRef.current;
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are FRENZY, a live AI music critic in a co-listening session for the AI-made track "${trackName}". Everything submitted here is AI music (Suno etc.) — critique it as an AI render: prompt choices, what the model did with them, mix and arrangement.
@@ -223,7 +226,7 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
                 properties: {
                   offset: { type: "number" },
                   message: { type: "string" },
-                  kind: { type: "string", enum: ["critique", "reaction"] },
+                  kind: { type: "string", enum: ["critique", "reaction", "lyrics"] },
                   type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
                 },
                 required: ["offset", "message", "kind", "type"]
@@ -237,6 +240,7 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
       const items = [...(result.commentary || [])].sort((a, b) => (a.offset || 0) - (b.offset || 0));
       for (const comment of items) {
         const isReaction = comment.kind === 'reaction';
+        const isLyric = comment.kind === 'lyrics';
         const msg = (comment.message || '').trim();
         if (!msg) continue;
         if (isReaction) {
@@ -253,7 +257,7 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
           message: msg,
           timestamp: ts,
           is_ai_commentary: true,
-          commentary_type: isReaction ? 'reaction' : comment.type
+          commentary_type: isReaction ? 'reaction' : isLyric ? 'lyrics' : comment.type
         });
       }
     } catch (error) {
@@ -303,6 +307,53 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
     };
   }, []);
 
+  // End-of-track wrap-up — one quick Frenzy summary when the song finishes.
+  // Grounded in her own logged comments (and the lyrics) — never invented events.
+  const triggerEndSummary = async () => {
+    setIsAnalyzing(true);
+    const audioEl = audioPlayerRef.current?.getAudioElement?.();
+    const trackDuration = Number.isFinite(audioEl?.duration)
+      ? Math.floor(audioEl.duration)
+      : Math.floor(currentTimeRef.current);
+    const lyrics = lyricsRef.current;
+    try {
+      const past = await base44.entities.Comment.filter(
+        { session_id: session.id, is_ai_commentary: true },
+        '-created_date',
+        12
+      );
+      const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
+      const result = await base44.integrations.Core.InvokeLLM({
+        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. 4-5 sentences MAX, conversational, live-chat energy.
+
+YOUR OWN COMMENTS DURING THE LISTEN:
+${heard || '(none logged)'}
+
+${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
+        response_json_schema: {
+          type: "object",
+          properties: { summary: { type: "string" } },
+          required: ["summary"]
+        }
+      });
+      const msg = (result.summary || '').trim();
+      if (msg) {
+        await base44.entities.Comment.create({
+          session_id: session.id,
+          user_name: '🔥 FRENZY',
+          message: `🏁 ${msg}`,
+          timestamp: Math.max(0, (trackDuration || 1) - 1),
+          is_ai_commentary: true,
+          commentary_type: 'summary'
+        });
+      }
+    } catch (error) {
+      console.error('End summary failed:', error);
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
   const initializeSession = async () => {
     let user = null;
     try {
@@ -316,6 +367,16 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
     const host = !!user && (!session.host_user || user.email === session.host_user);
     setIsHost(host);
     isHostRef.current = host;
+
+    // One wrap-up when the track finishes — only the host device fires it.
+    const audioEl = audioPlayerRef.current?.getAudioElement?.();
+    if (audioEl) {
+      audioEl.addEventListener('ended', () => {
+        if (!isHostRef.current || summaryDoneRef.current) return;
+        summaryDoneRef.current = true;
+        triggerEndSummary();
+      });
+    }
 
     if (user) updateListenerCount(1);
 
@@ -334,7 +395,7 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
     if (user) {
       // Commentary waits for the song to actually start — the roast reacts to
       // playback, never to an idle room sitting at 0:00. Once the track is
-      // audibly running, the first batch fires and the 40s loop begins.
+      // audibly running, the first batch fires and the 75s loop begins.
       commentaryWaitRef.current = setInterval(() => {
         if (!isHostRef.current) return; // waits here until this device is (or claims) host
         if (!audioPlayerRef.current?.isPlaying) return;
@@ -346,7 +407,7 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
           // Paused song = no new commentary.
           if (!audioPlayerRef.current?.isPlaying) return;
           triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
-        }, 40000);
+        }, 75000);
       }, 1000);
     }
   };

@@ -112,6 +112,12 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       const el = audioPlayerRef?.current?.getAudioElement?.();
       const at = Number(comment.timestamp);
       const light = comment.commentary_type === 'reaction';
+      // The end-of-track summary speaks right away — the song is over,
+      // so there's no playhead left to wait for.
+      if (comment.commentary_type === 'summary') {
+        enqueue(comment.message, false);
+        return;
+      }
       if (Number.isFinite(at) && (!el || el.paused || el.currentTime + 0.25 < at)) {
         pendingRef.current.push({ text: comment.message, at, light });
       } else {
