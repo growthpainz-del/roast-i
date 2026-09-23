@@ -1,22 +1,9 @@
-import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import React from 'react';
 import PortalCard from '@/components/landing/PortalCard';
 
 // Public landing — the front door that splits access:
 // viewers head to the live submission flow, artists to the gated studio.
 export default function Landing() {
-  const navigate = useNavigate();
-
-  // Signed-in artists don't need the split — send them straight to the studio.
-  useEffect(() => {
-    let cancelled = false;
-    base44.auth.isAuthenticated().then((authed) => {
-      if (authed && !cancelled) navigate('/Studio', { replace: true });
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [navigate]);
-
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center px-4 py-12">
       {/* Hero — the 3D roast loop, front and center */}
