@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -39,6 +39,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const commentaryWaitRef = useRef(null);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
+  const [inviteCopied, setInviteCopied] = useState(false);
   // Measured audio the commentary is grounded in (see commentaryGrounding.js):
   // the fan's full-track scan for rooms opened from the roast pan, plus the
   // room's own live analyser readings (one snapshot per second).
@@ -462,6 +463,23 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
     }
   };
 
+  // The room's public invite link — anyone can listen along, no login needed.
+  const shareInvite = async () => {
+    const link = `${window.location.origin}/CoListen?session=${session.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: session.track_name, text: `Come listen to "${session.track_name}" live with me`, url: link });
+      } else {
+        await navigator.clipboard.writeText(link);
+      }
+      setInviteCopied(true);
+      setTimeout(() => setInviteCopied(false), 2000);
+    } catch (e) {
+      // Share sheet dismissed / clipboard blocked — fall back to a prompt-free copy attempt.
+      try { await navigator.clipboard.writeText(link); setInviteCopied(true); setTimeout(() => setInviteCopied(false), 2000); } catch { /* ignored */ }
+    }
+  };
+
   const handleDownload = async () => {
     try {
       const res = await fetch(session.track_url);
@@ -529,6 +547,14 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
               {isAnalyzing ? 'ANALYZING...' : 'AI ANALYZE'}
             </button>
             )}
+            <button
+              onClick={shareInvite}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#00ff00]/10 border border-[#00ff00]/30 
+                         text-[#00ff00] font-mono text-xs rounded hover:bg-[#00ff00]/20 transition-all"
+            >
+              <Share2 className="w-3 h-3" />
+              {inviteCopied ? 'LINK COPIED ✓' : 'INVITE'}
+            </button>
             <button
               onClick={() => setFrenzyVoiceOn(v => !v)}
               className={`flex items-center gap-1.5 px-3 py-1.5 border font-mono text-xs rounded transition-all ${
