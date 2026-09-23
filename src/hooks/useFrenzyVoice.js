@@ -145,6 +145,44 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
     };
   }, [sessionId, enqueue, stopSpeech]);
 
+  // The PLAYER owns her voice: pausing the track stops Frenzy mid-sentence and
+  // drops what she was about to say next; resuming playback lets her continue.
+  // (Timestamped pending comments are untouched — those wait for the playhead
+  // either way, so a pause simply holds them.)
+  useEffect(() => {
+    if (!enabled) return;
+    const handlePause = () => {
+      stopSpeech();
+      queueRef.current = [];
+    };
+    const handlePlay = () => {
+      if (!busyRef.current && queueRef.current.length > 0) speakNext();
+    };
+    let el = null;
+    const attach = () => {
+      el = audioPlayerRef?.current?.getAudioElement?.();
+      if (!el) return false;
+      el.addEventListener('pause', handlePause);
+      el.addEventListener('play', handlePlay);
+      return true;
+    };
+    if (attach()) {
+      return () => {
+        el.removeEventListener('pause', handlePause);
+        el.removeEventListener('play', handlePlay);
+      };
+    }
+    // The audio element may not exist yet (player still mounting) — retry until it does.
+    const poll = setInterval(() => {
+      if (attach()) clearInterval(poll);
+    }, 500);
+    return () => {
+      clearInterval(poll);
+      el?.removeEventListener('pause', handlePause);
+      el?.removeEventListener('play', handlePlay);
+    };
+  }, [enabled, speakNext, stopSpeech]);
+
   // Muting her stops the current speech and clears the queue;
   // unmuting resumes with anything still waiting.
   useEffect(() => {
