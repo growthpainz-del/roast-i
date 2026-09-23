@@ -320,14 +320,45 @@ export default async function (req) {
     // Everything below is Frenzy's tool surface — shared-secret gated.
     if (!checkRoastSecret(req)) return bad('Unauthorized', 401);
 
+    // Voice-agent-sized view of a submission: what Frenzy can actually talk about.
+    // The raw 250ms scan arrays (thousands of numbers) are left out on purpose —
+    // they bloat her context and slow her down; the room does the measuring.
+    const agentView = (r) => ({
+      id: r.id,
+      tiktok_handle: r.tiktok_handle,
+      track_name: r.track_name,
+      genre: r.genre || null,
+      vibe_tags: r.vibe_tags || [],
+      notes: r.notes || null,
+      lyrics: r.lyrics || null,
+      intent_id: r.intent_id || null,
+      intent_data: r.intent_data || null,
+      calibration_status: r.calibration_status || 'none',
+      status: r.status,
+      room_open: !!r.colisten_session_id,
+      colisten_session_id: r.colisten_session_id || null,
+      created_date: r.created_date,
+    });
+
     if (action === 'next_submission') {
-      const [next] = await Sub.filter({ status: 'queued' }, 'created_date', 1);
-      if (!next) return Response.json({ found: false, queue: 0 });
+      // Only hand Frenzy a track she's allowed to pull: set_status blocks
+      // anything not ear-verified, so returning one would stall her on air.
       const queued = await Sub.filter({ status: 'queued' }, 'created_date', 50);
+      const ready = queued.filter((r) => r.calibration_status === 'queue_ready');
+      const next = ready[0];
+      if (!next) {
+        return Response.json({
+          found: false,
+          queue: queued.length,
+          waiting_on_ear_verify: queued.length - ready.length,
+        });
+      }
       return Response.json({
         found: true,
         queue: queued.length,
-        submission: next,
+        ready_count: ready.length,
+        waiting_on_ear_verify: queued.length - ready.length,
+        submission: agentView(next),
       });
     }
 
@@ -341,6 +372,8 @@ export default async function (req) {
           track_name: r.track_name,
           genre: r.genre || null,
           calibration_status: r.calibration_status || 'none',
+          has_lyrics: !!(r.lyrics && r.lyrics.trim()),
+          room_open: !!r.colisten_session_id,
         })),
       });
     }
