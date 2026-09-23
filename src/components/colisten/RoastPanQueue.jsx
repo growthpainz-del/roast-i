@@ -27,12 +27,13 @@ export default function RoastPanQueue({ onOpenSession }) {
   const load = async () => {
     setLoading(true);
     try {
-      const rows = await base44.entities.LiveSubmission.filter(
-        { status: { $in: OPEN_STATUSES } },
-        'created_date',
-        30
+      // Newest 100, then keep the open ones and show oldest first (queue order).
+      const rows = await base44.entities.LiveSubmission.list('-created_date', 100);
+      setSubs(
+        rows
+          .filter((r) => OPEN_STATUSES.includes(r.status) && r.audio_file_url)
+          .reverse()
       );
-      setSubs(rows.filter((r) => r.audio_file_url));
     } catch (e) {
       console.error('Roast pan load failed:', e);
     } finally {
