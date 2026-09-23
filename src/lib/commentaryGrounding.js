@@ -59,3 +59,107 @@ export function describeRecentLive(history, nowSec, lookbackSec = 20, chunkSec =
   }
   return lines.length ? lines : null;
 }
+
+// ── Spec-Sight (preferred) ─────────────────────────────────────────────────────────
+// A full Spec-Sight scan of the room's track against its lock map: every
+// lock-map INSTRUMENT measured in 250ms windows with per-frame peak separation,
+// plus SpecNo collisions (co-occurrence at >=70% of each element's own peak).
+// Gives Frenzy instrument names, level judgments, timed events to react to,
+// and honest uncertainty where instruments share frequency ground.
+
+const SS_WIN = 0.25;
+
+function rangeOverlap(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return 0;
+  const lo = Math.max(a[0], b[0]);
+  const hi = Math.min(a[1], b[1]);
+  if (hi <= lo) return 0;
+  const smaller = Math.min(a[1] - a[0], b[1] - b[0]) || 1;
+  return (hi - lo) / smaller;
+}
+
+// Pairs of lock-map elements whose declared ranges overlap by >= half of the
+// narrower one — isolation between them is unreliable, so Frenzy hedges.
+export function overlappingPairs(elements) {
+  const pairs = [];
+  for (let i = 0; i < elements.length; i++) {
+    for (let j = i + 1; j < elements.length; j++) {
+      if (rangeOverlap(elements[i].declared_range, elements[j].declared_range) >= 0.5) {
+        pairs.push([elements[i].element, elements[j].element]);
+      }
+    }
+  }
+  return pairs;
+}
+
+export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20) {
+  const els = (scan?.elements || []).filter(
+    (e) => Array.isArray(e.time_series) && e.time_series.length > 0 && (e.measured_energy || 0) > 0
+  );
+  if (els.length === 0) return null;
+  const trackLen = els[0].time_series.length * SS_WIN;
+  const endSec = Math.min(fromSec + spanSec, trackLen);
+  if (endSec <= fromSec) return null;
+
+  // 1-second averages. own = relative to that element's own loudest moment;
+  // mix = own × its overall loudness vs the loudest element → rough share of the mix.
+  const perSec = (el, s) => {
+    const a = Math.floor(s / SS_WIN);
+    const slice = el.time_series.slice(a, a + Math.round(1 / SS_WIN));
+    return slice.length ? slice.reduce((x, y) => x + y, 0) / slice.length : 0;
+  };
+
+  const lines = [];
+  for (let start = fromSec; start < endSec; start += stepSec) {
+    const end = Math.min(start + stepSec, endSec);
+    const parts = els.map((el) => {
+      let own = 0;
+      let n = 0;
+      for (let s = start; s < end; s += 1) { own += perSec(el, s); n++; }
+      own = n ? own / n : 0;
+      return `${el.element} ${pct(own)} (mix ${pct(own * el.measured_energy)})`;
+    });
+    lines.push(`${fmt(start)}–${fmt(end)} (offset ${Math.round(start - fromSec)}s): ${parts.join(', ')}`);
+  }
+
+  // Timed events: entrances, drop-outs, hits, and one instrument dominating the mix.
+  const events = [];
+  for (let s = Math.max(1, Math.floor(fromSec)); s < endSec; s++) {
+    const shares = els.map((el) => perSec(el, s) * el.measured_energy);
+    els.forEach((el, i) => {
+      const prev = perSec(el, s - 1);
+      const now = perSec(el, s);
+      if (prev <= 0.15 && now >= 0.5) events.push({ t: s, element: el.element, kind: 'comes in', mag: now - prev });
+      else if (prev >= 0.5 && now <= 0.15) events.push({ t: s, element: el.element, kind: 'drops out', mag: prev - now });
+      else if (now >= 0.85 && now - prev >= 0.3) events.push({ t: s, element: el.element, kind: 'hits hard', mag: now - prev });
+      const others = shares.filter((_, k) => k !== i);
+      const nextBest = others.length ? Math.max(...others) : 0;
+      if (shares[i] >= 0.7 && shares[i] > nextBest * 1.8) {
+        events.push({ t: s, element: el.element, kind: 'dominating the mix', mag: shares[i] - nextBest });
+      }
+    });
+  }
+
+  const collisions = (scan.collisions || [])
+    .filter((c) => c.end_sec > fromSec && c.start_sec < endSec && (c.end_sec - c.start_sec) >= 0.75)
+    .map((c) => ({ t: Math.max(fromSec, Math.floor(c.start_sec)), elements: c.elements, len: c.end_sec - c.start_sec }));
+
+  // Keep the strongest few, at least 3s apart, so reactions don't pile up.
+  const picked = [];
+  for (const e of [...events].sort((a, b) => b.mag - a.mag)) {
+    if (picked.some((p) => Math.abs(p.t - e.t) < 3)) continue;
+    picked.push(e);
+    if (picked.length >= 5) break;
+  }
+  picked.sort((a, b) => a.t - b.t);
+
+  return {
+    lines,
+    events: picked.map((e) => `${fmt(e.t)} (offset ${e.t - fromSec}s): ${e.element} ${e.kind}`),
+    collisions: collisions
+      .slice(0, 4)
+      .map((c) => `${fmt(c.t)} (offset ${c.t - fromSec}s): ${c.elements.join(' + ')} peaking together for ${c.len.toFixed(1)}s`),
+    overlaps: overlappingPairs(els).map(([a, b]) => `${a} / ${b}`),
+    elementNames: els.map((e) => e.element),
+  };
+}
