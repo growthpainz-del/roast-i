@@ -7,7 +7,7 @@ const PERSIST_INTERVAL_MS = 5000;
 const ENERGY_THRESHOLD_LOW = 0.30;
 const MUD_THRESHOLD = 0.75;
 
-export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, getCurrentTime }) {
+export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, getCurrentTime, lockMapOverride }) {
   const [zones, setZones] = useState([]);
   const [flags, setFlags] = useState([]);
   const [spectralActive, setSpectralActive] = useState(false);
@@ -29,6 +29,12 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
 
   // Resolve lock map for the track
   useEffect(() => {
+    // A room opened from the roast pan passes the submission's OWN intent lock
+    // map — no fragile track-name match (a stray quote in a name broke it).
+    if (Array.isArray(lockMapOverride) && lockMapOverride.length > 0) {
+      lockMapRef.current = lockMapOverride;
+      return;
+    }
     if (!trackName) return;
     let cancelled = false;
     (async () => {
@@ -58,7 +64,7 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
       }
     })();
     return () => { cancelled = true; };
-  }, [trackName]);
+  }, [trackName, lockMapOverride]);
 
   // Main effect: poll for playback, setup analyser, sample at 250ms, persist every 5s
   useEffect(() => {
