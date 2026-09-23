@@ -121,15 +121,20 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
   }, []);
 
   const initializeSession = async () => {
-    const user = await base44.auth.me();
+    let user = null;
+    try {
+      user = await base44.auth.me();
+    } catch {
+      // Anonymous fan in the public room — listen along only.
+    }
     setCurrentUser(user);
     // Orphaned room (no host_user recorded) — whoever is present takes host control,
-    // otherwise nobody could ever start the track.
-    const host = !session.host_user || user?.email === session.host_user;
+    // otherwise nobody could ever start the track. Anonymous fans can never host.
+    const host = !!user && (!session.host_user || user.email === session.host_user);
     setIsHost(host);
     isHostRef.current = host;
 
-    updateListenerCount(1);
+    if (user) updateListenerCount(1);
 
     // Host broadcasts playback position every 2 seconds
     if (host) {
@@ -151,13 +156,16 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       audioPlayerRef.current.play();
     }
 
-    // Trigger initial AI analysis on entry
-    await triggerLiveAIAnalysis(session.track_name, session.id, 0);
+    // AI roast comments are stored under an account — anonymous fans just listen
+    if (user) {
+      // Trigger initial AI analysis on entry
+      await triggerLiveAIAnalysis(session.track_name, session.id, 0);
 
-    // AI drops a new batch of comments every 40 seconds, anchored to current playhead
-    aiIntervalRef.current = setInterval(() => {
-      triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
-    }, 40000);
+      // AI drops a new batch of comments every 40 seconds, anchored to current playhead
+      aiIntervalRef.current = setInterval(() => {
+        triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
+      }, 40000);
+    }
   };
 
   const updateListenerCount = async (delta) => {
@@ -276,17 +284,17 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
 
                 <LiveSpectralOverlay zones={zones} spectralActive={spectralActive} corsBlocked={corsBlocked} />
 
-                {/* Audio player with sync */}
+                {/* Audio player with sync — anyone in the room can start the song;
+                    when the host is live, listeners follow the host's position */}
                 <AudioPlayer 
                   ref={audioPlayerRef}
                   fileUrl={session.track_url} 
                   fileName={session.track_name}
                   onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
                   initialTime={currentSession.current_playback_position || 0}
-                  disabled={!isHost}
                 />
                 
-                {!isHost && (
+                {!isHost && currentSession.is_playing && (
                   <div className="mt-2 flex items-center justify-center gap-2 text-[#00ff00]/50 font-mono text-xs">
                     <span className="animate-pulse">●</span>
                     Synced to host's playback

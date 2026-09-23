@@ -73,7 +73,7 @@ Be EXTREMELY SPECIFIC about production details.`,
         file_url = res.data?.audio_url;
         if (!file_url) throw new Error('Could not resolve Suno link');
       } else {
-        const uploaded = await base44.integrations.Core.UploadFile({ file });
+        const uploaded = await base44.integrations.Core.UploadPublicFile({ file });
         file_url = uploaded.file_url;
       }
 
