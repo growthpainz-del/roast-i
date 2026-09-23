@@ -21,6 +21,10 @@ export default function CoListenRoom({ session, onLeave }) {
   const [hostCodeInput, setHostCodeInput] = useState('');
   const [codeError, setCodeError] = useState(false);
   const isHostRef = useRef(false);
+  // Last broadcast play-state the room showed — only real play/pause TRANSITIONS
+  // from the host drive listener sync; listener-count and other unrelated session
+  // updates must never pause a visitor or yank their playhead.
+  const lastPlayingSyncRef = useRef(!!session.is_playing);
   const audioPlayerRef = useRef(null);
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
@@ -109,17 +113,23 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
         setCurrentSession(event.data);
         setListenerCount(event.data.listener_count || 0);
         
-        // Sync playback state if not host — follow the host's play/pause, not just position
+        // Sync playback state if not host — follow the host's play/pause transitions
         if (!isHostRef.current && audioPlayerRef.current) {
-          const timeDiff = Math.abs(event.data.current_playback_position - currentTimeRef.current);
-          if (timeDiff > 2) {
-            audioPlayerRef.current.seekTo(event.data.current_playback_position);
+          const broadcastPlaying = !!event.data.is_playing;
+          const playingChanged = broadcastPlaying !== lastPlayingSyncRef.current;
+          lastPlayingSyncRef.current = broadcastPlaying;
+
+          if (playingChanged) {
+            if (broadcastPlaying) audioPlayerRef.current.play();
+            else audioPlayerRef.current.pause();
           }
-          const playingNow = audioPlayerRef.current.isPlaying;
-          if (event.data.is_playing && !playingNow) {
-            audioPlayerRef.current.play();
-          } else if (!event.data.is_playing && playingNow) {
-            audioPlayerRef.current.pause();
+          // Only the host's LIVE broadcast drives position — a stale position
+          // riding on an unrelated update (listener count, etc.) never seeks.
+          if (
+            broadcastPlaying &&
+            Math.abs(event.data.current_playback_position - currentTimeRef.current) > 2
+          ) {
+            audioPlayerRef.current.seekTo(event.data.current_playback_position);
           }
         }
       }
