@@ -82,13 +82,14 @@ export default function CoListenRoom({ session, onLeave }) {
     // Ground the comments in measured audio. With the fan's scan we know the
     // upcoming 50s; with only the live analyser we know the last 20s, so the
     // comments react to what just played and land right now.
-    const upcoming = describeUpcomingFromScan(scanRef.current, playheadTime);
+    // 40s span matches the 40s loop, so consecutive batches never describe the same window twice.
+    const upcoming = describeUpcomingFromScan(scanRef.current, playheadTime, 40, 10);
     const recent = describeRecentLive(liveHistoryRef.current, playheadTime);
     let measuredBlock;
     let offsetRule;
     if (upcoming) {
       measuredBlock = `MEASURED ENERGY for the next stretch of the track (per element, 100 = that element's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
-      offsetRule = `Generate one comment per window above (4-6 total). Each comment's "offset" MUST be the offset of the window it describes, and it must describe what the numbers show in THAT window (a drop, a build, vocals falling out, bass taking over, etc.).`;
+      offsetRule = `Generate exactly one comment per window above. Each comment's "offset" MUST be the offset of the window it describes, and it must describe what the numbers show in THAT window (a drop, a build, vocals falling out, bass taking over, etc.).`;
     } else if (recent) {
       measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
       offsetRule = `Generate 2-4 comments REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.`;
@@ -214,17 +215,23 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       audioPlayerRef.current.play();
     }
 
-    // AI roast comments are stored under an account — anonymous fans just listen
+    // Only the HOST generates commentary — otherwise every signed-in listener
+    // spawned its own batch every 40s and the feed filled with duplicates.
+    // (AI comments are also stored under an account, so anonymous fans never generate.)
     if (user) {
       // Commentary waits for the song to actually start — the roast reacts to
       // playback, never to an idle room sitting at 0:00. Once the track is
       // audibly running, the first batch fires and the 40s loop begins.
       commentaryWaitRef.current = setInterval(() => {
+        if (!isHostRef.current) return; // waits here until this device is (or claims) host
         if (!audioPlayerRef.current?.isPlaying) return;
         clearInterval(commentaryWaitRef.current);
         commentaryWaitRef.current = null;
         triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
         aiIntervalRef.current = setInterval(() => {
+          if (!isHostRef.current) return;
+          // Paused song = no new commentary.
+          if (!audioPlayerRef.current?.isPlaying) return;
           triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current);
         }, 40000);
       }, 1000);
@@ -326,6 +333,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
                 HOST
               </div>
             )}
+            {isHost && (
             <button
               onClick={() => triggerLiveAIAnalysis(session.track_name, session.id, currentTimeRef.current)}
               disabled={isAnalyzing}
@@ -336,6 +344,7 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
               <Brain className="w-3 h-3" />
               {isAnalyzing ? 'ANALYZING...' : 'AI ANALYZE'}
             </button>
+            )}
             <button
               onClick={() => setFrenzyVoiceOn(v => !v)}
               className={`flex items-center gap-1.5 px-3 py-1.5 border font-mono text-xs rounded transition-all ${
