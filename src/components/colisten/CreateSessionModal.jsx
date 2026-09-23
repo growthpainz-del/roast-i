@@ -141,10 +141,10 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
         listener_count: 0
       });
 
-      // Generate AI commentary in background, spanning the track's real length
-      probeAudioDuration(file_url).then((trackDuration) => {
-        generateAICommentary(session.id, trackName, trackDuration, lyrics.trim());
-      });
+      // No pre-written opening commentary: it was generated from the track name
+      // alone, before anyone heard a note, so its timestamps were guesses. The
+      // room's live loop now writes commentary grounded in measured audio once
+      // the host presses play. (generateAICommentary is kept below, unused.)
 
       // Save to session library
       await base44.entities.SessionLibrary.create({
