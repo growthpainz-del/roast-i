@@ -12,6 +12,7 @@ import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import SharedRoast from './pages/SharedRoast';
+import Landing from './pages/Landing';
 import PhoneticRoaster from './pages/PhoneticRoaster';
 import ArchiSuper from './pages/ArchiSuper';
 import PhoneticExtractionReview from './components/vault/PhoneticExtractionReview';
@@ -87,8 +88,10 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      {/* Public landing — splits viewer access from the gated artist studio */}
+      <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
-        <Route path="/" element={
+        <Route path="/Studio" element={
           <LayoutWrapper currentPageName={mainPageKey}>
             <MainPage />
           </LayoutWrapper>

@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
 const TABS = [
-  { key: 'home', label: 'HOME', icon: Home, path: '/' },
+  { key: 'home', label: 'HOME', icon: Home, path: '/Studio' },
   { key: 'scan', label: 'SCAN', icon: ScanLine, path: '/Home' },
   { key: 'spectral', label: 'SPECTRAL', icon: Waves, path: '/SpectralIngest' },
   { key: 'specsight', label: 'SPECSIGHT', icon: FlaskConical, path: '/SpecSightLab' },
