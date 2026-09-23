@@ -13,6 +13,7 @@ import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import SharedRoast from './pages/SharedRoast';
 import Landing from './pages/Landing';
+import CoListen from './pages/CoListen';
 import PhoneticRoaster from './pages/PhoneticRoaster';
 import ArchiSuper from './pages/ArchiSuper';
 import PhoneticExtractionReview from './components/vault/PhoneticExtractionReview';
@@ -68,6 +69,19 @@ const AuthenticatedApp = () => {
     return (
       <Routes>
         <Route path="/EarVerify" element={<EarVerify />} />
+      </Routes>
+    );
+  }
+
+  // Public route — co-listen rooms are open to anonymous fans (listen along, no login)
+  if (location.pathname.startsWith('/CoListen')) {
+    return (
+      <Routes>
+        <Route path="/CoListen" element={
+          <LayoutWrapper currentPageName="CoListen">
+            <CoListen />
+          </LayoutWrapper>
+        } />
       </Routes>
     );
   }

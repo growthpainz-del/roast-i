@@ -2,11 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, RefreshCw, Radio } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import CreateSessionModal from '../components/colisten/CreateSessionModal';
 import SessionCard from '../components/colisten/SessionCard';
 import CoListenRoom from '../components/colisten/CoListenRoom';
 
 export default function CoListen() {
+  // Session creation is a host/artist action — anonymous fans only listen along,
+  // so the CREATE SESSION button stays hidden for logged-out visitors.
+  const { isAuthenticated } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -182,6 +186,7 @@ export default function CoListen() {
 
         {/* Actions */}
         <div className="flex flex-wrap gap-4 justify-center mb-8">
+          {isAuthenticated && (
           <button
             onClick={() => setShowCreateModal(true)}
             className="px-6 py-3 bg-[#00ff00]/20 hover:bg-[#00ff00]/30 border-2 border-[#00ff00]/40 
@@ -192,6 +197,7 @@ export default function CoListen() {
             <Plus className="w-5 h-5" />
             CREATE SESSION
           </button>
+          )}
 
           <button
             onClick={loadSessions}
