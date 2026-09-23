@@ -12,7 +12,9 @@ import RoastPanQueue from '../components/colisten/RoastPanQueue';
 export default function CoListen() {
   // Session creation is a host/artist action — anonymous fans only listen along,
   // so the CREATE SESSION button stays hidden for logged-out visitors.
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user: authUser } = useAuth();
+  // The roast-pan queue is the show host's tool — admins only, not every signed-in artist.
+  const isAdmin = authUser?.role === 'admin';
   const [sessions, setSessions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -229,7 +231,7 @@ export default function CoListen() {
         </div>
 
         {/* Host bridge: live submissions → one-click rooms */}
-        {isAuthenticated && <RoastPanQueue onOpenSession={handleJoinSession} />}
+        {isAdmin && <RoastPanQueue onOpenSession={handleJoinSession} />}
 
         {/* Sessions grid */}
         <div className="max-w-4xl mx-auto">
