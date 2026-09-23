@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Upload, Music, Link } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -14,6 +14,26 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [lyrics, setLyrics] = useState('');
   const [inputMode, setInputMode] = useState('file'); // 'file' | 'suno'
   const [isUploading, setIsUploading] = useState(false);
+  // Optional intent link — the room then uses this intent's exact lock map and
+  // lyrics instead of matching by track name (a stray quote once broke that).
+  const [intents, setIntents] = useState([]);
+  const [intentId, setIntentId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    base44.entities.DeclaredIntent.filter({ is_current: true }, '-updated_date', 100)
+      .then((rows) => setIntents(rows || []))
+      .catch(() => setIntents([]));
+  }, [isOpen]);
+
+  const pickIntent = (id) => {
+    setIntentId(id);
+    const it = intents.find((r) => r.id === id);
+    if (!it) return;
+    // Fill only what's still empty — never overwrite what you typed.
+    if (!trackName) setTrackName(String(it.track_name || '').replace(/^["'“”]+|["'“”]+$/g, ''));
+    if (!lyrics && it.lyrics) setLyrics(it.lyrics);
+  };
   const fileInputRef = useRef(null);
 
   // Read the track's real length so commentary timestamps span the whole song
@@ -135,6 +155,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
         track_url: file_url,
         artist_name: artistName || user?.full_name || 'Anonymous',
         lyrics: lyrics.trim(),
+        intent_id: intentId || undefined,
         host_code: HOST_CODE,
         host_user: user?.email,
         is_active: true,
@@ -177,6 +198,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
     setFile(null);
     setSunoLink('');
     setLyrics('');
+    setIntentId('');
     setInputMode('file');
     onClose();
   };
@@ -214,7 +236,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
             <div className="bg-black border-2 border-[#00ff00]/40 rounded-lg max-w-md w-full p-6">
               {/* Header */}
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-[#00ff00] font-mono text-xl">START CO-LISTEN SESSION</h2>
+                <h2 className="text-[#00ff00] font-mono text-xl">ROOM FOR MY OWN TRACK</h2>
                 <button
                   onClick={handleClose}
                   className="text-[#00ff00]/50 hover:text-[#00ff00] transition-colors"
@@ -326,6 +348,30 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
                   />
                 </div>
 
+                {/* Link to intent (optional) */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    LINK TO INTENT (OPTIONAL)
+                  </label>
+                  <select
+                    value={intentId}
+                    onChange={(e) => pickIntent(e.target.value)}
+                    className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
+                             text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
+                             focus:outline-none transition-colors"
+                  >
+                    <option value="">— none (match by track name) —</option>
+                    {intents.map((it) => (
+                      <option key={it.id} value={it.id}>
+                        {it.track_name}{it.version ? ` · v${it.version}` : ''}{it.lock_map?.length ? ` · ${it.lock_map.length} instruments` : ' · no lock map'}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[#00ff00]/40 font-mono text-[10px] mt-1">
+                    Frenzy uses this intent's lock map and lyrics — exact, no name matching.
+                  </p>
+                </div>
+
                 {/* Lyrics */}
                 <div>
                   <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
@@ -351,7 +397,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
                            disabled:opacity-50 disabled:cursor-not-allowed
                            hover:shadow-[0_0_20px_rgba(0,255,0,0.3)]"
                 >
-                  {isUploading ? '[ UPLOADING... ]' : '[ START SESSION ]'}
+                  {isUploading ? '[ UPLOADING... ]' : '[ OPEN MY ROOM ]'}
                 </button>
               </form>
             </div>
