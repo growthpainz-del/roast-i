@@ -31,7 +31,8 @@ export function cleanForSpeech(text) {
   // Stretched letters, even across spaces/dashes: "real-llllllll l l l" → "real".
   // 4+ in a row only, so real words like "less sassy" / "wall lamp" are untouched.
   t = t.replace(/(\p{L})(?:[\s-]*\1){3,}/gu, '$1');
-  t = t.replace(/\s+([,.!?'’])/g, '$1');
+  t = t.replace(/\s+([,.!?])/g, '$1');
+  t = t.replace(/\s+(['’])(?=[\s,.!?]|$)/g, '$1');   // closing quote only
   t = t.replace(/\s{2,}/g, ' ').trim();
   return t;
 }
