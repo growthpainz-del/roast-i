@@ -130,6 +130,7 @@ export default async function (req) {
           created_date: r.created_date,
           analysis_id: r.analysis_id || null,
           roast_url: r.roast_url || null,
+          colisten_session_id: r.colisten_session_id || null,
           calibration_status: r.calibration_status || 'none',
           queue_position:
             r.status === 'queued' ? queuedAll.findIndex((q) => q.id === r.id) + 1 : null,
