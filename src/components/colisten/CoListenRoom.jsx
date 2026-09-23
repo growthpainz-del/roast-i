@@ -153,38 +153,66 @@ export default function CoListenRoom({ session, onLeave }) {
     const playheadTime = Math.floor(atTime ?? currentTimeRef.current);
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     const trackDuration = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
-    // Ground the comments in measured audio. With the fan's scan we know the
-    // upcoming 50s; with only the live analyser we know the last 20s, so the
-    // comments react to what just played and land right now.
-    // 40s span matches the 40s loop, so consecutive batches never describe the same window twice.
-    const upcoming = describeUpcomingFromScan(scanRef.current, playheadTime, 40, 10);
-    const recent = describeRecentLive(liveHistoryRef.current, playheadTime);
+    // Ground the comments in measured audio, best source first:
+    //  1. Spec-Sight scan (lock-map instruments, peak separation, collisions)
+    //  2. the fan's zone scan (look-ahead, zones only)
+    //  3. the live analyser's last 20s (reactive only)
+    // Batches cover 40s ahead in two 20s windows, matching the 40s loop.
+    const spec = describeFromSpecSight(specRef.current, playheadTime, 40, 20);
+    const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 40, 20);
+    const recent = spec || upcoming ? null : describeRecentLive(liveHistoryRef.current, playheadTime);
+    batchCountRef.current += 1;
+
     let measuredBlock;
     let offsetRule;
-    if (upcoming) {
-      measuredBlock = `MEASURED ENERGY for the next stretch of the track (per element, 100 = that element's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
-      offsetRule = `Generate exactly one comment per window above. Each comment's "offset" MUST be the offset of the window it describes, and it must describe what the numbers show in THAT window (a drop, a build, vocals falling out, bass taking over, etc.).`;
+    if (spec) {
+      measuredBlock = `SPEC-SIGHT MEASUREMENTS — each INSTRUMENT from the artist's lock map, measured with per-frame peak separation.
+Per 20s window: instrument level vs its own loudest point in the song (0-100), and (mix N) = its rough share of the whole mix (0-100):
+${spec.lines.join('\n')}
+
+TIMED EVENTS (things you can react to, at these exact offsets):
+${spec.events.length ? spec.events.join('\n') : '(none — steady stretch)'}
+
+COLLISIONS (two+ instruments peaking together — isolation is uncertain here):
+${spec.collisions.length ? spec.collisions.join('\n') : '(none)'}
+
+INSTRUMENTS WHOSE FREQUENCY RANGES OVERLAP (can't always tell them apart):
+${spec.overlaps.length ? spec.overlaps.join(', ') : '(none)'}`;
+      offsetRule = `Write TWO kinds of items:
+
+A) kind "critique": exactly one per 20s window above, offset = that window's offset. 1-2 sentences on what the numbers show in THAT window — name the instruments by their lock-map names (${spec.elementNames.join(', ')}).
+
+B) kind "reaction": 2-4 short spoken interjections, 2-8 words each, each at the offset of a TIMED EVENT or COLLISION above. Like a person listening along: "ok, I see", "yeah, cool", "I see what you're trying to do", "ooh, that's interesting", "oh, I heard that snare crack, good levels", "why is the snare busting my eardrums".
+- Level calls: praise when the instrument sits well (mix share balanced); complain when it's dominating the mix.
+- Name an instrument only if it's in the lock map. "hits hard" on a drums/snare element = a crack or hit.
+- HONESTY: for a COLLISION, or an event on an instrument in an overlapping pair, do NOT pick one — name both suspects, e.g. "not sure if that was the bass or the kick, but something got out of hand there".
+${aiGonnaAiCountRef.current < 2 && batchCountRef.current > 1 ? '- You MAY (once, only when hedging) add the self-aware line "my instrument isolation can be wonky, cause AI gonna AI".' : '- Do NOT use the "AI gonna AI" line in this batch.'}
+${usedReactionsRef.current.length ? `- Already said in this room — do NOT repeat or closely echo: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
+    } else if (upcoming) {
+      measuredBlock = `MEASURED ENERGY for the next stretch of the track (per frequency zone, 100 = that zone's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
+      offsetRule = `Write exactly one kind "critique" per window above (offset = that window's offset) describing what the numbers show there, plus 1-2 kind "reaction" interjections (2-8 words, e.g. "ok, I see", "yeah, cool") at offsets where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know.${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (recent) {
       measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
-      offsetRule = `Generate 2-4 comments REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.`;
+      offsetRule = `Write 1-2 kind "critique" items and 1-2 kind "reaction" interjections REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support.`;
     } else {
       measuredBlock = 'No measurements are available yet.';
-      offsetRule = 'Generate 1-2 short vibe-check comments with offset 0. Do NOT describe specific production events you cannot know (no drops, no "at 1:10 the bass...").';
+      offsetRule = 'Write 1-2 kind "reaction" vibe checks with offset 0. Do NOT describe specific production events you cannot know.';
     }
 
+    const lyrics = lyricsRef.current;
     try {
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are a live AI music critic in a co-listening session for the track "${trackName}".
+        prompt: `You are FRENZY, a live AI music critic in a co-listening session for the AI-made track "${trackName}". Everything submitted here is AI music (Suno etc.) — critique it as an AI render: prompt choices, what the model did with them, mix and arrangement.
 The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
 
-${measuredBlock}${session.lyrics ? `
+${measuredBlock}${lyrics ? `
 
-The track's lyrics (untimed — quote or roast the ACTUAL words, but don't claim a line is sung at a specific second):
-${session.lyrics.slice(0, 2500)}` : ''}
+The track's lyrics (untimed — [Verse]/[Chorus]/[Bridge] tags show structure; quote or react to the ACTUAL words, e.g. "cool choice of words there", but don't claim a line is sung at a specific second):
+${lyrics.slice(0, 3000)}` : ''}
 
 ${offsetRule}
-Mix: savage technical critique, genuine praise, vibe checks, production observations.
-Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel real and reactive.`,
+
+Mix of tone across critiques: savage technical critique, genuine praise, production observations. Critiques 1-2 sentences MAX. This is live chat, not an essay.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -195,9 +223,10 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
                 properties: {
                   offset: { type: "number" },
                   message: { type: "string" },
+                  kind: { type: "string", enum: ["critique", "reaction"] },
                   type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
                 },
-                required: ["offset", "message", "type"]
+                required: ["offset", "message", "kind", "type"]
               }
             }
           },
@@ -205,16 +234,26 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
         }
       });
 
-      for (const comment of (result.commentary || [])) {
+      const items = [...(result.commentary || [])].sort((a, b) => (a.offset || 0) - (b.offset || 0));
+      for (const comment of items) {
+        const isReaction = comment.kind === 'reaction';
+        const msg = (comment.message || '').trim();
+        if (!msg) continue;
+        if (isReaction) {
+          const key = msg.toLowerCase().replace(/[^a-z ]/g, '');
+          if (usedReactionsRef.current.some((r) => r.toLowerCase().replace(/[^a-z ]/g, '') === key)) continue;
+          usedReactionsRef.current.push(msg);
+        }
+        if (/ai gonna ai/i.test(msg)) aiGonnaAiCountRef.current += 1;
         let ts = playheadTime + Math.max(0, Math.floor(comment.offset || 0));
         if (trackDuration) ts = Math.min(ts, Math.max(0, trackDuration - 1));
         await base44.entities.Comment.create({
           session_id: sessionId,
           user_name: '🔥 FRENZY',
-          message: comment.message,
+          message: msg,
           timestamp: ts,
           is_ai_commentary: true,
-          commentary_type: comment.type
+          commentary_type: isReaction ? 'reaction' : comment.type
         });
       }
     } catch (error) {
