@@ -94,7 +94,7 @@ export default function ChallengeThread({ comment, sessionId, currentTime, userN
                 isReconciliation ? 'bg-purple-500/5 border border-purple-500/20' : 'bg-[#00ff00]/5'
               }`}>
                 <span className={`font-semibold ${isReconciliation ? 'text-purple-400' : 'text-[#00ff00]/70'}`}>
-                  {isReconciliation ? '🤖 AI DJ' : `${r.user_name}:`}
+                  {isReconciliation ? '🔥 FRENZY' : `${r.user_name}:`}
                 </span>
                 <span className={`ml-1 ${isReconciliation ? 'text-purple-300' : 'text-[#00ff00]/80'}`}>
                   {r.message}
