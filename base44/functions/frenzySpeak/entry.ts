@@ -8,6 +8,15 @@ const TTS_BASE = 'https://api.elevenlabs.io/v1/text-to-speech/';
 const MODEL_ID = 'eleven_multilingual_v2';
 const MAX_CHARS = 500;
 
+// Per-line delivery. Lower stability = more expressive, varies line to line
+// (commenting); higher = steadier (reading). Quick reactions are the loosest.
+// Tune here — these override the voice's saved defaults for room commentary.
+const VOICE_SETTINGS = {
+  reaction: { stability: 0.3, similarity_boost: 0.8, style: 0.55, use_speaker_boost: true },
+  critique: { stability: 0.42, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true },
+  summary: { stability: 0.5, similarity_boost: 0.8, style: 0.3, use_speaker_boost: true },
+};
+
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -27,15 +36,23 @@ export default async function(req) {
       return Response.json({ error: 'Voice credentials not configured' }, { status: 500 });
     }
 
-    const upstream = await fetch(TTS_BASE + voiceId, {
+    const voice_settings = VOICE_SETTINGS[body?.kind] || null;
+    const callTTS = (withSettings) => fetch(TTS_BASE + voiceId, {
       method: 'POST',
       headers: {
         'xi-api-key': apiKey,
         'Content-Type': 'application/json',
         'Accept': 'audio/mpeg'
       },
-      body: JSON.stringify({ text, model_id: MODEL_ID })
+      body: JSON.stringify(withSettings && voice_settings
+        ? { text, model_id: MODEL_ID, voice_settings }
+        : { text, model_id: MODEL_ID })
     });
+    let upstream = await callTTS(true);
+    // If the settings are ever rejected, still speak — with the voice's saved defaults.
+    if (!upstream.ok && voice_settings && (upstream.status === 400 || upstream.status === 422)) {
+      upstream = await callTTS(false);
+    }
 
     if (!upstream.ok) {
       const detail = await upstream.text().catch(() => '');
