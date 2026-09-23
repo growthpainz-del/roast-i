@@ -1,6 +1,15 @@
 {
   "name": "Comment",
+  "type": "object",
+  "required": [
+    "session_id",
+    "message"
+  ],
   "properties": {
+    "audio_url": {
+      "description": "Pre-generated MP3 of Frenzy speaking this AI comment (made once by the host's browser via frenzySpeak, uploaded to public storage). Every listener \u2014 including anonymous fans, who can't call frenzySpeak \u2014 plays this same clip.",
+      "type": "string"
+    },
     "commentary_type": {
       "description": "Type of AI commentary. reaction = Frenzy's short spoken interjection (2-6 words, e.g. 'ok, I see', 'ooh, snare crack') timed to a measured change \u2014 the track ducks only lightly under these. lyrics = her take on the lyric writing itself (word choice, hooks, structure) \u2014 at most one per commentary batch. summary = her end-of-track wrap-up, generated once when the song finishes playing.",
       "enum": [
@@ -74,11 +83,6 @@
       "type": "string"
     }
   },
-  "required": [
-    "session_id",
-    "message"
-  ],
-  "type": "object",
   "rls": {
     "create": {
       "created_by_id": "{{user.id}}"
