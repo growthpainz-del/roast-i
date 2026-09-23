@@ -31,6 +31,12 @@ Deno.serve(async (req) => {
       .join('\n');
 
     const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.brutal;
+    const lyricsBlock = session.lyrics
+      ? `
+
+The track's lyrics (reference the ACTUAL words when relevant):
+${session.lyrics.slice(0, 2500)}`
+      : '';
 
     // CHALLENGE MODE: a user is disputing a specific prior AI roaster comment.
     // The AI must engage the user's argument honestly and "come to terms" —
@@ -52,7 +58,7 @@ YOUR ORIGINAL COMMENT:
 "${originalComment.message}"
 
 THE LISTENER'S CHALLENGE:
-"${challenge.challenge_text}"
+"${challenge.challenge_text}"${lyricsBlock}
 
 Respond in 2-3 sentences max. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
         response_json_schema: {
@@ -92,7 +98,7 @@ Respond in 2-3 sentences max. Stay in character but be genuine — a good critic
 
 You're in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
 
-Current playback time: ${current_timestamp}s
+Current playback time: ${current_timestamp}s${lyricsBlock}
 
 Recent chat messages:
 ${commentContext}

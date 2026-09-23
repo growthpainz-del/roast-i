@@ -50,7 +50,10 @@ export default function CoListenRoom({ session, onLeave }) {
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a live AI music critic in a co-listening session for the track "${trackName}".
-The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
+The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.${session.lyrics ? `
+
+The track's lyrics (reference and roast the ACTUAL words when the moment calls for it):
+${session.lyrics.slice(0, 2500)}` : ''}
 Generate 4-6 sharp, punchy commentary moments for the moments the listeners are ABOUT TO hear.
 Each moment has an "offset" in seconds FROM NOW: use 0, 10, 20, 30, 40, 50s.
 Mix: savage technical critique, genuine praise, vibe checks, production observations.

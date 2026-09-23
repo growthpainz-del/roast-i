@@ -8,6 +8,7 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [artistName, setArtistName] = useState('');
   const [file, setFile] = useState(null);
   const [sunoLink, setSunoLink] = useState('');
+  const [lyrics, setLyrics] = useState('');
   const [inputMode, setInputMode] = useState('file'); // 'file' | 'suno'
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
@@ -29,7 +30,7 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
     }
   });
 
-  const generateAICommentary = async (sessionId, trackName, trackDuration) => {
+  const generateAICommentary = async (sessionId, trackName, trackDuration, trackLyrics) => {
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `Generate detailed timestamp-based live commentary for an AI music track called "${trackName}".
@@ -42,7 +43,10 @@ Create 8-12 specific commentary moments ${trackDuration
 - Occasional genuine praise
 - Vibe checks
 
-Be EXTREMELY SPECIFIC about production details.`,
+Be EXTREMELY SPECIFIC about production details.${trackLyrics ? ` Reference the actual lyrics — quote or roast specific lines where the moment calls for it.
+
+The track's lyrics:
+${trackLyrics.slice(0, 2500)}` : ''}`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -105,6 +109,7 @@ Be EXTREMELY SPECIFIC about production details.`,
         track_name: trackName,
         track_url: file_url,
         artist_name: artistName || user?.full_name || 'Anonymous',
+        lyrics: lyrics.trim(),
         host_user: user?.email,
         is_active: true,
         listener_count: 0
@@ -112,7 +117,7 @@ Be EXTREMELY SPECIFIC about production details.`,
 
       // Generate AI commentary in background, spanning the track's real length
       probeAudioDuration(file_url).then((trackDuration) => {
-        generateAICommentary(session.id, trackName, trackDuration);
+        generateAICommentary(session.id, trackName, trackDuration, lyrics.trim());
       });
 
       // Save to session library
@@ -145,6 +150,7 @@ Be EXTREMELY SPECIFIC about production details.`,
     setArtistName('');
     setFile(null);
     setSunoLink('');
+    setLyrics('');
     setInputMode('file');
     onClose();
   };
@@ -291,6 +297,22 @@ Be EXTREMELY SPECIFIC about production details.`,
                     className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
                              text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
                              focus:outline-none transition-colors"
+                  />
+                </div>
+
+                {/* Lyrics */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    LYRICS (OPTIONAL)
+                  </label>
+                  <textarea
+                    value={lyrics}
+                    onChange={(e) => setLyrics(e.target.value)}
+                    placeholder="Paste the lyrics — Frenzy roasts the actual words, not just the mix"
+                    rows={4}
+                    className="w-full bg-black border border-[#00ff00]/30 rounded px-3 py-2 
+                             text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
+                             focus:outline-none transition-colors resize-y"
                   />
                 </div>
 
