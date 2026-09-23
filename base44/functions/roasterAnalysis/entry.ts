@@ -231,7 +231,7 @@ Deno.serve(async (req) => {
     }
 
     const body = await req.json();
-    const {
+    let {
       track_name,
       suno_link,
       lock_map,
@@ -244,9 +244,32 @@ Deno.serve(async (req) => {
       save_to_drive = true,
     } = body;
 
+    // Live-queue shortcut: the Frenzy voice agent can pass just submission_id.
+    // The measured scan, track name, intent and lock map are loaded server-side
+    // from the LiveSubmission, so the agent never has to carry thousands of
+    // scan numbers through the conversation. Anything passed explicitly wins.
+    if (body.submission_id) {
+      try {
+        const sub = await base44.asServiceRole.entities.LiveSubmission.get(String(body.submission_id));
+        if (sub) {
+          if (!track_name) track_name = sub.track_name;
+          if (!Array.isArray(auto_sample_results) || auto_sample_results.length === 0) {
+            auto_sample_results = sub.auto_sample_results || [];
+          }
+          if (!intent_metadata && sub.intent_data) intent_metadata = sub.intent_data;
+          if (!lock_map && sub.intent_id) {
+            const intent = await base44.asServiceRole.entities.DeclaredIntent.get(sub.intent_id).catch(() => null);
+            if (intent?.lock_map?.length) lock_map = intent.lock_map;
+          }
+        }
+      } catch (e) {
+        return Response.json({ error: `Could not load submission ${body.submission_id}: ${e?.message || e}` }, { status: 400 });
+      }
+    }
+
     if (!track_name) return Response.json({ error: 'track_name is required' }, { status: 400 });
     if (!Array.isArray(auto_sample_results) || auto_sample_results.length === 0) {
-      return Response.json({ error: 'auto_sample_results array is required' }, { status: 400 });
+      return Response.json({ error: 'auto_sample_results array (or a submission_id with a stored scan) is required' }, { status: 400 });
     }
 
     // KPI: roast_requested — logged the moment a valid request lands, before any
