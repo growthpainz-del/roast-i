@@ -236,7 +236,7 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
                     ? 'text-purple-400 flex items-center gap-1' 
                     : 'text-[#00ff00]/70'
                 }`}>
-                  {comment.is_ai_commentary ? '🤖 AI DJ' : comment.user_name}
+                  {comment.is_ai_commentary ? '🔥 FRENZY' : comment.user_name}
                 </span>
                 {comment.timestamp !== undefined && (
                   <span className="text-[#00ff00]/40 font-mono text-xs">
