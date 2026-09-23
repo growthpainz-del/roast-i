@@ -1,0 +1,117 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Conversation } from '@elevenlabs/client';
+import { FRENZY_AGENT_ID } from '@/lib/frenzyAgent';
+
+// Live mic conversation with Frenzy (the banter layer of the hybrid):
+// the measured roast engine keeps its own queued clips — this hook opens a
+// real-time voice conversation with her ElevenLabs agent and lets the room
+// push non-interrupting song cues into her live context via
+// conversation.sendContextualUpdate().
+
+// Track volume while live Frenzy is talking — same rule as the measured
+// engine's clips: she never gets buried. Separate dataset key from the
+// engine's ducking so the two mechanisms never clobber each other's
+// restore value.
+const LIVE_DUCK_LEVEL = 0.25;
+
+export function useFrenzyLiveAgent({ audioPlayerRef }) {
+  // idle | connecting | connected | error
+  const [status, setStatus] = useState('idle');
+  const [agentSpeaking, setAgentSpeaking] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const convRef = useRef(null);
+  const mutedRef = useRef(false);
+
+  const start = useCallback(async () => {
+    if (convRef.current) return;
+    setStatus('connecting');
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true });
+      const conv = await Conversation.startSession({
+        agentId: FRENZY_AGENT_ID,
+        onStatusChange: (s) => {
+          const v = typeof s === 'string' ? s : s?.status;
+          if (v === 'connected') setStatus('connected');
+          else if (v === 'disconnected' && convRef.current) setStatus('idle');
+        },
+        onModeChange: (m) => {
+          const mode = typeof m === 'string' ? m : m?.mode;
+          setAgentSpeaking(mode === 'speaking');
+        },
+        onDisconnect: () => {
+          convRef.current = null;
+          setStatus('idle');
+          setAgentSpeaking(false);
+          setMicMuted(false);
+          mutedRef.current = false;
+        },
+        onError: (e) => {
+          console.error('Frenzy live agent error:', e?.message || e);
+          setStatus('error');
+        },
+      });
+      convRef.current = conv;
+      setStatus('connected');
+    } catch (e) {
+      // Mic denied or connection failed — the room keeps working without her.
+      console.error('Frenzy live call failed to start:', e?.message || e);
+      convRef.current = null;
+      setStatus('error');
+      setAgentSpeaking(false);
+    }
+  }, []);
+
+  const end = useCallback(async () => {
+    const conv = convRef.current;
+    convRef.current = null;
+    setStatus('idle');
+    setAgentSpeaking(false);
+    setMicMuted(false);
+    mutedRef.current = false;
+    try { await conv?.endSession(); } catch { /* already gone */ }
+  }, []);
+
+  // Non-interrupting context push — her live persona sees the room without
+  // being forced to respond. No-op when no call is active.
+  const sendContext = useCallback((text) => {
+    if (!convRef.current || !text) return;
+    try {
+      convRef.current.sendContextualUpdate(text);
+    } catch (e) {
+      console.error('Frenzy context push failed:', e?.message || e);
+    }
+  }, []);
+
+  const toggleMic = useCallback(async () => {
+    mutedRef.current = !mutedRef.current;
+    setMicMuted(mutedRef.current);
+    try { await convRef.current?.setMicMuted(mutedRef.current); } catch { /* ignore */ }
+  }, []);
+
+  // Duck the co-listen track under her live voice. Restore only when the
+  // measured engine isn't ducking too (its own dataset key present).
+  useEffect(() => {
+    const el = audioPlayerRef?.current?.getAudioElement?.();
+    if (!el) return;
+    if (agentSpeaking) {
+      if (el.dataset.frenzyLivePrevVolume === undefined) {
+        el.dataset.frenzyLivePrevVolume = String(el.volume);
+      }
+      if (el.dataset.frenzyPrevVolume === undefined) el.volume = LIVE_DUCK_LEVEL;
+    } else if (
+      el.dataset.frenzyLivePrevVolume !== undefined &&
+      el.dataset.frenzyPrevVolume === undefined
+    ) {
+      el.volume = parseFloat(el.dataset.frenzyLivePrevVolume);
+      delete el.dataset.frenzyLivePrevVolume;
+    }
+  }, [agentSpeaking]);
+
+  // Never leave an open mic session behind when the room unmounts.
+  useEffect(() => () => {
+    try { convRef.current?.endSession(); } catch { /* ignore */ }
+    convRef.current = null;
+  }, []);
+
+  return { status, agentSpeaking, micMuted, start, end, sendContext, toggleMic };
+}
