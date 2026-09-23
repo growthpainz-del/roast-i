@@ -10,7 +10,14 @@ import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
 import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
 import LiveSpectralOverlay from './LiveSpectralOverlay';
 import SpectralFlagToasts from './SpectralFlagToasts';
-import { describeUpcomingFromScan, describeRecentLive } from '@/lib/commentaryGrounding';
+import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
+import { runSpecSightScan } from '@/lib/specSightScan';
+
+// Rooms whose audio lives on app storage can be fetched for a full Spec-Sight
+// scan (CORS-enabled). Suno CDN and other hosts can't — those fall back.
+const canSpecSight = (url) => {
+  try { return /(^|\.)base44\.(app|com)$/.test(new URL(url).hostname); } catch { return false; }
+};
 
 export default function CoListenRoom({ session, onLeave }) {
   const [currentSession, setCurrentSession] = useState(session);
@@ -35,17 +42,53 @@ export default function CoListenRoom({ session, onLeave }) {
   // Measured audio the commentary is grounded in (see commentaryGrounding.js):
   // the fan's full-track scan for rooms opened from the roast pan, plus the
   // room's own live analyser readings (one snapshot per second).
-  const scanRef = useRef(null);
+  const scanRef = useRef(null);          // fan's zone scan (fallback)
+  const specRef = useRef(null);          // full Spec-Sight scan against the lock map (preferred)
   const liveHistoryRef = useRef([]);
+  const [lockMap, setLockMap] = useState(null);
+  const [lockMapReady, setLockMapReady] = useState(false);
+  const [specStatus, setSpecStatus] = useState('idle'); // idle | scanning | ready | unavailable
+  // Lyrics: the room's own, else the fan's from the submission; host can edit live.
+  const lyricsRef = useRef(session.lyrics || '');
+  const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
+  const [lyricsSaved, setLyricsSaved] = useState(false);
+  // Reaction memory — no repeated interjections, and "AI gonna AI" stays rare.
+  const usedReactionsRef = useRef([]);
+  const aiGonnaAiCountRef = useRef(0);
+  const batchCountRef = useRef(0);
 
+  // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
-    if (!session.live_submission_id) return;
     let cancelled = false;
-    base44.entities.LiveSubmission.get(session.live_submission_id)
-      .then((sub) => { if (!cancelled) scanRef.current = sub?.auto_sample_results || null; })
-      .catch(() => {});
+    (async () => {
+      let map = null;
+      try {
+        if (session.live_submission_id) {
+          const sub = await base44.entities.LiveSubmission.get(session.live_submission_id);
+          scanRef.current = sub?.auto_sample_results || null;
+          if (!lyricsRef.current && sub?.lyrics) {
+            lyricsRef.current = sub.lyrics;
+            if (!cancelled) setLyricsDraft(sub.lyrics);
+          }
+          if (sub?.intent_id) {
+            const intent = await base44.entities.DeclaredIntent.get(sub.intent_id).catch(() => null);
+            if (intent?.lock_map?.length) map = intent.lock_map;
+          }
+        }
+        if (!map) {
+          const intents = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 1);
+          if (intents?.[0]?.lock_map?.length) map = intents[0].lock_map;
+        }
+      } catch (e) {
+        console.error('Lock map resolution failed:', e);
+      }
+      if (!cancelled) {
+        setLockMap(map);
+        setLockMapReady(true);
+      }
+    })();
     return () => { cancelled = true; };
-  }, [session.live_submission_id]);
+  }, [session.id]);
 
   // Frenzy speaks the live AI commentary aloud — track ducks under her voice.
   const { isSpeaking: frenzySpeaking } = useFrenzyVoice({
@@ -59,7 +102,38 @@ export default function CoListenRoom({ session, onLeave }) {
     trackName: session.track_name,
     sessionId: session.id,
     getCurrentTime: () => currentTimeRef.current,
+    lockMapOverride: lockMap,
   });
+
+  // Host runs one full Spec-Sight scan of the track against the lock map —
+  // off-thread, so playback keeps going. Commentary uses the live readings until it lands.
+  useEffect(() => {
+    if (!isHost || !lockMapReady || specStatus !== 'idle') return;
+    if (!canSpecSight(session.track_url)) { setSpecStatus('unavailable'); return; }
+    setSpecStatus('scanning');
+    runSpecSightScan({ audioUrl: session.track_url, lockMap: lockMap || [] })
+      .then((scan) => { specRef.current = scan; setSpecStatus('ready'); })
+      .catch((e) => { console.error('Spec-Sight scan failed:', e); setSpecStatus('unavailable'); });
+  }, [isHost, lockMapReady]);
+
+  // Keep lyrics in step with the room record (host edits from any device).
+  useEffect(() => {
+    if (currentSession.lyrics && currentSession.lyrics !== lyricsRef.current) {
+      lyricsRef.current = currentSession.lyrics;
+      setLyricsDraft(currentSession.lyrics);
+    }
+  }, [currentSession.lyrics]);
+
+  const saveLyrics = async () => {
+    try {
+      await base44.entities.Session.update(session.id, { lyrics: lyricsDraft });
+      lyricsRef.current = lyricsDraft;
+      setLyricsSaved(true);
+      setTimeout(() => setLyricsSaved(false), 2000);
+    } catch (e) {
+      console.error('Lyrics save failed:', e);
+    }
+  };
 
   // Keep ~2 minutes of live readings, one per second of playhead time.
   useEffect(() => {
