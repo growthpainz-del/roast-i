@@ -4,6 +4,23 @@ import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
 const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekReady, onPlayingChange, initialTime = 0, disabled = false }, ref) => {
   const audioRef = useRef(null);
+
+  // Web Audio FFT (live spectral analysis) only receives real data when the
+  // browser loads the audio as a CORS request. Without crossorigin, cross-origin
+  // audio plays fine but the analyser is fed silence ("CORS" banner). Only
+  // request CORS mode from hosts that serve it — base44 file storage does;
+  // arbitrary hosts (Suno CDN etc.) don't, and would fail to load entirely.
+  const crossOrigin = (() => {
+    try {
+      const u = new URL(fileUrl, window.location.href);
+      if (u.protocol === 'blob:' || u.protocol === 'data:') return 'anonymous';
+      if (u.origin === window.location.origin) return 'anonymous';
+      if (/(^|\.)base44\.(app|com)$/.test(u.hostname)) return 'anonymous';
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  })();
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(initialTime);
   const [duration, setDuration] = useState(0);
@@ -123,7 +140,7 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
       animate={{ opacity: 1, y: 0 }}
       className="bg-black/80 border-2 border-[#00ff00]/40 rounded-lg p-4 backdrop-blur-sm"
     >
-      <audio ref={audioRef} src={fileUrl} />
+      <audio ref={audioRef} src={fileUrl} crossOrigin={crossOrigin} />
       
       <div className="space-y-3">
         {/* File name */}

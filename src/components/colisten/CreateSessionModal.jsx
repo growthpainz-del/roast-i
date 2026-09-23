@@ -98,9 +98,31 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
     try {
       let file_url;
       if (inputMode === 'suno' && sunoLink) {
-        const res = await base44.functions.invoke('resolveSunoLink', { suno_url: sunoLink });
-        file_url = res.data?.audio_url;
+        const res = await base44.functions.invoke('resolveSunoLink', { url: sunoLink });
+        file_url = res.data?.audioUrl;
         if (!file_url) throw new Error('Could not resolve Suno link');
+        // Suno's CDN sends no CORS headers — the room's live spectral analyzer
+        // (Web Audio FFT) would read silence on a direct CDN link. Pull the
+        // bytes server-side and re-host them on the app's CORS-enabled file
+        // storage so spectral analysis works for every listener (and the link
+        // can't expire mid-session). Falls back to the CDN link: it still
+        // plays, just without live FFT.
+        try {
+          const proxied = await base44.functions.invoke('proxySunoAudio', { suno_url: file_url });
+          const b64 = proxied?.data?.audio_base64;
+          if (b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const safeName = (trackName || 'track').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60) + '.mp3';
+            const rehosted = await base44.integrations.Core.UploadPublicFile({
+              file: new File([bytes], safeName, { type: proxied.data.content_type || 'audio/mpeg' }),
+            });
+            file_url = rehosted.file_url;
+          }
+        } catch (rehostErr) {
+          console.warn('Suno re-host failed — room will play the CDN link but live spectral analysis will be CORS-blocked:', rehostErr);
+        }
       } else {
         const uploaded = await base44.integrations.Core.UploadPublicFile({ file });
         file_url = uploaded.file_url;
