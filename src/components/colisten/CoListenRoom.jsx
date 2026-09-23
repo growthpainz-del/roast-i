@@ -41,12 +41,18 @@ export default function CoListenRoom({ session, onLeave }) {
 
   const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
-    const playheadTime = atTime ?? currentTimeRef.current;
+    // Anchor every comment to where the song ACTUALLY is: the LLM only picks
+    // offsets from now, and we stamp the absolute timestamp ourselves — so
+    // timestamps can never drift back to 0 or ignore a moved playhead.
+    const playheadTime = Math.floor(atTime ?? currentTimeRef.current);
+    const audioEl = audioPlayerRef.current?.getAudioElement?.();
+    const trackDuration = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are a live AI music critic in a co-listening session for the track "${trackName}".
-The playhead is currently at ${Math.floor(playheadTime)}s.
-Generate 4-6 sharp, punchy commentary moments spaced 10-20s apart starting from ${Math.floor(playheadTime)}s.
+The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
+Generate 4-6 sharp, punchy commentary moments for the moments the listeners are ABOUT TO hear.
+Each moment has an "offset" in seconds FROM NOW: use 0, 10, 20, 30, 40, 50s.
 Mix: savage technical critique, genuine praise, vibe checks, production observations.
 Be SPECIFIC: mixing decisions, frequency balance, vocal presence, groove, arrangement choices.
 Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel real and reactive.`,
@@ -58,11 +64,11 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
               items: {
                 type: "object",
                 properties: {
-                  timestamp: { type: "number" },
+                  offset: { type: "number" },
                   message: { type: "string" },
                   type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
                 },
-                required: ["timestamp", "message", "type"]
+                required: ["offset", "message", "type"]
               }
             }
           },
@@ -71,11 +77,13 @@ Each comment: 1-2 sentences MAX. This is live chat, not an essay. Make it feel r
       });
 
       for (const comment of (result.commentary || [])) {
+        let ts = playheadTime + Math.max(0, Math.floor(comment.offset || 0));
+        if (trackDuration) ts = Math.min(ts, Math.max(0, trackDuration - 1));
         await base44.entities.Comment.create({
           session_id: sessionId,
           user_name: '🔥 FRENZY',
           message: comment.message,
-          timestamp: comment.timestamp,
+          timestamp: ts,
           is_ai_commentary: true,
           commentary_type: comment.type
         });

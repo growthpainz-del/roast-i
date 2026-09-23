@@ -12,12 +12,31 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef(null);
 
-  const generateAICommentary = async (sessionId, trackName) => {
+  // Read the track's real length so commentary timestamps span the whole song
+  // instead of the old hardcoded 0-105s range.
+  const probeAudioDuration = (url) => new Promise((resolve) => {
+    let settled = false;
+    const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+    try {
+      const audio = new Audio();
+      audio.preload = 'metadata';
+      audio.addEventListener('loadedmetadata', () => finish(Number.isFinite(audio.duration) ? Math.floor(audio.duration) : null));
+      audio.addEventListener('error', () => finish(null));
+      setTimeout(() => finish(null), 5000);
+      audio.src = url;
+    } catch {
+      finish(null);
+    }
+  });
+
+  const generateAICommentary = async (sessionId, trackName, trackDuration) => {
     try {
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `Generate detailed timestamp-based live commentary for an AI music track called "${trackName}".
 
-Create 8-12 specific commentary moments at timestamps (0, 15, 30, 45, 60, 75, 90, 105s, etc.) mixing:
+Create 8-12 specific commentary moments ${trackDuration
+          ? `spread EVENLY across the whole track — it is ${trackDuration} seconds long, so use timestamps covering 0 up to ${Math.max(0, trackDuration - 1)}s`
+          : 'at timestamps (0, 15, 30, 45, 60, 75, 90, 105s, etc.)'} mixing:
 - Technical analysis (mixing, frequencies, sound design)
 - Savage but constructive critique
 - Occasional genuine praise
@@ -45,13 +64,16 @@ Be EXTREMELY SPECIFIC about production details.`,
         }
       });
 
-      // Save AI commentary as special comments
+      // Save AI commentary as special comments — clamp timestamps to the track
+      const maxTs = trackDuration ? Math.max(0, trackDuration - 1) : null;
       for (const comment of result.commentary) {
+        let ts = Math.max(0, Math.floor(comment.timestamp || 0));
+        if (maxTs !== null) ts = Math.min(ts, maxTs);
         await base44.entities.Comment.create({
           session_id: sessionId,
           user_name: 'AI Analyst',
           message: comment.message,
-          timestamp: comment.timestamp,
+          timestamp: ts,
           is_ai_commentary: true,
           commentary_type: comment.type
         });
@@ -88,8 +110,10 @@ Be EXTREMELY SPECIFIC about production details.`,
         listener_count: 0
       });
 
-      // Generate AI commentary in background
-      generateAICommentary(session.id, trackName);
+      // Generate AI commentary in background, spanning the track's real length
+      probeAudioDuration(file_url).then((trackDuration) => {
+        generateAICommentary(session.id, trackName, trackDuration);
+      });
 
       // Save to session library
       await base44.entities.SessionLibrary.create({
