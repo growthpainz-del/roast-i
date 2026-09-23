@@ -91,6 +91,14 @@ export default function StatusChecker() {
                   <span className={`border rounded-full px-2.5 py-1 font-mono text-[10px] ${meta.cls}`}>
                     {meta.label}
                   </span>
+                  {r.colisten_session_id && (
+                    <Link
+                      to={`/CoListen?session=${encodeURIComponent(r.colisten_session_id)}`}
+                      className="bg-[#00ff00] text-black font-mono font-bold text-[10px] rounded-full px-2.5 py-1 hover:bg-[#ccff00] transition-colors"
+                    >
+                      JOIN THE ROOM
+                    </Link>
+                  )}
                   {r.roast_url && (
                     <a
                       href={r.roast_url}
