@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { cleanForSpeech } from '@/lib/frenzyVoiceLines';
+import { normalizeStorageUrl } from '@/lib/storageUrl';
 
 // Frenzy's spoken-commentary voice — her custom ElevenLabs voice, generated
 // server-side by the frenzySpeak function (key + voice ID live in secrets).
@@ -70,7 +71,7 @@ export function useFrenzyVoice({ sessionId, audioPlayerRef, enabled = false }) {
       // Every listener plays the SAME pre-rendered clip saved on the comment —
       // anonymous fans included (they can't call frenzySpeak themselves).
       // Older comments without a clip fall back to live synthesis (signed-in only).
-      let src = audioUrl || null;
+      let src = normalizeStorageUrl(audioUrl) || null;
       if (!src) {
         const res = await base44.functions.invoke('frenzySpeak', { text: cleanForSpeech(text), kind });
         src = `data:audio/mpeg;base64,${res.data.audio_b64}`;

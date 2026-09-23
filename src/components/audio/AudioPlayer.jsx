@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { normalizeStorageUrl } from '@/lib/storageUrl';
 
 const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekReady, onPlayingChange, initialTime = 0, disabled = false }, ref) => {
   const audioRef = useRef(null);
@@ -10,9 +11,10 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
   // audio plays fine but the analyser is fed silence ("CORS" banner). Only
   // request CORS mode from hosts that serve it — base44 file storage does;
   // arbitrary hosts (Suno CDN etc.) don't, and would fail to load entirely.
+  const srcUrl = normalizeStorageUrl(fileUrl);
   const crossOrigin = (() => {
     try {
-      const u = new URL(fileUrl, window.location.href);
+      const u = new URL(srcUrl, window.location.href);
       if (u.protocol === 'blob:' || u.protocol === 'data:') return 'anonymous';
       if (u.origin === window.location.origin) return 'anonymous';
       if (/(^|\.)base44\.(app|com)$/.test(u.hostname)) return 'anonymous';
@@ -140,7 +142,7 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
       animate={{ opacity: 1, y: 0 }}
       className="bg-black/80 border-2 border-[#00ff00]/40 rounded-lg p-4 backdrop-blur-sm"
     >
-      <audio ref={audioRef} src={fileUrl} crossOrigin={crossOrigin} />
+      <audio ref={audioRef} src={srcUrl} crossOrigin={crossOrigin} />
       
       <div className="space-y-3">
         {/* File name */}

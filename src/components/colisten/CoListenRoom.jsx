@@ -13,6 +13,7 @@ import SpectralFlagToasts from './SpectralFlagToasts';
 import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
+import { normalizeStorageUrl } from '@/lib/storageUrl';
 
 const WINDOW_SEC = 25;
 const normQuote = (q) => String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/(\w)\1{2,}/g, '$1').replace(/\s+/g, ' ').trim();
@@ -25,6 +26,9 @@ const canSpecSight = (url) => {
 
 export default function CoListenRoom({ session, onLeave }) {
   const [currentSession, setCurrentSession] = useState(session);
+  // Stored track URLs minted before the storage host change point at a dead
+  // path (404) — normalized once here; player, scan, and exports all use it.
+  const trackUrl = normalizeStorageUrl(session?.track_url || '');
   const [currentTime, setCurrentTime] = useState(0);
   const [listenerCount, setListenerCount] = useState(session.listener_count || 0);
   const [isHost, setIsHost] = useState(false);
@@ -131,9 +135,9 @@ export default function CoListenRoom({ session, onLeave }) {
   // off-thread, so playback keeps going. Commentary uses the live readings until it lands.
   useEffect(() => {
     if (!isHost || !lockMapReady || specStatus !== 'idle') return;
-    if (!canSpecSight(session.track_url)) { setSpecStatus('unavailable'); return; }
+    if (!canSpecSight(trackUrl)) { setSpecStatus('unavailable'); return; }
     setSpecStatus('scanning');
-    runSpecSightScan({ audioUrl: session.track_url, lockMap: lockMap || [] })
+    runSpecSightScan({ audioUrl: trackUrl, lockMap: lockMap || [] })
       .then((scan) => { specRef.current = scan; setSpecStatus('ready'); })
       .catch((e) => { console.error('Spec-Sight scan failed:', e); setSpecStatus('unavailable'); });
   }, [isHost, lockMapReady]);
@@ -541,7 +545,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
 
   const handleDownload = async () => {
     try {
-      const res = await fetch(session.track_url);
+      const res = await fetch(trackUrl);
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -553,7 +557,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
       URL.revokeObjectURL(blobUrl);
     } catch (e) {
       console.error('Download failed:', e);
-      window.open(session.track_url, '_blank');
+      window.open(trackUrl, '_blank');
     }
   };
 
@@ -658,7 +662,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                     playback while the host is live; fans listen free otherwise */}
                 <AudioPlayer 
                   ref={audioPlayerRef}
-                  fileUrl={session.track_url} 
+                  fileUrl={trackUrl} 
                   fileName={session.track_name}
                   onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
                   initialTime={currentSession.current_playback_position || 0}
