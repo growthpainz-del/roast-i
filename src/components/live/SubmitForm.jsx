@@ -17,6 +17,7 @@ export default function SubmitForm({ onSubmitted }) {
   const [customGenre, setCustomGenre] = useState('');
   const [vibes, setVibes] = useState('');
   const [notes, setNotes] = useState('');
+  const [lyrics, setLyrics] = useState('');
   const [file, setFile] = useState(null);
   const [stage, setStage] = useState('idle'); // idle | scanning | uploading | done
   const [stageNote, setStageNote] = useState('');
@@ -84,6 +85,7 @@ export default function SubmitForm({ onSubmitted }) {
       form.append('genre', genre === 'Other' ? customGenre : genre);
       form.append('vibe_tags', vibes);
       form.append('notes', notes);
+      form.append('lyrics', lyrics);
       form.append('scan', JSON.stringify(scan));
       form.append('file', file);
       const res = await fetch('/functions/frenzySubmission', { method: 'POST', body: form });
@@ -226,6 +228,19 @@ export default function SubmitForm({ onSubmitted }) {
           placeholder="Tell her the vision — she roasts against what you were aiming for, not a generic checklist."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
+          disabled={busy}
+        />
+      </div>
+
+      <div>
+        <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">
+          LYRICS (OPTIONAL — SHE ROASTS THE WORDS TOO)
+        </label>
+        <textarea
+          className={`${inputCls} min-h-[120px] resize-y`}
+          placeholder={'Paste your lyrics. Keep your [Verse] / [Chorus] / [Bridge] tags — she uses them to follow the song.'}
+          value={lyrics}
+          onChange={(e) => setLyrics(e.target.value)}
           disabled={busy}
         />
       </div>
