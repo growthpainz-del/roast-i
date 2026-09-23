@@ -14,6 +14,8 @@ import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } f
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
+import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
+import FrenzyLiveChat from './FrenzyLiveChat';
 
 const WINDOW_SEC = 25;
 const normQuote = (q) => String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/(\w)\1{2,}/g, '$1').replace(/\s+/g, ' ').trim();
@@ -122,6 +124,42 @@ export default function CoListenRoom({ session, onLeave }) {
     audioPlayerRef,
     enabled: frenzyVoiceOn,
   });
+
+  // Live banter layer (hybrid): a real-time mic conversation with Frenzy that
+  // receives non-interrupting song cues. The measured engine above stays the
+  // source of scored, timestamped roasts — this call is the riff on top.
+  const {
+    status: frenzyCallStatus,
+    agentSpeaking: frenzyCallSpeaking,
+    micMuted: frenzyMicMuted,
+    start: startFrenzyCall,
+    end: endFrenzyCall,
+    sendContext: sendFrenzyContext,
+    toggleMic: toggleFrenzyMic,
+  } = useFrenzyLiveAgent({ audioPlayerRef });
+  const lastCtxRef = useRef(0);
+  // Context pushes are throttled (per ElevenLabs' guidance: concise, not a
+  // flood) — a rapid fan-chat burst doesn't spam her conversation.
+  const sendLiveCtx = (text) => {
+    const now = Date.now();
+    if (now - lastCtxRef.current < 10000) return;
+    lastCtxRef.current = now;
+    sendFrenzyContext(text);
+  };
+  const startLiveCall = async () => {
+    await startFrenzyCall();
+    const audioEl = audioPlayerRef.current?.getAudioElement?.();
+    const dur = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
+    const playing = !!(audioEl && !audioEl.paused);
+    sendFrenzyContext(
+      `You're live in a ROAST-I co-listen room for the AI-made track "${session.track_name}"` +
+        `${session.artist_name ? ` by ${session.artist_name}` : ''}. ` +
+        `${listenerCount} listeners. The playhead is at ${Math.floor(currentTimeRef.current)}s` +
+        `${dur ? ` of ${dur}s` : ''} and the track is ${playing ? 'playing' : 'paused'}. ` +
+        'A separate roast engine posts your measured, timestamped commentary to the room — ' +
+        "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word."
+    );
+  };
 
   const { zones, flags, spectralActive, corsBlocked } = useLiveSpectralAnalysis({
     audioPlayerRef,
@@ -378,6 +416,35 @@ Mix of tone across critiques: savage but fair, genuine praise when it's earned, 
       if (commentaryWaitRef.current) clearInterval(commentaryWaitRef.current);
     };
   }, []);
+
+  // Live-call song cues #1: her own measured lines and the room's chat stream
+  // into the active conversation as non-interrupting context.
+  useEffect(() => {
+    const unsubscribe = base44.entities.Comment.subscribe((event) => {
+      if (event.type !== 'create') return;
+      const c = event.data;
+      if (!c || c.session_id !== session.id) return;
+      if (c.is_ai_commentary) {
+        sendLiveCtx(`Your roast engine just said (timestamp ${Math.floor(c.timestamp)}s): "${c.message}"`);
+      } else if (!/frenzy/i.test(c.user_name || '')) {
+        sendLiveCtx(`A listener${c.user_name ? ` named ${c.user_name}` : ''} wrote in the room chat: "${c.message}"`);
+      }
+    });
+    return unsubscribe;
+  }, [session.id]);
+
+  // Live-call song cues #2: a light playhead pulse while the call is up, so she
+  // always knows where the track is without being asked.
+  useEffect(() => {
+    if (frenzyCallStatus !== 'connected') return;
+    const id = setInterval(() => {
+      const el = audioPlayerRef.current?.getAudioElement?.();
+      const playing = !!(el && !el.paused);
+      const dur = Number.isFinite(el?.duration) ? Math.floor(el.duration) : null;
+      sendFrenzyContext(`Song cue: playhead at ${Math.floor(currentTimeRef.current)}s${dur ? ` of ${dur}s` : ''}, ${playing ? 'playing' : 'paused'}.`);
+    }, 20000);
+    return () => clearInterval(id);
+  }, [frenzyCallStatus]);
 
   // End-of-track wrap-up — one quick Frenzy summary when the song finishes.
   // Grounded in her own logged comments (and the lyrics) — never invented events.
@@ -665,6 +732,11 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                   fileUrl={trackUrl} 
                   fileName={session.track_name}
                   onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
+                  onPlayingChange={(playing) => {
+                    if (frenzyCallStatus === 'connected') {
+                      sendFrenzyContext(playing ? 'The track just started playing.' : 'The track just stopped — paused or finished.');
+                    }
+                  }}
                   initialTime={currentSession.current_playback_position || 0}
                   disabled={!isHost && currentSession.is_playing}
                 />
@@ -742,6 +814,16 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                 </button>
               </div>
             </CRTEffect>
+
+            {/* Live mic banter with Frenzy — the hybrid layer on top of the measured engine */}
+            <FrenzyLiveChat
+              status={frenzyCallStatus}
+              agentSpeaking={frenzyCallSpeaking}
+              micMuted={frenzyMicMuted}
+              onStart={startLiveCall}
+              onEnd={endFrenzyCall}
+              onToggleMic={toggleFrenzyMic}
+            />
 
             {/* Metrics dashboard */}
             <CommentaryMetricsDashboard sessionId={session.id} currentTime={Math.floor(currentTime)} />

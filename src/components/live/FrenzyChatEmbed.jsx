@@ -1,12 +1,11 @@
 import React, { useEffect } from 'react';
 import { Bot } from 'lucide-react';
+import { FRENZY_AGENT_ID } from '@/lib/frenzyAgent';
 
 // Frenzy's ElevenLabs voice chat, embedded straight into this page.
 // The widget is a web component: the script registers <elevenlabs-convai>,
 // which we render below. Frenzy must stay PUBLIC with auth disabled, and the
 // app's domains must stay in her widget Allowlist (Security tab).
-const ELEVENLABS_AGENT_ID = 'agent_0901kfp2vzr8efssbk8ps2a8xq54';
-
 export default function FrenzyChatEmbed() {
   useEffect(() => {
     if (document.getElementById('elevenlabs-widget-script')) return;
@@ -27,7 +26,7 @@ export default function FrenzyChatEmbed() {
       <p className="text-zinc-400 font-mono text-xs leading-relaxed mb-3">
         Voice chat with Frenzy right here — she'll walk you through locking your intent before the roast.
       </p>
-      <elevenlabs-convai agent-id={ELEVENLABS_AGENT_ID}></elevenlabs-convai>
+      <elevenlabs-convai agent-id={FRENZY_AGENT_ID}></elevenlabs-convai>
     </section>
   );
 }
