@@ -543,6 +543,32 @@ Mix of tone across critiques: savage technical critique, genuine praise, product
                   </div>
                 )}
 
+                {/* Host tools: Spec-Sight status + live lyrics */}
+                {isHost && (
+                  <div className="mt-4 space-y-2">
+                    <div className="font-mono text-[10px] text-[#00ff00]/60">
+                      SPEC-SIGHT:{' '}
+                      {specStatus === 'ready' && <span className="text-[#00ff00]">READY — instrument-level commentary on</span>}
+                      {specStatus === 'scanning' && <span className="text-yellow-400">SCANNING… (live readings until it lands)</span>}
+                      {specStatus === 'unavailable' && <span className="text-orange-400">UNAVAILABLE — using zone/live readings</span>}
+                      {specStatus === 'idle' && <span>WAITING FOR LOCK MAP</span>}
+                      {lockMap?.length ? ` · lock map: ${lockMap.map((e) => e.element).join(', ')}` : ' · no lock map (standard zones)'}
+                    </div>
+                    <textarea
+                      value={lyricsDraft}
+                      onChange={(e) => setLyricsDraft(e.target.value)}
+                      placeholder="LYRICS — paste or fix them live; keep [Verse]/[Chorus]/[Bridge] tags"
+                      className="w-full min-h-[70px] bg-black border border-[#00ff00]/30 rounded px-3 py-2 text-[#00ff00] font-mono text-xs focus:border-[#00ff00] focus:outline-none resize-y"
+                    />
+                    <button
+                      onClick={saveLyrics}
+                      className="px-3 py-1.5 bg-[#00ff00]/10 hover:bg-[#00ff00]/20 border border-[#00ff00]/30 text-[#00ff00] font-mono text-xs rounded"
+                    >
+                      {lyricsSaved ? 'LYRICS SAVED ✓' : 'SAVE LYRICS'}
+                    </button>
+                  </div>
+                )}
+
                 {/* Download button */}
                 <button
                   onClick={handleDownload}
