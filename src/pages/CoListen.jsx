@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, RefreshCw, Radio } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -6,6 +7,7 @@ import { useAuth } from '@/lib/AuthContext';
 import CreateSessionModal from '../components/colisten/CreateSessionModal';
 import SessionCard from '../components/colisten/SessionCard';
 import CoListenRoom from '../components/colisten/CoListenRoom';
+import RoastPanQueue from '../components/colisten/RoastPanQueue';
 
 export default function CoListen() {
   // Session creation is a host/artist action — anonymous fans only listen along,
@@ -18,6 +20,19 @@ export default function CoListen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pullStart, setPullStart] = useState(0);
   const [pullDistance, setPullDistance] = useState(0);
+  // ?session=<id> deep link — fans arrive here from JOIN THE ROOM on LiveSubmit's
+  // status check and land straight in their room instead of hunting the list.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const deepLinkId = searchParams.get('session');
+
+  useEffect(() => {
+    if (!deepLinkId) return;
+    let cancelled = false;
+    base44.entities.Session.get(deepLinkId)
+      .then((s) => { if (!cancelled && s) setActiveSession(s); })
+      .catch(() => { if (!cancelled) setSearchParams({}, { replace: true }); });
+    return () => { cancelled = true; };
+  }, [deepLinkId]);
 
   useEffect(() => {
     loadSessions();
@@ -58,6 +73,7 @@ export default function CoListen() {
 
   const handleLeaveSession = () => {
     setActiveSession(null);
+    if (deepLinkId) setSearchParams({}, { replace: true });
   };
 
   const handleExportSession = async (session) => {
@@ -212,6 +228,9 @@ export default function CoListen() {
           </button>
         </div>
 
+        {/* Host bridge: live submissions → one-click rooms */}
+        {isAuthenticated && <RoastPanQueue onOpenSession={handleJoinSession} />}
+
         {/* Sessions grid */}
         <div className="max-w-4xl mx-auto">
           <AnimatePresence mode="wait">
@@ -238,7 +257,11 @@ export default function CoListen() {
                   NO ACTIVE SESSIONS FOUND
                 </p>
                 <p className="text-[#00ff00]/30 font-mono text-sm">
-                  Be the first to start one!
+                  Rooms open when Frenzy pulls a track on the live.{' '}
+                  <Link to="/LiveSubmit" className="underline hover:text-[#00ff00]">
+                    Submit yours
+                  </Link>{' '}
+                  and check your status for the room link.
                 </p>
               </motion.div>
             ) : (
