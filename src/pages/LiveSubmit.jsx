@@ -33,9 +33,9 @@ export default function LiveSubmit() {
         {/* How it works */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {[
-            ['1. SUBMIT', 'Handle + track + file. Your browser scans it — takes a minute.'],
-            ['2. WATCH LIVE', "Frenzy calls you up on the show and locks the vision with you."],
-            ['3. GET ROASTED', 'Check back here with your handle for your roast link.'],
+            ['1. SUBMIT + EAR-VERIFY', 'Handle + track + file, then a 1-minute ear check. Your browser scans it.'],
+            ['2. JOIN THE ROOM', 'When Frenzy pulls your track, CHECK YOUR STATUS below shows JOIN THE ROOM — listen along live.'],
+            ['3. GET ROASTED', 'Your roast link lands in the same status check when she\'s done.'],
           ].map(([title, body]) => (
             <div key={title} className="border border-zinc-800 rounded-lg p-3 bg-black">
               <p className="text-[#00ff00] font-mono font-bold text-xs">{title}</p>
