@@ -221,11 +221,11 @@ export default function SubmitForm({ onSubmitted }) {
 
       <div>
         <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">
-          WHAT WERE YOU GOING FOR? (FRENZY READS THIS ON AIR)
+          WHAT WERE YOU GOING FOR? — PASTE THE GENERATION PROMPT YOU USED (FRENZY READS THIS ON AIR)
         </label>
         <textarea
           className={`${inputCls} min-h-[80px] resize-y`}
-          placeholder="Tell her the vision — she roasts against what you were aiming for, not a generic checklist."
+          placeholder="Paste the exact prompt that generated your track — style prompt, tags, everything. She roasts against what you actually asked for, not a generic checklist."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           disabled={busy}

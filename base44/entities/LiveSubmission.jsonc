@@ -52,7 +52,7 @@
       "type": "string"
     },
     "notes": {
-      "description": "The submitter's own words on what they were going for \u2014 Frenzy reads this on stream before the roast",
+      "description": "The generation prompt the submitter used to create the track \u2014 the exact style prompt/tags they generated it with, pasted verbatim on LiveSubmit. Frenzy reads this on stream before the roast and scores the render against what was actually asked for.",
       "type": "string"
     },
     "roast_url": {
