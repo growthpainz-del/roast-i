@@ -41,7 +41,15 @@ const AudioPlayer = React.forwardRef(({ fileUrl, fileName, onTimeUpdate, onSeekR
         setCurrentTime(time);
       }
     },
-    play: () => { audioRef.current?.play().then(() => setPlayState(true)).catch(() => {}); },
+    play: () => {
+      const el = audioRef.current;
+      if (!el) return;
+      // Autoplay can refuse on re-entry (activation race) — retry once briefly
+      // before giving up; the room surfaces a one-tap resume when it does.
+      el.play().then(() => setPlayState(true)).catch(() => {
+        setTimeout(() => el.play().then(() => setPlayState(true)).catch(() => {}), 800);
+      });
+    },
     pause: () => { audioRef.current?.pause(); setPlayState(false); },
     restart: () => {
       if (audioRef.current) { audioRef.current.currentTime = 0; setCurrentTime(0); audioRef.current.play().then(() => setPlayState(true)).catch(() => {}); }

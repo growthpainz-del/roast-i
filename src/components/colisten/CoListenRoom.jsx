@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText, Play } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -49,6 +49,13 @@ export default function CoListenRoom({ session, onLeave }) {
   const aiIntervalRef = useRef(null);
   const commentaryWaitRef = useRef(null);
   const lineFallbackRef = useRef(null);
+  const resumeCheckRef = useRef(null);
+  // Re-entry auto-resume can be refused by the browser's autoplay policy (the
+  // player's play() swallows it silently), leaving the room looking live but
+  // PAUSED — and the commentary loop only runs while the track plays, so
+  // Frenzy goes silent with no explanation. One-tap resume fixes it: a real
+  // user gesture is always allowed to start playback.
+  const [showResumeTap, setShowResumeTap] = useState(false);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -144,6 +151,7 @@ export default function CoListenRoom({ session, onLeave }) {
     status: frenzyCallStatus,
     agentSpeaking: frenzyCallSpeaking,
     micMuted: frenzyMicMuted,
+    secondsLeft: frenzyCallSecondsLeft,
     start: startFrenzyCall,
     end: endFrenzyCall,
     sendContext: sendFrenzyContext,
@@ -181,7 +189,9 @@ export default function CoListenRoom({ session, onLeave }) {
         `${listenerCount} listeners. The playhead is at ${Math.floor(currentTimeRef.current)}s` +
         `${dur ? ` of ${dur}s` : ''} and the track is ${playing ? 'playing' : 'paused'}. ` +
         'A separate roast engine posts your measured, timestamped commentary to the room — ' +
-        "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word."
+        "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word. " +
+        `Your tone mode for this room is ${toneById(currentSession.ai_personality || 'brutal').label.toUpperCase()}. ` +
+        toneDirective(currentSession.ai_personality)
     );
   };
 
@@ -248,6 +258,11 @@ export default function CoListenRoom({ session, onLeave }) {
         timestamp: Math.floor(currentTimeRef.current),
         commentary_type: 'reaction',
       });
+      // The live call agent keeps her own prompt — push the new directive into
+      // the open conversation too, so callers get the same tone switch.
+      if (frenzyCallStatus === 'connected') {
+        sendFrenzyContext(`The host just switched your tone mode to ${t.label.toUpperCase()}. ${toneDirective(mode)} Switch your delivery NOW — the facts stay identical.`);
+      }
     } catch (e) {
       console.error('Tone switch failed:', e);
     }
@@ -456,6 +471,14 @@ Stay inside your MODE's voice on every line — real production opinions, always
       }
     });
 
+    // If the auto-resume got refused (autoplay policy — common when re-entering
+    // on tablet/mobile browsers), surface a one-tap resume instead of a
+    // silently paused room with a silent Frenzy.
+    resumeCheckRef.current = setTimeout(() => {
+      const el = audioPlayerRef.current?.getAudioElement?.();
+      if (el && el.paused && (isHostRef.current || session.is_playing)) setShowResumeTap(true);
+    }, 2500);
+
     return () => {
       updateListenerCount(-1);
       unsubscribe();
@@ -463,6 +486,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
       if (aiIntervalRef.current) clearInterval(aiIntervalRef.current);
       if (commentaryWaitRef.current) clearInterval(commentaryWaitRef.current);
       if (lineFallbackRef.current) clearTimeout(lineFallbackRef.current);
+      if (resumeCheckRef.current) clearTimeout(resumeCheckRef.current);
     };
   }, []);
 
@@ -614,6 +638,13 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
         }, 75000);
       }, 1000);
     }
+  };
+
+  // One-tap resume when autoplay was blocked on re-entry — the click is a real
+  // user gesture, so this play() is always permitted. The banner hides itself
+  // the moment playback actually starts (onPlayingChange), never on click.
+  const resumePlayback = () => {
+    audioPlayerRef.current?.play();
   };
 
   const startHostBroadcast = () => {
@@ -796,6 +827,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                   fileName={session.track_name}
                   onTimeUpdate={(t) => { setCurrentTime(t); currentTimeRef.current = t; }}
                   onPlayingChange={(playing) => {
+                    if (playing) setShowResumeTap(false);
                     if (frenzyCallStatus === 'connected') {
                       sendFrenzyContext(playing ? 'The track just started playing.' : 'The track just stopped — paused or finished.');
                     }
@@ -804,6 +836,18 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                   disabled={!isHost && currentSession.is_playing}
                 />
                 
+                {showResumeTap && (
+                  <button
+                    onClick={resumePlayback}
+                    className="mt-3 w-full px-4 py-3 bg-purple-500/20 hover:bg-purple-500/30
+                               border border-purple-500/50 text-purple-300 font-mono text-sm rounded
+                               transition-all flex items-center justify-center gap-2 animate-pulse"
+                  >
+                    <Play className="w-4 h-4" />
+                    TAP TO RESUME — THE ROAST RUNS WHILE THE TRACK PLAYS
+                  </button>
+                )}
+
                 {!isHost && currentSession.is_playing && (
                   <div className="mt-2 flex items-center justify-center gap-2 text-[#00ff00]/50 font-mono text-xs">
                     <span className="animate-pulse">●</span>
@@ -921,6 +965,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
               status={frenzyCallStatus}
               agentSpeaking={frenzyCallSpeaking}
               micMuted={frenzyMicMuted}
+              secondsLeft={frenzyCallSecondsLeft}
               onStart={startLiveCall}
               onEnd={endFrenzyCall}
               onToggleMic={toggleFrenzyMic}

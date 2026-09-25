@@ -4,7 +4,7 @@ import { Bot, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 // hybrid. Her measured timestamped roasts keep coming from the room engine;
 // this call lets anyone in the room talk with her live while song cues
 // (playhead, engine lines, fan chat) stream into her conversation.
-export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, agentSpeaking, micMuted, onStart, onEnd, onToggleMic }) {
+export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, agentSpeaking, micMuted, secondsLeft, onStart, onEnd, onToggleMic }) {
   const connected = status === 'connected';
   const connecting = status === 'connecting';
 
@@ -16,9 +16,16 @@ export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, a
           <h2 className="text-pink-400 font-mono font-bold text-xs">LIVE FRENZY CALL</h2>
         </div>
         {connected && (
-          <span className={`font-mono text-[10px] flex items-center gap-1.5 ${agentSpeaking ? 'text-pink-400' : 'text-[#00ff00]'}`}>
-            <span className="animate-pulse">●</span>
-            {agentSpeaking ? 'SHE&apos;S TALKING' : 'LIVE — LISTENING'}
+          <span className="flex items-center gap-2">
+            <span className={`font-mono text-[10px] flex items-center gap-1.5 ${agentSpeaking ? 'text-pink-400' : 'text-[#00ff00]'}`}>
+              <span className="animate-pulse">●</span>
+              {agentSpeaking ? 'SHE&apos;S TALKING' : 'LIVE — LISTENING'}
+            </span>
+            {secondsLeft != null && (
+              <span className="font-mono text-[10px] text-white/40">
+                {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')} LEFT — AUTO-ENDS
+              </span>
+            )}
           </span>
         )}
         {connecting && (
@@ -28,7 +35,7 @@ export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, a
 
       <p className="text-zinc-400 font-mono text-xs leading-relaxed mb-3">
         {lineOpen
-          ? "Her line is open — talk with her live. She hears the song cues, the room chat, and what her roast engine already said."
+          ? "Her line is open — talk with her live, 3:00 max per call. She hears the song cues, the room chat, and what her roast engine already said."
           : "The roast speaks first. Her measured, timestamped verdict plays out to the end-of-track wrap — the call opens right after."}
       </p>
 

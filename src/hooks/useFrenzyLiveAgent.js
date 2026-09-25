@@ -14,11 +14,16 @@ import { FRENZY_AGENT_ID } from '@/lib/frenzyAgent';
 // restore value.
 const LIVE_DUCK_LEVEL = 0.25;
 
+// Per-call cap in seconds — the live agent bills by the minute, so no call
+// runs open-ended. The room shows a countdown and the call auto-ends.
+const LIVE_CALL_CAP_SECONDS = 180;
+
 export function useFrenzyLiveAgent({ audioPlayerRef }) {
   // idle | connecting | connected | error
   const [status, setStatus] = useState('idle');
   const [agentSpeaking, setAgentSpeaking] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(null);
   const convRef = useRef(null);
   const mutedRef = useRef(false);
 
@@ -43,6 +48,7 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
           setStatus('idle');
           setAgentSpeaking(false);
           setMicMuted(false);
+          setSecondsLeft(null);
           mutedRef.current = false;
         },
         onError: (e) => {
@@ -67,9 +73,28 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
     setStatus('idle');
     setAgentSpeaking(false);
     setMicMuted(false);
+    setSecondsLeft(null);
     mutedRef.current = false;
     try { await conv?.endSession(); } catch { /* already gone */ }
   }, []);
+
+  // Time cap — the call auto-ends when the countdown hits zero, so a bored
+  // room (or one troll) can't run the per-minute bill open-ended.
+  useEffect(() => {
+    if (status !== 'connected') return;
+    const startedAt = Date.now();
+    setSecondsLeft(LIVE_CALL_CAP_SECONDS);
+    const tick = setInterval(() => {
+      const left = LIVE_CALL_CAP_SECONDS - Math.floor((Date.now() - startedAt) / 1000);
+      if (left <= 0) {
+        clearInterval(tick);
+        end();
+      } else {
+        setSecondsLeft(left);
+      }
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [status, end]);
 
   // Non-interrupting context push — her live persona sees the room without
   // being forced to respond. No-op when no call is active.
@@ -113,5 +138,5 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
     convRef.current = null;
   }, []);
 
-  return { status, agentSpeaking, micMuted, start, end, sendContext, toggleMic };
+  return { status, agentSpeaking, micMuted, secondsLeft, start, end, sendContext, toggleMic };
 }

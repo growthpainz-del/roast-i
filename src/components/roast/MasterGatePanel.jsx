@@ -59,6 +59,14 @@ export default function MasterGatePanel({ analysisId, analysisData, declaredInte
         ...(historyNext ? { master_gate_history: historyNext } : {}),
         build_stamp: stamp,
       });
+      // Re-read the saved record: the panel's truth is what the database kept,
+      // never the optimistic object — after a ruling the UI can never drift
+      // from the stored status (PASS shown while the record still says WARN).
+      const saved = await base44.entities.Analysis.get(analysisId).catch(() => null);
+      const savedMg = saved?.master_gate || nextMg;
+      mgRef.current = savedMg;
+      onUpdate?.(savedMg, saved?.master_gate_history || historyNext);
+      return;
     } else {
       setSavingNote('Roast not saved yet — Master Gate result shown here only.');
     }
