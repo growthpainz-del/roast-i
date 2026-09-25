@@ -14,7 +14,7 @@ import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } f
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
-import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, applyBudget, fingerprintFromMessage } from '@/lib/frenzyCommentPolicy';
+import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
 import FrenzyLiveChat from './FrenzyLiveChat';
@@ -370,7 +370,7 @@ export default function CoListenRoom({ session, onLeave }) {
       policySeededRef.current = session.id;
       for (const c of existing) {
         if (c.commentary_type === 'summary' || c.commentary_type === 'reaction') continue;
-        const fp = fingerprintFromMessage(c.message, elementNames);
+        const fp = c.issue_fingerprint || fingerprintFromMessage(c.message, elementNames);
         fingerprintsRef.current[fp] = (fingerprintsRef.current[fp] || 0) + 1;
       }
     }
@@ -493,15 +493,21 @@ Stay inside your MODE's voice on every line — real production opinions, always
           if (!lyrics || !quotesAreReal(msg, lyrics)) continue;  // no invented lyric quotes
           const qs = quotedPhrases(msg).map(normQuote);
           if (qs.some((q) => usedLyricQuotes.has(q))) continue;   // no repeated lyric targets
+          const lyricVibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
+          if (!lyricVibe.pass) continue;
           qs.forEach((q) => usedLyricQuotes.add(q));
-          candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2 });
+          candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2, fingerprint: lyricVibe.fingerprint });
         } else if (isReaction) {
           const key = msg.toLowerCase().replace(/[^a-z ]/g, '');
           if (usedReactionsRef.current.some((r) => r.toLowerCase().replace(/[^a-z ]/g, '') === key)) continue;
           if (existingReactionTs.some((t) => Math.abs(t - ts) < 3)) continue;
+          // Finished-line check even on vibes: no absence claims in a break or
+          // undeclared section, no re-voicing an issue another line covered.
+          const vibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
+          if (!vibe.pass) continue;
           usedReactionsRef.current.push(msg);
           existingReactionTs.push(ts);
-          candidates.push({ message: msg, timestamp: ts, commentary_type: 'reaction', confidence: 0.7, severity: 1 });
+          candidates.push({ message: msg, timestamp: ts, commentary_type: 'reaction', confidence: 0.7, severity: 1, fingerprint: vibe.fingerprint });
         } else {
           if (windowCovered(ts)) continue;                       // someone already covered this stretch
           // Policy gate: evidence confidence, section-aware absence, one mention per issue.
@@ -530,7 +536,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
       for (const c of kept) {
         if (c.fingerprint) fingerprintsRef.current[c.fingerprint] = 1; // voiced once — repeats now only count
       }
-      await Promise.all(kept.map((c) => postFrenzyComment({ sessionId, message: c.message, timestamp: c.timestamp, commentary_type: c.commentary_type })));
+      await Promise.all(kept.map((c) => postFrenzyComment({ sessionId, message: c.message, timestamp: c.timestamp, commentary_type: c.commentary_type, fingerprint: c.fingerprint })));
     } catch (error) {
       console.error('Live AI analysis failed:', error);
     } finally {

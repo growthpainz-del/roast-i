@@ -67,7 +67,7 @@ const ISSUE_RULES = [
   ['collision', /collision|clash|clashing|fighting (over|for|with)|peaking together|stacked on/i],
   ['mud', /\bmud|low-?mid|cloudy|clouding|smear/i],
   ['buried', /buried|drowned|masked|swallow|can'?t hear (the|it|that|your)/i],
-  ['missing', /missing|absent|nowhere|never (shows up|shows|comes in|enters)|no sign of|isn'?t there/i],
+  ['missing', /missing|absent|nowhere|never (shows up|shows|comes in|enters)|no sign of|isn'?t there|no (vocals?|singing|voice|hook)|where'?d .{0,24} go|went (quiet|silent)|sound.{0,12}empty|nobody'?s? singing|disappear|vanish/i],
   ['dominating', /dominating|too loud|overpower|walking (all )?over|too hot|busting/i],
   ['quiet', /too quiet|too low\b|lost in the mix|underneath everything/i],
   ['harsh', /harsh|tinny|grating|piercing|ear-?splitting/i],
@@ -131,6 +131,34 @@ export function gateCandidate(candidate, { reliability, section, fingerprints, e
     return { pass: false, reason: 'low_confidence', confidence: conf };
   }
   return { pass: true, confidence: conf, fingerprint: fp };
+}
+
+// ── Finished-line check for vibe lines (reactions / lyric takes) ─────────────
+// Vibes aren't evidence-backed critiques, so the full gate doesn't apply — but
+// two hard rules follow her onto EVERY kind of line: never claim an absence the
+// intent doesn't declare, and never re-voice an issue another line covered.
+// Pure vibes ("ok, I see") carry no fingerprint and pass freely.
+export function gateVibeLine(candidate, { section, fingerprints, elementNames }) {
+  const msg = String(candidate.msg || '');
+  const el = inferElement(msg, elementNames);
+  const issueSlug = inferIssue(msg);
+  const namesVocal = /vocal|lead|voice/i.test(el) || (el === 'mix' && /vocal|lead|voice/i.test(msg));
+  // Absence: only when the line actually names an element — a lyric quote or a
+  // pure vibe is never a production claim.
+  if (issueSlug === 'missing' && (el !== 'mix' || namesVocal)) {
+    if (!section) return { pass: false, reason: 'missing_without_declared_structure' };
+    if (namesVocal && !section.vocalsExpected) return { pass: false, reason: 'vocals_correctly_absent' };
+    if (!namesVocal && !section.fills.has(el)) return { pass: false, reason: 'not_declared_for_section' };
+  }
+  // Only a vibe that NAMES an element counts as mentioning an issue — a pure
+  // vibe or a lyric quote never poisons a fingerprint slot.
+  const fp = el === 'mix' ? null : fingerprintOf(el, issueSlug);
+  if (!fp) return { pass: true, fingerprint: null }; // pure vibe — nothing to repeat
+  if (fingerprints && fingerprints[fp]) {
+    fingerprints[fp] = fingerprints[fp] + 1;
+    return { pass: false, reason: 'already_mentioned', fingerprint: fp };
+  }
+  return { pass: true, fingerprint: fp };
 }
 
 // ── The budget ───────────────────────────────────────────────────────────────

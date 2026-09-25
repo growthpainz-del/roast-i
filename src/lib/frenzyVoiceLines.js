@@ -92,7 +92,7 @@ async function speakToUrl(message, commentary_type) {
 
 // Create a Frenzy comment with its voice clip attached. If voicing fails the
 // comment is still posted (text-only) — the feed never waits on the voice.
-export async function postFrenzyComment({ sessionId, message, timestamp, commentary_type }) {
+export async function postFrenzyComment({ sessionId, message, timestamp, commentary_type, fingerprint }) {
   let audio_url = null;
   try {
     audio_url = await speakToUrl(message, commentary_type);
@@ -106,6 +106,7 @@ export async function postFrenzyComment({ sessionId, message, timestamp, comment
     timestamp,
     is_ai_commentary: true,
     commentary_type,
+    ...(fingerprint ? { issue_fingerprint: fingerprint } : {}),
     ...(audio_url ? { audio_url } : {}),
   });
 }
