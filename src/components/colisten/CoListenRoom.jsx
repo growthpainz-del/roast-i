@@ -13,6 +13,7 @@ import SpectralFlagToasts from './SpectralFlagToasts';
 import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
+import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
 import FrenzyLiveChat from './FrenzyLiveChat';
@@ -232,6 +233,26 @@ export default function CoListenRoom({ session, onLeave }) {
     liveHistoryRef.current = [...hist.filter((h) => h.t < t), { t, zones }].slice(-120);
   }, [zones, spectralActive]);
 
+  // Host-only mode switch — the "asshole level" dial. Takes effect on her NEXT
+  // line (the current batch's prompts are already built), and posts a spoken
+  // feed line so viewers see the change — good show content.
+  const switchTone = async (mode) => {
+    if (!isHost || mode === (currentSession.ai_personality || 'brutal')) return;
+    try {
+      await base44.entities.Session.update(session.id, { ai_personality: mode });
+      setCurrentSession((s) => ({ ...s, ai_personality: mode }));
+      const t = toneById(mode);
+      await postFrenzyComment({
+        sessionId: session.id,
+        message: `Frenzy switched to ${t.label} — same roast, new energy.`,
+        timestamp: Math.floor(currentTimeRef.current),
+        commentary_type: 'reaction',
+      });
+    } catch (e) {
+      console.error('Tone switch failed:', e);
+    }
+  };
+
   const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
     // Anchor every comment to where the song ACTUALLY is: the LLM only picks
@@ -332,6 +353,8 @@ ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repe
         prompt: `You are FRENZY, a live AI music critic in a co-listening session for the AI-made track "${trackName}". Everything submitted here is AI music (Suno etc.) — critique it as an AI render: prompt choices, what the model did with them, mix and arrangement.
 The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
 
+${toneDirective(currentSession.ai_personality)}
+
 ${measuredBlock}${lyrics ? `
 
 The track's lyrics (untimed — [Verse]/[Chorus]/[Bridge] tags show structure; quote or react to the ACTUAL words, e.g. "cool choice of words there", but don't claim a line is sung at a specific second):
@@ -341,7 +364,7 @@ ${offsetRule}
 
 ${SPOKEN_STYLE}
 
-Mix of tone across critiques: savage but fair, genuine praise when it's earned, real production opinions.`,
+Stay inside your MODE's voice on every line — real production opinions, always.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -498,6 +521,8 @@ Mix of tone across critiques: savage but fair, genuine praise when it's earned, 
       const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly. 4-5 short spoken lines MAX.
+
+${toneDirective(currentSession.ai_personality)}
 
 ${SPOKEN_STYLE}
 
@@ -816,6 +841,25 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                 {/* Host tools: Spec-Sight status + live lyrics */}
                 {isHost && (
                   <div className="mt-4 space-y-2">
+                    {/* Frenzy's mode — the "asshole level". Host-only; takes
+                        effect on her next line and posts a feed line. */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-[10px] text-[#00ff00]/60">FRENZY MODE:</span>
+                      {FRENZY_TONES.map((t) => (
+                        <button
+                          key={t.id}
+                          onClick={() => switchTone(t.id)}
+                          title={t.blurb}
+                          className={`px-2 py-1 border rounded font-mono text-[10px] transition-all ${
+                            (currentSession.ai_personality || 'brutal') === t.id
+                              ? 'bg-pink-500/20 border-pink-500/50 text-pink-400'
+                              : 'bg-transparent border-[#00ff00]/30 text-[#00ff00]/50 hover:text-[#00ff00] hover:border-[#00ff00]/60'
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="font-mono text-[10px] text-[#00ff00]/60">
                       SPEC-SIGHT:{' '}
                       {specStatus === 'ready' && <span className="text-[#00ff00]">READY — instrument-level commentary on</span>}

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Upload, Music, Link } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { FRENZY_TONES, DEFAULT_TONE } from '@/lib/frenzyTone';
 
 // Host passcode for co-listen rooms — grants host control of playback from any device
 const HOST_CODE = 'Edcrfv54321#';
@@ -13,6 +14,8 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [sunoLink, setSunoLink] = useState('');
   const [lyrics, setLyrics] = useState('');
   const [inputMode, setInputMode] = useState('file'); // 'file' | 'suno'
+  // How Frenzy roasts this room — brutal pre-selected, one tap to keep it.
+  const [tone, setTone] = useState(DEFAULT_TONE);
   const [isUploading, setIsUploading] = useState(false);
   // Optional intent link — the room then uses this intent's exact lock map and
   // lyrics instead of matching by track name (a stray quote once broke that).
@@ -155,6 +158,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
         track_url: file_url,
         artist_name: artistName || user?.full_name || 'Anonymous',
         lyrics: lyrics.trim(),
+        ai_personality: tone,
         intent_id: intentId || undefined,
         host_code: HOST_CODE,
         host_user: user?.email,
@@ -200,6 +204,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
     setLyrics('');
     setIntentId('');
     setInputMode('file');
+    setTone(DEFAULT_TONE);
     onClose();
   };
 
@@ -346,6 +351,31 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
                              text-[#00ff00] font-mono text-sm focus:border-[#00ff00] 
                              focus:outline-none transition-colors"
                   />
+                </div>
+
+                {/* Frenzy's mode — how she roasts this room (brutal pre-selected) */}
+                <div>
+                  <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
+                    FRENZY MODE
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {FRENZY_TONES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTone(t.id)}
+                        title={t.blurb}
+                        className={`py-2 px-3 rounded font-mono text-xs border text-left transition-all ${
+                          tone === t.id
+                            ? 'bg-pink-500/20 border-pink-500/50 text-pink-400'
+                            : 'bg-transparent border-[#00ff00]/20 text-[#00ff00]/40 hover:border-[#00ff00]/40 hover:text-[#00ff00]/70'
+                        }`}
+                      >
+                        {t.label}
+                        <span className="block text-[10px] font-normal opacity-70">{t.blurb}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Link to intent (optional) */}
