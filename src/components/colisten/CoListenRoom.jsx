@@ -14,7 +14,7 @@ import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } f
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
-import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage } from '@/lib/frenzyCommentPolicy';
+import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
 import FrenzyLiveChat from './FrenzyLiveChat';
@@ -369,8 +369,17 @@ export default function CoListenRoom({ session, onLeave }) {
       // never re-voices an issue a previous visit already covered.
       policySeededRef.current = session.id;
       for (const c of existing) {
+        // A stored fingerprint is authoritative for EVERY comment type —
+        // reactions carry issue fingerprints too, and skipping them let a
+        // re-entered room re-voice exactly the issue a reaction covered.
+        // Legacy "element:collision" values normalize onto the canonical slot.
+        if (c.issue_fingerprint) {
+          const fp = normalizeFingerprint(c.issue_fingerprint);
+          fingerprintsRef.current[fp] = (fingerprintsRef.current[fp] || 0) + 1;
+          continue;
+        }
         if (c.commentary_type === 'summary' || c.commentary_type === 'reaction') continue;
-        const fp = c.issue_fingerprint || fingerprintFromMessage(c.message, elementNames);
+        const fp = fingerprintFromMessage(c.message, elementNames);
         fingerprintsRef.current[fp] = (fingerprintsRef.current[fp] || 0) + 1;
       }
     }

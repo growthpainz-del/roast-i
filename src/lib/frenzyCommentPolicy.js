@@ -65,10 +65,10 @@ export function currentSectionAt(sections, t, duration) {
 // line; later ones only bump a counter the summary can call back once.
 const ISSUE_RULES = [
   ['collision', /collision|clash|clashing|fighting (over|for|with)|peaking together|stacked on/i],
-  ['mud', /\bmud|low-?mid|cloudy|clouding|smear/i],
+  ['mud', /\bmud|low-?mid|cloudy|clouding|smear|oatmeal|mush/i],
   ['buried', /buried|drowned|masked|swallow|can'?t hear (the|it|that|your)/i],
   ['missing', /missing|absent|nowhere|never (shows up|shows|comes in|enters)|no sign of|isn'?t there|no (vocals?|singing|voice|hook)|where'?d .{0,24} go|went (quiet|silent)|sound.{0,12}empty|nobody'?s? singing|disappear|vanish/i],
-  ['dominating', /dominating|too loud|overpower|walking (all )?over|too hot|busting/i],
+  ['dominating', /dominating|too loud|overpower|walking (all )?over|too hot|busting|drown\w*\s+out|suffocat\w*|eat(ing)?\s+(the|up)|hogging|out of hand|taking over|stealing|bulldoz\w*|steamroll\w*|crowding out|swamping/i],
   ['quiet', /too quiet|too low\b|lost in the mix|underneath everything/i],
   ['harsh', /harsh|tinny|grating|piercing|ear-?splitting/i],
   ['timing', /off-?(beat|grid)|rushing|dragging|\bflams?\b/i],
@@ -80,16 +80,50 @@ export function inferIssue(msg) {
 }
 
 export function inferElement(msg, elementNames) {
-  for (const n of [...(elementNames || [])].sort((a, b) => b.length - a.length)) {
+  // First-mention wins: the element a line names FIRST is almost always its
+  // subject ("the keys are suffocating the drums and vocals" is about the KEYS).
+  // Longest-first matching used to grab the longest name in the sentence
+  // ("vocals"), mis-fingerprinting the line so the real culprit could repeat.
+  // Ties at the same position go to the longer name ("sub bass" over "bass").
+  let best = null;
+  let bestPos = Infinity;
+  let bestLen = -1;
+  for (const n of elementNames || []) {
     const esc = String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(msg)) return String(n).toLowerCase();
+    const m = new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').exec(String(msg || ''));
+    if (!m) continue;
+    const pos = m.index + m[1].length;
+    if (pos < bestPos || (pos === bestPos && String(n).length > bestLen)) {
+      best = n;
+      bestPos = pos;
+      bestLen = String(n).length;
+    }
   }
-  return 'mix';
+  return best ? String(best).toLowerCase() : 'mix';
 }
 
-export const fingerprintOf = (element, issue) => `${element}:${issue}`;
+// One issue, one mention — and one ISSUE per element per listen. "Too loud"
+// phrasings come back as collision on critiques but dominating on vibes
+// depending on wording; to the listener they are the SAME complaint, so the
+// fingerprint collapses collision onto dominating. Without this, one keys
+// problem fragments into two slots and gets voiced twice.
+export const fingerprintOf = (element, issue) => {
+  const slug = String(issue || '').toLowerCase().trim();
+  return `${element}:${slug === 'collision' ? 'dominating' : slug}`;
+};
 export function fingerprintFromMessage(msg, elementNames) {
   return fingerprintOf(inferElement(msg, elementNames), inferIssue(msg));
+}
+
+// Fingerprints persisted before collision folded onto dominating still read
+// "element:collision". Seeding must normalize them into the canonical slot,
+// or a re-entered room forgets those issues were ever voiced.
+export function normalizeFingerprint(fp) {
+  const s = String(fp || '');
+  const i = s.lastIndexOf(':');
+  if (i === -1) return s;
+  const issue = s.slice(i + 1);
+  return s.slice(0, i + 1) + (issue === 'collision' ? 'dominating' : issue);
 }
 
 // ── The gate ────────────────────────────────────────────────────────────────
