@@ -21,6 +21,11 @@
       "description": "Name of the AI music maker",
       "type": "string"
     },
+    "call_line_open": {
+      "default": false,
+      "description": "Live Frenzy call gate \u2014 true once the call-in segment is open. The live call is a POST-ROAST segment: the measured timestamped roast (including the end-of-track wrap-up) speaks first, so the call never talks over it. Opened by the end-of-track summary landing, the track finishing (25s fallback), or the host's manual OPEN THE LINE NOW override; the host paths persist here so every listener's call button unlocks via room sync, and late joiners start unlocked. Never re-locked once open (a rewind doesn't close the line).",
+      "type": "boolean"
+    },
     "current_playback_position": {
       "default": 0,
       "description": "Current playback position in seconds for sync",

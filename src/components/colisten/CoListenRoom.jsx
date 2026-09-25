@@ -47,9 +47,15 @@ export default function CoListenRoom({ session, onLeave }) {
   const syncIntervalRef = useRef(null);
   const aiIntervalRef = useRef(null);
   const commentaryWaitRef = useRef(null);
+  const lineFallbackRef = useRef(null);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
   const [inviteCopied, setInviteCopied] = useState(false);
+  // Call-line gate: the live Frenzy call is a POST-ROAST segment — her measured
+  // timestamped verdict (and the end-of-track wrap) speaks first, the call
+  // opens after. Unlocked by the summary landing, the track ending (25s
+  // fallback), or the host opening the line. Never re-locked once open.
+  const [callLineOpen, setCallLineOpen] = useState(!!session.call_line_open);
   // Measured audio the commentary is grounded in (see commentaryGrounding.js):
   // the fan's full-track scan for rooms opened from the roast pan, plus the
   // room's own live analyser readings (one snapshot per second).
@@ -146,7 +152,19 @@ export default function CoListenRoom({ session, onLeave }) {
     lastCtxRef.current = now;
     sendFrenzyContext(text);
   };
+  // Host override + ended-fallback unlock: open the line and broadcast it so
+  // every listener's call button unlocks (room sync carries call_line_open).
+  const openCallLine = async () => {
+    setCallLineOpen(true);
+    try {
+      await base44.entities.Session.update(session.id, { call_line_open: true });
+    } catch (e) {
+      console.error('Failed to broadcast the open call line:', e);
+    }
+  };
+
   const startLiveCall = async () => {
+    if (!callLineOpen) return; // the call is a post-roast segment — never mid-verdict
     await startFrenzyCall();
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     const dur = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
@@ -385,6 +403,8 @@ Mix of tone across critiques: savage but fair, genuine praise when it's earned, 
       if (event.id === session.id && event.type === 'update') {
         setCurrentSession(event.data);
         setListenerCount(event.data.listener_count || 0);
+        // A host opening the line broadcasts here — every listener's button unlocks.
+        if (event.data.call_line_open) setCallLineOpen(true);
         
         // Sync playback state if not host — follow the host's play/pause transitions
         if (!isHostRef.current && audioPlayerRef.current) {
@@ -414,16 +434,23 @@ Mix of tone across critiques: savage but fair, genuine praise when it's earned, 
       if (syncIntervalRef.current) clearInterval(syncIntervalRef.current);
       if (aiIntervalRef.current) clearInterval(aiIntervalRef.current);
       if (commentaryWaitRef.current) clearInterval(commentaryWaitRef.current);
+      if (lineFallbackRef.current) clearTimeout(lineFallbackRef.current);
     };
   }, []);
 
   // Live-call song cues #1: her own measured lines and the room's chat stream
   // into the active conversation as non-interrupting context.
   useEffect(() => {
+    // Call-line unlock: her end-of-track summary is the roast's last word —
+    // once it exists (or lands live), the line is open for everyone in the room.
+    base44.entities.Comment.filter({ session_id: session.id, commentary_type: 'summary' }, 'created_date', 1)
+      .then((rows) => { if (rows?.length) setCallLineOpen(true); })
+      .catch(() => {});
     const unsubscribe = base44.entities.Comment.subscribe((event) => {
       if (event.type !== 'create') return;
       const c = event.data;
       if (!c || c.session_id !== session.id) return;
+      if (c.commentary_type === 'summary') setCallLineOpen(true);
       if (c.is_ai_commentary) {
         sendLiveCtx(`Your roast engine just said (timestamp ${Math.floor(c.timestamp)}s): "${c.message}"`);
       } else if (!/frenzy/i.test(c.user_name || '')) {
@@ -513,6 +540,12 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     if (audioEl) {
       audioEl.addEventListener('ended', () => {
+        // Call-line fallback: even if the wrap-up never lands (skip, stream
+        // drop, roast error) the line still opens — 25s gives the summary time
+        // to speak first. openCallLine broadcasts the open, so listeners whose
+        // own audio paused just short of 'ended' unlock too.
+        if (lineFallbackRef.current) clearTimeout(lineFallbackRef.current);
+        lineFallbackRef.current = setTimeout(() => openCallLine(), 25000);
         if (!isHostRef.current || summaryDoneRef.current) return;
         summaryDoneRef.current = true;
         triggerEndSummary();
@@ -817,6 +850,9 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
 
             {/* Live mic banter with Frenzy — the hybrid layer on top of the measured engine */}
             <FrenzyLiveChat
+              lineOpen={callLineOpen}
+              isHost={isHost}
+              onOpenLine={openCallLine}
               status={frenzyCallStatus}
               agentSpeaking={frenzyCallSpeaking}
               micMuted={frenzyMicMuted}

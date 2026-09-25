@@ -4,7 +4,7 @@ import { Bot, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 // hybrid. Her measured timestamped roasts keep coming from the room engine;
 // this call lets anyone in the room talk with her live while song cues
 // (playhead, engine lines, fan chat) stream into her conversation.
-export default function FrenzyLiveChat({ status, agentSpeaking, micMuted, onStart, onEnd, onToggleMic }) {
+export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, agentSpeaking, micMuted, onStart, onEnd, onToggleMic }) {
   const connected = status === 'connected';
   const connecting = status === 'connecting';
 
@@ -27,12 +27,34 @@ export default function FrenzyLiveChat({ status, agentSpeaking, micMuted, onStar
       </div>
 
       <p className="text-zinc-400 font-mono text-xs leading-relaxed mb-3">
-        Talk with her live while the room plays — she hears the song cues, her own
-        scored roasts, and the room chat, and riffs between the measured lines.
+        {lineOpen
+          ? "Her line is open — talk with her live. She hears the song cues, the room chat, and what her roast engine already said."
+          : "The roast speaks first. Her measured, timestamped verdict plays out to the end-of-track wrap — the call opens right after."}
       </p>
 
-      <div className="flex items-center gap-2">
-        {!connected && !connecting && (
+      <div className="flex items-center gap-2 flex-wrap">
+        {!connected && !connecting && !lineOpen && (
+          <>
+            <button
+              disabled
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-pink-500/10 border border-pink-500/25
+                         text-pink-400/50 font-mono text-xs rounded cursor-not-allowed select-none"
+            >
+              <Phone className="w-3 h-3" />
+              ROAST IN PROGRESS — LINE OPENS WHEN IT WRAPS
+            </button>
+            {isHost && (
+              <button
+                onClick={onOpenLine}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/40
+                           text-yellow-400 font-mono text-xs rounded hover:bg-yellow-500/20 transition-all"
+              >
+                OPEN THE LINE NOW
+              </button>
+            )}
+          </>
+        )}
+        {!connected && !connecting && lineOpen && (
           <button
             onClick={onStart}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-pink-500/20 border border-pink-500/40
