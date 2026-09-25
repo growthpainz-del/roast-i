@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2 } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -69,6 +69,10 @@ export default function CoListenRoom({ session, onLeave }) {
   const lyricsRef = useRef(session.lyrics || '');
   const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
   const [lyricsSaved, setLyricsSaved] = useState(false);
+  // The full written roast for this track — set when the room's submission has
+  // one (Frenzy roasting it on stream). Prefer the fan's shareable roast_url
+  // (opens without an account); fall back to the in-app roast page.
+  const [roastLink, setRoastLink] = useState(null);
   // Reaction memory — no repeated interjections, and "AI gonna AI" stays rare.
   const usedReactionsRef = useRef([]);
   const aiGonnaAiCountRef = useRef(0);
@@ -90,6 +94,7 @@ export default function CoListenRoom({ session, onLeave }) {
         if (session.live_submission_id) {
           const sub = await base44.entities.LiveSubmission.get(session.live_submission_id);
           scanRef.current = sub?.auto_sample_results || null;
+          setRoastLink(sub?.roast_url || (sub?.analysis_id ? `/roast/${sub.analysis_id}` : null));
           if (!lyricsRef.current && sub?.lyrics) {
             lyricsRef.current = sub.lyrics;
             if (!cancelled) setLyricsDraft(sub.lyrics);
@@ -845,6 +850,22 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                   <Download className="w-4 h-4" />
                   DOWNLOAD TRACK
                 </button>
+
+                {/* Link to the full written roast — appears once Frenzy has roasted this track */}
+                {roastLink && (
+                  <a
+                    href={roastLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 w-full px-4 py-2 bg-pink-500/10 hover:bg-pink-500/20
+                             border border-pink-500/30 text-pink-400 font-mono text-sm rounded
+                             transition-all flex items-center justify-center gap-2
+                             hover:shadow-[0_0_15px_rgba(236,72,153,0.3)]"
+                  >
+                    <FileText className="w-4 h-4" />
+                    READ THE FULL ROAST
+                  </a>
+                )}
               </div>
             </CRTEffect>
 
