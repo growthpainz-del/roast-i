@@ -14,6 +14,7 @@ import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } f
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
+import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, applyBudget, fingerprintFromMessage } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
 import FrenzyLiveChat from './FrenzyLiveChat';
@@ -92,6 +93,12 @@ export default function CoListenRoom({ session, onLeave }) {
   // while restarts/double-hosts within the same pass still dedupe.
   const lastPlayheadRef = useRef(0);
   const passEpochStartRef = useRef(Date.now());
+  // Commentary discipline state (frenzyCommentPolicy): the declared section
+  // timeline for absence checks, plus room-wide issue fingerprints — one line
+  // per issue; repeats only bump a counter for the summary's callback.
+  const arrangementRef = useRef(null);
+  const fingerprintsRef = useRef({});
+  const policySeededRef = useRef(null);
 
   // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
@@ -110,12 +117,17 @@ export default function CoListenRoom({ session, onLeave }) {
           if (sub?.intent_id) {
             const intent = await base44.entities.DeclaredIntent.get(sub.intent_id).catch(() => null);
             if (intent?.lock_map?.length) map = intent.lock_map;
+            if (intent?.arrangement_structure?.length) arrangementRef.current = intent.arrangement_structure;
+          }
+          if (!arrangementRef.current && sub?.intent_data?.arrangement_structure?.length) {
+            arrangementRef.current = sub.intent_data.arrangement_structure;
           }
         }
         // Host's own-track room linked to an intent: use it directly (exact lock map + lyrics).
         if (!map && session.intent_id) {
           const intent = await base44.entities.DeclaredIntent.get(session.intent_id).catch(() => null);
           if (intent?.lock_map?.length) map = intent.lock_map;
+          if (intent?.arrangement_structure?.length) arrangementRef.current = intent.arrangement_structure;
           if (!lyricsRef.current && intent?.lyrics) {
             lyricsRef.current = intent.lyrics;
             if (!cancelled) setLyricsDraft(intent.lyrics);
@@ -125,6 +137,7 @@ export default function CoListenRoom({ session, onLeave }) {
         if (!map) {
           const intents = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 1);
           if (intents?.[0]?.lock_map?.length) map = intents[0].lock_map;
+          if (intents?.[0]?.arrangement_structure?.length) arrangementRef.current = intents[0].arrangement_structure;
         }
       } catch (e) {
         console.error('Lock map resolution failed:', e);
@@ -285,7 +298,21 @@ export default function CoListenRoom({ session, onLeave }) {
     //  3. the live analyser's last 20s (reactive only)
     // Batches cover 75s ahead in 25s windows, matching the 75s loop —
     // a calmer cadence: roughly one comment every 15-20s, not a flood.
-    const spec = describeFromSpecSight(specRef.current, playheadTime, 75, WINDOW_SEC);
+    // Commentary discipline, part 1: lock-map reliability. Only calibrated/
+    // locked ranges may back an issue — estimate-range collisions and
+    // "dominating" events are filtered out before the LLM ever sees them.
+    const reliability = reliabilityOf(lockMap);
+    const elementNames = (lockMap || []).map((e) => String(e.element || '')).filter(Boolean);
+    const reliableNames = elementNames.filter((n) => reliability[n.toLowerCase()]?.status !== 'estimate');
+    const estimateNames = elementNames.filter((n) => !reliableNames.includes(n));
+    const reliableSet = new Set(reliableNames.map((n) => n.toLowerCase()));
+    const reliabilityNote = reliableNames.length
+      ? reliableNames.join(', ') + ' have calibrated/locked ranges — issues about them are fair game.'
+      : 'no instrument has a calibrated/locked range — do NOT raise any instrument-specific issue.';
+    const estimateNote = estimateNames.length
+      ? ' ESTIMATE-RANGE instruments (' + estimateNames.join(', ') + ') — never raise issues or collisions about these; describe what they are doing at most.'
+      : '';
+    const spec = describeFromSpecSight(specRef.current, playheadTime, 75, WINDOW_SEC, reliableSet);
     const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 75, WINDOW_SEC);
     const recent = spec || upcoming ? null : describeRecentLive(liveHistoryRef.current, playheadTime);
     const lyrics = lyricsRef.current;
@@ -326,6 +353,48 @@ export default function CoListenRoom({ session, onLeave }) {
       ? `\nLyric lines you ALREADY discussed in this room — pick something else or skip the lyrics item: ${[...usedLyricQuotes].map((q) => `"${q}"`).join(', ')}`
       : '';
 
+    // ── Commentary discipline (frenzyCommentPolicy.js) ──────────────────────
+    // Budget (~1 line per 30s of track, spent across this pass), section-aware
+    // absence checks, and room-wide issue fingerprints: one issue, one line —
+    // repeats only feed the end-of-track summary's callback.
+    const postedThisPass = existing.filter((c) => fromThisPass(c) && c.commentary_type !== 'summary');
+    const postedTs = postedThisPass.map((c) => Number(c.timestamp) || 0);
+    const remaining = lineBudget(trackDuration) - postedThisPass.length;
+    if (remaining <= 0) {
+      setIsAnalyzing(false);
+      return; // the room's line budget is spent — silence is the correct move
+    }
+    if (policySeededRef.current !== session.id) {
+      // Seed repeat memory from the room's own history so a re-entered room
+      // never re-voices an issue a previous visit already covered.
+      policySeededRef.current = session.id;
+      for (const c of existing) {
+        if (c.commentary_type === 'summary' || c.commentary_type === 'reaction') continue;
+        const fp = fingerprintFromMessage(c.message, elementNames);
+        fingerprintsRef.current[fp] = (fingerprintsRef.current[fp] || 0) + 1;
+      }
+    }
+    const section = currentSectionAt(arrangementRef.current, playheadTime, trackDuration);
+    const sectionNote = section
+      ? 'Currently in the declared section "' + section.name + '"' +
+        (section.energy ? ' (' + section.energy + ' energy)' : '') + '.' +
+        (section.vocalsExpected
+          ? ''
+          : ' This is a NON-VOCAL section (break/intro/outro/drop/instrumental) — vocals being absent here is correct and NEVER an issue.') +
+        ' Only call an element missing if the declared arrangement puts it in this section.'
+      : 'No declared section structure exists for this track — NEVER claim anything is missing or absent.';
+    const policyRule = [
+      'COMMENTARY POLICY (hard rules):',
+      '- Only raise an issue the measurements actually back; a steady, clean stretch earns silence, not filler.',
+      reliableNames.length
+        ? '- Issues are fair game ONLY for: ' + reliableNames.join(', ') + ' (calibrated/locked ranges). Never raise an issue or collision about an estimate-range instrument — describe at most.'
+        : '',
+      '- ABSENCE: ' + sectionNote,
+      '- ONE ISSUE, ONE MENTION: each distinct issue gets ONE line for the whole listen — never repeat or re-phrase an issue already covered. The end-of-track summary calls the repeats back with counts.',
+      '- BUDGET: at most ' + remaining + ' total lines this batch (critiques, reactions and lyrics all count). Rank by confidence x severity and write only the strongest — when in doubt, say less.'
+    ].filter(Boolean).join('\n');
+    const fieldsRule = 'For every "critique" item also fill: element (the exact lock-map instrument name it is about, or "mix" for the overall mix), issue (a short slug: mud, collision, buried, missing, dominating, quiet, harsh, timing, structure, praise — or your own 1-2 words), confidence (0-1: how solidly the measurements back this issue — be honest, not everything is a 0.9), severity (1-3: 3 = a real problem for the track).';
+
     let measuredBlock;
     let offsetRule;
     if (spec) {
@@ -340,10 +409,12 @@ COLLISIONS (two+ instruments peaking together — isolation is uncertain here):
 ${spec.collisions.length ? spec.collisions.join('\n') : '(none)'}
 
 INSTRUMENTS WHOSE FREQUENCY RANGES OVERLAP (can't always tell them apart):
-${spec.overlaps.length ? spec.overlaps.join(', ') : '(none)'}`;
+${spec.overlaps.length ? spec.overlaps.join(', ') : '(none)'}
+
+RANGE RELIABILITY: ${reliabilityNote}${estimateNote}`;
       offsetRule = `Write THREE kinds of items:
 
-A) kind "critique": one per allowed 25s window, offset = that window's offset. One or two short spoken lines on what's happening in THAT window — name the instruments by their lock-map names (${spec.elementNames.join(', ')}).${coverageRule}
+A) kind "critique": one per allowed 25s window, offset = that window's offset. One or two short spoken lines on what's happening in THAT window — name the instruments by their lock-map names (${spec.elementNames.join(', ')}). ${fieldsRule}${coverageRule}
 
 B) kind "reaction": 1-2 short spoken interjections, 2-8 words each, each at the offset of a TIMED EVENT or COLLISION above. Like a person listening along: "ok, I see", "yeah, cool", "I see what you're trying to do", "ooh, that's interesting", "oh, I heard that snare crack, good levels", "why is the snare busting my eardrums".
 - Level calls: praise when the instrument sits well (mix share balanced); complain when it's dominating the mix.
@@ -354,10 +425,10 @@ C) kind "lyrics" (only when the lyrics block above is present): AT MOST ONE item
 ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repeat or closely echo: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (upcoming) {
       measuredBlock = `MEASURED ENERGY for the next stretch of the track (per frequency zone, 100 = that zone's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
-      offsetRule = `Write one kind "critique" per allowed window (offset = that window's offset) describing what's happening there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know. The numbers are for YOU — never say them.${coverageRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
+      offsetRule = `Write one kind "critique" per allowed window (offset = that window's offset) describing what's happening there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know. The numbers are for YOU — never say them. ${fieldsRule}${coverageRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (recent) {
       measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
-      offsetRule = `Write 1 kind "critique" item and at most 1 kind "reaction" interjection REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support, and never say the numbers.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
+      offsetRule = `Write 1 kind "critique" item and at most 1 kind "reaction" interjection REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support, and never say the numbers. ${fieldsRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
     } else {
       measuredBlock = 'No measurements are available yet.';
       offsetRule = `Write 1 kind "reaction" vibe check with offset 0. Do NOT describe specific production events you cannot know.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
@@ -369,6 +440,8 @@ ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repe
 The playhead is currently at ${playheadTime}s${trackDuration ? ` of a ${trackDuration}s track` : ''}.
 
 ${toneDirective(currentSession.ai_personality)}
+
+${policyRule}
 
 ${measuredBlock}${lyrics ? `
 
@@ -391,7 +464,11 @@ Stay inside your MODE's voice on every line — real production opinions, always
                   offset: { type: "number" },
                   message: { type: "string" },
                   kind: { type: "string", enum: ["critique", "reaction", "lyrics"] },
-                  type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] }
+                  type: { type: "string", enum: ["analysis", "roast", "praise", "technical", "vibe_check"] },
+                  element: { type: "string" },
+                  issue: { type: "string" },
+                  confidence: { type: "number" },
+                  severity: { type: "number" }
                 },
                 required: ["offset", "message", "kind", "type"]
               }
@@ -402,7 +479,8 @@ Stay inside your MODE's voice on every line — real production opinions, always
       });
 
       const items = [...(result.commentary || [])].sort((a, b) => (a.offset || 0) - (b.offset || 0));
-      const toPost = [];
+      const candidates = [];
+      const batchFps = new Set();
       for (const comment of items) {
         const isReaction = comment.kind === 'reaction';
         const isLyric = comment.kind === 'lyrics';
@@ -416,21 +494,43 @@ Stay inside your MODE's voice on every line — real production opinions, always
           const qs = quotedPhrases(msg).map(normQuote);
           if (qs.some((q) => usedLyricQuotes.has(q))) continue;   // no repeated lyric targets
           qs.forEach((q) => usedLyricQuotes.add(q));
+          candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2 });
         } else if (isReaction) {
           const key = msg.toLowerCase().replace(/[^a-z ]/g, '');
           if (usedReactionsRef.current.some((r) => r.toLowerCase().replace(/[^a-z ]/g, '') === key)) continue;
           if (existingReactionTs.some((t) => Math.abs(t - ts) < 3)) continue;
           usedReactionsRef.current.push(msg);
           existingReactionTs.push(ts);
+          candidates.push({ message: msg, timestamp: ts, commentary_type: 'reaction', confidence: 0.7, severity: 1 });
         } else {
           if (windowCovered(ts)) continue;                       // someone already covered this stretch
+          // Policy gate: evidence confidence, section-aware absence, one mention per issue.
+          const verdict = gateCandidate(
+            { msg, element: comment.element, issue: comment.issue, confidence: comment.confidence, type: comment.type },
+            { reliability, section, fingerprints: fingerprintsRef.current, elementNames }
+          );
+          if (!verdict.pass) continue;
+          if (batchFps.has(verdict.fingerprint)) continue;       // same issue twice in one batch
+          batchFps.add(verdict.fingerprint);
           existingCritiqueTs.push(ts);
+          candidates.push({
+            message: msg,
+            timestamp: ts,
+            commentary_type: comment.type,
+            confidence: verdict.confidence,
+            severity: Math.max(1, Math.min(3, Number(comment.severity) || 2)),
+            fingerprint: verdict.fingerprint,
+          });
         }
         if (/ai gonna ai/i.test(msg)) aiGonnaAiCountRef.current += 1;
-        toPost.push({ message: msg, timestamp: ts, commentary_type: isReaction ? 'reaction' : isLyric ? 'lyrics' : comment.type });
       }
-      // Voice every line once (in parallel) and post it with its audio clip.
-      await Promise.all(toPost.map((c) => postFrenzyComment({ sessionId, ...c })));
+      // Budget: rank by confidence x severity, keep only what the room has
+      // left, and never land two lines within 20 seconds of each other.
+      const kept = applyBudget({ candidates, postedTs, remaining });
+      for (const c of kept) {
+        if (c.fingerprint) fingerprintsRef.current[c.fingerprint] = 1; // voiced once — repeats now only count
+      }
+      await Promise.all(kept.map((c) => postFrenzyComment({ sessionId, message: c.message, timestamp: c.timestamp, commentary_type: c.commentary_type })));
     } catch (error) {
       console.error('Live AI analysis failed:', error);
     } finally {
@@ -543,15 +643,22 @@ Stay inside your MODE's voice on every line — real production opinions, always
       // One wrap-up per room — a replay or a second host never adds another.
       if (past.some((c) => c.commentary_type === 'summary')) return;
       const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
+      // The ONE place a recurring issue gets its callback: fingerprints whose
+      // repeat count grew during the listen ("that low-mid mud came back 5 times").
+      const recurring = Object.entries(fingerprintsRef.current).filter(([, n]) => n > 1);
+      const recurringBlock = recurring.length
+        ? '\nRECURRING ISSUES (each was voiced once and kept coming back — you may call each back ONCE, with its count, e.g. "and that low-mid mud? came back five times"):\n' +
+          recurring.map(([fp, n]) => '- ' + fp + ' — came back ' + n + ' times').join('\n') + '\n'
+        : '';
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly. 4-5 short spoken lines MAX.
+        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''}${recurring.length ? ' one quick callback on the issue(s) that kept recurring,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly. 4-5 short spoken lines MAX.
 
 ${toneDirective(currentSession.ai_personality)}
 
 ${SPOKEN_STYLE}
 
 YOUR OWN COMMENTS DURING THE LISTEN:
-${heard || '(none logged)'}
+${heard || '(none logged)'}${recurringBlock}
 
 ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
         response_json_schema: {
