@@ -65,14 +65,13 @@ export async function findFile(auth, name, folderId) {
   return data.files && data.files[0] ? data.files[0] : null;
 }
 
-// Upload a JSON object as a NEW file (no overwrite). Returns { id, name } or { error }.
-export async function uploadJsonNew(auth, fileName, folderId, contentObj) {
-  const content = JSON.stringify(contentObj, null, 2);
+// Upload arbitrary text content as a NEW file (no overwrite). Returns { id, name } or { error }.
+export async function uploadTextNew(auth, fileName, folderId, content, contentType = 'text/plain') {
   const metadata = { name: fileName, parents: [folderId] };
   const boundary = 'roaster_' + Math.random().toString(36).slice(2);
   const bodyParts = [
     `--${boundary}`, 'Content-Type: application/json; charset=UTF-8', '', JSON.stringify(metadata),
-    `--${boundary}`, 'Content-Type: application/json', '', content,
+    `--${boundary}`, `Content-Type: ${contentType}; charset=UTF-8`, '', content,
     `--${boundary}--`, '',
   ].join('\r\n');
   const res = await fetch(`${UPLOAD_API}/files?uploadType=multipart&fields=id,name`, {
@@ -82,6 +81,11 @@ export async function uploadJsonNew(auth, fileName, folderId, contentObj) {
   });
   if (!res.ok) return { error: await res.text() };
   return await res.json();
+}
+
+// Upload a JSON object as a NEW file (no overwrite). Returns { id, name } or { error }.
+export async function uploadJsonNew(auth, fileName, folderId, contentObj) {
+  return uploadTextNew(auth, fileName, folderId, JSON.stringify(contentObj, null, 2), 'application/json');
 }
 
 // Upload a JSON file — creates or overwrites (by existingId) within a folder.
