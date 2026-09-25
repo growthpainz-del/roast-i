@@ -101,7 +101,12 @@ export function overlappingPairs(elements) {
   return pairs;
 }
 
-export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20) {
+// reliableElements (optional Set of lowercase element names): issue fuel is
+// withheld for estimate-range instruments — "dominating the mix" events and
+// collisions involving them never reach the LLM. Their level readouts still
+// show: describing what they're doing is fine, claiming issues is not.
+export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20, reliableElements = null) {
+  const reliableOk = (name) => !reliableElements || reliableElements.has(String(name || '').toLowerCase());
   const els = (scan?.elements || []).filter(
     (e) => Array.isArray(e.time_series) && e.time_series.length > 0 && (e.measured_energy || 0) > 0
   );
@@ -143,7 +148,7 @@ export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20)
       else if (now >= 0.85 && now - prev >= 0.3) events.push({ t: s, element: el.element, kind: 'hits hard', mag: now - prev });
       const others = shares.filter((_, k) => k !== i);
       const nextBest = others.length ? Math.max(...others) : 0;
-      if (shares[i] >= 0.7 && shares[i] > nextBest * 1.8) {
+      if (reliableOk(el.element) && shares[i] >= 0.7 && shares[i] > nextBest * 1.8) {
         events.push({ t: s, element: el.element, kind: 'dominating the mix', mag: shares[i] - nextBest });
       }
     });
@@ -151,6 +156,7 @@ export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20)
 
   const collisions = (scan.collisions || [])
     .filter((c) => c.end_sec > fromSec && c.start_sec < endSec && (c.end_sec - c.start_sec) >= 0.75)
+    .filter((c) => (c.elements || []).every((e) => reliableOk(e)))
     .map((c) => ({ t: Math.max(fromSec, Math.floor(c.start_sec)), elements: c.elements, len: c.end_sec - c.start_sec }));
 
   // Keep the strongest few, at least 3s apart, so reactions don't pile up.
