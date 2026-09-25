@@ -6,41 +6,24 @@
     "track_url"
   ],
   "properties": {
-    "ai_personality": {
-      "default": "brutal",
-      "description": "AI personality for this session",
-      "enum": [
-        "brutal",
-        "sarcastic",
-        "positive_troll",
-        "technical"
-      ],
+    "track_name": {
+      "description": "Name of the track",
+      "type": "string"
+    },
+    "track_url": {
+      "description": "URL of the audio file",
       "type": "string"
     },
     "artist_name": {
       "description": "Name of the AI music maker",
       "type": "string"
     },
-    "call_line_open": {
-      "default": false,
-      "description": "Live Frenzy call gate \u2014 true once the call-in segment is open. The live call is a POST-ROAST segment: the measured timestamped roast (including the end-of-track wrap-up) speaks first, so the call never talks over it. Opened by the end-of-track summary landing, the track finishing (25s fallback), or the host's manual OPEN THE LINE NOW override; the host paths persist here so every listener's call button unlocks via room sync, and late joiners start unlocked. Never re-locked once open (a rewind doesn't close the line).",
-      "type": "boolean"
-    },
-    "current_playback_position": {
-      "default": 0,
-      "description": "Current playback position in seconds for sync",
-      "type": "number"
-    },
-    "host_code": {
-      "description": "Host passcode \u2014 typing this code in the room claims host control of playback (play/pause authority + broadcast sync) from any device. Set at session creation; empty = host control stays with the session's creator only.",
-      "type": "string"
-    },
     "host_user": {
       "description": "Email of the session host who controls playback",
       "type": "string"
     },
-    "intent_id": {
-      "description": "DeclaredIntent linked to a host's own-track room (ROOM FOR MY OWN TRACK \u2192 link to intent). The room uses this intent's lock map and lyrics directly instead of matching by track name. Empty = fall back to name match.",
+    "host_code": {
+      "description": "Host passcode \u2014 typing this code in the room claims host control of playback (play/pause authority + broadcast sync) from any device. Set at session creation; empty = host control stays with the session's creator only.",
       "type": "string"
     },
     "is_active": {
@@ -53,25 +36,50 @@
       "description": "Whether the track is currently playing",
       "type": "boolean"
     },
+    "current_playback_position": {
+      "default": 0,
+      "description": "Current playback position in seconds for sync",
+      "type": "number"
+    },
     "listener_count": {
       "default": 0,
       "description": "Current number of listeners",
       "type": "number"
     },
-    "live_submission_id": {
-      "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via ROOM FOR MY OWN TRACK.",
-      "type": "string"
-    },
     "lyrics": {
       "description": "The track's lyrics, pasted at session creation. Fed to the AI roaster's context so live commentary and chat responses reference the actual words. Empty for instrumental tracks.",
       "type": "string"
     },
-    "track_name": {
-      "description": "Name of the track",
+    "ai_personality": {
+      "default": "brutal",
+      "description": "AI personality for this session",
+      "enum": [
+        "brutal",
+        "sarcastic",
+        "positive_troll",
+        "technical"
+      ],
       "type": "string"
     },
-    "track_url": {
-      "description": "URL of the audio file",
+    "call_line_open": {
+      "default": false,
+      "description": "Live Frenzy call gate \u2014 true once the call-in segment is open. The live call is a POST-ROAST segment: the measured timestamped roast (including the end-of-track wrap-up) speaks first, so the call never talks over it. Opened by the end-of-track summary landing, the track finishing (25s fallback), or the host's manual OPEN THE LINE NOW override; the host paths persist here so every listener's call button unlocks via room sync, and late joiners start unlocked. Never re-locked once open (a rewind doesn't close the line).",
+      "type": "boolean"
+    },
+    "conceded_fingerprints": {
+      "default": [],
+      "description": "Issue fingerprints Frenzy has CONCEDED after a listener won a challenge (chat or live call) \u2014 e.g. 'vocals:buried'. A concession settles the issue for the whole room and every later play: the roast engine never re-raises, re-phrases or calls these back, and the live call agent is told the argument is over. Written by generateAIResponse when a challenge reconciliation resolves as 'concede', using the challenged comment's own issue_fingerprint. Synced to every listener's room via session subscription.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "intent_id": {
+      "description": "DeclaredIntent linked to a host's own-track room (ROOM FOR MY OWN TRACK \u2192 link to intent). The room uses this intent's lock map and lyrics directly instead of matching by track name. Empty = fall back to name match.",
+      "type": "string"
+    },
+    "live_submission_id": {
+      "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via ROOM FOR MY OWN TRACK.",
       "type": "string"
     }
   },

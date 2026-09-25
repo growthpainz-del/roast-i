@@ -89,6 +89,26 @@ Respond in 2-3 sentences max. Stay in character but be genuine — a good critic
         resolution: challengeResponse.resolution
       });
 
+      // Concession persistence: a conceded issue is settled for the WHOLE room
+      // — the roast engine must not raise it again on the next play, and every
+      // listener's room (plus the live call agent) learns it via the session
+      // record's conceded list. The challenger may not own the session, so the
+      // write goes through the service role; the fingerprint comes from the
+      // challenged comment itself (legacy comments without one are skipped).
+      if (challengeResponse.resolution === 'concede' && originalComment.issue_fingerprint) {
+        try {
+          const freshSession = await base44.asServiceRole.entities.Session.get(session_id);
+          const existing = freshSession.conceded_fingerprints || [];
+          if (!existing.includes(originalComment.issue_fingerprint)) {
+            await base44.asServiceRole.entities.Session.update(session_id, {
+              conceded_fingerprints: [...existing, originalComment.issue_fingerprint]
+            });
+          }
+        } catch (e) {
+          console.error('Failed to record the concession on the session:', e);
+        }
+      }
+
       return Response.json({ success: true, comment: reconciliationComment });
     }
 

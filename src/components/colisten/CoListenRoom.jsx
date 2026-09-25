@@ -14,6 +14,7 @@ import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } f
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
+import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
@@ -99,6 +100,17 @@ export default function CoListenRoom({ session, onLeave }) {
   const arrangementRef = useRef(null);
   const fingerprintsRef = useRef({});
   const policySeededRef = useRef(null);
+  // Conceded issues: fingerprints Frenzy conceded after a listener won a
+  // challenge (room chat or during a live call). Synced from the session
+  // record so a concession from ANY device reaches this room — the roast
+  // engine never re-raises them, and the live call agent is told they're
+  // settled. Legacy 'element:collision' values normalize to the canonical slot.
+  const concededRef = useRef(new Set());
+  useEffect(() => {
+    concededRef.current = new Set(
+      (currentSession.conceded_fingerprints || []).map((fp) => normalizeFingerprint(fp)).filter(Boolean)
+    );
+  }, [currentSession.conceded_fingerprints]);
 
   // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
@@ -204,7 +216,8 @@ export default function CoListenRoom({ session, onLeave }) {
         'A separate roast engine posts your measured, timestamped commentary to the room — ' +
         "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word. " +
         `Your tone mode for this room is ${toneById(currentSession.ai_personality || 'brutal').label.toUpperCase()}. ` +
-        toneDirective(currentSession.ai_personality)
+        toneDirective(currentSession.ai_personality) + ' ' + LIVE_CALL_RULES +
+        concededIssuesBlock([...concededRef.current])
     );
   };
 
@@ -400,6 +413,9 @@ export default function CoListenRoom({ session, onLeave }) {
         : '',
       '- ABSENCE: ' + sectionNote,
       '- ONE ISSUE, ONE MENTION: each distinct issue gets ONE line for the whole listen — never repeat or re-phrase an issue already covered. The end-of-track summary calls the repeats back with counts.',
+      concededRef.current.size
+        ? '- CONCEDED: ' + [...concededRef.current].join(', ') + ' — these were conceded after a listener won the argument. NEVER raise, re-phrase, or call them back.'
+        : '',
       '- BUDGET: at most ' + remaining + ' total lines this batch (critiques, reactions and lyrics all count). Rank by confidence x severity and write only the strongest — when in doubt, say less.'
     ].filter(Boolean).join('\n');
     const fieldsRule = 'For every "critique" item also fill: element (the exact lock-map instrument name it is about, or "mix" for the overall mix), issue (a short slug: mud, collision, buried, missing, dominating, quiet, harsh, timing, structure, praise — or your own 1-2 words), confidence (0-1: how solidly the measurements back this issue — be honest, not everything is a 0.9), severity (1-3: 3 = a real problem for the track).';
@@ -504,6 +520,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
           if (qs.some((q) => usedLyricQuotes.has(q))) continue;   // no repeated lyric targets
           const lyricVibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
           if (!lyricVibe.pass) continue;
+          if (lyricVibe.fingerprint && concededRef.current.has(lyricVibe.fingerprint)) continue; // conceded — settled
           qs.forEach((q) => usedLyricQuotes.add(q));
           candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2, fingerprint: lyricVibe.fingerprint });
         } else if (isReaction) {
@@ -514,6 +531,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
           // undeclared section, no re-voicing an issue another line covered.
           const vibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
           if (!vibe.pass) continue;
+          if (vibe.fingerprint && concededRef.current.has(vibe.fingerprint)) continue; // conceded — settled
           usedReactionsRef.current.push(msg);
           existingReactionTs.push(ts);
           candidates.push({ message: msg, timestamp: ts, commentary_type: 'reaction', confidence: 0.7, severity: 1, fingerprint: vibe.fingerprint });
@@ -525,6 +543,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
             { reliability, section, fingerprints: fingerprintsRef.current, elementNames }
           );
           if (!verdict.pass) continue;
+          if (verdict.fingerprint && concededRef.current.has(verdict.fingerprint)) continue; // conceded — settled
           if (batchFps.has(verdict.fingerprint)) continue;       // same issue twice in one batch
           batchFps.add(verdict.fingerprint);
           existingCritiqueTs.push(ts);
@@ -618,6 +637,11 @@ Stay inside your MODE's voice on every line — real production opinions, always
       const c = event.data;
       if (!c || c.session_id !== session.id) return;
       if (c.commentary_type === 'summary') setCallLineOpen(true);
+      // A concession just landed (challenge reconciled as CONCEDED): tell the
+      // live call agent the argument is settled — she never brings it back.
+      if (c.commentary_type === 'reconciliation' && c.resolution === 'concede') {
+        sendLiveCtx("A listener just won that argument and it's been conceded — the issue is settled. Don't raise it again this call.");
+      }
       if (c.is_ai_commentary) {
         sendLiveCtx(`Your roast engine just said (timestamp ${Math.floor(c.timestamp)}s): "${c.message}"`);
       } else if (!/frenzy/i.test(c.user_name || '')) {
