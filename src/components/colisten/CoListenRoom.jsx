@@ -204,7 +204,32 @@ export default function CoListenRoom({ session, onLeave }) {
 
   const startLiveCall = async () => {
     if (!callLineOpen) return; // the call is a post-roast segment — never mid-verdict
-    await startFrenzyCall();
+    // {{frenzy_mode}}: her agent prompt keys its voice off this dynamic
+    // variable — the room's current mode at call start.
+    const modeLabel = toneById(currentSession.ai_personality || 'brutal').label.toUpperCase();
+    const elementNames = (lockMap || []).map((e) => String(e.element || '')).filter(Boolean);
+    await startFrenzyCall({
+      frenzyMode: modeLabel,
+      // On-call concessions: when she gives up an argument her agent calls
+      // record_concession; the handler persists the fingerprint to the room's
+      // conceded list (so the roast engine never re-raises it on the next
+      // play) and hands her back a line she can speak. A raw "element:issue"
+      // value is normalized; free text is fingerprinted from its wording.
+      clientTools: {
+        record_concession: async ({ fingerprint } = {}) => {
+          const raw = String(fingerprint || '').trim();
+          if (!raw) return "No issue named — nothing to concede.";
+          const fp = raw.includes(':') ? normalizeFingerprint(raw) : fingerprintFromMessage(raw, elementNames);
+          try {
+            await base44.functions.invoke('recordConcession', { session_id: session.id, fingerprint: fp });
+            return `Logged: ${fp} is conceded and settled — don't raise it again.`;
+          } catch (e) {
+            console.error('On-call concession save failed:', e);
+            return "Couldn't save that one — I'll keep it in mind anyway.";
+          }
+        },
+      },
+    });
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
     const dur = Number.isFinite(audioEl?.duration) ? Math.floor(audioEl.duration) : null;
     const playing = !!(audioEl && !audioEl.paused);

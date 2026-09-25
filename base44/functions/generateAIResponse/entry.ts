@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { recordConcededFingerprint } from '../../shared/concededFingerprints.ts';
 
 const PERSONALITY_PROMPTS = {
   brutal: "You are a ruthlessly savage AI music critic. No filter, pure destruction. Be harsh but hilarious.",
@@ -97,13 +98,7 @@ Respond in 2-3 sentences max. Stay in character but be genuine — a good critic
       // challenged comment itself (legacy comments without one are skipped).
       if (challengeResponse.resolution === 'concede' && originalComment.issue_fingerprint) {
         try {
-          const freshSession = await base44.asServiceRole.entities.Session.get(session_id);
-          const existing = freshSession.conceded_fingerprints || [];
-          if (!existing.includes(originalComment.issue_fingerprint)) {
-            await base44.asServiceRole.entities.Session.update(session_id, {
-              conceded_fingerprints: [...existing, originalComment.issue_fingerprint]
-            });
-          }
+          await recordConcededFingerprint(base44.asServiceRole, session_id, originalComment.issue_fingerprint);
         } catch (e) {
           console.error('Failed to record the concession on the session:', e);
         }

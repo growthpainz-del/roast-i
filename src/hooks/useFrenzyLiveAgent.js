@@ -27,13 +27,19 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
   const convRef = useRef(null);
   const mutedRef = useRef(false);
 
-  const start = useCallback(async () => {
+  // frenzyMode fills her agent prompt's {{frenzy_mode}} dynamic variable at
+  // session start (mid-call switches ride the context update instead — the
+  // SDK has no setDynamicVariables). clientTools maps tool names her agent
+  // may call mid-call; returning a string hands it back to her as the result.
+  const start = useCallback(async ({ frenzyMode, clientTools } = {}) => {
     if (convRef.current) return;
     setStatus('connecting');
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
       const conv = await Conversation.startSession({
         agentId: FRENZY_AGENT_ID,
+        ...(frenzyMode ? { dynamicVariables: { frenzy_mode: frenzyMode } } : {}),
+        ...(clientTools ? { clientTools } : {}),
         onStatusChange: (s) => {
           const v = typeof s === 'string' ? s : s?.status;
           if (v === 'connected') setStatus('connected');
