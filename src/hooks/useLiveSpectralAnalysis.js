@@ -1,11 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { computeZones, measureRange, ZONES } from '@/lib/spectralAnalysis';
+import { stepSpectralFlags, formatTime } from '@/lib/spectralFlagGate';
 
 const SAMPLE_INTERVAL_MS = 250;
 const PERSIST_INTERVAL_MS = 5000;
-const ENERGY_THRESHOLD_LOW = 0.30;
-const MUD_THRESHOLD = 0.75;
 
 export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, getCurrentTime, lockMapOverride }) {
   const [zones, setZones] = useState([]);
@@ -20,7 +19,10 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
   const pollIntervalRef = useRef(null);
   const lockMapRef = useRef([]);
   const snapshotBufferRef = useRef([]);
-  const activeFlagsRef = useRef(new Set());
+  // Episode state for the spectral flag gate (spectralFlagGate.js): vocal
+  // elements whose burial already toasted this episode, and mud saturation.
+  const buriedArmedRef = useRef(new Set());
+  const mudArmedRef = useRef(false);
   const corsCheckedRef = useRef(false);
   const wasPlayingRef = useRef(false);
   const getCurrentTimeRef = useRef(getCurrentTime);
@@ -106,42 +108,18 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
         };
       });
 
-      // Flag detection — buried vocals and mud
-      const newFlags = [];
-      for (const el of elementMeasurements) {
-        const elName = (el.element || '').toLowerCase();
-        const isVocal = /vocal|voice|lead|rap|whisper|chant/.test(elName);
-        if (isVocal && el.measured_energy < ENERGY_THRESHOLD_LOW) {
-          const flagKey = `buried_vocal_${el.element}_${Math.floor(currentTime)}`;
-          if (!activeFlagsRef.current.has(flagKey)) {
-            activeFlagsRef.current.add(flagKey);
-            newFlags.push({
-              id: flagKey,
-              type: 'buried_vocal',
-              element: el.element,
-              energy: el.measured_energy,
-              timestamp: currentTime,
-              message: `"${el.element}" energy ${el.measured_energy.toFixed(2)} below ${ENERGY_THRESHOLD_LOW} at ${formatTime(currentTime)}`,
-            });
-          }
-        }
-      }
-
-      const lowMid = zoneData.find(z => z.zone === 'low_mid');
-      if (lowMid && lowMid.energy > MUD_THRESHOLD) {
-        const mudKey = `mud_${Math.floor(currentTime)}`;
-        if (!activeFlagsRef.current.has(mudKey)) {
-          activeFlagsRef.current.add(mudKey);
-          newFlags.push({
-            id: mudKey,
-            type: 'mud',
-            zone: 'low_mid',
-            energy: lowMid.energy,
-            timestamp: currentTime,
-            message: `Low-mid zone ${(lowMid.energy * 100).toFixed(0)}% saturated at ${formatTime(currentTime)}`,
-          });
-        }
-      }
+      // Flag detection — episode-based, one toast per burial/mud episode
+      // (not one per second of the same stretch). See spectralFlagGate.js.
+      const { newFlags, mudArmed } = stepSpectralFlags({
+        elementMeasurements,
+        zoneData,
+        currentTime,
+        playing: !!audioPlayerRef.current?.isPlaying,
+        buriedArmed: buriedArmedRef.current,
+        mudArmed: mudArmedRef.current,
+        now: Date.now(),
+      });
+      mudArmedRef.current = mudArmed;
 
       if (newFlags.length > 0) {
         setFlags(prev => [...prev, ...newFlags].slice(-20));
@@ -245,10 +223,4 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
   }, [trackName, sessionId, audioPlayerRef]);
 
   return { zones, flags, spectralActive, corsBlocked };
-}
-
-function formatTime(sec) {
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
 }
