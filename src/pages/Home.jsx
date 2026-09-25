@@ -37,6 +37,7 @@ import MasteryCertificate from '../components/roast/MasteryCertificate';
 import CorrectionOverlay from '../components/roast/CorrectionOverlay';
 import SuggestionEngine from '../components/roast/SuggestionEngine';
 import ConvergenceBanner from '../components/roast/ConvergenceBanner';
+import MasterGatePanel from '../components/roast/MasterGatePanel';
 import LyricEditor from '../components/roast/LyricEditor';
 import LyricArchitect from '../components/roast/LyricArchitect';
 import SongStructureVisualizer from '../components/roast/SongStructureVisualizer';
@@ -2231,6 +2232,13 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
                     <PendingRulingCard analysisData={roastData} onSanctionApplied={() => setRoastData(prev => prev ? { ...prev } : prev)} />
                     <ShareButtons trackName={roastData?.track_name} verdict={roastData?.verdict} analysisId={sessionStorage.getItem('currentAnalysisId')} />
                     <ConvergenceBanner roastData={roastData} />
+                    <MasterGatePanel
+                      analysisId={sessionStorage.getItem('currentAnalysisId')}
+                      analysisData={roastData}
+                      declaredIntent={declaredIntent || roastData?.declared_intent}
+                      onSeek={seekFunction}
+                      onUpdate={(mg, mgHistory) => setRoastData(prev => prev ? { ...prev, master_gate: mg, ...(mgHistory ? { master_gate_history: mgHistory } : {}) } : prev)}
+                    />
                     {originalData && roastData && (
                       <ComparisonView original={originalData} remix={roastData} />
                     )}

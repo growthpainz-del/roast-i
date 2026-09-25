@@ -211,6 +211,25 @@ export default function AnalysisDashboard() {
                     </div>
                   )}
 
+                  {/* Master Gate — streaming-readiness verdict (separate axis from the roast verdict) */}
+                  {(() => {
+                    const ms = a.master_gate?.status || 'PENDING';
+                    const msCls = {
+                      PASS: 'text-[#00ff00] bg-[#00ff00]/10 border-[#00ff00]/30',
+                      WARN: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
+                      FAIL: 'text-red-400 bg-red-500/10 border-red-500/30',
+                      PENDING: 'text-white/40 bg-white/5 border-white/10',
+                    }[ms];
+                    return (
+                      <div
+                        className={`shrink-0 px-2 py-1 rounded border ${msCls} font-mono text-[9px] font-bold tracking-wider`}
+                        title={`Master Gate: ${ms === 'PENDING' ? 'no mastered file checked yet' : `upload-readiness ${ms.toLowerCase()}`}`}
+                      >
+                        MASTER {ms}
+                      </div>
+                    );
+                  })()}
+
                   {/* Main info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">

@@ -96,7 +96,7 @@
     },
     "build_stamp": {
       "type": "string",
-      "description": "Top-level build version stamp \u2014 the version of the analysis pipeline that produced this record (e.g. v2026-08-06-provenance). Promoted from the buried spectral_analysis.enforcement_log.build_version so every future fix is cleanly datable: learn only from records built after X, without re-running the corpus audit each time the pipeline changes. Set at normalizeResult time."
+      "description": "Top-level build version stamp \u2014 the version of the analysis pipeline that produced this record (e.g. v2026-08-06-provenance). Promoted from the buried spectral_analysis.enforcement_log.build_version so every future fix is cleanly datable: learn only from records built after X, without re-running the corpus audit each time the pipeline changes. Set at normalizeResult time. Master Gate appends '+mg-v1' when it measures a master, so records measured by a future engine version can be told apart."
     },
     "lock_map_provenance_check": {
       "type": "object",
@@ -212,6 +212,17 @@
           "type": "boolean",
           "description": "True when no further action is needed (CLEARED). False = awaiting catalyst review."
         }
+      }
+    },
+    "master_gate": {
+      "type": "object",
+      "description": "MASTER GATE (mg-v1) \u2014 streaming-readiness pass on a FINISHED MASTER (the mixdown export the artist intends to upload; never a raw Suno render). A sibling of catalyst_check and delta, deliberately NOT inside metrics so mastering results can never leak into intent/delta scoring, phonetics or catalyst logic \u2014 the Roaster's creative verdict and the upload-safety verdict stay independent axes. Measured entirely in the artist's browser (browser-bs1770-v1 engine) on a file dropped into the Master Gate panel; the file never leaves the machine unless the artist uploads it. Shape: {schema_version:'mg-v1', status:'PASS'|'WARN'|'FAIL'|'PENDING', measured_at, source_file:{name, format, lossy, sample_rate, bit_depth, channels, duration_sec}, loudness:{integrated_lufs, lra_lu, short_term_max_lufs}, peaks:{true_peak_dbtp, sample_peak_dbfs, clipped_samples, longest_clip_run, clip_timestamps}, silence:{head_sec, tail_decay_ok, tail_dead_air_sec, gaps:[{start_sec,end_sec,duration_sec}]}, checks:[{id, label, target, result:'PASS'|'WARN'|'FAIL', value, message, fix, timestamps, artist_ruled_intentional}], engine:'browser-bs1770-v1'}. Rules: true peak FAILs above -1.0 dBTP and clipping FAILs on 3+ consecutive full-scale samples \u2014 the only two checks that can FAIL, because only those damage the audio; everything else (loudness outside -16..-9 LUFS, LRA outside 3..15 LU, head silence >1s, tail cut off / >3s dead air, mid-track gaps \u22650.5s below -45 dBFS, lossy format) is a WARN the artist can mark intentional (artist ears sovereign, same rule as lock_map). status PENDING = no mastered file checked yet \u2014 the default for every existing record (missing master_gate IS PENDING, never inferred as FAIL). A track can be creatively locked but master pending. A WARN marked artist_ruled_intentional stops counting against the overall verdict; FAIL rows carry no toggle."
+    },
+    "master_gate_history": {
+      "type": "array",
+      "description": "Chronological log of previous Master Gate results \u2014 the same approach as pass_history. Re-running Master Gate on a new export overwrites master_gate and pushes the prior result here (full master_gate snapshot with measured_at), so a re-mastered track keeps its before/after trail for audit. Never trimmed by the system \u2014 only appended to.",
+      "items": {
+        "type": "object"
       }
     },
     "delivery_prediction": {
