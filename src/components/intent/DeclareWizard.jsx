@@ -104,8 +104,16 @@ function Tile({ active, onClick, children }) {
   );
 }
 
-export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false }) {
-  const summaryIdx = STEPS.findIndex(s => s.key === 'summary');
+export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false, quickMode = false }) {
+  // QUICK MODE (live submissions): same component, same declared_intent output —
+  // only the tap-answerable steps are shown. Typed steps are skipped: their
+  // fields arrive prefilled from the fan's submission (generation prompt,
+  // lyrics, vibe tags) or stay blank, and blank means the roast stays silent —
+  // it never guesses. No studio DB writes; the live flow persists via
+  // frenzySubmission's lock_intent action.
+  const QUICK_KEYS = ['genre', 'feel', 'arc', 'ending', 'arrangement_structure', 'summary'];
+  const steps = quickMode ? STEPS.filter(s => QUICK_KEYS.includes(s.key)) : STEPS;
+  const summaryIdx = steps.findIndex(s => s.key === 'summary');
   // EDIT EXISTING: opened from the intent header / post-roast EDIT INTENT button
   // with the current locked intent. Seed the form from it and skip ALL draft
   // save/restore so a stale local/cloud draft can't overwrite the live intent,
@@ -113,9 +121,11 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // fresh wizard. Distinct from skipToReview (import flow): we stay navigable
   // from step 0 so the artist can edit through, not jump to summary.
   const editExisting = !skipToReview && !!initialIntent;
+  // Quick mode fans are anonymous — never persist or restore studio drafts.
+  const skipPersist = skipToReview || editExisting || quickMode;
   const [idx, setIdx] = useState(() => {
     if (skipToReview) return summaryIdx;
-    if (editExisting) return 0;
+    if (editExisting || quickMode) return 0;
     const s = localStorage.getItem('wizard_step');
     if (s) {
       try {
@@ -131,6 +141,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     if (skipToReview) return fromIntent(initialIntent);
     // EDIT EXISTING: seed from the live intent, ignore any stale local draft.
     if (editExisting) return fromIntent(initialIntent);
+    // QUICK MODE: the fan's submission prefill is the seed — never restore a stale draft.
+    if (quickMode) return fromIntent(initialIntent);
     const saved = localStorage.getItem('wizard_draft');
     if (saved) { try { return { ...DEFAULT_DRAFT, ...JSON.parse(saved) }; } catch {} }
     return fromIntent(initialIntent);
@@ -140,7 +152,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   const [expandedLyrics, setExpandedLyrics] = useState(false);
   const [inheritedSanctions, setInheritedSanctions] = useState([]);
   const [draftRestored, setDraftRestored] = useState(() => {
-    try { return !!localStorage.getItem('wizard_draft'); } catch { return false; }
+    try { return !quickMode && !!localStorage.getItem('wizard_draft'); } catch { return false; }
   });
   const [draftId, setDraftId] = useState(null);
   const [cloudSaving, setCloudSaving] = useState(false);
@@ -159,7 +171,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // Keep localStorage as an instant local cache (skipped in import-review mode —
   // imported intents are for immediate confirm, not draft persistence)
   useEffect(() => {
-    if (skipToReview || editExisting) return;
+    if (skipPersist) return;
     localStorage.setItem('wizard_step', JSON.stringify(idx));
     localStorage.setItem('wizard_draft', JSON.stringify(draft));
   }, [idx, draft, skipToReview, editExisting]);
@@ -168,7 +180,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // Skipped in import-review mode AND edit-existing mode — the live intent is
   // the source of truth, not a stale draft.
   useEffect(() => {
-    if (skipToReview || editExisting) return;
+    if (skipPersist) return;
     let cancelled = false;
     (async () => {
       try {
@@ -217,7 +229,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // Debounced auto-save of the draft to the database (skipped in import-review mode
   // so the imported intent creates a FRESH record on confirm, never reusing a draft)
   useEffect(() => {
-    if (skipToReview || editExisting) return;
+    if (skipPersist) return;
     if (skipCloud.current) { skipCloud.current = false; return; }
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
@@ -265,9 +277,9 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   }, [draft, idx, draftId, editExisting]);
 
   const set = (patch) => setDraft(d => ({ ...d, ...patch }));
-  const cur = STEPS[idx] || STEPS[0];
+  const cur = steps[idx] || steps[0];
   const isSummary = cur.key === 'summary';
-  const progress = isSummary ? 100 : Math.round((cur.num / 13) * 100);
+  const progress = isSummary ? 100 : quickMode ? Math.round(((idx + 1) / steps.length) * 100) : Math.round((cur.num / 13) * 100);
   const phoneticIdx = STEPS.findIndex(s => s.key === 'phonetic');
   const showPhoneticBadge = draft.phonetic_system && idx >= phoneticIdx;
 
@@ -277,14 +289,15 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       case 'genre': return !!draft.genre;
       case 'subgenre': return draft.subgenre.trim().length > 0;
       case 'bpm': return draft.bpmSkipped || (draft.bpm !== '' && !isNaN(Number(draft.bpm)));
-      case 'feel': return !!draft.feel;
-      case 'arc': return draft.emotional_arc.length > 0;
+      // Quick mode: blank feel/arc = the roast stays silent on it, never blocks.
+      case 'feel': return quickMode ? true : !!draft.feel;
+      case 'arc': return quickMode ? true : draft.emotional_arc.length > 0;
       case 'flavor': return draft.flavor_tags.length > 0 || draft.flavor_free_text.trim().length > 0;
       case 'vocal': return draft.vocal_style.length > 0 || draft.vocal_notes.trim().length > 0;
       case 'phonetic': return true;
       case 'arrangement': return draft.arrangement_intent.trim().length > 0;
       case 'arrangement_structure': return true; // optional checkable map — never blocks the wizard
-      case 'ending': return !!draft.ending_type;
+      case 'ending': return quickMode ? true : !!draft.ending_type;
       case 'style': return draft.style_spec.trim().length > 0;
       case 'lockmap': return Array.isArray(draft.lock_map) && draft.lock_map.length >= 2;
       case 'deviation': return true;
@@ -293,8 +306,8 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     }
   };
 
-  const goToKey = (key) => setIdx(STEPS.findIndex(s => s.key === key));
-  const next = () => { if (idx < STEPS.length - 1) setIdx(idx + 1); };
+  const goToKey = (key) => setIdx(steps.findIndex(s => s.key === key));
+  const next = () => { if (idx < steps.length - 1) setIdx(idx + 1); };
   const back = () => { if (idx > 0) setIdx(idx - 1); };
 
   const toggleArr = (field, val) => {
@@ -319,6 +332,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
 
   // Preview the next version number for the current track name
   useEffect(() => {
+    if (quickMode) return;
     let cancelled = false;
     (async () => {
       try {
@@ -342,6 +356,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // The artist sees what would be carried forward and can drop stale rulings
   // before locking — prevents append-only union across version history.
   useEffect(() => {
+    if (quickMode) return;
     let cancelled = false;
     (async () => {
       const name = draft.track_name.trim();
@@ -364,6 +379,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
   // is_current; falls back to most recent (covers the draft record the pre-scan
   // panel wrote to during authoring).
   useEffect(() => {
+    if (quickMode) return;
     let cancelled = false;
     (async () => {
       const name = draft.track_name.trim();
@@ -464,6 +480,14 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
     setLockMapWarning(false);
     setConfirming(true);
     const intent = buildIntent();
+    // QUICK MODE: no studio DB writes — the live flow persists server-side via
+    // frenzySubmission lock_intent. An uploaded intent JSON's non-wizard fields
+    // (lock_map, delivery_anchors, …) ride along through importRawRef.
+    if (quickMode) {
+      setConfirming(false);
+      onSubmit({ ...(importRawRef.current || {}), ...intent });
+      return;
+    }
     try {
       // Auto-increment version: find existing locked intents for this track, bump minor
       let version = '1.0';
@@ -926,7 +950,9 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             <SummaryRow label="Deviation" value={draft.deviation_is_intentional ? 'Intentional' : 'Not intentional'} onClick={() => goToKey('deviation')} />
             <SummaryRow label="Texture Tags" value={(draft.texture_tags || []).join(', ') || '—'} onClick={() => goToKey('style')} />
             <SummaryRow label="Style Spec" value={draft.style_spec} onClick={() => goToKey('style')} />
-            <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />
+            {quickMode
+              ? <SummaryRow label="Lock Map" value="Confirmed by your ear in the next step" />
+              : <SummaryRow label="Lock Map" value={draft.lock_map.length ? draft.lock_map.map(e => `${e.element} [${e.hz_range?.[0]}–${e.hz_range?.[1]}Hz]`).join(' · ') : '—'} onClick={() => goToKey('lockmap')} />}
             <SummaryRow label="Timed Lyrics" value={(draft.timed_lyrics || []).length ? `${draft.timed_lyrics.length} timed lines (authored)` : 'auto from delivery prediction'} onClick={() => goToKey('lyrics')} />
             {inheritedSanctions.length > 0 && (
               <div className="px-3 py-2 bg-yellow-500/5 border border-yellow-500/20 rounded font-mono text-xs">
@@ -989,7 +1015,7 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
             className={`flex items-center justify-center w-9 h-9 rounded border transition-all ${idx === 0 ? 'border-white/10 text-white/20 cursor-not-allowed' : 'border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/10'}`}>
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="flex-1 font-mono text-xs text-[#00ff00]/70">{isSummary ? 'REVIEW' : `Step ${cur.num} of 13`}</div>
+          <div className="flex-1 font-mono text-xs text-[#00ff00]/70">{isSummary ? 'REVIEW' : quickMode ? `STEP ${idx + 1} OF ${steps.length}` : `Step ${cur.num} of 13`}</div>
           {showPhoneticBadge && (
             <div className="flex items-center gap-1 px-2 py-1 bg-[#00ff00]/15 border border-[#00ff00]/50 rounded font-mono text-[10px] text-[#00ff00]">
               <Shield className="w-3 h-3" /> PHONETIC PROTECT

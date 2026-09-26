@@ -5,12 +5,32 @@ import { base44 } from '@/api/base44Client';
 import { deriveEarQuestions } from '@/lib/earVerifyQuestions';
 import { useEarAudio } from '@/hooks/useEarAudio';
 import WizardLeftPanel from '@/components/earverify/WizardLeftPanel';
-import IntentConfirmPanel from '@/components/earverify/IntentConfirmPanel';
+import DeclareWizard from '@/components/intent/DeclareWizard';
+import { recoverIntent } from '@/utils/importIntentRecovery';
 import ListeningStation from '@/components/earverify/ListeningStation';
 import SpectrumRaster from '@/components/earverify/SpectrumRaster';
 import DownloadPromptSheet from '@/components/earverify/DownloadPromptSheet';
 
 const norm = (h) => String(h || '').replace(/^@+/, '').trim().toLowerCase();
+
+// Ear-verify answer options: instrument labels auto-matched from what the
+// fan already gave (generation prompt + lyrics). No match = generic list.
+const INSTRUMENT_MATCHERS = [
+  ['vocals', /vocals?|voice|rapping|singing/i],
+  ['808 / bass', /808|bass|sub[\s-]?bass/i],
+  ['drums', /drums?|kick|snare|percussion/i],
+  ['hats', /hi[\s-]?hat|hats?/i],
+  ['guitar', /guitar/i],
+  ['keys / piano', /keys?|piano/i],
+  ['synth', /synth|pads?\b|leads?\b/i],
+  ['brass', /brass|trumpet|horn|sax/i],
+  ['strings', /strings?|violin|cello/i],
+  ['fx', /\bfx\b|sfx|riser|impact/i],
+];
+function matchInstrumentation(text) {
+  const t = String(text || '');
+  return INSTRUMENT_MATCHERS.filter(([, re]) => re.test(t)).map(([label]) => label);
+}
 
 const inputCls =
   'flex-1 bg-[#141A1F] border border-[#1E2830] rounded-lg px-3 py-3 text-white placeholder:text-[#8B9A9A]/50 font-data text-base focus:outline-none focus:border-[#00FF66] transition-colors';
@@ -30,10 +50,25 @@ export default function EarVerifyWizard({ initialHandle }) {
   const [answers, setAnswers] = useState({});
   const [qIndex, setQIndex] = useState(0);
   const [finishResult, setFinishResult] = useState(null);
+  const [uploadedIntent, setUploadedIntent] = useState(null);
 
   const submission = state?.submission || null;
   const calibration = submission?.calibration_status || 'none';
   const done = !!finishResult || calibration === 'queue_ready';
+
+  // Quick-mode prefill: everything the fan already gave on the submit form.
+  // Typed fields come from the pasted generation prompt; the rest stays blank —
+  // blank = the roast stays silent on it, it never guesses.
+  const prefill = useMemo(() => ({
+    track_name: submission?.track_name || '',
+    genre: submission?.genre || '',
+    subgenre: (submission?.vibe_tags || []).join(', '),
+    flavor_tags: submission?.vibe_tags || [],
+    style_spec: submission?.notes || '',
+    lyrics: submission?.lyrics || '',
+    bpm: null,
+    bpm_skipped: true,
+  }), [submission]);
 
   const load = useCallback(async (rawHandle) => {
     const h = norm(rawHandle);
@@ -95,7 +130,9 @@ export default function EarVerifyWizard({ initialHandle }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, qIndex]);
 
-  const lockIntent = async ({ genre, instrumentation: inst }) => {
+  // The quick-mode wizard's confirmed intent — the SAME declared_intent object
+  // the studio flow produces, persisted by frenzySubmission lock_intent.
+  const lockIntent = async (intentObj) => {
     setBusy(true);
     setError('');
     try {
@@ -103,11 +140,14 @@ export default function EarVerifyWizard({ initialHandle }) {
         action: 'lock_intent',
         tiktok_handle: handle,
         submission_id: submission.id,
-        genre,
-        vibe_tags: submission.vibe_tags || [],
-        instrumentation: inst,
+        intent: intentObj,
       });
-      setInstrumentation(inst);
+      // Ear-verify answer options: instruments matched from the fan's own
+      // prompt/lyrics, plus any elements from an uploaded intent's lock map.
+      const lockEls = Array.isArray(intentObj.lock_map)
+        ? intentObj.lock_map.map((e) => e?.element).filter(Boolean)
+        : [];
+      setInstrumentation([...new Set([...lockEls, ...matchInstrumentation(`${intentObj.style_spec || ''} ${intentObj.lyrics || ''}`)])]);
       setState((prev) => ({
         ...prev,
         submission: { ...prev.submission, calibration_status: 'needs_calibration' },
@@ -115,13 +155,27 @@ export default function EarVerifyWizard({ initialHandle }) {
           ...(prev.intent || {}),
           version: res.data.version,
           status: 'needs_calibration',
-          style_spec: [genre, ...inst].join(', '),
         },
       }));
     } catch (e) {
       setError(e.response?.data?.error || 'Could not lock your intent — try again.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Artists with a saved intent file skip the taps entirely — upload lands on
+  // the same review screen with the editable JSON, then confirms.
+  const onUploadIntentFile = async (file) => {
+    if (!file) return;
+    setError('');
+    try {
+      const parsed = JSON.parse(await file.text());
+      const { intent } = recoverIntent(parsed);
+      if (!intent || !intent.track_name) throw new Error('No track_name in that intent file.');
+      setUploadedIntent(intent);
+    } catch (e) {
+      setError(e?.message || 'That file is not a valid intent JSON.');
     }
   };
 
@@ -305,7 +359,31 @@ export default function EarVerifyWizard({ initialHandle }) {
           )}
 
           {step === 'intent' && (
-            <IntentConfirmPanel submission={submission} intentData={submission.intent_data} busy={busy} onLock={lockIntent} />
+            <div className="mb-6">
+              {!uploadedIntent && (
+                <div className="mb-6 flex flex-wrap items-center gap-3 border border-[#1E2830] rounded-lg px-4 py-3 bg-[#141A1F]">
+                  <p className="font-data text-xs text-[#8B9A9A] flex-1 min-w-[180px]">
+                    HAVE A SAVED INTENT FILE? Skip the taps — upload it and confirm as-is.
+                  </p>
+                  <label className="border border-[#00FF66]/50 text-[#00FF66] font-title font-bold uppercase text-xs rounded-lg px-4 py-2.5 min-h-[44px] flex items-center cursor-pointer hover:bg-[#00FF66]/10 transition-colors">
+                    UPLOAD INTENT JSON
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      className="hidden"
+                      onChange={(e) => onUploadIntentFile(e.target.files?.[0])}
+                    />
+                  </label>
+                </div>
+              )}
+              <DeclareWizard
+                key={uploadedIntent ? 'uploaded' : 'quick'}
+                quickMode
+                skipToReview={!!uploadedIntent}
+                initialIntent={uploadedIntent || prefill}
+                onSubmit={lockIntent}
+              />
+            </div>
           )}
 
           {step === 'ear' && (

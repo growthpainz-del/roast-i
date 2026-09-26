@@ -169,6 +169,7 @@ export default async function (req) {
           genre: row.genre || '',
           vibe_tags: Array.isArray(row.vibe_tags) ? row.vibe_tags : [],
           notes: row.notes || '',
+          lyrics: row.lyrics || '',
           audio_file_url: row.audio_file_url || '',
           auto_sample_results: Array.isArray(row.auto_sample_results) ? row.auto_sample_results : [],
           intent_data: row.intent_data || null,
@@ -188,16 +189,18 @@ export default async function (req) {
       if (!sub || sub.tiktok_handle !== handle) return bad('Submission not found for this handle.', 404);
       if (sub.calibration_status === 'queue_ready') return bad('This submission is already queue-ready.');
 
-      const genre = cleanStr(body.genre, 60);
+      // Quick-mode wizard payload: the FULL declared_intent object (same schema
+      // and same output as the studio wizard). Fields the fan never answered
+      // arrive null/empty — the roast stays silent on those, it never guesses.
+      const intentIn = body.intent && typeof body.intent === 'object' ? body.intent : null;
+      if (!intentIn) return bad('intent is required.');
+      const genre = cleanStr(intentIn.genre, 60);
       if (!genre) return bad('Genre is required.');
-      const vibeTags = (Array.isArray(body.vibe_tags) ? body.vibe_tags : [])
-        .map((v) => cleanStr(v, 40))
-        .filter(Boolean)
-        .slice(0, 8);
-      const instrumentation = (Array.isArray(body.instrumentation) ? body.instrumentation : [])
-        .map((v) => cleanStr(v, 40))
-        .filter(Boolean)
-        .slice(0, 10);
+      const strArr = (v, max, cap) =>
+        Array.isArray(v) ? v.map((x) => cleanStr(x, max)).filter(Boolean).slice(0, cap) : [];
+      const flavorTags = strArr(intentIn.flavor_tags, 40, 8);
+      const bpmNum = Number(intentIn.bpm);
+      const noBpm = intentIn.bpm === '' || intentIn.bpm == null || isNaN(bpmNum);
 
       // Idempotent re-lock: an existing needs_calibration version is returned
       // as-is — repeat taps never stack duplicate versions.
@@ -226,9 +229,24 @@ export default async function (req) {
         arch_id: archId,
         version,
         genre,
-        subgenre: vibeTags.join(', ') || null,
-        flavor_tags: vibeTags,
-        style_spec: [genre, ...instrumentation].join(', '),
+        subgenre: cleanStr(intentIn.subgenre, 80) || (flavorTags.length ? flavorTags.join(', ') : null),
+        bpm: noBpm ? null : bpmNum,
+        bpm_skipped: noBpm,
+        feel: cleanStr(intentIn.feel, 40) || null,
+        emotional_arc: strArr(intentIn.emotional_arc, 40, 8),
+        emotional_stage: [1, 2, 3].includes(Number(intentIn.emotional_stage)) ? Number(intentIn.emotional_stage) : null,
+        flavor_tags: flavorTags,
+        flavor_free_text: cleanStr(intentIn.flavor_free_text, 500) || null,
+        vocal_style: strArr(intentIn.vocal_style, 40, 12),
+        texture_tags: strArr(intentIn.texture_tags, 60, 12),
+        phonetic_system: !!intentIn.phonetic_system,
+        phonetic_protect: !!intentIn.phonetic_system,
+        arrangement_intent: cleanStr(intentIn.arrangement_intent, 2000) || null,
+        arrangement_structure: Array.isArray(intentIn.arrangement_structure) ? intentIn.arrangement_structure.slice(0, 16) : [],
+        ending_type: cleanStr(intentIn.ending_type, 40) || null,
+        style_spec: cleanStr(intentIn.style_spec, 2000) || genre,
+        deviation_is_intentional: !!intentIn.deviation_is_intentional,
+        lyrics: cleanStr(intentIn.lyrics, 8000) || cleanStr(sub.lyrics, 8000) || null,
         status: 'needs_calibration',
         is_current: true,
         is_draft: false,
