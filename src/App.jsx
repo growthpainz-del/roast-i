@@ -33,6 +33,7 @@ import TrackFiles from './pages/TrackFiles';
 import ProductionPatterns from './pages/ProductionPatterns';
 import OAuthConsent from './pages/OAuthConsent';
 import StatusReport from './pages/StatusReport';
+import SeparabilityDashboard from './pages/SeparabilityDashboard';
 import SpecSightLab from './pages/SpecSightLab';
 import ShowNightChecklist from './pages/ShowNightChecklist';
 
@@ -200,6 +201,11 @@ const AuthenticatedApp = () => {
         <Route path="/StatusReport" element={
           <LayoutWrapper currentPageName="StatusReport">
             <StatusReport />
+          </LayoutWrapper>
+        } />
+        <Route path="/SeparabilityDashboard" element={
+          <LayoutWrapper currentPageName="SeparabilityDashboard">
+            <SeparabilityDashboard />
           </LayoutWrapper>
         } />
         <Route path="/SpecSightLab" element={
