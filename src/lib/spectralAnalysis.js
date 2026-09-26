@@ -3,6 +3,7 @@
 // build: 2026-07-31 — bin-clamp fix (ceil(min)/floor(max)) confirmed in source;
 // this marker forces a fresh content-hashed bundle so cached pre-fix chunks bust.
 import { streamWavOrCollect } from '@/lib/streamingWavDecode';
+import { computeInseparablePairs, separableActive } from '@/lib/spectralSeparability';
 
 const WINDOW_SECONDS = 0.250;
 const COLLISION_THRESHOLD = 0.70;
@@ -352,7 +353,14 @@ export async function autoSample(audioBuffer, lockMap, source) {
     const result = await autoSampleElement(audioBuffer, entry.element, hz, monoData, effectiveSr);
     results.push(result);
   }
-  return applySharedPeakWarnings(results, source);
+  const warned = applySharedPeakWarnings(results, source);
+  // SEPARABILITY (Spec-Sight parity): Pearson r between every element pair's
+  // time series — pairs at r >= 0.9 are stored on the result as
+  // inseparable_pairs so every consumer can suppress collision/burial/crowding
+  // claims between them. Attached to the returned array; producers that
+  // serialize (buildLockMapAnalysis, fan pre-scan saves) read it explicitly.
+  warned.inseparable_pairs = computeInseparablePairs(warned);
+  return warned;
 }
 
 // Decode an audio file URL into an AudioBuffer.
@@ -436,12 +444,16 @@ export async function decodeAudioWithProxyRescue(url, invokeProxy) {
 
 // ─── Pure logic (shared with backend function) ────────────────────────────────
 
-export function detectCollisions(elementTimeSeries, threshold = COLLISION_THRESHOLD, windowSec = WINDOW_SECONDS) {
+export function detectCollisions(elementTimeSeries, threshold = COLLISION_THRESHOLD, windowSec = WINDOW_SECONDS, inseparablePairs) {
   const flags = [];
   if (!elementTimeSeries || elementTimeSeries.length === 0) return flags;
   const series = elementTimeSeries.map(e => e.time_series || []);
   const numWindows = Math.min(...series.map(s => s.length));
   if (numWindows === 0 || !isFinite(numWindows)) return flags;
+  // SEPARABILITY: an incoming result may already carry inseparable_pairs
+  // (Spec-Sight Lab export) — an ARRAY argument is authoritative and is
+  // never recomputed; undefined means compute from these same series.
+  const insep = Array.isArray(inseparablePairs) ? inseparablePairs : computeInseparablePairs(elementTimeSeries);
   const peaks = series.map(s => Math.max(...s, 0));
   for (let t = 0; t < numWindows; t++) {
     const active = [];
@@ -453,8 +465,12 @@ export function detectCollisions(elementTimeSeries, threshold = COLLISION_THRESH
         if (!active.includes(elemName)) active.push(elemName);
       }
     }
-    if (active.length >= COLLISION_MIN_ELEMENTS) {
-      flags.push({ timestamp: t * windowSec, window_index: t, elements: active });
+    // Co-occurrence between inseparable elements (r >= 0.9) is the same
+    // energy blob measured twice — both members drop out; only separable
+    // co-active elements can make a collision flag.
+    const separable = separableActive(active, insep);
+    if (separable.length >= COLLISION_MIN_ELEMENTS) {
+      flags.push({ timestamp: t * windowSec, window_index: t, elements: separable });
     }
   }
   return flags;
@@ -652,6 +668,13 @@ export function buildLockMapAnalysis({ trackName, lockMap, autoSampleResults, co
     })),
     collision_flags: collisionFlags || [],
     clusters: clusters || [],
+    // SEPARABILITY: stored on the spectral export so every downstream
+    // consumer (spectralCollisionAnalysis, live gating, roast display) can
+    // suppress pairwise claims without recomputing. Uses the pairs autoSample
+    // attached when present; else derives from these raw results.
+    inseparable_pairs: (Array.isArray(autoSampleResults) && Array.isArray(autoSampleResults.inseparable_pairs))
+      ? autoSampleResults.inseparable_pairs
+      : computeInseparablePairs(autoSampleResults || []),
     // Report UNIQUE collision events (clusters), not raw 250ms window flags.
     // A single 2-second collision produces 8 raw flags — reporting those as
     // "8 collisions" inflates the count and reads as doubled to the artist.

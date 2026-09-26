@@ -261,6 +261,9 @@ export default function CoListenRoom({ session, onLeave }) {
     getCurrentTime: () => currentTimeRef.current,
     lockMapOverride: lockMap,
     lockMapResolved: lockMapReady,
+    // Separability pairs from the room's Spec-Sight scan — the buried-vocal
+    // toast's share excludes elements inseparable from the vocal.
+    inseparablePairs: Array.isArray(specScan?.inseparable_pairs) ? specScan.inseparable_pairs : null,
   });
 
   // Host runs one full Spec-Sight scan of the track against the lock map —
@@ -646,7 +649,8 @@ Stay inside your MODE's voice on every line — real production opinions, always
           // Policy gate: evidence confidence, section-aware absence, one mention per issue.
           const verdict = gateCandidate(
             { msg, element: comment.element, issue: comment.issue, confidence: comment.confidence, type: comment.type },
-            { reliability, section, fingerprints: fingerprintsRef.current, elementNames }
+            { reliability, section, fingerprints: fingerprintsRef.current, elementNames,
+              inseparablePairs: Array.isArray(specScan?.inseparable_pairs) ? specScan.inseparable_pairs : [] }
           );
           if (!verdict.pass) continue;
           if (verdict.fingerprint && concededRef.current.has(verdict.fingerprint)) continue; // conceded — settled

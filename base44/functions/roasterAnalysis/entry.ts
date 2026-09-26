@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { secrets, waitUntil } from 'base44:runtime';
+import { computeInseparablePairs, separableActive } from '../../shared/spectralSeparability.ts';
 
 // ─── Pure logic (Deno-safe) ───────────────────────────────────────────────────
 
@@ -23,13 +24,20 @@ function extractIntentMetadata(intentMetadata) {
 }
 
 // Flag windows where 3+ elements are simultaneously at ≥70% of their peak energy.
-function detectCollisions(elementTimeSeries, threshold = 0.70, windowSec = 0.250) {
+// SEPARABILITY (Spec-Sight parity): an incoming result may already carry
+// inseparable_pairs — an ARRAY argument is authoritative, never recomputed;
+// undefined means compute from these same series. Elements whose series
+// correlate at r >= 0.9 rise and fall as one blob — both members of each
+// pair drop out of the active list, so only separable co-occurrences flag.
+function detectCollisions(elementTimeSeries, threshold = 0.70, windowSec = 0.250, inseparablePairs?) {
   const flags = [];
   if (!elementTimeSeries || elementTimeSeries.length === 0) return flags;
 
   const series = elementTimeSeries.map(e => e.time_series || []);
   const numWindows = Math.min(...series.map(s => s.length));
   if (numWindows === 0 || !isFinite(numWindows)) return flags;
+
+  const insep = Array.isArray(inseparablePairs) ? inseparablePairs : computeInseparablePairs(elementTimeSeries);
 
   const peaks = series.map(s => Math.max(...s, 0));
 
@@ -43,8 +51,9 @@ function detectCollisions(elementTimeSeries, threshold = 0.70, windowSec = 0.250
         if (!active.includes(elemName)) active.push(elemName);
       }
     }
-    if (active.length >= 3) {
-      flags.push({ timestamp: t * windowSec, window_index: t, elements: active });
+    const separable = separableActive(active, insep);
+    if (separable.length >= 3) {
+      flags.push({ timestamp: t * windowSec, window_index: t, elements: separable });
     }
   }
   return flags;
@@ -197,6 +206,12 @@ function buildSpectralExport(trackName, lockMap, autoSampleResults, clusters, co
       // SpectralIngest screen. null when no other element shares this peak.
       shared_peak_warning: r.shared_peak_warning || null,
     })),
+    // SEPARABILITY (Spec-Sight parity): pairs whose time series correlate at
+    // r >= 0.9, stored with the export so every consumer suppresses pairwise
+    // collision/burial/crowding claims between them.
+    inseparable_pairs: (Array.isArray(autoSampleResults) && Array.isArray((autoSampleResults as any).inseparable_pairs))
+      ? (autoSampleResults as any).inseparable_pairs
+      : computeInseparablePairs(autoSampleResults),
     // Report UNIQUE collision events (clusters), not raw 250ms window flags.
     // A single 2-second collision produces 8 raw flags — reporting those as
     // "8 collisions" inflates the count and reads as doubled to the artist.
@@ -412,7 +427,7 @@ Keep each commentary to 1-2 sentences. Reference the actual element names and ti
           sanctioned_skipped: sanctionedSkipped,
           shared_band_skipped: sharedBandSkipped,
           sent_to_llm: llmClusters.length,
-          build_version: 'v2026-07-16-unique-events',
+          build_version: 'v2026-09-26-separability',
           // HYBRID PROVENANCE: when spectral_source is 'specno', the
           // peaks/energies came from the standalone SpecNo app but the
           // time_series used for collision windowing may still be local DSP.

@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { source, track_id, suno_link, elements, save_to_drive, live_submission_id, session_id, playhead_sec, zone_snapshot } = body;
+    const { source, track_id, suno_link, elements, save_to_drive, live_submission_id, session_id, playhead_sec, zone_snapshot, inseparable_pairs } = body;
 
     // Validate shape — live co-listen rooms attach by REAL id (their
     // submission or session); a bare track name is only accepted for the
@@ -57,6 +57,11 @@ Deno.serve(async (req) => {
       track_id,
       suno_link: suno_link || null,
       elements: normalizedElements,
+      // SEPARABILITY (Spec-Sight parity): the producer's inseparable pairs
+      // (Pearson r >= 0.9 between element time series) pass through verbatim
+      // — stored so every consumer suppresses pairwise collision/burial/
+      // crowding claims between them without recomputing.
+      ...(Array.isArray(inseparable_pairs) ? { inseparable_pairs } : {}),
       ingested_at: new Date().toISOString(),
     };
 

@@ -342,12 +342,19 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           '-created_date', 50
         );
         if (cancelled || !existing || existing.length === 0) { setVersionPreview('1.0'); return; }
-        const versions = existing.map(r => parseFloat(r.version)).filter(v => !isNaN(v));
-        if (versions.length === 0) { setVersionPreview('1.0'); return; }
-        const max = Math.max(...versions);
-        const major = Math.floor(max);
-        const minor = Math.round((max - major) * 10) + 1;
-        setVersionPreview(`${major}.${minor}`);
+        // INTEGER major.minor — the same logic the shared lockDeclaredIntent
+        // service uses. parseFloat reads "1.10" as 1.1, so a 1.9 lineage would
+        // preview "1.10" forever; integers bump 1.9 → 1.10 → 1.11.
+        let major = 1, minor = 0, seenVersion = false;
+        for (const r of existing) {
+          const parts = String(r.version || '').split('.');
+          const a = parseInt(parts[0], 10);
+          const b = parseInt(parts[1] || '0', 10);
+          if (isNaN(a)) continue;
+          seenVersion = true;
+          if (a > major || (a === major && b > minor)) { major = a; minor = b; }
+        }
+        setVersionPreview(seenVersion ? `${major}.${minor + 1}` : '1.0');
       } catch { setVersionPreview('1.0'); }
     })();
     return () => { cancelled = true; };

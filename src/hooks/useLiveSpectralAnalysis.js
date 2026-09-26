@@ -29,6 +29,7 @@ export function useLiveSpectralAnalysis({
   getCurrentTime,
   lockMapOverride,
   lockMapResolved,
+  inseparablePairs,
 }) {
   const [zones, setZones] = useState([]);
   const [flags, setFlags] = useState([]);
@@ -50,8 +51,15 @@ export function useLiveSpectralAnalysis({
   const corsCheckedRef = useRef(false);
   const wasPlayingRef = useRef(false);
   const getCurrentTimeRef = useRef(getCurrentTime);
+  // Separability pairs from the room's Spec-Sight scan — the buried-vocal
+  // share excludes elements inseparable from the vocal (see spectralFlagGate).
+  const inseparablePairsRef = useRef([]);
 
   getCurrentTimeRef.current = getCurrentTime;
+
+  useEffect(() => {
+    inseparablePairsRef.current = Array.isArray(inseparablePairs) ? inseparablePairs : [];
+  }, [inseparablePairs]);
 
   // Lock map: the room's resolved map wins; until resolution lands we wait
   // (no element measurements); resolved-and-empty falls to standard zones.
@@ -114,6 +122,7 @@ export function useLiveSpectralAnalysis({
         buriedState: buriedStateRef.current,
         mudArmed: mudArmedRef.current,
         now: Date.now(),
+        inseparablePairs: inseparablePairsRef.current,
       });
       mudArmedRef.current = mudArmed;
 

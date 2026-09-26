@@ -10,6 +10,8 @@
 
 const SCAN_WINDOW_SEC = 0.25;
 
+import { separableActive } from './spectralSeparability';
+
 const fmt = (sec) => {
   const s = Math.max(0, Math.floor(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -154,9 +156,15 @@ export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20,
     });
   }
 
+  const insep = Array.isArray(scan?.inseparable_pairs) ? scan.inseparable_pairs : [];
   const collisions = (scan.collisions || [])
     .filter((c) => c.end_sec > fromSec && c.start_sec < endSec && (c.end_sec - c.start_sec) >= 0.75)
     .filter((c) => (c.elements || []).every((e) => reliableOk(e)))
+    // SEPARABILITY: an incoming result's collisions may still name inseparable
+    // elements — strip both members of each pair and drop collisions with
+    // fewer than 2 separable survivors left to describe.
+    .map((c) => ({ ...c, elements: separableActive(c.elements || [], insep) }))
+    .filter((c) => (c.elements || []).length >= 2)
     .map((c) => ({ t: Math.max(fromSec, Math.floor(c.start_sec)), elements: c.elements, len: c.end_sec - c.start_sec }));
 
   // Keep the strongest few, at least 3s apart, so reactions don't pile up.

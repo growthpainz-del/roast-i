@@ -6,6 +6,7 @@
 // No new capture required — pure analysis logic on existing spectral ingest data.
 
 import { FREQ_ZONES, ELEMENT_BEHAVIOR_RULES } from '@/components/freq/freqData';
+import { isInseparable, distinctGroupCount } from '@/lib/spectralSeparability';
 
 const WINDOW_SECONDS = 0.25;
 const ENERGY_THRESHOLD = 0.70; // fraction of element's peak to count as "active"
@@ -191,7 +192,7 @@ function createSanctionChecker(sanctionedList) {
 // Elements need a time_series array for per-window analysis. If absent, falls
 // back to declared-range static analysis (which Part 4 already does). This
 // function only fires when at least one element has a time_series.
-export function measuredCrowdCount(spectralElements, lockMap, source = 'local_dsp') {
+export function measuredCrowdCount(spectralElements, lockMap, source = 'local_dsp', inseparablePairs = []) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   const hasTimeSeries = spectralElements.some(e => Array.isArray(e.time_series) && e.time_series.length > 0);
   if (!hasTimeSeries) return [];
@@ -245,7 +246,11 @@ export function measuredCrowdCount(spectralElements, lockMap, source = 'local_ds
         introActiveSum += active.length;
         introWindowCount++;
       }
-      if (active.length >= CROWD_COUNT_MUD) {
+      // SEPARABILITY: correlated elements (r >= 0.9) are one blob measured
+      // through overlapping filters — five "elements" that are really two
+      // sources count as TWO, not five. Mud requires 5 distinct groups.
+      const distinctCount = distinctGroupCount(active.map(e => e.element), inseparablePairs);
+      if (distinctCount >= CROWD_COUNT_MUD) {
         if (crowdStart === null) { crowdStart = t; crowdElements = active.map(e => e.element); }
       } else {
         if (crowdStart !== null) {
@@ -300,7 +305,7 @@ export function measuredCrowdCount(spectralElements, lockMap, source = 'local_ds
 // significant energy bleeding down to 80Hz (808 territory) passes clean.
 // Fixing this requires the DSP ingest layer to capture per-band energy profiles
 // per element, not just a single measured_peak_hz scalar. See HISTORY_2026-07-12.md.
-export function detectChairEscapes(spectralElements, lockMap, source = 'local_dsp') {
+export function detectChairEscapes(spectralElements, lockMap, source = 'local_dsp', inseparablePairs = []) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return [];
   // Peak-dependent: chair escape detection requires trusted per-element peaks.
   // DSP peaks collapse across shared-band elements, producing false escapes.
@@ -343,6 +348,12 @@ export function detectChairEscapes(spectralElements, lockMap, source = 'local_ds
       return Array.isArray(r) && victimZoneRange && overlaps(r, victimZoneRange);
     });
 
+    // SEPARABILITY: when the escapee is inseparable (r >= 0.9) from the
+    // element that owns the escaped-into zone, the "escape" is the same
+    // energy blob measured through an overlapping filter — not a real
+    // chair escape. Suppressed between inseparable pairs.
+    if (victim && isInseparable(inseparablePairs, el.element, victim.element)) continue;
+
     // Check if a behaviour rule applies (e.g. "808 owns its low-end range alone")
     const ruleHit = ELEMENT_BEHAVIOR_RULES.find(r =>
       r.match.some(kw => (el.element || '').toLowerCase().includes(kw))
@@ -365,7 +376,7 @@ export function detectChairEscapes(spectralElements, lockMap, source = 'local_ds
 
 // During vocal-active windows, sum non-vocal energy inside the vocal's declared core
 // zone. Returns { confirmed, dominant_masker, timestamps, ratio } or null.
-export function detectVocalBurial(spectralElements, source = 'local_dsp') {
+export function detectVocalBurial(spectralElements, source = 'local_dsp', inseparablePairs = []) {
   if (!Array.isArray(spectralElements) || spectralElements.length === 0) return null;
   const vocalEl = spectralElements.find(e => isVocalElement(e.element));
   if (!vocalEl || !Array.isArray(vocalEl.time_series)) return null;
@@ -383,6 +394,10 @@ export function detectVocalBurial(spectralElements, source = 'local_dsp') {
   // where perceived burial often actually lives.
   const maskers = spectralElements.filter(e => {
     if (isVocalElement(e.element)) return false;
+    // SEPARABILITY: a masker whose series correlates with the vocal at
+    // r >= 0.9 is the vocal's own energy measured through an overlapping
+    // filter — it cannot bury the vocal. Suppressed between inseparable pairs.
+    if (isInseparable(inseparablePairs, e.element, vocalEl.element)) return false;
     const r = normalizeRange(e.declared_range || e.hz_range);
     if (!r) return false;
     // Peak-dependent masker filtering: use peak-narrowed range only when
@@ -476,10 +491,15 @@ export function runSpectralCollisionVerification(analysisData) {
   const lockMap = analysisData?.declared_intent?.lock_map || analysisData?.lock_map || [];
   const isIntentional = !!(analysisData?.declared_intent?.deviation_is_intentional);
   const source = analysisData?.spectral_analysis?.source || 'local_dsp';
+  // SEPARABILITY: the stored pairs from the producer's measurement (Spec-Sight
+  // Lab export, native scan, or DSP ingest) — used verbatim, never recomputed.
+  const inseparablePairs = Array.isArray(analysisData?.spectral_analysis?.inseparable_pairs)
+    ? analysisData.spectral_analysis.inseparable_pairs
+    : [];
 
-  const crowdReports = measuredCrowdCount(elements, lockMap, source);
-  const chairEscapes = detectChairEscapes(elements, lockMap, source);
-  const vocalBurial = detectVocalBurial(elements, source);
+  const crowdReports = measuredCrowdCount(elements, lockMap, source, inseparablePairs);
+  const chairEscapes = detectChairEscapes(elements, lockMap, source, inseparablePairs);
+  const vocalBurial = detectVocalBurial(elements, source, inseparablePairs);
 
   return { crowdReports, chairEscapes, vocalBurial, isIntentional, hasSpectralData: elements.length > 0 };
 }

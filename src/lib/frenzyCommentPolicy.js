@@ -2,6 +2,8 @@
 // line earns airtime: evidence confidence, section-aware absence, one mention
 // per issue, and a line budget. Pure functions, no React, no LLM.
 
+import { isInseparable } from './spectralSeparability';
+
 export const CONFIDENCE_THRESHOLD = 0.7;
 export const MIN_LINE_SPACING_SEC = 20;
 
@@ -134,7 +136,7 @@ export function normalizeFingerprint(fp) {
 // One candidate in, one verdict out: { pass, reason?, confidence?, fingerprint? }.
 // Hard rules first (estimate ranges, absence, repeats), then the 0.7 bar.
 // Praise is budgeted but not evidence-gated; issues are.
-export function gateCandidate(candidate, { reliability, section, fingerprints, elementNames }) {
+export function gateCandidate(candidate, { reliability, section, fingerprints, elementNames, inseparablePairs = [] }) {
   const msg = String(candidate.msg || '');
   const type = String(candidate.type || '');
   const isPraise = /praise/i.test(type);
@@ -145,6 +147,21 @@ export function gateCandidate(candidate, { reliability, section, fingerprints, e
   // Estimate-range instruments never back an issue — describe at most.
   if (rel && rel.status === 'estimate' && !isPraise) {
     return { pass: false, reason: 'estimate_range' };
+  }
+  // SEPARABILITY: a candidate issue naming TWO inseparable elements fails the
+  // gate — their series correlate at r >= 0.9, so any collision/burial claim
+  // between them is the same energy blob measured twice, not a mix problem.
+  if (!isPraise && Array.isArray(inseparablePairs) && inseparablePairs.length > 0) {
+    const mentioned = (elementNames || []).filter((n) =>
+      new RegExp(`(^|[^a-z0-9])${String(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(msg)
+    );
+    for (let i = 0; i < mentioned.length; i++) {
+      for (let j = i + 1; j < mentioned.length; j++) {
+        if (isInseparable(inseparablePairs, mentioned[i], mentioned[j])) {
+          return { pass: false, reason: 'inseparable_elements' };
+        }
+      }
+    }
   }
   // Absence is only an issue where the intent declares the element.
   if (issueSlug === 'missing') {

@@ -16,6 +16,13 @@
 // Mud stays episode-based (arm → hold → hysteresis re-arm); pause silence is
 // never a burial — flags only fire while the track plays.
 // Pure state machine — the hook owns the state and steps it per sample.
+//
+// SEPARABILITY (Spec-Sight parity): elements whose series correlate with the
+// vocal at r >= 0.9 are the vocal's own energy measured through an overlapping
+// filter — counting them as "the rest of the mix" deflates the vocal's share
+// and fakes burial. They are excluded from the share denominator.
+
+import { isInseparable } from '@/lib/spectralSeparability';
 
 export const VOCAL_SHARE_THRESHOLD = 0.15; // vocal band must hold >= 15% of mix energy
 export const VOCAL_SHARE_RECOVERY = 0.05;  // must clear the bar by this much to re-arm
@@ -43,6 +50,7 @@ export function stepSpectralFlags({
   buriedState,
   mudArmed,
   now,
+  inseparablePairs = [],
 }) {
   const newFlags = [];
   let mudArmedNext = !!mudArmed;
@@ -51,17 +59,24 @@ export function stepSpectralFlags({
   // Relative measure: the vocal band's share of the TOTAL measured energy.
   // With no other elements in the map there is nothing that could bury it,
   // and the share can never drop — so single-element maps never flag.
-  const total = (elementMeasurements || []).reduce(
-    (sum, el) => sum + (Number(el.measured_energy) || 0), 0
-  );
-  const mixAudible = total >= MIN_MIX_ENERGY;
+  // Elements inseparable from THIS vocal (r >= 0.9) are excluded from its
+  // denominator — they are the same blob, not the drowning mix.
+  const energyOf = (el) => Number(el.measured_energy) || 0;
 
   for (const el of elementMeasurements || []) {
     const elName = String(el.element || '').toLowerCase();
     if (!/vocal|voice|lead|rap|whisper|chant/.test(elName)) continue;
     const st = buriedState[elName] || (buriedState[elName] = { dipSince: null, lastFiredAt: null });
+    const denom = (elementMeasurements || []).reduce(
+      (sum, other) =>
+        other === el || isInseparable(inseparablePairs, other.element, el.element)
+          ? sum
+          : sum + energyOf(other),
+      energyOf(el)
+    );
+    const mixAudible = denom >= MIN_MIX_ENERGY;
     if (!mixAudible) { st.dipSince = null; continue; } // silence is not burial
-    const share = (Number(el.measured_energy) || 0) / total;
+    const share = energyOf(el) / denom;
     if (share < VOCAL_SHARE_THRESHOLD) {
       if (st.dipSince == null) st.dipSince = now; // dip starts now — no toast yet
       const sustained = now - st.dipSince >= BURIED_SUSTAIN_MS;

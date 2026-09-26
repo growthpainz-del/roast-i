@@ -9,6 +9,7 @@
 // and an in-thread fallback (setTimeout yield) can drive the same loop.
 
 import { ZONES } from '@/lib/spectralAnalysis';
+import { computeInseparablePairs, separableActive } from '@/lib/spectralSeparability';
 
 export const FFT_SIZE = 4096;
 const HOP = 1024;
@@ -269,6 +270,12 @@ export async function analyzePCM({ data, rate, elements, onProgress } = {}) {
     };
   });
 
+  // ── Separability: Pearson r between every element pair's window series ──
+  // Pairs at r >= 0.9 rise and fall as one blob — co-occurrence between them
+  // is the same energy measured twice, not a collision. Stored on the scan so
+  // every consumer (room gating, commentary, roast display) honors them.
+  const inseparablePairs = computeInseparablePairs(outElements);
+
   // ── Collisions: co-occurrence at >=70% of each element's own peak window ──
   const ownMaxWin = elWindows.map((w) => Math.max(...w, 0));
   const activeByWindow = [];
@@ -284,12 +291,15 @@ export async function analyzePCM({ data, rate, elements, onProgress } = {}) {
   const collisions = [];
   let cw = -1;
   for (let w = 0; w < windowCount; w++) {
-    if (activeByWindow[w].length >= 2) {
+    // Both members of each inseparable pair drop out of the active list —
+    // only separable co-occurrences make a collision.
+    const active = separableActive(activeByWindow[w], inseparablePairs);
+    if (active.length >= 2) {
       if (cw >= 0 && collisions[cw].end_sec >= w * WINDOW_SEC) {
         collisions[cw].end_sec = (w + 1) * WINDOW_SEC;
-        for (const n of activeByWindow[w]) if (!collisions[cw].elements.includes(n)) collisions[cw].elements.push(n);
+        for (const n of active) if (!collisions[cw].elements.includes(n)) collisions[cw].elements.push(n);
       } else {
-        collisions.push({ start_sec: Math.round(w * WINDOW_SEC * 10) / 10, end_sec: Math.round((w + 1) * WINDOW_SEC * 10) / 10, elements: [...activeByWindow[w]] });
+        collisions.push({ start_sec: Math.round(w * WINDOW_SEC * 10) / 10, end_sec: Math.round((w + 1) * WINDOW_SEC * 10) / 10, elements: [...active] });
         cw = collisions.length - 1;
       }
     }
@@ -299,6 +309,7 @@ export async function analyzePCM({ data, rate, elements, onProgress } = {}) {
     elements: outElements,
     zones: ZONES.map((z, i) => ({ zone: z.key, hz_range: [z.min, z.max], time_series: zoneWindows[i] })),
     collisions,
+    inseparable_pairs: inseparablePairs,
     frames: frameCount,
     hzPerBin: Math.round(hzPerBin * 100) / 100,
     durationSec: Math.round((data.length / rate) * 10) / 10,

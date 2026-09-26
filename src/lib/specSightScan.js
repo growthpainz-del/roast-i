@@ -35,6 +35,7 @@
 import { streamWavOrCollect } from '@/lib/streamingWavDecode';
 import { ZONES } from '@/lib/spectralAnalysis';
 import { analyzePCM, FFT_SIZE } from '@/lib/specSightAnalyzeCore';
+import { computeInseparablePairs } from '@/lib/spectralSeparability';
 
 // ── Audio load: mono PCM at the SOURCE rate ──────────────────────────────────
 async function loadMonoNative(url) {
@@ -154,6 +155,12 @@ export async function runSpecSightScan({ audioUrl, lockMap, onProgress } = {}) {
     elements: core.elements,
     zones: core.zones,
     collisions: core.collisions,
+    // SEPARABILITY: computed in the analysis core; when the core already
+    // returned pairs (or an incoming result carries them), use them — never
+    // recompute.
+    inseparable_pairs: Array.isArray(core.inseparable_pairs)
+      ? core.inseparable_pairs
+      : computeInseparablePairs(core.elements),
     scan_info: {
       engine: 'spec-sight-native-v1',
       sample_rate: rate,
@@ -183,5 +190,8 @@ export function toSpecnoIngestPayload(scan, trackId) {
     })),
     engine: scan.scan_info.engine,
     scan_info: scan.scan_info,
+    // Separability travels with the payload so the ingest stores the pairs the
+    // scan measured — consumers then honor them without recomputing.
+    ...(Array.isArray(scan.inseparable_pairs) ? { inseparable_pairs: scan.inseparable_pairs } : {}),
   };
 }

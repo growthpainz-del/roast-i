@@ -1034,7 +1034,7 @@ export function normalizeResult(result, declaredIntent, resolvedName, resolvedLy
   // BUILD STAMP — promoted from the buried spectral_analysis.enforcement_log so
   // every future pipeline fix is cleanly datable: learn only from records built
   // after X, without re-running the corpus audit each time.
-  const BUILD_STAMP = 'v2026-08-06-provenance';
+  const BUILD_STAMP = 'v2026-09-26-separability';
 
   const normalized = {
     track_name: resolvedName,
