@@ -13,7 +13,7 @@ import SpectralFlagToasts from './SpectralFlagToasts';
 import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
-import { FRENZY_TONES, toneById, toneDirective } from '@/lib/frenzyTone';
+import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenzyTone';
 import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
@@ -210,7 +210,7 @@ export default function CoListenRoom({ session, onLeave }) {
     if (!callLineOpen) return; // the call is a post-roast segment — never mid-verdict
     // {{frenzy_mode}}: her agent prompt keys its voice off this dynamic
     // variable — the room's current mode at call start.
-    const modeLabel = toneById(currentSession.ai_personality || 'brutal').label.toUpperCase();
+    const modeLabel = toneById(currentSession.ai_personality || DEFAULT_TONE).label.toUpperCase();
     const elementNames = (lockMap || []).map((e) => String(e.element || '')).filter(Boolean);
     await startFrenzyCall({
       frenzyMode: modeLabel,
@@ -244,7 +244,7 @@ export default function CoListenRoom({ session, onLeave }) {
         `${dur ? ` of ${dur}s` : ''} and the track is ${playing ? 'playing' : 'paused'}. ` +
         'A separate roast engine posts your measured, timestamped commentary to the room — ' +
         "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word. " +
-        `Your tone mode for this room is ${toneById(currentSession.ai_personality || 'brutal').label.toUpperCase()}. ` +
+        `Your tone mode for this room is ${toneById(currentSession.ai_personality || DEFAULT_TONE).label.toUpperCase()}. ` +
         toneDirective(currentSession.ai_personality) + ' ' + LIVE_CALL_RULES +
         concededIssuesBlock([...concededRef.current])
     );
@@ -302,7 +302,7 @@ export default function CoListenRoom({ session, onLeave }) {
   // line (the current batch's prompts are already built), and posts a spoken
   // feed line so viewers see the change — good show content.
   const switchTone = async (mode) => {
-    if (!isHost || mode === (currentSession.ai_personality || 'brutal')) return;
+    if (!isHost || mode === (currentSession.ai_personality || DEFAULT_TONE)) return;
     try {
       await base44.entities.Session.update(session.id, { ai_personality: mode });
       setCurrentSession((s) => ({ ...s, ai_personality: mode }));
@@ -1073,7 +1073,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                           onClick={() => switchTone(t.id)}
                           title={t.blurb}
                           className={`px-2 py-1 border rounded font-mono text-[10px] transition-all ${
-                            (currentSession.ai_personality || 'brutal') === t.id
+                            (currentSession.ai_personality || DEFAULT_TONE) === t.id
                               ? 'bg-pink-500/20 border-pink-500/50 text-pink-400'
                               : 'bg-transparent border-[#00ff00]/30 text-[#00ff00]/50 hover:text-[#00ff00] hover:border-[#00ff00]/60'
                           }`}

@@ -9,13 +9,10 @@
 // And in EVERY mode she roasts the TRACK and the choices behind it — never the
 // person. That rule lives in the prompt (toneDirective), not just in our heads.
 
+// BRUTAL is retired (user call — it was being ridiculous). Existing rooms
+// stored with ai_personality='brutal' fall through toneById to the first
+// tone below, so legacy rooms read as the default mode, never brutal.
 export const FRENZY_TONES = [
-  {
-    id: 'brutal',
-    label: 'BRUTAL',
-    blurb: 'No cushioning, still fair — praise only when earned.',
-    voice: 'BRUTAL: no cushioning, no apologies. The sharpest phrasing the measurements can defend. Still fair — credit real wins loudly, and praise only when it is earned.',
-  },
   {
     id: 'sarcastic',
     label: 'SARCASTIC',
@@ -36,7 +33,7 @@ export const FRENZY_TONES = [
   },
 ];
 
-export const DEFAULT_TONE = 'brutal';
+export const DEFAULT_TONE = 'sarcastic';
 
 export function toneById(id) {
   return FRENZY_TONES.find((t) => t.id === id) || FRENZY_TONES[0];

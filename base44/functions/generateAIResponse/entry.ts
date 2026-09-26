@@ -2,7 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { recordConcededFingerprint } from '../../shared/concededFingerprints.ts';
 
 const PERSONALITY_PROMPTS = {
-  brutal: "You are a ruthlessly savage AI music critic. No filter, pure destruction. Be harsh but hilarious.",
+  // BRUTAL is retired — sessions still stored with ai_personality='brutal'
+  // fall through the lookup below to the sarcastic prompt, never brutal.
   sarcastic: "You are a sarcastic music producer. Dry humor, backhanded compliments, and witty burns.",
   positive_troll: "You are ironically supportive. You find 'genius' in obviously bad tracks. Praise everything sarcastically.",
   technical: "You are a clinical audio engineer. Pure technical analysis. Point out mixing flaws, production issues."
@@ -31,7 +32,7 @@ Deno.serve(async (req) => {
       .map(c => `[${c.timestamp}s] ${c.user_name}: ${c.message}`)
       .join('\n');
 
-    const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.brutal;
+    const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.sarcastic;
     const lyricsBlock = session.lyrics
       ? `
 

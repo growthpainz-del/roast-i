@@ -14,7 +14,7 @@ export default function CreateSessionModal({ isOpen, onClose, onSessionCreated }
   const [sunoLink, setSunoLink] = useState('');
   const [lyrics, setLyrics] = useState('');
   const [inputMode, setInputMode] = useState('file'); // 'file' | 'suno'
-  // How Frenzy roasts this room — brutal pre-selected, one tap to keep it.
+  // How Frenzy roasts this room — default tone pre-selected, one tap to change.
   const [tone, setTone] = useState(DEFAULT_TONE);
   const [isUploading, setIsUploading] = useState(false);
   // Optional intent link — the room then uses this intent's exact lock map and
@@ -353,7 +353,7 @@ ${trackLyrics.slice(0, 2500)}` : ''}`,
                   />
                 </div>
 
-                {/* Frenzy's mode — how she roasts this room (brutal pre-selected) */}
+                {/* Frenzy's mode — how she roasts this room (default pre-selected) */}
                 <div>
                   <label className="text-[#00ff00]/70 font-mono text-sm mb-2 block">
                     FRENZY MODE
