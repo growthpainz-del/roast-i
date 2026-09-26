@@ -35,7 +35,43 @@ export function pearsonR(a: number[], b: number[]): number {
 
 interface ElementLike {
   element?: string;
-  time_series?: number[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  time_series?: any[];
+}
+
+// Two stored time series -> two aligned numeric arrays. Fresh scans hold plain
+// numbers (aligned by index); saved/exported scans hold {timestamp, energy}
+// objects, which must be aligned by TIMESTAMP -- element series can differ in
+// length (e.g. 622 vs 618 windows), and index alignment drifts them out of
+// step, silently dropping real pairs. Non-finite values are skipped.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const tsVal = (p: any): number => (typeof p === 'number' ? p : Number(p?.energy));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const hasTs = (s: any[]): boolean => s.some((p) => p && typeof p === 'object' && p.timestamp != null);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function alignedSeries(a: any[], b: any[]): [number[], number[]] {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  if (hasTs(a) && hasTs(b)) {
+    const mb = new Map<number, number>();
+    for (const p of b) if (p && p.timestamp != null) mb.set(Number(p.timestamp), tsVal(p));
+    for (const p of a) {
+      if (!p || p.timestamp == null) continue;
+      const t = Number(p.timestamp);
+      if (!mb.has(t)) continue;
+      const x = tsVal(p);
+      const y = mb.get(t) as number;
+      if (Number.isFinite(x) && Number.isFinite(y)) { xs.push(x); ys.push(y); }
+    }
+  } else {
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+      const x = tsVal(a[i]);
+      const y = tsVal(b[i]);
+      if (Number.isFinite(x) && Number.isFinite(y)) { xs.push(x); ys.push(y); }
+    }
+  }
+  return [xs, ys];
 }
 
 interface InseparablePair {
@@ -53,7 +89,8 @@ export function computeInseparablePairs(
   const pairs: InseparablePair[] = [];
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
-      const r = Math.round(pearsonR(list[i].time_series!, list[j].time_series!) * 100) / 100;
+      const [xs, ys] = alignedSeries(list[i].time_series!, list[j].time_series!);
+      const r = Math.round(pearsonR(xs, ys) * 100) / 100;
       if (r >= threshold) {
         pairs.push({ elements: [list[i].element!, list[j].element!], correlation: r });
       }
