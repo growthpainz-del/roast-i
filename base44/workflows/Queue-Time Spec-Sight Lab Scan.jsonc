@@ -9,7 +9,7 @@
         "update"
       ]
     },
-    "condition": "${ .trigger.data.calibration_status == \"queue_ready\" and .trigger.changed_fields | index(\"calibration_status\") != null }"
+    "condition": "${ (.trigger.changed_fields | index(\"calibration_status\")) != null and .trigger.data.calibration_status == \"queue_ready\" }"
   },
   "definition": {
     "document": {
