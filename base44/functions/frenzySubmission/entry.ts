@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { checkRoastSecret } from '../../shared/secretAuth.ts';
+import { lockIntent, nextVersion } from '../../shared/lockDeclaredIntent.ts';
 
 // frenzySubmission — the TikTok Live roast queue.
 // Public half (no auth):  create_submission (multipart, anonymous viewer upload +
@@ -133,11 +134,9 @@ function sanitizeAnchors(v) {
     .filter(Boolean);
 }
 
-// Append-only version bump: 1.0 → 1.1 → 1.2 …
-function bumpVersion(v) {
-  const m = String(v || '').match(/^(\d+)\.(\d+)$/);
-  return m ? `${m[1]}.${parseInt(m[2], 10) + 1}` : '1.1';
-}
+// Append-only version bump lives in the shared lock service now
+// (../../shared/lockDeclaredIntent.ts) — integer major.minor, one code path
+// with the studio wizard and Pulse.
 
 export default async function (req) {
   try {
@@ -314,23 +313,16 @@ export default async function (req) {
         }
       }
 
-      // Append-only versioning: arch_id minted on first lock, carried forward;
-      // prior versions stay untouched, is_current flips to the new record.
-      // Live-lineage scope: fan intents get their OWN arch_id family so a fan
-      // track named like a studio track (or another fan's) can never demote
-      // that intent's is_current or tangle version lineage. Scoped to the
-      // handle + track name; studio intents keep the bare slug.
-      const archId = `live-${handle}-${slugify(sub.track_name)}`;
-      const priors = await Intent.filter({ arch_id: archId }, '-created_date', 50);
-      const version = priors.length > 0 ? bumpVersion(priors[0].version) : '1.0';
-      if (priors.length > 0) {
-        await Intent.updateMany({ arch_id: archId }, { $set: { is_current: false } });
-      }
-      const rec = await Intent.create({
-        track_name: sub.track_name,
-        arch_id: archId,
-        version,
-        genre,
+      // Append-only versioning through the SHARED lock service — one code
+      // path with the studio wizard and Pulse. Live-lineage scope stays the
+      // same: fan intents get their OWN arch_id family (live-<handle>-<slug>)
+      // and demote by that arch_id ONLY, so a fan track named like a studio
+      // track (or another fan's) can never demote that intent's is_current
+      // or tangle the studio family's version lineage.
+      const locked = await lockIntent(Intent, {
+        payload: {
+          track_name: sub.track_name,
+          genre,
         subgenre: cleanStr(intentIn.subgenre, 80) || (flavorTags.length ? flavorTags.join(', ') : null),
         bpm: noBpm ? null : bpmNum,
         bpm_skipped: noBpm,
@@ -357,16 +349,18 @@ export default async function (req) {
         // until ear-verify replaces them with measured calibrated ranges.
         lock_map: sanitizeLockMap(intentIn.lock_map),
         timed_lyrics: sanitizeTimedLyrics(intentIn.timed_lyrics),
-        delivery_anchors: sanitizeAnchors(intentIn.delivery_anchors),
-        status: 'needs_calibration',
-        is_current: true,
-        is_draft: false,
+          delivery_anchors: sanitizeAnchors(intentIn.delivery_anchors),
+          status: 'needs_calibration',
+        },
+        archPrefix: `live-${handle}-`,
+        demoteByTrackName: false,
       });
+      const rec = locked.record;
       await Sub.update(sub.id, {
         intent_id: rec.id,
         calibration_status: 'needs_calibration',
       });
-      return Response.json({ ok: true, intent_id: rec.id, version, status: 'needs_calibration' });
+      return Response.json({ ok: true, intent_id: rec.id, version: locked.version, status: 'needs_calibration' });
     }
 
     if (action === 'complete_ear_verify') {
@@ -424,7 +418,7 @@ export default async function (req) {
       delete next.updated_date;
       delete next.created_by_id;
       next.arch_id = archId;
-      next.version = bumpVersion(current.version);
+      next.version = nextVersion([current.version]);
       next.lock_map = lockMap;
       next.status = 'queue_ready';
       next.is_current = true;

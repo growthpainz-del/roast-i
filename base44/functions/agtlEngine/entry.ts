@@ -44,14 +44,24 @@ const GAP_DETECTORS = [
     fix_tag: `[strict BPM lock grid-tight tempo]`
   },
   {
+    // RE-SCOPED (auto-scan safety): a negative delta alone is NOT a gap —
+    // INTENTIONAL deviation is the artist's declared design and logs nothing.
+    // P1 fires only when the roast classified the deviation UNINTENTIONAL AND
+    // at least one MEASURED spectral flag backs it (spectral_flags is a count;
+    // has_spectral_data proves measured, not estimated, backing). Before this
+    // gate the post-roast auto-scan logged a P1 on nearly every roast and
+    // drowned the real ones.
     id: 'delta_score_negative',
     severity: 'P1',
     field: 'delta_score',
     check: (intent, metrics) => {
-      if (metrics?.delta_score !== undefined && metrics.delta_score < 0) {
-        return { description: `Delta score is negative (${metrics.delta_score}). Must be floored at 0 — flag for review.` };
-      }
-      return null;
+      const ds = metrics?.delta_score;
+      if (typeof ds !== 'number' || ds >= 0) return null;
+      const classification = String(metrics?.deviation_classification || '').toUpperCase();
+      if (classification !== 'UNINTENTIONAL') return null;
+      const flags = Number(metrics?.spectral_flags) || 0;
+      if (flags < 1 || metrics?.has_spectral_data !== true) return null;
+      return { description: `Negative delta (${ds}) classified UNINTENTIONAL with ${flags} measured spectral flag(s) — deviation against intent is real. Flag for review.` };
     },
     fix_tag: '[structural rebuild align to intent baseline]'
   },
@@ -176,9 +186,24 @@ Deno.serve(async (req) => {
       try {
         const record = await base44.entities.Analysis.get(analysis_id);
         declared_intent = declared_intent ?? record?.declared_intent;
-        metrics = metrics ?? record?.metrics;
         commentary = commentary ?? record?.commentary;
         track_name = track_name ?? record?.track_name;
+        // metrics merge: the record's metrics PLUS the delta block's
+        // classification fields — the delta_score_negative detector gates on
+        // those, and they live on delta, not metrics.
+        if (metrics == null) {
+          metrics = {
+            ...(record?.metrics || {}),
+            ...(record?.delta
+              ? {
+                  delta_score: record.delta.delta_score,
+                  deviation_classification: record.delta.deviation_classification,
+                  spectral_flags: record.delta.spectral_flags,
+                  has_spectral_data: record.delta.has_spectral_data,
+                }
+              : {}),
+          };
+        }
       } catch { /* read failed — detectors skip on missing data */ }
     }
 

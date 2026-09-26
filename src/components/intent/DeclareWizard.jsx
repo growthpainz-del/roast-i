@@ -490,166 +490,79 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
       return;
     }
     try {
-      // Auto-increment version: find existing locked intents for this track, bump minor
-      let version = '1.0';
-      try {
-        const existing = await base44.entities.DeclaredIntent.filter(
-          lineageQuery({ is_draft: false }),
-          '-created_date', 50
-        );
-        if (existing && existing.length > 0) {
-          const versions = existing
-            .map(r => parseFloat(r.version))
-            .filter(v => !isNaN(v));
-          if (versions.length > 0) {
-            const max = Math.max(...versions);
-            const major = Math.floor(max);
-            const minor = Math.round((max - major) * 10) + 1;
-            version = `${major}.${minor}`;
-          }
-        }
-      } catch { /* DB unavailable — default to 1.0 */ }
-      // 1c — Carry forward EVERYTHING from the prior is_current record, then overlay the delta.
-      // Full clone-then-overlay: prior-version fields not surfaced in the wizard draft
-      // (suno_link, delivery_anchors, anchor_history, candidate_anchors, engineering_directives,
-      // validated_element_phrases, etc.) survive a version bump instead of being silently dropped.
-      // The artist reviewed and pruned sanctions on the summary screen; only kept rulings migrate.
+      // ── SHARED LOCK PATH ──────────────────────────────────────────────
+      // The lockDeclaredIntent backend function owns versioning server-side:
+      // integer major.minor bump (fixes the parseFloat bug where a 1.9 track
+      // regenerated "1.10" forever — parseFloat("1.10") is 1.1), arch_id
+      // mint/reuse, carry-forward of the prior current version's fields, and
+      // demotion of prior currents by arch_id OR track_name. One code path:
+      // wizard, Pulse, and the fan lock_intent. Client-side we keep only the
+      // decisions the server can't make: the render-link carry-forward rule
+      // and the artist's sanction pruning.
       const keptSanctions = inheritedSanctions.filter(s => s.keep).map(s => s.entry);
-      let priorClone = {};
+      let priorCurrent = null;
       try {
         const prior = await base44.entities.DeclaredIntent.filter(
           lineageQuery({ is_current: true, is_draft: false }),
           '-created_date', 1
         );
-        if (prior && prior[0]) {
-          priorClone = { ...prior[0] };
-          ['id', 'created_date', 'updated_date', 'created_by_id', 'is_current', 'is_draft', 'draft_step', 'version'].forEach(k => delete priorClone[k]);
-        }
-      } catch { /* DB unavailable — start from empty */ }
-
-      // Demote any existing is_current intents for this track — only one current version at a time.
-      //
-      // 2026-08-11: confirmed root cause of a duplicate-is_current fork.
-      // lineageQuery() prefers arch_id when draft.arch_id is set, falling back
-      // to track_name only when it's absent. That's correct for records that
-      // consistently HAVE arch_id, but any record created before arch_id
-      // rollout carries arch_id: null — and once THIS session's draft.arch_id
-      // gets set, the demotion query becomes {arch_id: "<slug>", ...}, which
-      // silently excludes those null-arch_id legacy records. They stay
-      // is_current: true forever while a new record is created also
-      // is_current: true — two "current" versions of the same track,
-      // diverging from that point on (this exact failure produced two
-      // separate is_current DeclaredIntent records for the same track
-      // tonight). Fix: demote by BOTH arch_id and track_name explicitly,
-      // never just one or the other, so legacy records without arch_id are
-      // always caught regardless of what this session's draft carries.
-      try {
-        const demoteQuery = draft.arch_id
-          ? { is_current: true, is_draft: false, $or: [{ arch_id: draft.arch_id }, { track_name: draft.track_name.trim() }] }
-          : lineageQuery({ is_current: true, is_draft: false });
-        await base44.entities.DeclaredIntent.updateMany(
-          demoteQuery,
-          { $set: { is_current: false } }
-        );
-      } catch { /* DB unavailable — continue */ }
+        if (prior && prior[0]) priorCurrent = prior[0];
+      } catch { /* DB unavailable — no link carry-forward */ }
       // Smart carry-forward: only reuse the prior version's Suno link when this
       // lock is a true version bump of the SAME track (same arch_id lineage AND
       // the track name is unchanged). On a rename, leave it empty — the arch_id
       // lineage auto-pull (AutoPullSunoBanner / TrackList overlay) still finds
-      // the link from the prior record so it's never orphaned, and a deliberate
-      // clear in the wizard sticks instead of being silently re-pulled from
-      // history.
-      const sameTrackBump = !!(priorClone.arch_id && draft.arch_id
-        && priorClone.arch_id === draft.arch_id
-        && priorClone.track_name === draft.track_name.trim());
-      const carryForwardLink = sameTrackBump ? (priorClone.suno_link || null) : null;
+      // the link from the prior record, and a deliberate clear in the wizard
+      // sticks instead of being silently re-pulled from history.
+      const sameTrackBump = !!(priorCurrent?.arch_id && draft.arch_id
+        && priorCurrent.arch_id === draft.arch_id
+        && priorCurrent.track_name === draft.track_name.trim());
+      const carryForwardLink = sameTrackBump ? (priorCurrent.suno_link || null) : null;
+      // Explicit overlay: wizard-modeled fields + import-JSON carry-through
+      // (importRawRef). The function sanitizes this against the intent-schema
+      // whitelist and layers it over the prior version's clone server-side.
       const payload = {
-        ...priorClone,
-        // IMPORT-REVIEW: carry the full edited JSON through the lock so fields
-        // the wizard doesn't model (delivery_anchors, engineering_directives,
-        // candidate_anchors, trigger_word_bans, …) survive. Explicit
-        // assignments below override these for the wizard-modeled fields.
         ...(importRawRef.current || {}),
-        track_name: intent.track_name, version, genre: intent.genre, subgenre: intent.subgenre,
+        track_name: intent.track_name, genre: intent.genre, subgenre: intent.subgenre,
         bpm: intent.bpm, bpm_skipped: draft.bpmSkipped, feel: intent.feel,
-        emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage, flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
+        emotional_target: intent.emotional_target, emotional_arc: intent.emotional_arc, emotional_stage: intent.emotional_stage,
+        flavor_tags: intent.flavor_tags, flavor_free_text: intent.flavor_free_text,
         vocal_style: intent.vocal_style_tags, texture_tags: intent.texture_tags,
         phonetic_system: intent.phonetic_system, phonetic_protect: intent.phonetic_protect,
         arrangement_intent: intent.arrangement_intent, arrangement_structure: intent.arrangement_structure || [], ending_type: intent.ending_type,
         style_spec: intent.style_spec, deviation_is_intentional: intent.deviation_is_intentional,
         lyrics: intent.lyrics, timed_lyrics: intent.timed_lyrics, lock_map: intent.lock_map,
-        // VERSION-BUMP CARRY-FORWARD: a rename / new version often locks with
-        // an empty wizard suno_link field. Don't overwrite the prior version's
-        // link with empty — fall back to priorClone so the render URL survives
-        // a track-name change (the arch_id lineage stays connected to its Suno
-        // render instead of being silently orphaned).
-        suno_link: intent.suno_link || carryForwardLink, is_current: true, is_draft: false, draft_step: null,
+        // VERSION-BUMP CARRY-FORWARD: don't overwrite the prior version's link
+        // with empty on a same-track bump — pass the resolved value explicitly
+        // so a rename's deliberate empty sticks (key present = payload wins).
+        suno_link: intent.suno_link || carryForwardLink,
       };
-      // Sanctions: pruned set wins when the artist reviewed them; otherwise carry the clone's.
-      if (inheritedSanctions.length > 0) {
-        payload.sanctioned_collisions = keptSanctions;
-      } else if (priorClone.sanctioned_collisions) {
-        payload.sanctioned_collisions = priorClone.sanctioned_collisions;
-      }
-      // LOCK_MAP PROVENANCE: the stamp is written by LockMapBuilder when it
-      // derives elements from a style_spec (fresh derivation). Lock time does
-      // NOT recompute or overwrite it — it only carries the builder's stamp
-      // forward. When the builder didn't stamp (no auto-suggest, or a carried
-      // map with no re-derivation), the prior intent's stamp carries forward
-      // via priorClone (inherited), or is absent (unverified at roast). This
-      // prevents the laundering bug where lock time hashed the CURRENT spec
-      // onto a map derived from a DIFFERENT spec — the bled map would then
-      // read as derived-and-verified, the exact record you'd want excluded.
-      if (lockMapProvenance) {
-        payload.lock_map_provenance = lockMapProvenance;
-      }
-      // EXPLICIT ANCHOR CARRY-FORWARD (§1.1): the broad priorClone spread moves
-      // these today, but the explicit assignment guarantees the Vocal DAWgI
-      // anchor fields survive any future narrowing of priorClone and documents
-      // them as protected. The 2026-08-06 persistence bug showed anchors
-      // vanishing across a version bump — make the carry-forward unmissable.
-      if (Array.isArray(priorClone.delivery_anchors)) payload.delivery_anchors = priorClone.delivery_anchors;
-      if (Array.isArray(priorClone.anchor_history)) payload.anchor_history = priorClone.anchor_history;
-      if (Array.isArray(priorClone.candidate_anchors)) payload.candidate_anchors = priorClone.candidate_anchors;
-      // AUTO-STAMP PROVENANCE (§1.2): every locked intent gets a spec
-      // fingerprint so it never sits at source:"none" / unverified at roast
-      // time. The builder stamps on fresh derivation; an inherited stamp
-      // carries via priorClone. If neither produced a valid fingerprint
+      // Sanctions: pruned set wins when the artist reviewed them on the
+      // summary screen; otherwise omit the key and the function's prior-clone
+      // carries the prior set forward.
+      if (inheritedSanctions.length > 0) payload.sanctioned_collisions = keptSanctions;
+      // LOCK_MAP PROVENANCE: the builder's stamp wins (fresh derivation); when
+      // neither the builder nor the prior version produced a valid fingerprint
       // (manual map, no auto-suggest), stamp from the current style_spec.
       // Never OVERWRITES a valid existing stamp — that would launder a stale
       // (wrong-spec) map as derived, the exact bug the provenance system
       // exists to catch.
       const hasValidStamp = (p) => p && p.spec_fingerprint && p.source && p.source !== 'none';
+      if (lockMapProvenance) payload.lock_map_provenance = lockMapProvenance;
       if (!hasValidStamp(payload.lock_map_provenance)) {
         payload.lock_map_provenance = stampLockMapProvenance(intent.style_spec);
       }
-      // MINT arch_id (§2.2): if no arch_id carried from the prior version (via
-      // priorClone spread) or the loaded draft, mint one now so every locked
-      // intent — and every Analysis derived from it — carries the lineage
-      // identity from day one. Slug matches ArchitectProject.arch_id format so
-      // a same-named project + intent implicitly link.
-      if (!payload.arch_id) {
-        const slug = (intent.track_name || draft.track_name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-        if (slug) payload.arch_id = slug;
-      }
-      // APPEND-ONLY GUARD: locked intents are never updated in place. The
-      // draftId path only ever promotes a draft (is_draft: true) to a locked
-      // record — it never overwrites an already-locked intent. Do NOT
-      // "optimise" this into an update of an existing locked record: that
-      // destroys the ability to compute shift-delta retroactively (render N-1's
-      // spec would be gone). A new version always creates a new record.
-      let rec;
-      if (draftId) {
-        rec = await base44.entities.DeclaredIntent.update(draftId, payload);
-        rec = { id: draftId, ...rec };
-      } else {
-        rec = await base44.entities.DeclaredIntent.create(payload);
-      }
-      if (rec && rec.id) {
-        sessionStorage.setItem('currentIntentId', rec.id);
-        intent._intent_id = rec.id;
-        intent.version = version;
-        if (payload.arch_id) intent.arch_id = payload.arch_id;
+      if (draft.arch_id) payload.arch_id = draft.arch_id;
+      const res = await base44.functions.invoke('lockDeclaredIntent', {
+        intent: payload,
+        draft_id: draftId || null,
+      });
+      const data = res?.data ?? res;
+      if (data?.ok && data.intent_id) {
+        sessionStorage.setItem('currentIntentId', data.intent_id);
+        intent._intent_id = data.intent_id;
+        intent.version = data.version;
+        if (data.arch_id) intent.arch_id = data.arch_id;
       }
     } catch (e) { /* DB write failed — session intent still proceeds */ }
     localStorage.removeItem('wizard_step');
