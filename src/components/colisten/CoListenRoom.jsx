@@ -17,6 +17,7 @@ import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenzyTone';
 import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
+import { pushFrenzyCallMemory } from '@/lib/frenzyCallMemory';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
@@ -267,6 +268,16 @@ export default function CoListenRoom({ session, onLeave }) {
         toneDirective(currentSession.ai_personality) + ' ' + LIVE_CALL_RULES +
         concededIssuesBlock([...concededRef.current])
     );
+    // Wall + roast memory (see lib/frenzyCallMemory.js): the call agent only
+    // receives live pushes — this feeds her the feedback wall built up before
+    // the call opened plus the written roast, so callers arguing with "what
+    // the roast said" are answerable from real evidence. Never blocks the call.
+    pushFrenzyCallMemory({
+      sessionId: session.id,
+      liveSubmissionId: session.live_submission_id || null,
+      trackName: session.track_name,
+      sendContext: sendFrenzyContext,
+    });
   };
 
   const { zones, spectralActive, corsBlocked, lastSaved } = useLiveSpectralAnalysis({
