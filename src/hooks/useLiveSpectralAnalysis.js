@@ -6,11 +6,35 @@ import { stepSpectralFlags, formatTime } from '@/lib/spectralFlagGate';
 const SAMPLE_INTERVAL_MS = 250;
 const PERSIST_INTERVAL_MS = 5000;
 
-export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, getCurrentTime, lockMapOverride }) {
+// Live spectral analysis for a co-listen room: zone energy, element
+// measurements against the room's lock map, policy-gated burial/mud flags,
+// and periodic persistence of key-frames.
+//
+// Persistence attaches by REAL id only — never a track name. A track-name
+// match was a second copy of the name-collision bug: a fan room named like
+// a studio track overwrote the studio roast's spectral data every 5 seconds,
+// and fan tracks without a matching roast saved nothing at all. Fan rooms
+// flush onto their LiveSubmission (live_spectral); own-track rooms onto the
+// session record.
+//
+// Lock map: resolved by the ROOM (submission intent → linked intent →, for
+// own-track rooms only, name fallback) and handed in here. There is no name
+// lookup in this hook — for rooms with a live_submission_id it would load a
+// stranger's lock map mid-load. Until the room's resolution lands
+// (lockMapResolved) we simply measure nothing at element level.
+export function useLiveSpectralAnalysis({
+  audioPlayerRef,
+  sessionId,
+  liveSubmissionId,
+  getCurrentTime,
+  lockMapOverride,
+  lockMapResolved,
+}) {
   const [zones, setZones] = useState([]);
   const [flags, setFlags] = useState([]);
   const [spectralActive, setSpectralActive] = useState(false);
   const [corsBlocked, setCorsBlocked] = useState(false);
+  const [lastSaved, setLastSaved] = useState(null);
 
   const ctxRef = useRef(null);
   const analyserRef = useRef(null);
@@ -19,9 +43,9 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
   const pollIntervalRef = useRef(null);
   const lockMapRef = useRef([]);
   const snapshotBufferRef = useRef([]);
-  // Episode state for the spectral flag gate (spectralFlagGate.js): vocal
-  // elements whose burial already toasted this episode, and mud saturation.
-  const buriedArmedRef = useRef(new Set());
+  // Episode state for the spectral flag gate (spectralFlagGate.js): per
+  // vocal element dip/cooldown bookkeeping, and mud saturation.
+  const buriedStateRef = useRef({});
   const mudArmedRef = useRef(false);
   const corsCheckedRef = useRef(false);
   const wasPlayingRef = useRef(false);
@@ -29,44 +53,16 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
 
   getCurrentTimeRef.current = getCurrentTime;
 
-  // Resolve lock map for the track
+  // Lock map: the room's resolved map wins; until resolution lands we wait
+  // (no element measurements); resolved-and-empty falls to standard zones.
   useEffect(() => {
-    // A room opened from the roast pan passes the submission's OWN intent lock
-    // map — no fragile track-name match (a stray quote in a name broke it).
     if (Array.isArray(lockMapOverride) && lockMapOverride.length > 0) {
       lockMapRef.current = lockMapOverride;
       return;
     }
-    if (!trackName) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const intents = await base44.entities.DeclaredIntent.filter(
-          { track_name: trackName }, '-created_date', 1
-        );
-        if (!cancelled && intents?.length > 0 && intents[0].lock_map?.length > 0) {
-          lockMapRef.current = intents[0].lock_map;
-          return;
-        }
-        const analyses = await base44.entities.Analysis.filter(
-          { track_name: trackName }, '-created_date', 1
-        );
-        if (!cancelled && analyses?.length > 0 && analyses[0].lock_map?.length > 0) {
-          lockMapRef.current = analyses[0].lock_map;
-          return;
-        }
-        if (!cancelled) {
-          lockMapRef.current = ZONES.map(z => ({ element: z.key, hz_range: [z.min, z.max] }));
-        }
-      } catch (e) {
-        console.error('Lock map resolution failed:', e);
-        if (!cancelled) {
-          lockMapRef.current = ZONES.map(z => ({ element: z.key, hz_range: [z.min, z.max] }));
-        }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [trackName, lockMapOverride]);
+    if (!lockMapResolved) return; // room still resolving — never guess by name
+    lockMapRef.current = ZONES.map(z => ({ element: z.key, hz_range: [z.min, z.max] }));
+  }, [lockMapOverride, lockMapResolved]);
 
   // Main effect: poll for playback, setup analyser, sample at 250ms, persist every 5s
   useEffect(() => {
@@ -108,14 +104,14 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
         };
       });
 
-      // Flag detection — episode-based, one toast per burial/mud episode
-      // (not one per second of the same stretch). See spectralFlagGate.js.
+      // Flag detection — sustained-dip burial + mud, one toast per episode
+      // (see spectralFlagGate.js). Section/fingerprint/host gates live in the room.
       const { newFlags, mudArmed } = stepSpectralFlags({
         elementMeasurements,
         zoneData,
         currentTime,
         playing: !!audioPlayerRef.current?.isPlaying,
-        buriedArmed: buriedArmedRef.current,
+        buriedState: buriedStateRef.current,
         mudArmed: mudArmedRef.current,
         now: Date.now(),
       });
@@ -135,28 +131,40 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
 
     const flushToBackend = async () => {
       const buffer = snapshotBufferRef.current;
-      if (buffer.length === 0 || !trackName) return;
+      if (buffer.length === 0) return;
 
       const latest = buffer[buffer.length - 1];
       snapshotBufferRef.current = [];
 
+      // Attach by real id only — never a track name.
+      const payload = {
+        source: 'live_co_listen',
+        suno_link: null,
+        playhead_sec: latest.timestamp,
+        zone_snapshot: latest.zones,
+        elements: latest.elements.map(el => ({
+          element: el.element,
+          declared_range: el.declared_range,
+          measured_peak_hz: el.measured_peak_hz,
+          measured_energy: el.measured_energy,
+          within_lock: el.within_lock,
+          note: `Live key-frame at ${formatTime(latest.timestamp)} (250ms capture, session ${sessionId || 'unknown'})`,
+        })),
+        save_to_drive: false,
+      };
+      if (liveSubmissionId) payload.live_submission_id = liveSubmissionId;
+      else if (sessionId) payload.session_id = sessionId;
+      else return; // nowhere real to save — live analysis stays in-memory
+
       try {
-        await base44.functions.invoke('ingestSpectralAnalysis', {
-          source: 'live_co_listen',
-          track_id: trackName,
-          suno_link: null,
-          elements: latest.elements.map(el => ({
-            element: el.element,
-            declared_range: el.declared_range,
-            measured_peak_hz: el.measured_peak_hz,
-            measured_energy: el.measured_energy,
-            within_lock: el.within_lock,
-            note: `Live key-frame at ${formatTime(latest.timestamp)} (250ms capture, session ${sessionId || 'unknown'})`,
-          })),
-          save_to_drive: false,
+        await base44.functions.invoke('ingestSpectralAnalysis', payload);
+        setLastSaved({
+          at: Date.now(),
+          playhead: latest.timestamp,
+          target: liveSubmissionId ? 'submission' : 'session',
         });
       } catch (e) {
-        // 404 if no Analysis entity exists for this track — live analysis continues in-memory
+        // Save failures are non-fatal — live analysis continues in-memory.
         console.error('Live spectral persist failed:', e?.message || e);
       }
     };
@@ -220,7 +228,7 @@ export function useLiveSpectralAnalysis({ audioPlayerRef, trackName, sessionId, 
       // Flush remaining buffer on unmount
       flushToBackend();
     };
-  }, [trackName, sessionId, audioPlayerRef]);
+  }, [sessionId, liveSubmissionId, audioPlayerRef]);
 
-  return { zones, flags, spectralActive, corsBlocked };
+  return { zones, flags, spectralActive, corsBlocked, lastSaved };
 }

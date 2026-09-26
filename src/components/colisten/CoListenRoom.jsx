@@ -10,6 +10,7 @@ import CommentaryMetricsDashboard from './CommentaryMetricsDashboard';
 import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
 import LiveSpectralOverlay from './LiveSpectralOverlay';
 import SpectralFlagToasts from './SpectralFlagToasts';
+import SpectralResultsPanel from './SpectralResultsPanel';
 import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
@@ -75,6 +76,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const [lockMap, setLockMap] = useState(null);
   const [lockMapReady, setLockMapReady] = useState(false);
   const [specStatus, setSpecStatus] = useState('idle'); // idle | scanning | ready | unavailable
+  const [specScan, setSpecScan] = useState(null);
   // Lyrics: the room's own, else the fan's from the submission; host can edit live.
   const lyricsRef = useRef(session.lyrics || '');
   const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
@@ -250,12 +252,15 @@ export default function CoListenRoom({ session, onLeave }) {
     );
   };
 
-  const { zones, flags, spectralActive, corsBlocked } = useLiveSpectralAnalysis({
+  const { zones, flags, spectralActive, corsBlocked, lastSaved } = useLiveSpectralAnalysis({
     audioPlayerRef,
-    trackName: session.track_name,
     sessionId: session.id,
+    // Live snapshots attach by REAL id only — the submission for fan rooms,
+    // the session record for own-track rooms. Never a track name (collision bug).
+    liveSubmissionId: session.live_submission_id || null,
     getCurrentTime: () => currentTimeRef.current,
     lockMapOverride: lockMap,
+    lockMapResolved: lockMapReady,
   });
 
   // Host runs one full Spec-Sight scan of the track against the lock map —
@@ -265,7 +270,12 @@ export default function CoListenRoom({ session, onLeave }) {
     if (!canSpecSight(trackUrl)) { setSpecStatus('unavailable'); return; }
     setSpecStatus('scanning');
     runSpecSightScan({ audioUrl: trackUrl, lockMap: lockMap || [] })
-      .then((scan) => { specRef.current = scan; setSpecStatus('ready'); })
+      .then((scan) => {
+        specRef.current = scan;
+        setSpecScan(scan);
+        setSpecStatus('ready');
+        saveScanToRecord(scan); // survives the room — findable from the record afterwards
+      })
       .catch((e) => { console.error('Spec-Sight scan failed:', e); setSpecStatus('unavailable'); });
   }, [isHost, lockMapReady]);
 
@@ -297,6 +307,70 @@ export default function CoListenRoom({ session, onLeave }) {
     // A seek backwards invalidates later readings.
     liveHistoryRef.current = [...hist.filter((h) => h.t < t), { t, zones }].slice(-120);
   }, [zones, spectralActive]);
+
+  // The host's Spec-Sight scan used to die with the tab. Save it onto the
+  // room's own record — the fan's submission for roast-pan rooms, the session
+  // record for own-track rooms. The 250ms series is downsampled to 1s windows
+  // before saving: analysis-grade grid detail doesn't belong in a stored record.
+  const saveScanToRecord = async (scan) => {
+    const downsample = (series, factor) => {
+      const out = [];
+      for (let i = 0; i < series.length; i += factor) {
+        const slice = series.slice(i, i + factor);
+        out.push(+(slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(4));
+      }
+      return out;
+    };
+    const slim = {
+      saved_at: new Date().toISOString(),
+      source: 'spec_sight_live_room',
+      elements: (scan.elements || []).map((e) => ({
+        element: e.element,
+        declared_range: e.declared_range,
+        measured_peak_hz: e.measured_peak_hz,
+        measured_energy: e.measured_energy,
+        time_series: Array.isArray(e.time_series) ? downsample(e.time_series, 4) : [],
+      })),
+      collisions: scan.collisions || [],
+    };
+    try {
+      if (session.live_submission_id) {
+        await base44.entities.LiveSubmission.update(session.live_submission_id, { spec_sight_scan: slim });
+      } else {
+        await base44.entities.Session.update(session.id, { spec_sight_scan: slim });
+      }
+    } catch (e) {
+      console.warn('Spec-Sight scan save failed (scan stays in this browser):', e?.message || e);
+    }
+  };
+
+  // Toast discipline — the spectral toasts obey the same law as Frenzy's
+  // spoken lines (frenzyCommentPolicy): a vocal dip is only a burial inside
+  // a KNOWN vocal section (never a break/intro/drop, never an unmarked
+  // section), one toast per issue fingerprint per listen, and conceded
+  // issues stay dead. Toasts are HOST-ONLY — fans on stream never see them.
+  const [hostFlags, setHostFlags] = useState([]);
+  const processedFlagIdsRef = useRef(new Set());
+  const toastFingerprintsRef = useRef(new Set());
+  useEffect(() => {
+    const fresh = (flags || []).filter((f) => !processedFlagIdsRef.current.has(f.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((f) => processedFlagIdsRef.current.add(f.id));
+    const audioEl = audioPlayerRef.current?.getAudioElement?.();
+    const dur = Number.isFinite(audioEl?.duration) ? audioEl.duration : null;
+    const passed = [];
+    for (const f of fresh) {
+      if (f.type !== 'buried_vocal') { passed.push(f); continue; } // mud: episode gate already
+      const fp = normalizeFingerprint(`${String(f.element || 'vocals').toLowerCase()}:buried`);
+      if (toastFingerprintsRef.current.has(fp)) continue;   // one toast per issue per listen
+      if (concededRef.current.has(fp)) continue;           // a listener already won this argument
+      const section = currentSectionAt(arrangementRef.current, f.timestamp, dur);
+      if (!section || !section.timingKnown || !section.vocalsExpected) continue;
+      toastFingerprintsRef.current.add(fp);
+      passed.push(f);
+    }
+    if (passed.length > 0) setHostFlags((prev) => [...prev, ...passed].slice(-20));
+  }, [flags]);
 
   // Host-only mode switch — the "asshole level" dial. Takes effect on her NEXT
   // line (the current batch's prompts are already built), and posts a spoken
@@ -1090,6 +1164,12 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                       {specStatus === 'idle' && <span>WAITING FOR LOCK MAP</span>}
                       {lockMap?.length ? ` · lock map: ${lockMap.map((e) => e.element).join(', ')}` : ' · no lock map (standard zones)'}
                     </div>
+                    <SpectralResultsPanel
+                      specStatus={specStatus}
+                      specScan={specScan}
+                      lastSaved={lastSaved}
+                      savedTo={session.live_submission_id ? 'submission' : 'session'}
+                    />
                     <textarea
                       value={lyricsDraft}
                       onChange={(e) => setLyricsDraft(e.target.value)}
@@ -1178,14 +1258,15 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
               <LiveCommentFeed 
                 sessionId={session.id} 
                 currentTime={Math.floor(currentTime)}
-                aiPersonality={currentSession.ai_personality || 'brutal'}
+                aiPersonality={currentSession.ai_personality || DEFAULT_TONE}
               />
             </div>
           </div>
         </div>
 
-        {/* Live spectral flag pop-ups */}
-        <SpectralFlagToasts flags={flags} />
+        {/* Live spectral flag toasts — HOST-ONLY (never shown to fans on
+            stream) and policy-gated: see the gating effect above. */}
+        {isHost && <SpectralFlagToasts flags={hostFlags} />}
       </div>
     </div>
   );

@@ -47,6 +47,10 @@
       "description": "ID of the DeclaredIntent version currently attached to this submission \u2014 locked by the ear-verify wizard's intent step (needs_calibration), then superseded by the ear-verified version (queue_ready). Set server-side by the frenzySubmission lock_intent / complete_ear_verify actions.",
       "type": "string"
     },
+    "live_spectral": {
+      "description": "Live co-listen spectral key-frames from the fan's room, flushed every 5s by the room's live analyser and attached by REAL submission id \u2014 never by track name (the old name match was the collision bug: a fan track named like a studio track overwrote the studio roast's spectral data, and un-matching fan names saved nothing). Shape: { latest: { playhead_sec, zones, elements, ingested_at }, history: [latest 24 snapshots \u2248 2 min], updated_at }. This is the findable home for live readings when the submission has no Analysis yet.",
+      "type": "object"
+    },
     "lyrics": {
       "description": "Optional lyrics the fan pasted on LiveSubmit (Suno-style [Verse]/[Chorus]/[Bridge] tags kept). Carried into the Co-Listen room on OPEN ROOM so Frenzy can react to the words.",
       "type": "string"
@@ -70,6 +74,10 @@
         "type": "object"
       },
       "type": "array"
+    },
+    "spec_sight_scan": {
+      "description": "The host's full Spec-Sight scan for this submission's room \u2014 per-instrument 250ms time series (downsampled to 1s windows before saving) plus SpecNo collisions, written when the host's in-room scan lands. Until this field existed the scan lived only in the host's browser memory and died with the tab. Saved from the room by real id; findable afterwards from the roast view / results panel.",
+      "type": "object"
     },
     "status": {
       "default": "queued",

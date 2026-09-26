@@ -11,10 +11,14 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { source, track_id, suno_link, elements, save_to_drive } = body;
+    const { source, track_id, suno_link, elements, save_to_drive, live_submission_id, session_id, playhead_sec, zone_snapshot } = body;
 
-    // Validate shape
-    if (!track_id) return Response.json({ error: 'track_id is required' }, { status: 400 });
+    // Validate shape — live co-listen rooms attach by REAL id (their
+    // submission or session); a bare track name is only accepted for the
+    // studio ingest flows.
+    if (!track_id && !live_submission_id && !session_id) {
+      return Response.json({ error: 'track_id, live_submission_id or session_id is required' }, { status: 400 });
+    }
     if (!Array.isArray(elements) || elements.length === 0) {
       return Response.json({ error: 'elements array is required and must be non-empty' }, { status: 400 });
     }
@@ -55,6 +59,48 @@ Deno.serve(async (req) => {
       elements: normalizedElements,
       ingested_at: new Date().toISOString(),
     };
+
+    // ── Live co-listen key-frames ─────────────────────────────────────────────
+    // Attached by REAL id, never by track name: a fan room named like a studio
+    // track used to overwrite the studio roast's spectral_analysis every 5
+    // seconds, and fan tracks with no name match saved NOTHING. Fan rooms
+    // save onto their LiveSubmission (live_spectral); own-track rooms onto
+    // the session record. Live key-frames never touch Analysis records.
+    if (live_submission_id || session_id) {
+      const isSubmission = !!live_submission_id;
+      const target = isSubmission
+        ? await base44.entities.LiveSubmission.get(live_submission_id).catch(() => null)
+        : await base44.entities.Session.get(session_id).catch(() => null);
+      if (!target) {
+        return Response.json(
+          { error: isSubmission ? 'LiveSubmission not found' : 'Session not found' },
+          { status: 404 }
+        );
+      }
+      const snapshot = {
+        playhead_sec: Number.isFinite(Number(playhead_sec)) ? Number(playhead_sec) : null,
+        zones: Array.isArray(zone_snapshot) ? zone_snapshot : null,
+        elements: normalizedElements,
+        ingested_at: new Date().toISOString(),
+      };
+      const prev = target.live_spectral || {};
+      const history = [...(prev.history || []), snapshot].slice(-24); // ~2 min of 5s key-frames
+      const updated = isSubmission
+        ? await base44.entities.LiveSubmission.update(target.id, {
+            live_spectral: { latest: snapshot, history, updated_at: snapshot.ingested_at },
+          })
+        : await base44.entities.Session.update(target.id, {
+            live_spectral: { latest: snapshot, history, updated_at: snapshot.ingested_at },
+          });
+      return Response.json({
+        success: true,
+        saved_to: isSubmission ? 'live_submission' : 'session',
+        target_id: updated.id,
+        history_size: history.length,
+      });
+    }
+
+    if (!track_id) return Response.json({ error: 'track_id is required for studio ingest' }, { status: 400 });
 
     // Find the Analysis entity by track_id — try entity ID first, then track_name match
     let analysis = null;

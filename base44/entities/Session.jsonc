@@ -51,8 +51,8 @@
       "type": "string"
     },
     "ai_personality": {
-      "default": "brutal",
-      "description": "AI personality for this session",
+      "default": "sarcastic",
+      "description": "AI personality for this session. BRUTAL is retired \u2014 it stays in the enum only so legacy sessions stored with it keep validating; every reader remaps it to the default tone and it is no longer offered or set anywhere.",
       "enum": [
         "brutal",
         "sarcastic",
@@ -81,6 +81,14 @@
     "live_submission_id": {
       "description": "ID of the LiveSubmission this room was opened from (OPEN ROOM on the roast-pan queue). Lets the room pull the fan's measured scan for time-accurate commentary. Empty for rooms made via ROOM FOR MY OWN TRACK.",
       "type": "string"
+    },
+    "live_spectral": {
+      "description": "Live spectral key-frames for an OWN-TRACK room (rooms without a live_submission_id), flushed every 5s by the room's live analyser and attached by real session id \u2014 never by track name, which could collide with an unrelated Analysis. Same shape as LiveSubmission.live_spectral: { latest: { playhead_sec, zones, elements, ingested_at }, history: [\u226424 snapshots], updated_at }.",
+      "type": "object"
+    },
+    "spec_sight_scan": {
+      "description": "The host's full Spec-Sight scan for an own-track room \u2014 per-instrument time series (downsampled to 1s windows) plus collisions, written when the host's in-room scan lands so it survives the room and is findable afterwards. Fan-submission rooms keep theirs on the LiveSubmission instead.",
+      "type": "object"
     }
   },
   "rls": {
