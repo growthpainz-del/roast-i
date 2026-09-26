@@ -1,0 +1,44 @@
+{
+  "name": "ContactMessage",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Optional name of the person contacting the team"
+    },
+    "email": {
+      "type": "string",
+      "description": "Reply-to email address supplied by the sender"
+    },
+    "message": {
+      "type": "string",
+      "description": "The contact message body"
+    }
+  },
+  "required": [
+    "email",
+    "message"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

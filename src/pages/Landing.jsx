@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import PortalCard from '@/components/landing/PortalCard';
 
 // Public landing — the front door that splits access:
@@ -49,6 +50,11 @@ export default function Landing() {
       <p className="font-mono text-[10px] text-[#00ff00]/40 mt-10 text-center">
         no account needed to submit — your TikTok handle is your ticket
       </p>
+
+      <footer className="mt-6 flex gap-6 font-mono text-xs">
+        <Link to="/About" className="text-[#00ff00]/50 hover:text-[#00ff00]">About</Link>
+        <Link to="/Contact" className="text-[#00ff00]/50 hover:text-[#00ff00]">Contact</Link>
+      </footer>
     </div>
   );
 }
