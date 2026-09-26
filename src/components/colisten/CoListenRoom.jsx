@@ -145,8 +145,12 @@ export default function CoListenRoom({ session, onLeave }) {
             if (!cancelled) setLyricsDraft(intent.lyrics);
           }
         }
-        // Last resort: match by track name.
-        if (!map) {
+        // Last resort: match by track name — NEVER for fan-submission rooms.
+        // A fan track can share its name with a studio track (or another
+        // fan's), and this fallback would load THAT intent's lock map and
+        // sections into the fan's room. Live rooms resolve exclusively
+        // through their submission's intent_id above.
+        if (!map && !session.live_submission_id) {
           const intents = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 1);
           if (intents?.[0]?.lock_map?.length) map = intents[0].lock_map;
           if (intents?.[0]?.arrangement_structure?.length) arrangementRef.current = intents[0].arrangement_structure;
@@ -428,6 +432,9 @@ export default function CoListenRoom({ session, onLeave }) {
         (section.vocalsExpected
           ? ''
           : ' This is a NON-VOCAL section (break/intro/outro/drop/instrumental) — vocals being absent here is correct and NEVER an issue.') +
+        (section.timingKnown
+          ? ''
+          : ' The section boundaries are an ESTIMATE (no start times were marked) — treat this section as UNKNOWN: NEVER claim anything is missing or absent here.') +
         ' Only call an element missing if the declared arrangement puts it in this section.'
       : 'No declared section structure exists for this track — NEVER claim anything is missing or absent.';
     const policyRule = [

@@ -63,7 +63,11 @@ export default function EarVerifyWizard({ initialHandle }) {
     track_name: submission?.track_name || '',
     genre: submission?.genre || '',
     subgenre: (submission?.vibe_tags || []).join(', '),
-    flavor_tags: submission?.vibe_tags || [],
+    // Fan vibe words are free-text moods, NOT the fixed flavor set tied to
+    // frequency behavior — they ride as texture tags. Flavor stays blank:
+    // blank = the roast stays silent on flavor, it never guesses.
+    flavor_tags: [],
+    texture_tags: submission?.vibe_tags || [],
     style_spec: submission?.notes || '',
     lyrics: submission?.lyrics || '',
     bpm: null,
@@ -379,6 +383,7 @@ export default function EarVerifyWizard({ initialHandle }) {
               <DeclareWizard
                 key={uploadedIntent ? 'uploaded' : 'quick'}
                 quickMode
+                quickAudio={audio}
                 skipToReview={!!uploadedIntent}
                 initialIntent={uploadedIntent || prefill}
                 onSubmit={lockIntent}

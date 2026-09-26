@@ -57,7 +57,11 @@ export function currentSectionAt(sections, t, duration) {
       .filter(Boolean)
   );
   const vocalsExpected = !NON_VOCAL_NAME.test(hit.name) && !NON_VOCAL_ENERGY.has(hit.energy);
-  return { name: hit.name, energy: hit.energy || null, fills, vocalsExpected };
+  // Timing trust: only a section the artist actually MARKED (finite start_sec)
+  // counts as known. The even-split fallback is a guess, and nothing acts on
+  // an estimate alone — absence claims are blocked while timing is unknown.
+  const timingKnown = Number.isFinite(Number(hit.start_sec));
+  return { name: hit.name, energy: hit.energy || null, fills, vocalsExpected, timingKnown };
 }
 
 // ── Issue fingerprints ──────────────────────────────────────────────────────
@@ -145,6 +149,7 @@ export function gateCandidate(candidate, { reliability, section, fingerprints, e
   // Absence is only an issue where the intent declares the element.
   if (issueSlug === 'missing') {
     if (!section) return { pass: false, reason: 'missing_without_declared_structure' };
+    if (!section.timingKnown) return { pass: false, reason: 'missing_timing_unknown' };
     if (/vocal|lead|voice/i.test(el) && !section.vocalsExpected) {
       return { pass: false, reason: 'vocals_correctly_absent' };
     }
@@ -181,6 +186,7 @@ export function gateVibeLine(candidate, { section, fingerprints, elementNames })
   // pure vibe is never a production claim.
   if (issueSlug === 'missing' && (el !== 'mix' || namesVocal)) {
     if (!section) return { pass: false, reason: 'missing_without_declared_structure' };
+    if (!section.timingKnown) return { pass: false, reason: 'missing_timing_unknown' };
     if (namesVocal && !section.vocalsExpected) return { pass: false, reason: 'vocals_correctly_absent' };
     if (!namesVocal && !section.fills.has(el)) return { pass: false, reason: 'not_declared_for_section' };
   }

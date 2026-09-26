@@ -35,6 +35,104 @@ function slugify(s) {
   );
 }
 
+const num = (v) => {
+  // Reject missing values explicitly — Number(null) is 0, which would turn an
+  // absent timestamp into a false "starts at 0:00" datum.
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+// Whitelist sanitizers for the anonymous lock_intent payload — only known
+// fields survive, lengths/counts capped, enum values checked.
+const SECTION_ENERGIES = ['sparse', 'simmer', 'full', 'build', 'explode', 'breakdown', 'drift'];
+const GAP_CHARACTERS = ['punch', 'roll', 'stab', 'sweep', 'pluck', 'sustain'];
+const GAP_DENSITIES = ['sparse', 'steady', 'dense'];
+
+function sanitizeSections(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 16)
+    .map((s, i) => {
+      const name = cleanStr(s?.name, 40);
+      if (!name) return null;
+      const out = { ordinal: num(s?.ordinal) ?? i + 1, name };
+      if (SECTION_ENERGIES.includes(s?.energy)) out.energy = s.energy;
+      const start = num(s?.start_sec);
+      const end = num(s?.end_sec);
+      if (start != null) out.start_sec = start;
+      if (end != null) out.end_sec = end;
+      if (Array.isArray(s?.gap_slots)) {
+        out.gap_slots = s.gap_slots
+          .slice(0, 6)
+          .map((g) => {
+            const fe = cleanStr(g?.fill_element, 40);
+            if (!fe) return null;
+            const gs = { fill_element: fe };
+            if (GAP_CHARACTERS.includes(g?.character)) gs.character = g.character;
+            if (GAP_DENSITIES.includes(g?.density)) gs.density = g.density;
+            return gs;
+          })
+          .filter(Boolean);
+      }
+      return out;
+    })
+    .filter(Boolean);
+}
+
+// Uploaded intent lock maps ride along as ESTIMATES — the ear-verify wizard
+// replaces them with measured calibrated ranges at complete_ear_verify.
+function sanitizeLockMap(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 24)
+    .map((e) => {
+      const lo = num(e?.hz_range?.[0]);
+      const hi = num(e?.hz_range?.[1]);
+      const element = cleanStr(e?.element, 40);
+      if (!element || lo == null || hi == null || hi <= lo) return null;
+      return { element, hz_range: [lo, hi], range_status: 'estimate', declared_estimate: [lo, hi] };
+    })
+    .filter(Boolean);
+}
+
+function sanitizeTimedLyrics(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 300)
+    .map((l, i) => {
+      const start = num(l?.start_sec);
+      const text = cleanStr(l?.text, 400);
+      if (start == null || !text) return null;
+      const out = { line_index: num(l?.line_index) ?? i, text, start_sec: start };
+      const end = num(l?.end_sec);
+      if (end != null) out.end_sec = end;
+      return out;
+    })
+    .filter(Boolean);
+}
+
+function sanitizeAnchors(v) {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 300)
+    .map((a) => {
+      const idx = num(a?.line_index);
+      const t = num(a?.anchored_start_sec);
+      if (idx == null || t == null) return null;
+      const out = {
+        line_index: idx,
+        anchored_start_sec: t,
+        set_by: 'artist', // anchors are artist-authored, never AI-generated
+        set_at: cleanStr(a?.set_at, 40) || new Date().toISOString(),
+        method: cleanStr(a?.method, 40) || 'intent_upload',
+      };
+      if (a?.line_id) out.line_id = cleanStr(a.line_id, 40);
+      return out;
+    })
+    .filter(Boolean);
+}
+
 // Append-only version bump: 1.0 → 1.1 → 1.2 …
 function bumpVersion(v) {
   const m = String(v || '').match(/^(\d+)\.(\d+)$/);
@@ -218,7 +316,11 @@ export default async function (req) {
 
       // Append-only versioning: arch_id minted on first lock, carried forward;
       // prior versions stay untouched, is_current flips to the new record.
-      const archId = slugify(sub.track_name);
+      // Live-lineage scope: fan intents get their OWN arch_id family so a fan
+      // track named like a studio track (or another fan's) can never demote
+      // that intent's is_current or tangle version lineage. Scoped to the
+      // handle + track name; studio intents keep the bare slug.
+      const archId = `live-${handle}-${slugify(sub.track_name)}`;
       const priors = await Intent.filter({ arch_id: archId }, '-created_date', 50);
       const version = priors.length > 0 ? bumpVersion(priors[0].version) : '1.0';
       if (priors.length > 0) {
@@ -242,11 +344,20 @@ export default async function (req) {
         phonetic_system: !!intentIn.phonetic_system,
         phonetic_protect: !!intentIn.phonetic_system,
         arrangement_intent: cleanStr(intentIn.arrangement_intent, 2000) || null,
-        arrangement_structure: Array.isArray(intentIn.arrangement_structure) ? intentIn.arrangement_structure.slice(0, 16) : [],
+        arrangement_structure: sanitizeSections(intentIn.arrangement_structure),
         ending_type: cleanStr(intentIn.ending_type, 40) || null,
-        style_spec: cleanStr(intentIn.style_spec, 2000) || genre,
+        // Blank stays blank — falling back to the genre here would put words in
+        // the fan's mouth and break the "blank = the roast stays silent" rule.
+        style_spec: cleanStr(intentIn.style_spec, 2000) || null,
         deviation_is_intentional: !!intentIn.deviation_is_intentional,
         lyrics: cleanStr(intentIn.lyrics, 8000) || cleanStr(sub.lyrics, 8000) || null,
+        // INTENT-UPLOAD carry-through: an uploaded intent file's measured /
+        // artistic fields survive the lock instead of being dropped by the
+        // wizard-only output. lock_map entries ride as range_status 'estimate'
+        // until ear-verify replaces them with measured calibrated ranges.
+        lock_map: sanitizeLockMap(intentIn.lock_map),
+        timed_lyrics: sanitizeTimedLyrics(intentIn.timed_lyrics),
+        delivery_anchors: sanitizeAnchors(intentIn.delivery_anchors),
         status: 'needs_calibration',
         is_current: true,
         is_draft: false,

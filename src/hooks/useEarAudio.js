@@ -9,6 +9,7 @@ export function useEarAudio(src) {
   const [playing, setPlaying] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
   const windowRef = useRef(null);
   // True once the fan taps pause — auto-cues then re-seek silently instead
   // of forcing playback back on. Only an explicit play clears it.
@@ -29,14 +30,17 @@ export function useEarAudio(src) {
     };
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
+    const onMeta = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('pause', onPause);
+    audio.addEventListener('loadedmetadata', onMeta);
     return () => {
       audio.pause();
       audio.removeEventListener('timeupdate', onTime);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('loadedmetadata', onMeta);
       audioRef.current = null;
     };
   }, [src]);
@@ -82,5 +86,15 @@ export function useEarAudio(src) {
     audio.pause();
   }, []);
 
-  return { playing, blocked, time, cue, toggle, stop };
+  // Free scrub — moves the playhead with NO loop window. Used by the
+  // quick-mode section marker so fans can roam the track while marking
+  // section starts (cue()'s window would snap them back into a loop).
+  const seek = useCallback((ts) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    windowRef.current = null;
+    audio.currentTime = Math.max(0, Number(ts) || 0);
+  }, []);
+
+  return { playing, blocked, time, duration, cue, toggle, stop, seek };
 }

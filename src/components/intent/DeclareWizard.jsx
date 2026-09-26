@@ -9,6 +9,7 @@ import { stampLockMapProvenance } from '@/lib/lockMapProvenance';
 import { recoverIntent } from '@/utils/importIntentRecovery';
 import { GENRE_FAMILIES, subsForFamily } from '@/components/intent/genreData';
 import ArrangementStructureBuilder from '@/components/intent/ArrangementStructureBuilder';
+import QuickSectionMarker from '@/components/intent/QuickSectionMarker';
 import TimedLyricsInput from '@/components/intent/TimedLyricsInput';
 import TapTempoButton from '@/components/shared/TapTempoButton';
 const FEELS = ['Half-time', 'Full-time', 'Swing', 'Triplet', 'Free'];
@@ -104,7 +105,7 @@ function Tile({ active, onClick, children }) {
   );
 }
 
-export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false, quickMode = false }) {
+export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = false, quickMode = false, quickAudio = null }) {
   // QUICK MODE (live submissions): same component, same declared_intent output —
   // only the tap-answerable steps are shown. Typed steps are skipped: their
   // fields arrive prefilled from the fan's submission (generation prompt,
@@ -850,7 +851,12 @@ export default function DeclareWizard({ onSubmit, initialIntent, skipToReview = 
           </>
         );
       case 'arrangement_structure':
-        return (
+        // QUICK MODE: tap-only section marking with real start times (no
+        // typing names or fill elements). Unmarked sections are timing
+        // unknown — the roast blocks every "missing" claim on them.
+        return quickMode ? (
+          <QuickSectionMarker sections={draft.arrangement_structure} onChange={(s) => set({ arrangement_structure: s })} audio={quickAudio} />
+        ) : (
           <ArrangementStructureBuilder sections={draft.arrangement_structure} onChange={lm => set({ arrangement_structure: lm })} lockMap={draft.lock_map} />
         );
       case 'ending':
