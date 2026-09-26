@@ -81,7 +81,7 @@ export default async function (req) {
     for (let i = 0; i < MAX_ATTEMPTS && !raw; i++) {
       attempts += 1;
       try {
-        raw = await callSpecno({ track_id: sub.track_name, audio_source: sub.audio_file_url, lock_map });
+        raw = await callSpecno({ track_id: sub.track_name, audio_source: sub.audio_file_url, lock_map: lockMap });
       } catch (e) {
         lastErr = e;
         if (!isTimeoutError(e)) break;
@@ -94,7 +94,7 @@ export default async function (req) {
       fallback = true;
       attempts += 1;
       try {
-        raw = await callSpecno({ track_id: sub.track_name, auto_sample_results: sub.auto_sample_results, lock_map });
+        raw = await callSpecno({ track_id: sub.track_name, auto_sample_results: sub.auto_sample_results, lock_map: lockMap });
       } catch (e) {
         lastErr = e;
       }
