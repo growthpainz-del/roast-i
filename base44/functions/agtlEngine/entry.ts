@@ -167,7 +167,20 @@ Deno.serve(async (req) => {
 
   // ACTION: run_gap_detection
   if (action === 'run_gap_detection') {
-    const { analysis_id, track_name, declared_intent, metrics, commentary, session_id } = params;
+    let { analysis_id, track_name, declared_intent, metrics, commentary, session_id } = params;
+
+    // AUTO-SCAN SUPPORT: when called with just an analysis_id (e.g. the
+    // post-roast automation workflow), read the record itself for the intent,
+    // metrics and commentary instead of requiring the caller to pass them.
+    if (analysis_id && (declared_intent == null || metrics == null || commentary == null)) {
+      try {
+        const record = await base44.entities.Analysis.get(analysis_id);
+        declared_intent = declared_intent ?? record?.declared_intent;
+        metrics = metrics ?? record?.metrics;
+        commentary = commentary ?? record?.commentary;
+        track_name = track_name ?? record?.track_name;
+      } catch { /* read failed — detectors skip on missing data */ }
+    }
 
     const detectedGaps = [];
 

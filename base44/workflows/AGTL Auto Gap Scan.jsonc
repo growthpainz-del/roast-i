@@ -1,0 +1,41 @@
+{
+  "name": "AGTL Auto Gap Scan",
+  "description": "Runs AGTL gap detection automatically on every new roast (Analysis created) \u2014 the learning loop sees every scan without being asked. agtlEngine's run_gap_detection reads the record itself from the analysis_id, so no other args are needed.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "entity",
+      "events": [
+        "create"
+      ],
+      "entity_name": "Analysis"
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "agtl_auto_gap_scan",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_gap_detection": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "agtlEngine",
+            "args": {
+              "action": "run_gap_detection",
+              "analysis_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Scan new roast for gaps",
+            "description": "AGTL gap detection on the fresh Analysis"
+          }
+        }
+      }
+    ]
+  }
+}
