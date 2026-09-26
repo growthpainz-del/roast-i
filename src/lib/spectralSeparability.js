@@ -138,3 +138,59 @@ export function distinctGroupCount(names, pairs) {
   }
   return new Set(list.map(find)).size;
 }
+
+// ── Declared-range fallback ──────────────────────────────────────────────────
+// Spec-Sight Lab AUDIO scans return peaks and energies but no readings over
+// time (verified 2026-09-26 on a full 2:46 WAV), so co-movement can't be
+// measured: the saved scan carries no usable series and no computed pairs.
+// Until the lab ships series, consumers fall back to the declared ranges —
+// when two elements' declared hz_ranges overlap by >= 50% of the narrower
+// range, treat them as inseparable: no collision, burial or crowding claim
+// between instruments the scan can't tell apart.
+
+export const RANGE_OVERLAP_INSEPARABLE = 0.5;
+
+// Overlap of ranges a and b as a fraction of the NARROWER range (0-1).
+export function rangeOverlapRatio(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return 0;
+  const lo = Math.max(Number(a[0]), Number(b[0]));
+  const hi = Math.min(Number(a[1]), Number(b[1]));
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return 0;
+  const narrower = Math.min(Number(a[1]) - Number(a[0]), Number(b[1]) - Number(b[0]));
+  return narrower > 0 ? (hi - lo) / narrower : 0;
+}
+
+// Pairs treated inseparable by declared-range overlap alone.
+export function rangeOverlapPairs(elements, threshold = RANGE_OVERLAP_INSEPARABLE) {
+  const list = (elements || []).filter(
+    (e) => e && e.element && Array.isArray(e.declared_range)
+  );
+  const pairs = [];
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      if (rangeOverlapRatio(list[i].declared_range, list[j].declared_range) >= threshold) {
+        pairs.push({ elements: [list[i].element, list[j].element], correlation: null, basis: 'range_overlap' });
+      }
+    }
+  }
+  return pairs;
+}
+
+// The pairs a scan consumer should honor, in trust order:
+//  1. the scan's own pairs (the lab's, or computed from series at save time)
+//     — used as-is whenever present; measured evidence always wins;
+//  2. when the scan has usable readings over time, its (possibly empty) pair
+//     list IS the measured verdict — never overridden by the fallback;
+//  3. a scan with NO usable readings and NO pairs falls back to declared-range
+//     overlap, so a peak-and-energy-only scan can't back a pairwise claim
+//     between two instruments it cannot separate.
+export function effectiveInseparablePairs(scan) {
+  const measured = Array.isArray(scan?.inseparable_pairs) ? scan.inseparable_pairs : [];
+  if (measured.length > 0) return measured;
+  const elements = Array.isArray(scan?.elements) ? scan.elements : [];
+  const hasUsableSeries = elements.some(
+    (e) => Array.isArray(e?.time_series) && e.time_series.length > 1
+  );
+  if (hasUsableSeries) return [];
+  return rangeOverlapPairs(elements);
+}

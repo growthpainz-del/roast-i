@@ -19,6 +19,7 @@ import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenz
 import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
+import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
 import FrenzyLiveChat from './FrenzyLiveChat';
 
@@ -278,8 +279,10 @@ export default function CoListenRoom({ session, onLeave }) {
     lockMapOverride: lockMap,
     lockMapResolved: lockMapReady,
     // Separability pairs from the room's Spec-Sight scan — the buried-vocal
-    // toast's share excludes elements inseparable from the vocal.
-    inseparablePairs: Array.isArray(specScan?.inseparable_pairs) ? specScan.inseparable_pairs : null,
+    // toast's share excludes elements inseparable from the vocal. A scan with
+    // no readings over time falls back to declared-range overlap (see
+    // spectralSeparability.effectiveInseparablePairs).
+    inseparablePairs: effectiveInseparablePairs(specScan),
   });
 
   // Host runs one full Spec-Sight scan of the track against the lock map —
@@ -679,7 +682,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
           const verdict = gateCandidate(
             { msg, element: comment.element, issue: comment.issue, confidence: comment.confidence, type: comment.type },
             { reliability, section, fingerprints: fingerprintsRef.current, elementNames,
-              inseparablePairs: Array.isArray(specScan?.inseparable_pairs) ? specScan.inseparable_pairs : [] }
+              inseparablePairs: effectiveInseparablePairs(specScan) }
           );
           if (!verdict.pass) continue;
           if (verdict.fingerprint && concededRef.current.has(verdict.fingerprint)) continue; // conceded — settled

@@ -20,6 +20,7 @@
 
 import { stepSpectralFlags } from '@/lib/spectralFlagGate';
 import { normalizeEnergy } from '@/lib/engineEnergyScale';
+import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
 
 const entryEnergy = (p) => (typeof p === 'number' ? p : Number(p?.energy));
 
@@ -78,7 +79,9 @@ export function stepScanToastGate({ specScan, currentTime, playing, state, now =
     buriedState: state.buriedState,
     mudArmed: state.mudArmed,
     now,
-    inseparablePairs: Array.isArray(specScan.inseparable_pairs) ? specScan.inseparable_pairs : [],
+    // A scan with no readings over time falls back to declared-range overlap,
+    // so a peak-and-energy-only lab scan can't back a pairwise toast.
+    inseparablePairs: effectiveInseparablePairs(specScan),
   });
   state.mudArmed = mudArmed;
   return newFlags;
