@@ -75,8 +75,17 @@
       },
       "type": "array"
     },
+    "spec_scan_status": {
+      "description": "Queue-time Spec-Sight Lab scan state. Set to 'pending' the moment complete_ear_verify marks the submission queue_ready (which fires the Queue-Time Spec-Sight Lab Scan workflow), 'ready' once the background scan saved onto spec_sight_scan, 'failed' when every audio attempt (plus the auto_sample_results fallback) failed \u2014 the co-listen room then falls back to its in-browser scan. Absent on submissions that never completed ear-verify. The roast pan shows this per track.",
+      "enum": [
+        "pending",
+        "ready",
+        "failed"
+      ],
+      "type": "string"
+    },
     "spec_sight_scan": {
-      "description": "The host's full Spec-Sight scan for this submission's room \u2014 per-instrument 250ms time series (downsampled to 1s windows before saving) plus SpecNo collisions, written when the host's in-room scan lands. Until this field existed the scan lived only in the host's browser memory and died with the tab. Saved from the room by real id; findable afterwards from the roast view / results panel.",
+      "description": "The full Spec-Sight scan for this submission \u2014 written two ways: (1) the QUEUE-TIME Spec-Sight Lab scan (specSightQueueScan via ingestSpectralAnalysis save_spec_scan), run in the background the moment the submission becomes queue_ready against the fan's ear-verified lock map \u2014 source 'specno' with the lab's engine_version, or source 'local_dsp' when the scan fell back to the browser's auto_sample_results; (2) the host's in-room browser scan (source 'spec_sight_live_room') when a room runs its own. Shape: { saved_at, source, engine_version?, window_sec, elements: [{element, declared_range, measured_peak_hz, measured_energy, within_lock, time_series (numeric 1s windows)}], inseparable_pairs?, collisions?, zones? }. The co-listen room loads this into its Spec-Sight reference instead of re-scanning, and the roast view keeps it findable afterwards.",
       "type": "object"
     },
     "status": {

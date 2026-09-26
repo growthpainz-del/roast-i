@@ -64,8 +64,24 @@ export default function RatifyPocketsPanel({ autoSampleResults, trackName, spect
     return map;
   }, [ratified]);
 
+  // RANGE-CALIBRATION GUARD: peaks merged in from a Spec-Sight Lab SERVER
+  // scan (marked specno_override by mergeSpecnoPeaks) have no clean-window
+  // peak pass yet — server-scan measured peaks must not lock ranges into
+  // the registry. Energies and inseparable pairs from the same scan still
+  // flow everywhere else; only range ratification waits.
   const candidates = useMemo(
-    () => (Array.isArray(autoSampleResults) ? autoSampleResults.filter(isCandidate) : []),
+    () =>
+      (Array.isArray(autoSampleResults) ? autoSampleResults.filter(isCandidate) : []).filter(
+        (r) => !r.specno_override
+      ),
+    [autoSampleResults],
+  );
+  const withheldServerPeaks = useMemo(
+    () =>
+      (Array.isArray(autoSampleResults)
+        ? autoSampleResults.filter((r) => isCandidate(r) && r.specno_override)
+        : []
+      ).length,
     [autoSampleResults],
   );
 
@@ -156,6 +172,12 @@ export default function RatifyPocketsPanel({ autoSampleResults, trackName, spect
       {!hasCandidates && !loadingRegistry && (
         <p className="font-mono text-[10px] text-white/40 mb-2">
           No verified candidates in this scan — run a scan with measured peaks inside the lock range to ratify new pockets.
+        </p>
+      )}
+
+      {withheldServerPeaks > 0 && (
+        <p className="font-mono text-[9px] text-amber-400/80 mb-2">
+          {withheldServerPeaks} candidate{withheldServerPeaks !== 1 ? 's' : ''} withheld — peak{withheldServerPeaks !== 1 ? 's' : ''} measured by the Spec-Sight Lab server scan (no clean-window peak pass yet). Server scans feed energies and inseparable pairs only, never range locks.
         </p>
       )}
 

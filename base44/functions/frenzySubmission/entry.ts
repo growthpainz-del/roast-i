@@ -426,6 +426,10 @@ export default async function (req) {
       await Sub.update(sub.id, {
         intent_id: rec.id,
         calibration_status: 'queue_ready',
+        // Queue-time scan gate: the Queue-Time Spec-Sight Lab Scan workflow
+        // fires on this calibration_status change and flips this field to
+        // ready/failed once the background scan settles. Absent until now.
+        spec_scan_status: 'pending',
         intent_data: {
           ...(sub.intent_data || {}),
           ear_verify: { completed_at: new Date().toISOString(), lock_map_entries: lockMap.length },

@@ -188,6 +188,24 @@ export default function RoastPanQueue({ onOpenSession }) {
                 <p className="text-zinc-500 font-mono text-[10px]">
                   @{sub.tiktok_handle} · {STATUS_LABEL[sub.status] || sub.status}
                   {sub.calibration_status === 'queue_ready' ? ' · EAR-VERIFIED' : ' · not ear-verified yet'}
+                  {sub.calibration_status === 'queue_ready' && (
+                    <span
+                      className={
+                        sub.spec_scan_status === 'ready'
+                          ? 'text-[#00ff00]'
+                          : sub.spec_scan_status === 'failed'
+                            ? 'text-red-400'
+                            : 'text-yellow-400'
+                      }
+                    >
+                      {' · SPEC SCAN: '}
+                      {sub.spec_scan_status === 'ready'
+                        ? 'READY ✓'
+                        : sub.spec_scan_status === 'failed'
+                          ? 'FAILED — room scans in-browser'
+                          : 'SCANNING…'}
+                    </span>
+                  )}
                 </p>
               </div>
               {sub.colisten_session_id ? (

@@ -1,17 +1,54 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { resolveRoasterSubfolder, findFile, uploadJsonFile, snakeName } from '../../shared/driveFolders.ts';
+import { normalizeEnergy } from '../../shared/engineEnergyScale.ts';
+import { SPEC_LAB_INTERNAL_KEY } from '../../shared/specnoClient.ts';
 
 // Energy threshold below which an in-lock element is flagged as buried (buried-vocal case).
+// Browser-scale — Spec-Sight Lab SERVER scan energies (engine_version
+// specno-2026-09-26*) are normalized to approximate browser scale before
+// this gate (shared/engineEnergyScale.ts).
 const ENERGY_THRESHOLD_LOW = 0.30;
+
+// 250ms windows → 1s windows for saved scans. Accepts plain numeric series
+// (in-browser Spec-Sight scans) and {timestamp, energy} entries (Spec-Sight
+// Lab server scans). Stored scans are always NUMERIC 1s arrays with
+// window_sec: 1 — the shape the room's commentary grounding and scan toast
+// gate sample by playhead.
+function downsampleSeries(series) {
+  if (!Array.isArray(series) || series.length === 0) return [];
+  const isObj = series[0] && typeof series[0] === 'object' && series[0].timestamp != null;
+  const buckets = [];
+  for (let i = 0; i < series.length; i++) {
+    const p = series[i];
+    const e = typeof p === 'number' ? p : Number(p && p.energy);
+    if (!Number.isFinite(e)) continue;
+    const sec = isObj ? Math.floor(Number(p.timestamp)) : Math.floor(i * 0.25);
+    (buckets[sec] = buckets[sec] || []).push(e);
+  }
+  const out = [];
+  for (const b of buckets) {
+    out.push(b && b.length ? +(b.reduce((a, c) => a + c, 0) / b.length).toFixed(4) : 0);
+  }
+  return out;
+}
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
     const body = await req.json();
-    const { source, track_id, suno_link, elements, save_to_drive, live_submission_id, session_id, playhead_sec, zone_snapshot, inseparable_pairs } = body;
+    // Auth: an app user, or the platform workflow's internal key (the
+    // queue-time Spec-Sight scan invokes this with no user session — same
+    // pattern as onCommentPhoneticAudit).
+    let user = null;
+    try { user = await base44.auth.me(); } catch { user = null; }
+    if (!user && body.internal_key !== SPEC_LAB_INTERNAL_KEY) {
+      return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    // Entity writes go through the user when one is present; the internal
+    // workflow path runs service-role.
+    const db = user ? base44 : base44.asServiceRole;
+
+    const { source, track_id, suno_link, elements, save_to_drive, live_submission_id, session_id, playhead_sec, zone_snapshot, inseparable_pairs, engine_version, save_spec_scan, collisions, zones } = body;
 
     // Validate shape — live co-listen rooms attach by REAL id (their
     // submission or session); a bare track name is only accepted for the
@@ -54,6 +91,7 @@ Deno.serve(async (req) => {
 
     const spectralAnalysis = {
       source: source || 'local_dsp',
+      ...(engine_version ? { engine_version } : {}),
       track_id,
       suno_link: suno_link || null,
       elements: normalizedElements,
@@ -74,14 +112,57 @@ Deno.serve(async (req) => {
     if (live_submission_id || session_id) {
       const isSubmission = !!live_submission_id;
       const target = isSubmission
-        ? await base44.entities.LiveSubmission.get(live_submission_id).catch(() => null)
-        : await base44.entities.Session.get(session_id).catch(() => null);
+        ? await db.entities.LiveSubmission.get(live_submission_id).catch(() => null)
+        : await db.entities.Session.get(session_id).catch(() => null);
       if (!target) {
         return Response.json(
           { error: isSubmission ? 'LiveSubmission not found' : 'Session not found' },
           { status: 404 }
         );
       }
+
+      // FULL-SCAN save (the queue-time Spec-Sight Lab scan, or any caller
+      // that wants the whole per-instrument scan persisted): the scan lands
+      // on the record's spec_sight_scan — the co-listen room loads it as its
+      // scan reference instead of re-scanning, and it survives the room.
+      // Series are downsampled to numeric 1s windows (window_sec: 1) with the
+      // lab's engine_version so every consumer can normalize energies.
+      if (save_spec_scan) {
+        const scanRecord = {
+          saved_at: new Date().toISOString(),
+          source: source || 'local_dsp',
+          ...(engine_version ? { engine_version } : {}),
+          window_sec: 1,
+          elements: normalizedElements.map((el) => ({
+            element: el.element,
+            declared_range: el.declared_range,
+            measured_peak_hz: el.measured_peak_hz,
+            measured_energy: typeof el.measured_energy === 'number' ? el.measured_energy : null,
+            within_lock: el.within_lock,
+            time_series: downsampleSeries(el.time_series),
+          })),
+          ...(Array.isArray(inseparable_pairs) ? { inseparable_pairs } : {}),
+          ...(Array.isArray(collisions) ? { collisions } : {}),
+          ...(Array.isArray(zones)
+            ? {
+                zones: zones.map((z) =>
+                  z && typeof z === 'object' ? { ...z, time_series: downsampleSeries(z.time_series) } : z
+                ),
+              }
+            : {}),
+        };
+        const saved = isSubmission
+          ? await db.entities.LiveSubmission.update(target.id, { spec_sight_scan: scanRecord })
+          : await db.entities.Session.update(target.id, { spec_sight_scan: scanRecord });
+        return Response.json({
+          success: true,
+          saved_to: 'spec_sight_scan',
+          target_id: saved.id,
+          engine_version: engine_version || null,
+          elements_saved: scanRecord.elements.length,
+        });
+      }
+
       const snapshot = {
         playhead_sec: Number.isFinite(Number(playhead_sec)) ? Number(playhead_sec) : null,
         zones: Array.isArray(zone_snapshot) ? zone_snapshot : null,
@@ -91,10 +172,10 @@ Deno.serve(async (req) => {
       const prev = target.live_spectral || {};
       const history = [...(prev.history || []), snapshot].slice(-24); // ~2 min of 5s key-frames
       const updated = isSubmission
-        ? await base44.entities.LiveSubmission.update(target.id, {
+        ? await db.entities.LiveSubmission.update(target.id, {
             live_spectral: { latest: snapshot, history, updated_at: snapshot.ingested_at },
           })
-        : await base44.entities.Session.update(target.id, {
+        : await db.entities.Session.update(target.id, {
             live_spectral: { latest: snapshot, history, updated_at: snapshot.ingested_at },
           });
       return Response.json({
@@ -146,7 +227,7 @@ Deno.serve(async (req) => {
           source: 'spectral_analysis',
           spectral_element: el.element,
         });
-      } else if (el.within_lock === true && typeof el.measured_energy === 'number' && el.measured_energy < ENERGY_THRESHOLD_LOW) {
+      } else if (el.within_lock === true && typeof el.measured_energy === 'number' && normalizeEnergy(el.measured_energy, engine_version) < ENERGY_THRESHOLD_LOW) {
         // Buried-vocal case — in lock range but energy too low
         spectralFlags.push({
           timestamp: null,

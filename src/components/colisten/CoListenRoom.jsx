@@ -11,7 +11,8 @@ import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
 import LiveSpectralOverlay from './LiveSpectralOverlay';
 import SpectralFlagToasts from './SpectralFlagToasts';
 import SpectralResultsPanel from './SpectralResultsPanel';
-import { describeUpcomingFromScan, describeRecentLive, describeFromSpecSight } from '@/lib/commentaryGrounding';
+import { describeUpcomingFromScan, describeFromSpecSight } from '@/lib/commentaryGrounding';
+import { stepScanToastGate } from '@/lib/scanToastGate';
 import { runSpecSightScan } from '@/lib/specSightScan';
 import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyComment } from '@/lib/frenzyVoiceLines';
 import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenzyTone';
@@ -72,11 +73,13 @@ export default function CoListenRoom({ session, onLeave }) {
   // room's own live analyser readings (one snapshot per second).
   const scanRef = useRef(null);          // fan's zone scan (fallback)
   const specRef = useRef(null);          // full Spec-Sight scan against the lock map (preferred)
-  const liveHistoryRef = useRef([]);
   const [lockMap, setLockMap] = useState(null);
   const [lockMapReady, setLockMapReady] = useState(false);
   const [specStatus, setSpecStatus] = useState('idle'); // idle | scanning | ready | unavailable
   const [specScan, setSpecScan] = useState(null);
+  // Which engine produced specScan: 'lab' (queue-time Spec-Sight Lab scan
+  // loaded from the submission) or 'browser' (the room's in-browser scan).
+  const [specSource, setSpecSource] = useState(null);
   // Lyrics: the room's own, else the fan's from the submission; host can edit live.
   const lyricsRef = useRef(session.lyrics || '');
   const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
@@ -124,6 +127,19 @@ export default function CoListenRoom({ session, onLeave }) {
           const sub = await base44.entities.LiveSubmission.get(session.live_submission_id);
           scanRef.current = sub?.auto_sample_results || null;
           setRoastLink(sub?.roast_url || (sub?.analysis_id ? `/roast/${sub.analysis_id}` : null));
+          // Queue-time Spec-Sight Lab scan saved on the submission (or a
+          // previous room's saved browser scan): load it as the room's scan
+          // reference — the in-browser re-scan below is skipped, and the
+          // host sees which source is active.
+          const saved = sub?.spec_sight_scan;
+          if (saved && Array.isArray(saved.elements) && saved.elements.length > 0) {
+            specRef.current = saved;
+            setSpecScan(saved);
+            setSpecStatus('ready');
+            setSpecSource(
+              saved.source === 'specno' || String(saved.engine_version || '').startsWith('specno') ? 'lab' : 'browser'
+            );
+          }
           if (!lyricsRef.current && sub?.lyrics) {
             lyricsRef.current = sub.lyrics;
             if (!cancelled) setLyricsDraft(sub.lyrics);
@@ -252,7 +268,7 @@ export default function CoListenRoom({ session, onLeave }) {
     );
   };
 
-  const { zones, flags, spectralActive, corsBlocked, lastSaved } = useLiveSpectralAnalysis({
+  const { zones, spectralActive, corsBlocked, lastSaved } = useLiveSpectralAnalysis({
     audioPlayerRef,
     sessionId: session.id,
     // Live snapshots attach by REAL id only — the submission for fan rooms,
@@ -277,6 +293,7 @@ export default function CoListenRoom({ session, onLeave }) {
         specRef.current = scan;
         setSpecScan(scan);
         setSpecStatus('ready');
+        setSpecSource('browser');
         saveScanToRecord(scan); // survives the room — findable from the record afterwards
       })
       .catch((e) => { console.error('Spec-Sight scan failed:', e); setSpecStatus('unavailable'); });
@@ -301,16 +318,6 @@ export default function CoListenRoom({ session, onLeave }) {
     }
   };
 
-  // Keep ~2 minutes of live readings, one per second of playhead time.
-  useEffect(() => {
-    if (!spectralActive || !zones?.length) return;
-    const t = Math.floor(currentTimeRef.current);
-    const hist = liveHistoryRef.current;
-    if (hist.length && hist[hist.length - 1].t === t) return;
-    // A seek backwards invalidates later readings.
-    liveHistoryRef.current = [...hist.filter((h) => h.t < t), { t, zones }].slice(-120);
-  }, [zones, spectralActive]);
-
   // The host's Spec-Sight scan used to die with the tab. Save it onto the
   // room's own record — the fan's submission for roast-pan rooms, the session
   // record for own-track rooms. The 250ms series is downsampled to 1s windows
@@ -327,6 +334,13 @@ export default function CoListenRoom({ session, onLeave }) {
     const slim = {
       saved_at: new Date().toISOString(),
       source: 'spec_sight_live_room',
+      // The room's commentary grounding and toast gate sample by window_sec —
+      // the 250ms series is downsampled ×4 to 1s below.
+      window_sec: 1,
+      engine_version: 'spec-sight-native-v1',
+      // Separability travels with the saved scan so a re-entered room keeps
+      // the pairs the scan measured.
+      ...(Array.isArray(scan.inseparable_pairs) ? { inseparable_pairs: scan.inseparable_pairs } : {}),
       elements: (scan.elements || []).map((e) => ({
         element: e.element,
         declared_range: e.declared_range,
@@ -355,8 +369,26 @@ export default function CoListenRoom({ session, onLeave }) {
   const [hostFlags, setHostFlags] = useState([]);
   const processedFlagIdsRef = useRef(new Set());
   const toastFingerprintsRef = useRef(new Set());
+  // Toasts come ONLY from the scan result (the queue-time Spec-Sight Lab
+  // scan for submission rooms, else the in-browser Spec-Sight scan) — the
+  // 250ms live analyzer stays display/timing only. The gate replays the
+  // scan's time series at the playhead and steps the same policy state
+  // machine (relative vocal share, 2s sustain, 30s cooldown, episode mud;
+  // server zone energies normalized to browser scale inside the gate).
+  const [scanToastFlags, setScanToastFlags] = useState([]);
+  const scanToastStateRef = useRef({ buriedState: {}, mudArmed: false });
   useEffect(() => {
-    const fresh = (flags || []).filter((f) => !processedFlagIdsRef.current.has(f.id));
+    if (!isHost || !specScan) return;
+    const fresh = stepScanToastGate({
+      specScan,
+      currentTime,
+      playing: !!audioPlayerRef.current?.isPlaying,
+      state: scanToastStateRef.current,
+    });
+    if (fresh.length > 0) setScanToastFlags((prev) => [...prev, ...fresh]);
+  }, [currentTime, isHost, specScan]);
+  useEffect(() => {
+    const fresh = (scanToastFlags || []).filter((f) => !processedFlagIdsRef.current.has(f.id));
     if (fresh.length === 0) return;
     fresh.forEach((f) => processedFlagIdsRef.current.add(f.id));
     const audioEl = audioPlayerRef.current?.getAudioElement?.();
@@ -373,7 +405,7 @@ export default function CoListenRoom({ session, onLeave }) {
       passed.push(f);
     }
     if (passed.length > 0) setHostFlags((prev) => [...prev, ...passed].slice(-20));
-  }, [flags]);
+  }, [scanToastFlags]);
 
   // Host-only mode switch — the "asshole level" dial. Takes effect on her NEXT
   // line (the current batch's prompts are already built), and posts a spoken
@@ -414,7 +446,8 @@ export default function CoListenRoom({ session, onLeave }) {
     // Ground the comments in measured audio, best source first:
     //  1. Spec-Sight scan (lock-map instruments, peak separation, collisions)
     //  2. the fan's zone scan (look-ahead, zones only)
-    //  3. the live analyser's last 20s (reactive only)
+    //  There is NO live-analyser fallback: issue claims come only from a scan
+    //  result — the 250ms live analyzer stays display/timing only.
     // Batches cover 75s ahead in 25s windows, matching the 75s loop —
     // a calmer cadence: roughly one comment every 15-20s, not a flood.
     // Commentary discipline, part 1: lock-map reliability. Only calibrated/
@@ -433,7 +466,6 @@ export default function CoListenRoom({ session, onLeave }) {
       : '';
     const spec = describeFromSpecSight(specRef.current, playheadTime, 75, WINDOW_SEC, reliableSet);
     const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 75, WINDOW_SEC);
-    const recent = spec || upcoming ? null : describeRecentLive(liveHistoryRef.current, playheadTime);
     const lyrics = lyricsRef.current;
 
     // ── No stacking: read what this room ALREADY has before writing more. ──
@@ -462,7 +494,7 @@ export default function CoListenRoom({ session, onLeave }) {
     const openOffsets = [0, WINDOW_SEC, WINDOW_SEC * 2]
       .filter((o) => !trackDuration || playheadTime + o < trackDuration)
       .filter((o) => !windowCovered(playheadTime + o));
-    if (openOffsets.length === 0 && !(recent && !existingCritiqueTs.some((t) => Math.abs(t - playheadTime) < WINDOW_SEC))) {
+    if (openOffsets.length === 0) {
       setIsAnalyzing(false);
       return; // this stretch is already covered — nothing new to say
     }
@@ -560,9 +592,6 @@ ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repe
     } else if (upcoming) {
       measuredBlock = `MEASURED ENERGY for the next stretch of the track (per frequency zone, 100 = that zone's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
       offsetRule = `Write one kind "critique" per allowed window (offset = that window's offset) describing what's happening there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know. The numbers are for YOU — never say them. ${fieldsRule}${coverageRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
-    } else if (recent) {
-      measuredBlock = `MEASURED ENERGY from the live analyser for what JUST played (per frequency zone, 0-100):\n${recent.join('\n')}`;
-      offsetRule = `Write 1 kind "critique" item and at most 1 kind "reaction" interjection REACTING to what just played. Use offsets 0-6 only (they land right now). Only describe things the numbers support, and never say the numbers. ${fieldsRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
     } else {
       measuredBlock = 'No measurements are available yet.';
       offsetRule = `Write 1 kind "reaction" vibe check with offset 0. Do NOT describe specific production events you cannot know.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
@@ -1162,7 +1191,11 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
                     </div>
                     <div className="font-mono text-[10px] text-[#00ff00]/60">
                       SPEC-SIGHT:{' '}
-                      {specStatus === 'ready' && <span className="text-[#00ff00]">READY — instrument-level commentary on</span>}
+                      {specStatus === 'ready' && (
+                        <span className="text-[#00ff00]">
+                          {specSource === 'lab' ? 'READY — Spec-Sight Lab ✓ (queue-time scan)' : 'READY — in-browser scan'}
+                        </span>
+                      )}
                       {specStatus === 'scanning' && <span className="text-yellow-400">SCANNING… (live readings until it lands)</span>}
                       {specStatus === 'unavailable' && <span className="text-orange-400">UNAVAILABLE — using zone/live readings</span>}
                       {specStatus === 'idle' && <span>WAITING FOR LOCK MAP</span>}

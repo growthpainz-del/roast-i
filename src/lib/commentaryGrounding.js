@@ -113,15 +113,21 @@ export function describeFromSpecSight(scan, fromSec, spanSec = 40, stepSec = 20,
     (e) => Array.isArray(e.time_series) && e.time_series.length > 0 && (e.measured_energy || 0) > 0
   );
   if (els.length === 0) return null;
-  const trackLen = els[0].time_series.length * SS_WIN;
+  // Saved scans carry their own window length (queue-time lab scans and the
+  // room's slim saves are 1s windows; live in-browser scans are 250ms).
+  // Legacy slim saves without the field all came from the ×4 downsample — 1s.
+  const win = Number(scan?.window_sec) > 0
+    ? Number(scan.window_sec)
+    : scan?.source === 'spec_sight_live_room' ? 1 : SS_WIN;
+  const trackLen = els[0].time_series.length * win;
   const endSec = Math.min(fromSec + spanSec, trackLen);
   if (endSec <= fromSec) return null;
 
   // 1-second averages. own = relative to that element's own loudest moment;
   // mix = own × its overall loudness vs the loudest element → rough share of the mix.
   const perSec = (el, s) => {
-    const a = Math.floor(s / SS_WIN);
-    const slice = el.time_series.slice(a, a + Math.round(1 / SS_WIN));
+    const a = Math.floor(s / win);
+    const slice = el.time_series.slice(a, a + Math.max(1, Math.round(1 / win)));
     return slice.length ? slice.reduce((x, y) => x + y, 0) / slice.length : 0;
   };
 
