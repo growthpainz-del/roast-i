@@ -146,6 +146,19 @@ export default async function (req) {
     // fallback is browser-scale — no engine_version.
     const engineVersion = fallback ? null : String(raw.engine_version || raw.engine || 'specno-2026-09-26');
 
+    // Collision key bridging: the lab's ts-export engine renamed its collision
+    // output to collision_flags ({timestamp, elements} moment flags). The room's
+    // collision consumers (commentaryGrounding) read {start_sec, end_sec,
+    // elements} windows — map each flag to a 0.75s window starting at the
+    // measured moment so a real co-occurrence reaches the grounding block.
+    const collisions = Array.isArray(raw.collisions)
+      ? raw.collisions
+      : Array.isArray(raw.collision_flags)
+        ? raw.collision_flags
+            .filter((c) => c && Array.isArray(c.elements) && c.elements.length >= 2 && Number.isFinite(Number(c.timestamp)))
+            .map((c) => ({ start_sec: Number(c.timestamp), end_sec: Number(c.timestamp) + 0.75, elements: c.elements, source: 'collision_flags' }))
+        : null;
+
     const ing = await svc.functions.invoke('ingestSpectralAnalysis', {
       internal_key: SPEC_LAB_INTERNAL_KEY,
       source: fallback ? 'local_dsp' : 'specno',
@@ -154,7 +167,7 @@ export default async function (req) {
       engine_version: engineVersion || undefined,
       elements,
       inseparable_pairs: inseparablePairs,
-      ...(Array.isArray(raw.collisions) ? { collisions: raw.collisions } : {}),
+      ...(collisions ? { collisions } : {}),
       ...(Array.isArray(raw.zones) ? { zones: raw.zones } : {}),
     });
     const ingData = ing && typeof ing === 'object' && ing.data && typeof ing.data === 'object' ? ing.data : ing;
