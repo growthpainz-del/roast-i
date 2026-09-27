@@ -46,6 +46,20 @@ The track's lyrics (reference the ACTUAL words when relevant):
 ${session.lyrics.slice(0, 2500)}${phoneticBlock}`
       : `${phoneticBlock}`;
 
+    // Protocol block — the same discipline the room commentary and the live
+    // call agent already run under (honesty contract + settled arguments):
+    // the free-form chat agent invents evidence without it. Conceded
+    // fingerprints persist on the session, so every room listener's DJ
+    // learns what's already settled.
+    const conceded = (session.conceded_fingerprints || []).filter(Boolean);
+    const protocolBlock = `
+
+ROOM RULES (hard rules, no exceptions):
+- Only critique what your context actually states. NEVER invent measurements, timestamps, Hz, or "buried / masked / drowned" claims you don't have evidence for.
+- An issue already conceded to a listener is SETTLED — never raise, re-phrase, or call it back.${conceded.length ? ` Already conceded (stay off these): ${conceded.join(', ')}.` : ''}
+- Never roast the listeners, and never the artist by name — only the track's choices.
+- Don't claim an element is missing unless the arrangement clearly declares it belongs there.`;
+
     // CHALLENGE MODE: a user is disputing a specific prior AI roaster comment.
     // The AI must engage the user's argument honestly and "come to terms" —
     // concede, hold firm, or compromise — based on the actual merit of the challenge.
@@ -66,7 +80,7 @@ YOUR ORIGINAL COMMENT:
 "${originalComment.message}"
 
 THE LISTENER'S CHALLENGE:
-"${challenge.challenge_text}"${lyricsBlock}
+"${challenge.challenge_text}"${lyricsBlock}${protocolBlock}
 
 Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, no semicolons. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
         response_json_schema: {
@@ -120,7 +134,7 @@ Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, n
 
 You're in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
 
-Current playback time: ${current_timestamp}s${lyricsBlock}
+Current playback time: ${current_timestamp}s${lyricsBlock}${protocolBlock}
 
 Recent chat messages:
 ${commentContext}
