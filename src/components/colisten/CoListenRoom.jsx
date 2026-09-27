@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText, Play } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText, Play, RotateCcw } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -494,6 +494,30 @@ export default function CoListenRoom({ session, onLeave }) {
     }
   };
 
+  // Host RESET: run the track back from the top with a FRESH commentary pass —
+  // coverage windows, issue fingerprints and the end-of-track wrap-up all
+  // start over, exactly like the room's first listen. Conceded issues stay
+  // settled (a won argument is never reopened by a reset), and reaction/lyric
+  // memory persists so she doesn't repeat herself across passes. Listeners
+  // follow via the host's existing position/play broadcast.
+  const resetSession = () => {
+    if (!isHost || !audioPlayerRef.current) return;
+    if (lineFallbackRef.current) { clearTimeout(lineFallbackRef.current); lineFallbackRef.current = null; }
+    lastPlayheadRef.current = 0;
+    passEpochStartRef.current = Date.now();
+    fingerprintsRef.current = {};
+    summaryDoneRef.current = false;
+    audioPlayerRef.current.seekTo(0);
+    audioPlayerRef.current.play();
+    postFrenzyComment({
+      sessionId: session.id,
+      message: 'Reset — running it back from the top. Fresh ears.',
+      timestamp: 0,
+      commentary_type: 'reaction',
+    }).catch((e) => console.error('Reset feed line failed:', e));
+    triggerLiveAIAnalysis(session.track_name, session.id, 0);
+  };
+
   const triggerLiveAIAnalysis = async (trackName, sessionId, atTime) => {
     setIsAnalyzing(true);
     // Anchor every comment to where the song ACTUALLY is: the LLM only picks
@@ -903,9 +927,13 @@ Stay inside your MODE's voice on every line — real production opinions, always
         '-created_date',
         40
       );
-      // One wrap-up per room — a replay or a second host never adds another.
-      if (past.some((c) => c.commentary_type === 'summary')) return;
-      const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
+      // One wrap-up per PASS — a fresh pass (host RESET, or a long rewind)
+      // earns its own wrap-up; earlier passes don't count and don't feed the
+      // "what I heard" context.
+      const epochStart = passEpochStartRef.current;
+      const fromThisPass = (c) => new Date(c.created_date).getTime() >= epochStart;
+      if (past.some((c) => c.commentary_type === 'summary' && fromThisPass(c))) return;
+      const heard = past.filter(fromThisPass).map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
       // The ONE place a recurring issue gets its callback: fingerprints whose
       // repeat count grew during the listen ("that low-mid mud came back 5
       // times"). Conceded issues are excluded — a settled argument is never
@@ -1143,6 +1171,17 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
               <Brain className="w-3 h-3" />
               {isAnalyzing ? 'ANALYZING...' : 'AI ANALYZE'}
             </button>
+            )}
+            {isHost && (
+              <button
+                onClick={resetSession}
+                title="Restart the track from the top with a fresh commentary pass"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/40 
+                           text-yellow-400 font-mono text-xs rounded hover:bg-yellow-500/20 transition-all"
+              >
+                <RotateCcw className="w-3 h-3" />
+                RESET
+              </button>
             )}
             <button
               onClick={shareInvite}
