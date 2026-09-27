@@ -20,6 +20,7 @@ import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules'
 import { pushFrenzyCallMemory } from '@/lib/frenzyCallMemory';
 import { fetchPhoneticContextPairs, buildPhoneticContextBlock, buildPhoneticProtectBlock } from '@/lib/phoneticContext';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint, lyricFingerprint, makesUnmeasuredClaim } from '@/lib/frenzyCommentPolicy';
+import { heardLyricsUpTo } from '@/lib/lyricHeardWindow';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
@@ -89,6 +90,10 @@ export default function CoListenRoom({ session, onLeave }) {
   // once per room) — injected into every Frenzy prompt that touches the
   // lyrics. Composed from two async sources: the MPL pair fetch and the
   // intent's declared protect flags + lyric marker scan.
+  // Timed lyrics from the resolved intent (authored .lrc/.srt style entries)
+  // — the precise source for the lyric heard-window. Absent → the window
+  // falls back to an even-distribution estimate.
+  const timedLyricsRef = useRef(null);
   const phoneticBlockRef = useRef('');
   const mplBlockRef = useRef('');
   const phoneticProtectRef = useRef('');
@@ -199,6 +204,9 @@ export default function CoListenRoom({ session, onLeave }) {
         // PHONETIC PROTECT: the resolved intent's declared flags plus a marker
         // scan of the lyrics — when either signals a respelling system,
         // intentional spellings are never roasted as errors.
+        timedLyricsRef.current = Array.isArray(intentRecord?.timed_lyrics) && intentRecord.timed_lyrics.length > 0
+          ? intentRecord.timed_lyrics
+          : null;
         phoneticProtectRef.current = buildPhoneticProtectBlock({
           phonetic_protect: intentRecord?.phonetic_protect,
           phonetic_system: intentRecord?.phonetic_system,
@@ -520,7 +528,16 @@ export default function CoListenRoom({ session, onLeave }) {
       : '';
     const spec = describeFromSpecSight(specRef.current, playheadTime, 75, WINDOW_SEC, reliableSet);
     const upcoming = spec ? null : describeUpcomingFromScan(scanRef.current, playheadTime, 75, WINDOW_SEC);
-    const lyrics = lyricsRef.current;
+    // LYRIC HEARD-WINDOW: the lyric block is CUT AT THE PLAYHEAD — she only
+    // ever weighs in on writing the room has actually heard. Timed lines from
+    // the intent when present, else an even-distribution estimate. A future
+    // chorus she can't see, she can't spoil.
+    const heardLyrics = heardLyricsUpTo({
+      lyrics: lyricsRef.current,
+      playheadSec: playheadTime,
+      durationSec: trackDuration,
+      timedLyrics: timedLyricsRef.current,
+    });
 
     // ── No stacking: read what this room ALREADY has before writing more. ──
     // A restarted song, a replay, or a second host (host-code claim) used to
@@ -643,14 +660,14 @@ B) kind "reaction": 1-2 short spoken interjections, 2-8 words each, each at the 
 - Name an instrument only if it's in the lock map. "hits hard" on a drums/snare element = a crack or hit.
 - HONESTY: for a COLLISION, or an event on an instrument in an overlapping pair, do NOT pick one — name both suspects, e.g. "not sure if that was the bass or the kick, but something got out of hand there".
 ${aiGonnaAiCountRef.current < 2 && batchCountRef.current > 1 ? '- You MAY (once, only when hedging) add the self-aware line "my instrument isolation can be wonky, cause AI gonna AI".' : '- Do NOT use the "AI gonna AI" line in this batch.'}
-C) kind "lyrics" (only when the lyrics block above is present): AT MOST ONE item, offset 0 — weigh in on the LYRIC WRITING itself: word choice, a hook that lands or wears out, clunky lines, structure. If you quote, copy the words EXACTLY as they appear in the lyrics — never paraphrase inside quotes, never invent a line. Never claim a line is sung at a specific second. Skip this item entirely if you have nothing new to say about the writing.${lyricMemory}
+C) kind "lyrics" (only when the lyrics block above is present): AT MOST ONE item, offset 0 — weigh in on the LYRIC WRITING itself: word choice, a hook that lands or wears out, clunky lines, structure. If you quote, copy the words EXACTLY as they appear in the lyrics — never paraphrase inside quotes, never invent a line. Never claim a line is sung at a specific second. The lyrics block is CUT AT THE PLAYHEAD — it holds only what the room has heard; never discuss, tease, predict or quote sections that come later. Skip this item entirely if you have nothing new to say about the writing.${lyricMemory}
 ${usedReactionsRef.current.length ? `- Already said in this room — do NOT repeat or closely echo: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else if (upcoming) {
       measuredBlock = `MEASURED ENERGY for the next stretch of the track (per frequency zone, 100 = that zone's loudest point in the whole song, 0 = silent):\n${upcoming.lines.join('\n')}`;
-      offsetRule = `Write one kind "critique" per allowed window (offset = that window's offset) describing what's happening there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know. The numbers are for YOU — never say them. ${fieldsRule}${coverageRule}${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
+      offsetRule = `Write one kind "critique" per allowed window (offset = that window's offset) describing what's happening there, plus at most 1 kind "reaction" interjection (2-8 words, e.g. "ok, I see", "yeah, cool") at an offset where the numbers change most. These are frequency ZONES, not instruments — don't name a specific instrument you can't know. The numbers are for YOU — never say them. ${fieldsRule}${coverageRule}${heardLyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}${usedReactionsRef.current.length ? ` Don't repeat: ${usedReactionsRef.current.slice(-20).map((r) => `"${r}"`).join(', ')}` : ''}`;
     } else {
       measuredBlock = 'No measurements are available yet.';
-      offsetRule = `Write 1 kind "reaction" vibe check with offset 0. Do NOT describe specific production events you cannot know.${lyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
+      offsetRule = `Write 1 kind "reaction" vibe check with offset 0. Do NOT describe specific production events you cannot know.${heardLyrics ? ` You MAY add one kind "lyrics" item (offset 0) on the lyric writing — quote words EXACTLY as written or not at all, never claim timing.${lyricMemory}` : ''}`;
     }
 
     try {
@@ -662,10 +679,10 @@ ${toneDirective(currentSession.ai_personality)}
 
 ${policyRule}
 
-${measuredBlock}${lyrics ? `
+${measuredBlock}${heardLyrics ? `
 
-The track's lyrics (untimed — [Verse]/[Chorus]/[Bridge] tags show structure; quote or react to the ACTUAL words, e.g. "cool choice of words there", but don't claim a line is sung at a specific second):
-${lyrics.slice(0, 3000)}` : ''}${phoneticBlockRef.current}
+The track's lyrics SO FAR (untimed — [Verse]/[Chorus]/[Bridge] tags show structure; quote or react to the ACTUAL words, e.g. "cool choice of words there", but don't claim a line is sung at a specific second). This block is CUT AT THE PLAYHEAD (${playheadTime}s): it contains ONLY what the room has heard so far — later sections are UNHEARD and off-limits:
+${heardLyrics.slice(0, 3000)}` : ''}${phoneticBlockRef.current}
 
 ${offsetRule}
 
@@ -710,7 +727,9 @@ Stay inside your MODE's voice on every line — real production opinions, always
         let ts = playheadTime + Math.max(0, Math.floor(comment.offset || 0));
         if (trackDuration) ts = Math.min(ts, Math.max(0, trackDuration - 1));
         if (isLyric) {
-          if (!lyrics || !quotesAreReal(msg, lyrics)) continue;  // no invented lyric quotes
+          // Quote gate runs against the HEARD window — a line the room hasn't
+          // played yet is as forbidden as an invented one.
+          if (!heardLyrics || !quotesAreReal(msg, heardLyrics)) continue;  // no invented or unheard lyric quotes
           const qs = quotedPhrases(msg).map(normQuote);
           if (qs.some((q) => usedLyricQuotes.has(q))) continue;   // no repeated lyric targets
           const lyricVibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
