@@ -43,6 +43,49 @@ Deno.serve(async (req) => {
     } catch (_) {}
     const elementNames = ((intent && intent.lock_map) || []).map((e) => String((e && e.element) || '')).filter(Boolean);
 
+    // MEASURED SPECTRAL CONTEXT — the room's Spec-Sight scan (the submission's
+    // for fan rooms, the session's saved scan for own-track rooms), digested
+    // around the current playhead. Without this, a chat question about the mix
+    // can only be answered "I can't see that" — the honesty contract forbids
+    // inventing numbers, so the numbers must be handed to her.
+    const buildSpectralDigest = (scan, atSec) => {
+      const els = (scan && scan.elements || []).filter((e) => Array.isArray(e && e.time_series) && e.time_series.length > 0);
+      if (!els.length) return null;
+      const win = Number(scan && scan.window_sec) > 0 ? Number(scan.window_sec) : 0.25;
+      const len = els[0].time_series.length;
+      const idx = (s) => Math.max(0, Math.min(len - 1, Math.floor(s / win)));
+      const pctv = (v) => Math.round(Math.max(0, Math.min(1, v)) * 100);
+      const lines = [];
+      // 10s chunks over [now-10s, now+10s] — what just happened + what's landing now.
+      for (let start = Math.max(0, Math.floor(atSec) - 10); start < Math.floor(atSec) + 10; start += 10) {
+        const a = idx(start);
+        const b = Math.max(a + 1, idx(start + 10));
+        const parts = els.map((el) => {
+          const max = Math.max(...el.time_series, 1e-9);
+          const slice = el.time_series.slice(a, b);
+          const avg = slice.length ? slice.reduce((x, y) => x + y, 0) / slice.length : 0;
+          const own = avg / max;
+          return `${el.element} ${pctv(own)} (mix ${pctv(own * (el.measured_energy || 0))})`;
+        });
+        lines.push(`${start}-${start + 10}s: ${parts.join(', ')}`);
+      }
+      const collisions = (scan.collisions || [])
+        .filter((c) => Number(current_timestamp) >= (c.start_sec || 0) - 15 && Number(current_timestamp) <= (c.end_sec || 0) + 15)
+        .slice(0, 3)
+        .map((c) => `${Math.floor(c.start_sec)}s: ${(c.elements || []).join(' + ')}`);
+      return 'MEASURED SPECTRAL CONTEXT (Spec-Sight scan - level 0-100 vs each element\'s own loudest moment, (mix N) rough share of the mix. Ground mix claims in THESE numbers; never invent measurements beyond them):\n' +
+        lines.join('\n') +
+        (collisions.length ? '\nCollisions near now: ' + collisions.join('; ') : '');
+    };
+    let roomScan = session.spec_sight_scan || null;
+    if (!roomScan && session.live_submission_id) {
+      try {
+        const sub = await base44.entities.LiveSubmission.get(session.live_submission_id);
+        roomScan = (sub && sub.spec_sight_scan) || null;
+      } catch (_) {}
+    }
+    const spectralBlock = roomScan ? buildSpectralDigest(roomScan, Number(current_timestamp) || 0) : null;
+
     // Build context from recent comments
     const commentContext = (recent_comments || [])
       .slice(-5)
@@ -100,7 +143,7 @@ YOUR ORIGINAL COMMENT:
 "${originalComment.message}"
 
 THE LISTENER'S CHALLENGE:
-"${challenge.challenge_text}"${lyricsBlock}${protocolBlock}
+"${challenge.challenge_text}"${lyricsBlock}${spectralBlock ? '\n' + spectralBlock : ''}${protocolBlock}
 
 ${toneDirectiveFor(session.ai_personality)}
 
@@ -157,7 +200,7 @@ Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, n
 
 You're in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
 
-Current playback time: ${current_timestamp}s${lyricsBlock}${protocolBlock}
+Current playback time: ${current_timestamp}s${lyricsBlock}${spectralBlock ? '\n' + spectralBlock : ''}${protocolBlock}
 
 ${toneDirectiveFor(session.ai_personality)}
 

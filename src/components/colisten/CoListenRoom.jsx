@@ -172,6 +172,17 @@ export default function CoListenRoom({ session, onLeave }) {
           if (!arrangementRef.current && sub?.intent_data?.arrangement_structure?.length) {
             arrangementRef.current = sub.intent_data.arrangement_structure;
           }
+        } else if (session.spec_sight_scan && Array.isArray(session.spec_sight_scan.elements) && session.spec_sight_scan.elements.length > 0) {
+          // Own-track room: a previous visit's saved in-room scan loads as the
+          // scan reference — same tier as the submission path above. Without
+          // this, a re-entered own-track room ran blind (nothing reloaded the
+          // saved scan, so her commentary fell to "no measurements available").
+          specRef.current = session.spec_sight_scan;
+          setSpecScan(session.spec_sight_scan);
+          setSpecStatus('ready');
+          setSpecSource(
+            session.spec_sight_scan.source === 'specno' || String(session.spec_sight_scan.engine_version || '').startsWith('specno') ? 'lab' : 'browser'
+          );
         }
         // Host's own-track room linked to an intent: use it directly (exact lock map + lyrics).
         if (!map && session.intent_id) {
