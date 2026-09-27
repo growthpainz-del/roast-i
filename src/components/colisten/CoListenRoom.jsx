@@ -1356,6 +1356,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
                       {specStatus === 'unavailable' && <span className="text-orange-400">UNAVAILABLE — using zone/live readings</span>}
                       {specStatus === 'idle' && <span>WAITING FOR LOCK MAP</span>}
                       {lockMap?.length ? ` · lock map: ${lockMap.map((e) => e.element).join(', ')}` : ' · no lock map (standard zones)'}
+                      <span className="ml-1 text-pink-400/70"> · ENGINE v2</span>
                     </div>
                     <SpectralResultsPanel
                       specStatus={specStatus}
