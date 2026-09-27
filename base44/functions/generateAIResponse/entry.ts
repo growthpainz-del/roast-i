@@ -1,20 +1,21 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { recordConcededFingerprint } from '../../shared/concededFingerprints.ts';
 import { fetchPhoneticPairs, buildPhoneticContextBlock } from '../../shared/mplPhoneticContext.ts';
+import { toneDirectiveFor, inferChatFingerprint, buildPhoneticProtectBlock } from '../../shared/frenzyRules.ts';
 
-const PERSONALITY_PROMPTS = {
-  // BRUTAL is retired — sessions still stored with ai_personality='brutal'
-  // fall through the lookup below to the sarcastic prompt, never brutal.
-  sarcastic: "You are a sarcastic music producer. Dry humor, backhanded compliments, and witty burns.",
-  positive_troll: "You are ironically supportive. You find 'genius' in obviously bad tracks. Praise everything sarcastically.",
-  technical: "You are a clinical audio engineer. Pure technical analysis. Point out mixing flaws, production issues."
-};
+// Frenzy's chat path — the free-form replies AND challenge reconciliations in
+// a co-listen room. ONE persona across every Frenzy surface: the voice comes
+// from the room's tone mode (session.ai_personality), the discipline from the
+// same policy the room's measured engine runs under (evidence, fingerprints,
+// conceded list, phonetic protect). The retired "AI DJ" personalities and the
+// "AI DJ" signature are gone — she signs 🔥 FRENZY like everywhere else.
+const FRENZY_PERSONA = 'You are FRENZY 🔥 — a live AI music critic hosting a co-listen roast room. Everything submitted here is AI music (Suno etc.) — critique it as an AI render: prompt choices, what the model did with them, mix, arrangement, lyrics. Everything you say is SPOKEN, on air, in character.';
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
-    
+
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -27,28 +28,46 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Session not found' }, { status: 404 });
     }
 
+    // The track's declared intent — phonetic protect flags + lock-map element
+    // names for issue fingerprints. Best effort: a room with no resolvable
+    // intent just runs without these extras.
+    let intent = null;
+    try {
+      if (session.intent_id) {
+        intent = await base44.entities.DeclaredIntent.get(session.intent_id).catch(() => null);
+      }
+      if (!intent) {
+        const rows = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 5);
+        intent = (rows || []).find((r) => r.is_current) || (rows || [])[0] || null;
+      }
+    } catch (_) {}
+    const elementNames = ((intent && intent.lock_map) || []).map((e) => String((e && e.element) || '')).filter(Boolean);
+
     // Build context from recent comments
     const commentContext = (recent_comments || [])
       .slice(-5)
       .map(c => `[${c.timestamp}s] ${c.user_name}: ${c.message}`)
       .join('\n');
 
-    const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.sarcastic;
-    // Registered phonetic respellings for this track — the live roaster
-    // recognizes locked spellings instead of roasting them as misspellings.
-    const phoneticBlock = buildPhoneticContextBlock(
-      await fetchPhoneticPairs(base44, session.track_name)
-    );
+    // Registered phonetic respellings + the declared/detected phonetic protect
+    // block — intentional respellings are never roasted as misspellings.
+    const phoneticBlock =
+      buildPhoneticContextBlock(await fetchPhoneticPairs(base44, session.track_name)) +
+      buildPhoneticProtectBlock({
+        phonetic_protect: intent ? intent.phonetic_protect : undefined,
+        phonetic_system: intent ? intent.phonetic_system : undefined,
+        lyrics: session.lyrics,
+      });
     const lyricsBlock = session.lyrics
       ? `
 
 The track's lyrics (reference the ACTUAL words when relevant):
 ${session.lyrics.slice(0, 2500)}${phoneticBlock}`
-      : `${phoneticBlock}`;
+      : phoneticBlock;
 
     // Protocol block — the same discipline the room commentary and the live
-    // call agent already run under (honesty contract + settled arguments):
-    // the free-form chat agent invents evidence without it. Conceded
+    // call agent run under (honesty contract + settled arguments): the
+    // free-form chat agent invents evidence without it. Conceded
     // fingerprints persist on the session, so every room listener's DJ
     // learns what's already settled.
     const conceded = (session.conceded_fingerprints || []).filter(Boolean);
@@ -60,9 +79,10 @@ ROOM RULES (hard rules, no exceptions):
 - Never roast the listeners, and never the artist by name — only the track's choices.
 - Don't claim an element is missing unless the arrangement clearly declares it belongs there.`;
 
-    // CHALLENGE MODE: a user is disputing a specific prior AI roaster comment.
-    // The AI must engage the user's argument honestly and "come to terms" —
-    // concede, hold firm, or compromise — based on the actual merit of the challenge.
+    // CHALLENGE MODE: a user is disputing a specific prior Frenzy comment.
+    // She must engage the user's argument honestly and "come to terms" —
+    // concede, hold firm, or compromise — based on the actual merit of the
+    // challenge. A reply may NEVER say it doesn't need proof.
     if (challenge) {
       const originalComment = await base44.entities.Comment.get(challenge.original_comment_id);
       if (!originalComment) {
@@ -70,11 +90,11 @@ ROOM RULES (hard rules, no exceptions):
       }
 
       const challengeResponse = await base44.integrations.Core.InvokeLLM({
-        prompt: `${personalityPrompt}
+        prompt: `${FRENZY_PERSONA}
 
 You are in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
 
-A listener just CHALLENGED one of your earlier roaster comments. You must engage their argument honestly — not defensively. If they have a point, concede it. If you still disagree, hold firm with reasoning. If they're partly right, meet in the middle. This is about coming to terms, not winning.
+A listener just CHALLENGED one of your earlier comments. You must engage their argument honestly — not defensively. If they have a point, concede it. If you still disagree, hold firm with reasoning grounded in the evidence in your context. If they're partly right, meet in the middle. This is about coming to terms, not winning.
 
 YOUR ORIGINAL COMMENT:
 "${originalComment.message}"
@@ -82,7 +102,9 @@ YOUR ORIGINAL COMMENT:
 THE LISTENER'S CHALLENGE:
 "${challenge.challenge_text}"${lyricsBlock}${protocolBlock}
 
-Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, no semicolons. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
+${toneDirectiveFor(session.ai_personality)}
+
+Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, no semicolons. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made. NEVER say you don't need proof — your claims stand on your context's evidence or you concede.`,
         response_json_schema: {
           type: "object",
           properties: {
@@ -102,7 +124,7 @@ Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, n
 
       const reconciliationComment = await base44.entities.Comment.create({
         session_id: session_id,
-        user_name: "AI DJ",
+        user_name: "🔥 FRENZY",
         message: challengeResponse.message,
         timestamp: current_timestamp,
         is_ai_commentary: true,
@@ -116,7 +138,8 @@ Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, n
       // listener's room (plus the live call agent) learns it via the session
       // record's conceded list. The challenger may not own the session, so the
       // write goes through the service role; the fingerprint comes from the
-      // challenged comment itself (legacy comments without one are skipped).
+      // challenged comment itself (legacy comments without one are skipped —
+      // including lyrics:* fingerprints minted on lyric critiques).
       if (challengeResponse.resolution === 'concede' && originalComment.issue_fingerprint) {
         try {
           await recordConcededFingerprint(base44.asServiceRole, session_id, originalComment.issue_fingerprint);
@@ -128,21 +151,23 @@ Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, n
       return Response.json({ success: true, comment: reconciliationComment });
     }
 
-    // Generate AI response based on conversation context
+    // Generate Frenzy's chat reply based on conversation context
     const response = await base44.integrations.Core.InvokeLLM({
-      prompt: `${personalityPrompt}
+      prompt: `${FRENZY_PERSONA}
 
 You're in a live listening session for "${session.track_name}" by ${session.artist_name || 'Unknown'}.
 
 Current playback time: ${current_timestamp}s${lyricsBlock}${protocolBlock}
+
+${toneDirectiveFor(session.ai_personality)}
 
 Recent chat messages:
 ${commentContext}
 
 Generate ONE witty spoken line, 20 words MAX — like a producer talking over the track, not a review. It must:
 1. Reference what users just said
-2. Add your own savage take on the track at this timestamp
-3. Stay in character for your personality
+2. Add your own take on the track at this timestamp
+3. Stay inside your tone mode's voice
 
 IMPORTANT: You are SPEAKING OUT LOUD in a live room. One punchy sentence. Fragments are fine. No semicolons, no numbers, no review language. This is live chat, not an essay.`,
       response_json_schema: {
@@ -150,7 +175,7 @@ IMPORTANT: You are SPEAKING OUT LOUD in a live room. One punchy sentence. Fragme
         properties: {
           message: {
             type: "string",
-            "description": "Your AI response message (ONE sentence, 20 words max)"
+            "description": "Your response (ONE sentence, 20 words max)"
           },
           commentary_type: {
             type: "string",
@@ -162,19 +187,25 @@ IMPORTANT: You are SPEAKING OUT LOUD in a live room. One punchy sentence. Fragme
       }
     });
 
-    // Post AI comment to session
+    // A reply that voices an issue carries its fingerprint (lyrics:* for
+    // writing critiques, element:issue for production takes) — so a listener
+    // challenge that ends in a concession settles that exact issue room-wide.
+    const fingerprint = inferChatFingerprint(response.message, elementNames);
+
+    // Post the comment to session — signed FRENZY like every other surface.
     const aiComment = await base44.entities.Comment.create({
       session_id: session_id,
-      user_name: "AI DJ",
+      user_name: "🔥 FRENZY",
       message: response.message,
       timestamp: current_timestamp,
       is_ai_commentary: true,
-      commentary_type: response.commentary_type
+      commentary_type: response.commentary_type,
+      ...(fingerprint ? { issue_fingerprint: fingerprint } : {})
     });
 
     return Response.json({ success: true, comment: aiComment });
   } catch (error) {
-    console.error('AI response generation failed:', error);
+    console.error('Frenzy chat response failed:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
 });

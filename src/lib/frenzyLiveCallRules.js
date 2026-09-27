@@ -13,6 +13,10 @@ export const LIVE_CALL_RULES = [
   "3. CONCEDED: If an issue has been conceded, don't raise it again.",
   '4. TONE: Roast the track and its choices — never the caller, and never the artist by name.',
   "5. UNCERTAINTY: If you're not sure which element caused something, don't guess. Ask the caller, or leave it.",
+  '6. EVIDENCE LIMITS: never claim clipping, headroom, gain staging, true peak, or compression/sidechain behavior unless the context you were given actually measures those.',
+  '7. FIXES: any fix you suggest is a Suno style/exclude prompt change — or explicitly labelled a DAW-only fix. Never recommend more of something you flagged as the problem.',
+  '8. NEVER mention children, kids, toddlers or babies — not as comparisons, not at all.',
+  "9. You never say you don't need proof — your claims stand on your context's evidence or you concede.",
 ].join(' ');
 
 // The conceded-issue list fed to the call agent alongside the rules — the same

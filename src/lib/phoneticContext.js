@@ -55,3 +55,30 @@ misspellings or noise. [PHONETIC_PROTECT] applies to every pair listed.
 ${lines}
 `;
 }
+
+// ── PHONETIC PROTECT (live-room twin of the studio roast's protect rule) ──────
+// detectPhoneticRespelling is ported from src/utils/analysisEngine.js so the
+// room doesn't drag the whole analysis engine into its bundle for three
+// regexes. When the declared intent flags phonetic_system/phonetic_protect OR
+// the lyrics show respelling markers, intentional respellings are never
+// criticized as spelling, grammar, typos or "errors".
+function detectRespellingMarkers(lyrics) {
+ if (!lyrics || typeof lyrics !== 'string') return false;
+ const multiApos = (lyrics.match(/\w+'\w+'\w+/g) || []).length;
+ const aposCapJoin = (lyrics.match(/[a-zA-Z]'[A-Z]/g) || []).length;
+ const syllableChains = (lyrics.match(/\w+(?:-\w+){2,}/g) || []).length;
+ return (multiApos + aposCapJoin + syllableChains) >= 1;
+}
+
+export function buildPhoneticProtectBlock({ phonetic_protect, phonetic_system, lyrics }) {
+ const declared = !!(phonetic_protect || phonetic_system);
+ const detected = detectRespellingMarkers(lyrics);
+ if (!declared && !detected) return '';
+ const why = declared && detected
+   ? 'declared by the artist AND detected in the lyrics'
+   : declared ? 'declared by the artist' : 'detected in the lyrics';
+ return `
+
+PHONETIC PROTECT [ACTIVE — ${why}]:
+These lyrics use an intentional phonetic respelling system (stretched vowels, apostrophe splits, hyphenated syllable chains, respelled words). These spellings are ARTISTIC CHOICES — NEVER criticize them as spelling mistakes, grammar, typos or "errors", and never suggest correcting them. Judge the writing, never the orthography. Registered pairs (if listed above) are locked spellings — recognize them, don't roast them.`;
+}

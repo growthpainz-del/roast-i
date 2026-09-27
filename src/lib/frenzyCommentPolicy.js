@@ -218,6 +218,35 @@ export function gateVibeLine(candidate, { section, fingerprints, elementNames })
   return { pass: true, fingerprint: fp };
 }
 
+// ── Lyric critique fingerprints ──────────────────────────────────────────────
+// Lyric lines carry their own fingerprint family so a challenge concession
+// settles the writing point room-wide (persisted via conceded_fingerprints)
+// and the end-of-track summary can never re-raise a conceded lyric issue.
+const LYRIC_ISSUE_RULES = [
+  ['spelling', /spell|typo|grammar|misspell|mis-?spelled?|error/i],
+  ['syllables', /syllab|mouthful|wordy|too many words|cramped|doesn'?t fit|too long for/i],
+  ['phrasing', /phras|clunky|awkward|flow|word choice|hook|writ|line|rhyme|rhyme|structure/i],
+];
+
+export function classifyLyricIssue(msg) {
+  for (const [slug, re] of LYRIC_ISSUE_RULES) if (re.test(String(msg || ''))) return slug;
+  return 'phrasing';
+}
+
+export const lyricFingerprint = (msg) => `lyrics:${classifyLyricIssue(msg)}`;
+
+// ── Unmeasured production claims ─────────────────────────────────────────────
+// Clipping, headroom, gain staging, true peak and compression/sidechain
+// behavior are never measured by the room's scans — Master Gate data is not
+// part of a live room — so any line claiming them is unevidenced and dies at
+// the gate, whatever its confidence.
+const UNMEASURED_CLAIM_RE =
+  /\bclip(s|ped|ping)?\b|\bheadroom\b|\bgain\s?stag(e|ing)\b|true\s?peak|over-?compress\w*|\bcompress(ed|ing|ion|or)?\b|\bside-?chain(ed|ing)?\b/i;
+
+export function makesUnmeasuredClaim(msg) {
+  return UNMEASURED_CLAIM_RE.test(String(msg || ''));
+}
+
 // ── The budget ───────────────────────────────────────────────────────────────
 // Rank by confidence x severity, keep only what the budget allows, and never
 // land two lines within MIN_LINE_SPACING_SEC of each other (lines already

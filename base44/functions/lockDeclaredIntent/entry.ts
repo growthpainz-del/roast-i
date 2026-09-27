@@ -20,9 +20,16 @@ export default async function (req) {
       return Response.json({ error: 'track_name is required' }, { status: 400 });
     }
 
+    // arch_scoped: lock strictly inside the intent's arch_id lineage. Needed
+    // when a STUDIO lineage shares its track name with a fan ear-verify
+    // lineage ('live-<handle>-<slug>') — the default track-name $or would
+    // reuse the FAN lineage's arch_id and demote the fan's ear-verified
+    // current as collateral. Same opt the fan path already uses
+    // (demoteByTrackName=false) — exposed here for deliberate studio locks.
     const result = await lockIntent(base44.entities.DeclaredIntent, {
       payload: intent,
       draftId: body.draft_id || null,
+      demoteByTrackName: !body.arch_scoped,
     });
 
     return Response.json({

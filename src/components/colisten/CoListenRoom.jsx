@@ -18,8 +18,8 @@ import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyCom
 import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenzyTone';
 import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
 import { pushFrenzyCallMemory } from '@/lib/frenzyCallMemory';
-import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
-import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
+import { fetchPhoneticContextPairs, buildPhoneticContextBlock, buildPhoneticProtectBlock } from '@/lib/phoneticContext';
+import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint, lyricFingerprint, makesUnmeasuredClaim } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
 import { useFrenzyLiveAgent } from '@/hooks/useFrenzyLiveAgent';
@@ -85,9 +85,16 @@ export default function CoListenRoom({ session, onLeave }) {
   const [specSource, setSpecSource] = useState(null);
   // Lyrics: the room's own, else the fan's from the submission; host can edit live.
   const lyricsRef = useRef(session.lyrics || '');
-  // Registered phonetic respellings context block (built once per room) —
-  // injected into every Frenzy prompt that touches the lyrics.
+  // Registered phonetic respellings + PHONETIC PROTECT context block (built
+  // once per room) — injected into every Frenzy prompt that touches the
+  // lyrics. Composed from two async sources: the MPL pair fetch and the
+  // intent's declared protect flags + lyric marker scan.
   const phoneticBlockRef = useRef('');
+  const mplBlockRef = useRef('');
+  const phoneticProtectRef = useRef('');
+  const rebuildPhoneticBlock = () => {
+    phoneticBlockRef.current = [mplBlockRef.current, phoneticProtectRef.current].filter(Boolean).join('');
+  };
   const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
   const [lyricsSaved, setLyricsSaved] = useState(false);
   // The full written roast for this track — set when the room's submission has
@@ -128,6 +135,7 @@ export default function CoListenRoom({ session, onLeave }) {
     let cancelled = false;
     (async () => {
       let map = null;
+      let intentRecord = null;
       try {
         if (session.live_submission_id) {
           const sub = await base44.entities.LiveSubmission.get(session.live_submission_id);
@@ -152,6 +160,7 @@ export default function CoListenRoom({ session, onLeave }) {
           }
           if (sub?.intent_id) {
             const intent = await base44.entities.DeclaredIntent.get(sub.intent_id).catch(() => null);
+            if (intent) intentRecord = intent;
             if (intent?.lock_map?.length) map = intent.lock_map;
             if (intent?.arrangement_structure?.length) arrangementRef.current = intent.arrangement_structure;
           }
@@ -162,6 +171,7 @@ export default function CoListenRoom({ session, onLeave }) {
         // Host's own-track room linked to an intent: use it directly (exact lock map + lyrics).
         if (!map && session.intent_id) {
           const intent = await base44.entities.DeclaredIntent.get(session.intent_id).catch(() => null);
+          if (intent) intentRecord = intent;
           if (intent?.lock_map?.length) map = intent.lock_map;
           if (intent?.arrangement_structure?.length) arrangementRef.current = intent.arrangement_structure;
           if (!lyricsRef.current && intent?.lyrics) {
@@ -176,6 +186,7 @@ export default function CoListenRoom({ session, onLeave }) {
         // through their submission's intent_id above.
         if (!map && !session.live_submission_id) {
           const intents = await base44.entities.DeclaredIntent.filter({ track_name: session.track_name }, '-created_date', 1);
+          if (intents?.[0]) intentRecord = intents[0];
           if (intents?.[0]?.lock_map?.length) map = intents[0].lock_map;
           if (intents?.[0]?.arrangement_structure?.length) arrangementRef.current = intents[0].arrangement_structure;
         }
@@ -185,6 +196,15 @@ export default function CoListenRoom({ session, onLeave }) {
       if (!cancelled) {
         setLockMap(map);
         setLockMapReady(true);
+        // PHONETIC PROTECT: the resolved intent's declared flags plus a marker
+        // scan of the lyrics — when either signals a respelling system,
+        // intentional spellings are never roasted as errors.
+        phoneticProtectRef.current = buildPhoneticProtectBlock({
+          phonetic_protect: intentRecord?.phonetic_protect,
+          phonetic_system: intentRecord?.phonetic_system,
+          lyrics: lyricsRef.current,
+        });
+        rebuildPhoneticBlock();
       }
     })();
     return () => { cancelled = true; };
@@ -331,9 +351,12 @@ export default function CoListenRoom({ session, onLeave }) {
   // misspellings. Same read-only context feed the studio roast uses.
   useEffect(() => {
     let cancelled = false;
-    phoneticBlockRef.current = '';
     fetchPhoneticContextPairs(session.track_name)
-      .then((pairs) => { if (!cancelled) phoneticBlockRef.current = buildPhoneticContextBlock(pairs); })
+      .then((pairs) => {
+        if (cancelled) return;
+        mplBlockRef.current = buildPhoneticContextBlock(pairs);
+        rebuildPhoneticBlock();
+      })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [session.track_name]);
@@ -585,6 +608,8 @@ export default function CoListenRoom({ session, onLeave }) {
         : '',
       '- ABSENCE: ' + sectionNote,
       '- ONE ISSUE, ONE MENTION: each distinct issue gets ONE line for the whole listen — never repeat or re-phrase an issue already covered. The end-of-track summary calls the repeats back with counts.',
+      '- EVIDENCE LIMITS: never claim clipping, headroom, gain staging, true peak, or compression/sidechain behavior — nothing in this room measures those.',
+      '- FIXES: phrase any fix as a Suno style/exclude prompt change, or explicitly say it is a DAW-only fix. Never recommend MORE of something you flagged as the problem.',
       concededRef.current.size
         ? '- CONCEDED: ' + [...concededRef.current].join(', ') + ' — these were conceded after a listener won the argument. NEVER raise, re-phrase, or call them back.'
         : '',
@@ -681,6 +706,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
         const msg = (comment.message || '').trim();
         if (!msg) continue;
         if (leaksNumbers(msg)) continue;                         // internal scores never reach listeners
+        if (!isLyric && makesUnmeasuredClaim(msg)) continue;     // clipping/headroom/gain/true-peak/compression claims are never measured in a live room
         let ts = playheadTime + Math.max(0, Math.floor(comment.offset || 0));
         if (trackDuration) ts = Math.min(ts, Math.max(0, trackDuration - 1));
         if (isLyric) {
@@ -689,9 +715,18 @@ Stay inside your MODE's voice on every line — real production opinions, always
           if (qs.some((q) => usedLyricQuotes.has(q))) continue;   // no repeated lyric targets
           const lyricVibe = gateVibeLine({ msg }, { section, fingerprints: fingerprintsRef.current, elementNames });
           if (!lyricVibe.pass) continue;
-          if (lyricVibe.fingerprint && concededRef.current.has(lyricVibe.fingerprint)) continue; // conceded — settled
+          // Lyric critiques carry their own fingerprint family (lyrics:spelling
+          // / lyrics:syllables / lyrics:phrasing) so a challenge concession
+          // settles the writing point room-wide and the end-of-track summary
+          // can't re-raise it.
+          const lyricFp = lyricFingerprint(msg);
+          if (concededRef.current.has(lyricFp)) continue;         // conceded — settled
+          if (fingerprintsRef.current[lyricFp]) {                 // one lyric issue, one mention
+            fingerprintsRef.current[lyricFp] += 1;
+            continue;
+          }
           qs.forEach((q) => usedLyricQuotes.add(q));
-          candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2, fingerprint: lyricVibe.fingerprint });
+          candidates.push({ message: msg, timestamp: ts, commentary_type: 'lyrics', confidence: 0.9, severity: 2, fingerprint: lyricFp });
         } else if (isReaction) {
           const key = msg.toLowerCase().replace(/[^a-z ]/g, '');
           if (usedReactionsRef.current.some((r) => r.toLowerCase().replace(/[^a-z ]/g, '') === key)) continue;
@@ -853,14 +888,17 @@ Stay inside your MODE's voice on every line — real production opinions, always
       if (past.some((c) => c.commentary_type === 'summary')) return;
       const heard = past.map((c) => `(${c.timestamp}s) ${c.message}`).join('\n');
       // The ONE place a recurring issue gets its callback: fingerprints whose
-      // repeat count grew during the listen ("that low-mid mud came back 5 times").
-      const recurring = Object.entries(fingerprintsRef.current).filter(([, n]) => n > 1);
+      // repeat count grew during the listen ("that low-mid mud came back 5
+      // times"). Conceded issues are excluded — a settled argument is never
+      // re-raised, not even here.
+      const recurring = Object.entries(fingerprintsRef.current)
+        .filter(([fp, n]) => n > 1 && !concededRef.current.has(fp));
       const recurringBlock = recurring.length
         ? '\nRECURRING ISSUES (each was voiced once and kept coming back — you may call each back ONCE, with its count, e.g. "and that low-mid mud? came back five times"):\n' +
           recurring.map(([fp, n]) => '- ' + fp + ' — came back ' + n + ' times').join('\n') + '\n'
         : '';
       const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''}${recurring.length ? ' one quick callback on the issue(s) that kept recurring,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly. 4-5 short spoken lines MAX.
+        prompt: `You are FRENZY, a live AI music critic in a co-listening session. The AI-made track "${session.track_name}" just finished playing end to end. Give the artist a QUICK final summary: overall verdict, the strongest moment, the weakest moment,${lyrics ? ' one line on the lyric writing,' : ''}${recurring.length ? ' one quick callback on the issue(s) that kept recurring,' : ''} and ONE concrete next move. Base it on what was actually observed during the listen — your own logged comments below — and never invent production events. If you quote lyrics, copy them exactly.${concededRef.current.size ? ' Issues conceded to a listener are SETTLED — never mention, re-raise or call them back, not even in the callback.' : ''} 4-5 short spoken lines MAX.
 
 ${toneDirective(currentSession.ai_personality)}
 
