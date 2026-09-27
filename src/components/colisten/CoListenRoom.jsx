@@ -518,8 +518,26 @@ export default function CoListenRoom({ session, onLeave }) {
     passEpochStartRef.current = Date.now();
     fingerprintsRef.current = {};
     summaryDoneRef.current = false;
+    // The fresh pass starts with a CLEAN issue ledger. Mark the policy seeded
+    // here: otherwise the batch below re-seeds fingerprints from the room's
+    // whole history right after we just cleared them — every first-pass issue
+    // came back "already mentioned" and the fresh pass died silent.
+    policySeededRef.current = session.id;
     audioPlayerRef.current.seekTo(0);
+    // The room's own clock follows audio timeupdate events only — a reset
+    // while paused never fires one, so the room kept showing (and
+    // broadcasting) the stale pre-reset position.
+    currentTimeRef.current = 0;
+    setCurrentTime(0);
     audioPlayerRef.current.play();
+    // A refused restart (preview autoplay policy) must SAY so — a silently
+    // paused room after a reset reads as "the agent died". The tap-to-resume
+    // prompt is a real user gesture and is always permitted.
+    if (resumeCheckRef.current) clearTimeout(resumeCheckRef.current);
+    resumeCheckRef.current = setTimeout(() => {
+      const el = audioPlayerRef.current?.getAudioElement?.();
+      if (el && el.paused) setShowResumeTap(true);
+    }, 1500);
     postFrenzyComment({
       sessionId: session.id,
       message: 'Reset — running it back from the top. Fresh ears.',
