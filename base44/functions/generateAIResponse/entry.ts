@@ -68,13 +68,13 @@ YOUR ORIGINAL COMMENT:
 THE LISTENER'S CHALLENGE:
 "${challenge.challenge_text}"${lyricsBlock}
 
-Respond in 2-3 sentences max. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
+Respond in 1-2 sentences, 25 words TOTAL max — spoken-word punchy, no lists, no semicolons. Stay in character but be genuine — a good critic respects a real counter-argument. Reference the specific point they made.`,
         response_json_schema: {
           type: "object",
           properties: {
             message: {
               type: "string",
-              "description": "Your reconciliation response (2-3 sentences max)"
+              "description": "Your reconciliation response (1-2 sentences, 25 words max)"
             },
             resolution: {
               type: "string",
@@ -125,19 +125,18 @@ Current playback time: ${current_timestamp}s${lyricsBlock}
 Recent chat messages:
 ${commentContext}
 
-Generate a SHORT (1-2 sentences max), witty AI response that:
-1. References what users just said
-2. Adds your own savage take on the track at this timestamp
-3. Stays in character for your personality
-4. Is conversational and engaging
+Generate ONE witty spoken line, 20 words MAX — like a producer talking over the track, not a review. It must:
+1. Reference what users just said
+2. Add your own savage take on the track at this timestamp
+3. Stay in character for your personality
 
-IMPORTANT: Keep it brief and punchy. This is live chat, not an essay.`,
+IMPORTANT: You are SPEAKING OUT LOUD in a live room. One punchy sentence. Fragments are fine. No semicolons, no numbers, no review language. This is live chat, not an essay.`,
       response_json_schema: {
         type: "object",
         properties: {
           message: {
             type: "string",
-            "description": "Your AI response message (1-2 sentences max)"
+            "description": "Your AI response message (ONE sentence, 20 words max)"
           },
           commentary_type: {
             type: "string",
