@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 import { recordConcededFingerprint } from '../../shared/concededFingerprints.ts';
+import { fetchPhoneticPairs, buildPhoneticContextBlock } from '../../shared/mplPhoneticContext.ts';
 
 const PERSONALITY_PROMPTS = {
   // BRUTAL is retired — sessions still stored with ai_personality='brutal'
@@ -33,12 +34,17 @@ Deno.serve(async (req) => {
       .join('\n');
 
     const personalityPrompt = PERSONALITY_PROMPTS[session.ai_personality] || PERSONALITY_PROMPTS.sarcastic;
+    // Registered phonetic respellings for this track — the live roaster
+    // recognizes locked spellings instead of roasting them as misspellings.
+    const phoneticBlock = buildPhoneticContextBlock(
+      await fetchPhoneticPairs(base44, session.track_name)
+    );
     const lyricsBlock = session.lyrics
       ? `
 
 The track's lyrics (reference the ACTUAL words when relevant):
-${session.lyrics.slice(0, 2500)}`
-      : '';
+${session.lyrics.slice(0, 2500)}${phoneticBlock}`
+      : `${phoneticBlock}`;
 
     // CHALLENGE MODE: a user is disputing a specific prior AI roaster comment.
     // The AI must engage the user's argument honestly and "come to terms" —

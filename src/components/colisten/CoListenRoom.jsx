@@ -18,6 +18,7 @@ import { SPOKEN_STYLE, quotedPhrases, quotesAreReal, leaksNumbers, postFrenzyCom
 import { FRENZY_TONES, DEFAULT_TONE, toneById, toneDirective } from '@/lib/frenzyTone';
 import { LIVE_CALL_RULES, concededIssuesBlock } from '@/lib/frenzyLiveCallRules';
 import { pushFrenzyCallMemory } from '@/lib/frenzyCallMemory';
+import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
 import { lineBudget, reliabilityOf, currentSectionAt, gateCandidate, gateVibeLine, applyBudget, fingerprintFromMessage, normalizeFingerprint } from '@/lib/frenzyCommentPolicy';
 import { normalizeStorageUrl } from '@/lib/storageUrl';
 import { effectiveInseparablePairs } from '@/lib/spectralSeparability';
@@ -84,6 +85,9 @@ export default function CoListenRoom({ session, onLeave }) {
   const [specSource, setSpecSource] = useState(null);
   // Lyrics: the room's own, else the fan's from the submission; host can edit live.
   const lyricsRef = useRef(session.lyrics || '');
+  // Registered phonetic respellings context block (built once per room) —
+  // injected into every Frenzy prompt that touches the lyrics.
+  const phoneticBlockRef = useRef('');
   const [lyricsDraft, setLyricsDraft] = useState(session.lyrics || '');
   const [lyricsSaved, setLyricsSaved] = useState(false);
   // The full written roast for this track — set when the room's submission has
@@ -266,7 +270,8 @@ export default function CoListenRoom({ session, onLeave }) {
         "I'll send you what it says and what listeners type. Riff on it; don't repeat lines word for word. " +
         `Your tone mode for this room is ${toneById(currentSession.ai_personality || DEFAULT_TONE).label.toUpperCase()}. ` +
         toneDirective(currentSession.ai_personality) + ' ' + LIVE_CALL_RULES +
-        concededIssuesBlock([...concededRef.current])
+        concededIssuesBlock([...concededRef.current]) +
+        (phoneticBlockRef.current ? ' ' + phoneticBlockRef.current : '')
     );
     // Wall + roast memory (see lib/frenzyCallMemory.js): the call agent only
     // receives live pushes — this feeds her the feedback wall built up before
@@ -320,6 +325,18 @@ export default function CoListenRoom({ session, onLeave }) {
       setLyricsDraft(currentSession.lyrics);
     }
   }, [currentSession.lyrics]);
+
+  // Registered phonetic respellings for this track — fetched once per room so
+  // the live roaster recognizes locked spellings instead of roasting them as
+  // misspellings. Same read-only context feed the studio roast uses.
+  useEffect(() => {
+    let cancelled = false;
+    phoneticBlockRef.current = '';
+    fetchPhoneticContextPairs(session.track_name)
+      .then((pairs) => { if (!cancelled) phoneticBlockRef.current = buildPhoneticContextBlock(pairs); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [session.track_name]);
 
   const saveLyrics = async () => {
     try {
@@ -623,7 +640,7 @@ ${policyRule}
 ${measuredBlock}${lyrics ? `
 
 The track's lyrics (untimed — [Verse]/[Chorus]/[Bridge] tags show structure; quote or react to the ACTUAL words, e.g. "cool choice of words there", but don't claim a line is sung at a specific second):
-${lyrics.slice(0, 3000)}` : ''}
+${lyrics.slice(0, 3000)}` : ''}${phoneticBlockRef.current}
 
 ${offsetRule}
 
@@ -852,7 +869,7 @@ ${SPOKEN_STYLE}
 YOUR OWN COMMENTS DURING THE LISTEN:
 ${heard || '(none logged)'}${recurringBlock}
 
-${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}`,
+${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockRef.current}`,
         response_json_schema: {
           type: "object",
           properties: { summary: { type: "string" } },
