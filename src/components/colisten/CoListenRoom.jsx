@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText, Play, RotateCcw } from 'lucide-react';
+import { Users, ArrowLeft, Download, Crown, Brain, Volume2, VolumeX, Share2, FileText, Play, RotateCcw, GraduationCap } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import AudioPlayer from '../audio/AudioPlayer';
 import LiveCommentFeed from './LiveCommentFeed';
@@ -66,6 +66,10 @@ export default function CoListenRoom({ session, onLeave }) {
   const [showResumeTap, setShowResumeTap] = useState(false);
   const currentTimeRef = useRef(0);
   const [frenzyVoiceOn, setFrenzyVoiceOn] = useState(true);
+  // Training mode: roaster-tuning sessions run text-only — no voice clips are
+  // generated (saves ElevenLabs credits) and nothing is spoken in the room.
+  const [trainingMode, setTrainingMode] = useState(false);
+  const trainingModeRef = useRef(false);
   const [inviteCopied, setInviteCopied] = useState(false);
   // Call-line gate: the live Frenzy call is a POST-ROAST segment — her measured
   // timestamped verdict (and the end-of-track wrap) speaks first, the call
@@ -233,7 +237,7 @@ export default function CoListenRoom({ session, onLeave }) {
   const { isSpeaking: frenzySpeaking } = useFrenzyVoice({
     sessionId: session.id,
     audioPlayerRef,
-    enabled: frenzyVoiceOn,
+    enabled: frenzyVoiceOn && !trainingMode,
   });
 
   // Live banter layer (hybrid): a real-time mic conversation with Frenzy that
@@ -494,6 +498,7 @@ export default function CoListenRoom({ session, onLeave }) {
         message: `Frenzy switched to ${t.label} — same roast, new energy.`,
         timestamp: Math.floor(currentTimeRef.current),
         commentary_type: 'reaction',
+        voice: !trainingModeRef.current,
       });
       // The live call agent keeps her own prompt — push the new directive into
       // the open conversation too, so callers get the same tone switch.
@@ -543,6 +548,7 @@ export default function CoListenRoom({ session, onLeave }) {
       message: 'Reset — running it back from the top. Fresh ears.',
       timestamp: 0,
       commentary_type: 'reaction',
+      voice: !trainingModeRef.current,
     }).catch((e) => console.error('Reset feed line failed:', e));
     triggerLiveAIAnalysis(session.track_name, session.id, 0);
   };
@@ -841,7 +847,7 @@ Stay inside your MODE's voice on every line — real production opinions, always
       for (const c of kept) {
         if (c.fingerprint) fingerprintsRef.current[c.fingerprint] = 1; // voiced once — repeats now only count
       }
-      await Promise.all(kept.map((c) => postFrenzyComment({ sessionId, message: c.message, timestamp: c.timestamp, commentary_type: c.commentary_type, fingerprint: c.fingerprint })));
+      await Promise.all(kept.map((c) => postFrenzyComment({ sessionId, message: c.message, timestamp: c.timestamp, commentary_type: c.commentary_type, fingerprint: c.fingerprint, voice: !trainingModeRef.current })));
     } catch (error) {
       console.error('Live AI analysis failed:', error);
     } finally {
@@ -996,7 +1002,8 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
           sessionId: session.id,
           message: `🏁 ${msg}`,
           timestamp: Math.max(0, (trackDuration || 1) - 1),
-          commentary_type: 'summary'
+          commentary_type: 'summary',
+          voice: !trainingModeRef.current
         });
       }
     } catch (error) {
@@ -1219,6 +1226,17 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
             >
               <Share2 className="w-3 h-3" />
               {inviteCopied ? 'LINK COPIED ✓' : 'INVITE'}
+            </button>
+            <button
+              onClick={() => { const v = !trainingMode; trainingModeRef.current = v; setTrainingMode(v); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 border font-mono text-xs rounded transition-all ${
+                trainingMode
+                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-400 hover:bg-amber-500/30'
+                  : 'bg-transparent border-[#00ff00]/30 text-[#00ff00]/40 hover:text-[#00ff00]/70'
+              }`}
+            >
+              <GraduationCap className="w-3 h-3" />
+              {trainingMode ? 'TRAINING — VOICE OFF' : 'TRAINING'}
             </button>
             <button
               onClick={() => setFrenzyVoiceOn(v => !v)}
