@@ -25,6 +25,7 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
 
   useEffect(() => {
     loadUserName();
+    setComments([]); // clear the previous room's comments when the session changes
     loadComments();
 
     // Subscribe to real-time comment updates
@@ -98,8 +99,12 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
         timestamp: optimisticComment.timestamp,
         is_reaction: false
       });
-      // Replace optimistic with real
-      setComments(prev => prev.map(c => c.id === optimisticComment.id ? created : c));
+      // Replace optimistic with real — remove the temp AND any copy the
+      // realtime subscription already added, so the record shows exactly once.
+      setComments(prev => {
+        const cleaned = prev.filter(c => c.id !== optimisticComment.id && c.id !== created.id);
+        return [...cleaned, created];
+      });
 
       // Trigger AI response occasionally (every 3rd comment or if enough time passed)
       const timeSinceLastAi = Date.now() - lastAiResponseTime.current;
@@ -162,8 +167,11 @@ export default function LiveCommentFeed({ sessionId, currentTime, aiPersonality 
         is_reaction: true,
         reaction_type: reactionType
       });
-      // Replace optimistic with real
-      setComments(prev => prev.map(c => c.id === optimisticReaction.id ? created : c));
+      // Replace optimistic with real — deduped the same way
+      setComments(prev => {
+        const cleaned = prev.filter(c => c.id !== optimisticReaction.id && c.id !== created.id);
+        return [...cleaned, created];
+      });
     } catch (error) {
       console.error('Failed to send reaction:', error);
       // Remove optimistic on failure
