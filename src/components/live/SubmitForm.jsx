@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Upload, Loader2, CheckCircle2, Music2, FileJson, X } from 'lucide-react';
 import { autoSample, createScanAudioContext } from '@/lib/spectralAnalysis';
@@ -65,10 +65,7 @@ export default function SubmitForm({ onSubmitted }) {
     return parsed;
   };
 
-  const onIntentFileChange = (e) => {
-    const f = e.target.files?.[0];
-    setError('');
-    if (!f) return;
+  const loadIntentFile = (f) => {
     if (f.size > 1024 * 1024) {
       setError('Intent file too big — keep it under 1MB.');
       return;
@@ -86,6 +83,13 @@ export default function SubmitForm({ onSubmitted }) {
       }
     };
     reader.readAsText(f);
+  };
+
+  const onIntentFileChange = (e) => {
+    const f = e.target.files?.[0];
+    setError('');
+    if (!f) return;
+    loadIntentFile(f);
     e.target.value = '';
   };
 
@@ -109,10 +113,7 @@ export default function SubmitForm({ onSubmitted }) {
     setIntentFileName('');
   };
 
-  const onFileChange = (e) => {
-    const f = e.target.files?.[0];
-    setError('');
-    if (!f) return;
+  const acceptTrackFile = (f) => {
     const looksAudio = f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac|webm)$/i.test(f.name);
     if (!looksAudio) {
       setError('That file is not audio — drop an MP3, WAV or M4A of your track.');
@@ -122,8 +123,34 @@ export default function SubmitForm({ onSubmitted }) {
       setError(`Track too big — keep it under ${MAX_FILE_MB}MB.`);
       return;
     }
+    setError('');
     setFile(f);
   };
+
+  const onFileChange = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    acceptTrackFile(f);
+    e.target.value = '';
+  };
+
+  // Ctrl+V a copied file anywhere on the page — audio lands in the track slot,
+  // a .json file loads as the intent.
+  useEffect(() => {
+    const onPaste = (e) => {
+      const f = e.clipboardData?.files?.[0];
+      if (!f || stage === 'done') return;
+      e.preventDefault();
+      if (/\.json$/i.test(f.name)) {
+        setError('');
+        loadIntentFile(f);
+      } else if (!busy) {
+        acceptTrackFile(f);
+      }
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  });
 
   const scanTrack = async (f) => {
     setStageNote('Decoding your audio…');
@@ -355,7 +382,7 @@ export default function SubmitForm({ onSubmitted }) {
             }`}
           >
             {file ? <Music2 className="w-4 h-4 shrink-0" /> : <Upload className="w-4 h-4 shrink-0" />}
-            <span className="truncate">{file ? file.name : 'Drop your MP3 / WAV / M4A'}</span>
+            <span className="truncate">{file ? file.name : 'Drop or paste (Ctrl+V) your MP3 / WAV / M4A'}</span>
           </button>
           <input
             ref={fileInputRef}
