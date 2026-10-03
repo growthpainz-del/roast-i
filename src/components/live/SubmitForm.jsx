@@ -25,10 +25,45 @@ export default function SubmitForm({ onSubmitted }) {
   const [result, setResult] = useState(null);
   const [intent, setIntent] = useState(null);
   const [intentFileName, setIntentFileName] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
   const fileInputRef = useRef(null);
   const intentInputRef = useRef(null);
 
   const validHandle = /^[a-zA-Z0-9._-]{2,30}$/.test(handle.replace(/^@+/, '').trim());
+
+  // Shared apply logic for both the file loader and the paste box.
+  const applyIntent = (parsed, name) => {
+    // Prefill every field the intent declares.
+    if (parsed.track_name) setTrackName(String(parsed.track_name).slice(0, 120));
+    const genreMatch = GENRE_CHIPS.find(
+      (g) => g.toLowerCase() === String(parsed.genre || '').toLowerCase()
+    );
+    if (genreMatch) {
+      setGenre(genreMatch);
+    } else if (parsed.genre) {
+      setGenre('Other');
+      setCustomGenre(String(parsed.genre).slice(0, 60));
+    }
+    if (Array.isArray(parsed.flavor_tags) && parsed.flavor_tags.length > 0) {
+      setVibes(parsed.flavor_tags.slice(0, 8).join(', '));
+    }
+    if (parsed.style_spec) setNotes(String(parsed.style_spec).slice(0, 2000));
+    if (parsed.lyrics) setLyrics(String(parsed.lyrics).slice(0, 8000));
+    setIntent(parsed);
+    setIntentFileName(name);
+  };
+
+  const parseIntentJson = (raw) => {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('not an object');
+    }
+    if (!parsed.track_name && !parsed.genre && !parsed.style_spec) {
+      throw new Error('missing fields');
+    }
+    return parsed;
+  };
 
   const onIntentFileChange = (e) => {
     const f = e.target.files?.[0];
@@ -41,31 +76,7 @@ export default function SubmitForm({ onSubmitted }) {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('not an object');
-        }
-        if (!parsed.track_name && !parsed.genre && !parsed.style_spec) {
-          throw new Error('missing fields');
-        }
-        // Prefill every field the intent declares.
-        if (parsed.track_name) setTrackName(String(parsed.track_name).slice(0, 120));
-        const genreMatch = GENRE_CHIPS.find(
-          (g) => g.toLowerCase() === String(parsed.genre || '').toLowerCase()
-        );
-        if (genreMatch) {
-          setGenre(genreMatch);
-        } else if (parsed.genre) {
-          setGenre('Other');
-          setCustomGenre(String(parsed.genre).slice(0, 60));
-        }
-        if (Array.isArray(parsed.flavor_tags) && parsed.flavor_tags.length > 0) {
-          setVibes(parsed.flavor_tags.slice(0, 8).join(', '));
-        }
-        if (parsed.style_spec) setNotes(String(parsed.style_spec).slice(0, 2000));
-        if (parsed.lyrics) setLyrics(String(parsed.lyrics).slice(0, 8000));
-        setIntent(parsed);
-        setIntentFileName(f.name);
+        applyIntent(parseIntentJson(String(reader.result)), f.name);
       } catch (err) {
         setError(
           err.message === 'missing fields'
@@ -76,6 +87,21 @@ export default function SubmitForm({ onSubmitted }) {
     };
     reader.readAsText(f);
     e.target.value = '';
+  };
+
+  const applyPaste = () => {
+    setError('');
+    try {
+      applyIntent(parseIntentJson(pasteText), 'pasted intent');
+      setPasteOpen(false);
+      setPasteText('');
+    } catch (err) {
+      setError(
+        err.message === 'missing fields'
+          ? 'That JSON doesn\'t look like an intent file — export it from the studio first.'
+          : 'That paste isn\'t valid JSON — copy the whole intent file.'
+      );
+    }
   };
 
   const clearIntent = () => {
@@ -207,14 +233,41 @@ export default function SubmitForm({ onSubmitted }) {
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => intentInputRef.current?.click()}
-            className="w-full flex items-center gap-2 border border-dashed border-zinc-700 rounded-lg px-3 py-2.5 text-zinc-400 hover:border-[#00ff00]/50 hover:text-[#00ff00]/70 font-mono text-sm transition-all"
-          >
-            <FileJson className="w-4 h-4 shrink-0" />
-            <span className="truncate">Load intent JSON — auto-fills name, genre, vibes, prompt & lyrics</span>
-          </button>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => intentInputRef.current?.click()}
+              className="w-full flex items-center gap-2 border border-dashed border-zinc-700 rounded-lg px-3 py-2.5 text-zinc-400 hover:border-[#00ff00]/50 hover:text-[#00ff00]/70 font-mono text-sm transition-all"
+            >
+              <FileJson className="w-4 h-4 shrink-0" />
+              <span className="truncate">Load intent JSON — auto-fills name, genre, vibes, prompt & lyrics</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPasteOpen((v) => !v)}
+              className="text-[#00ff00]/60 hover:text-[#00ff00] font-mono text-[11px] underline underline-offset-2"
+            >
+              {pasteOpen ? 'HIDE PASTE BOX' : 'OR PASTE THE JSON INSTEAD'}
+            </button>
+            {pasteOpen && (
+              <div className="space-y-2">
+                <textarea
+                  className={`${inputCls} min-h-[100px] resize-y`}
+                  placeholder='Paste your intent JSON here — e.g. {"track_name": "Midnight Static", …}'
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                />
+                <button
+                  type="button"
+                  onClick={applyPaste}
+                  disabled={!pasteText.trim()}
+                  className="bg-[#00ff00] text-black font-mono font-bold text-xs rounded-lg px-4 py-2 hover:bg-[#ccff00] disabled:opacity-40 transition-colors"
+                >
+                  LOAD PASTED JSON
+                </button>
+              </div>
+            )}
+          </div>
         )}
         <input
           ref={intentInputRef}
