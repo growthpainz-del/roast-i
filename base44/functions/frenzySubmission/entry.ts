@@ -134,6 +134,59 @@ function sanitizeAnchors(v) {
     .filter(Boolean);
 }
 
+// Artist-uploaded intent file (DeclaredIntent JSON) — anonymous callers get a
+// strict whitelist, not the raw object: only known intent fields survive, with
+// length/count caps and the same array sanitizers used by the wizard path.
+function sanitizeIntentUpload(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  const s = (k, max) => { const val = cleanStr(v[k], max); if (val) out[k] = val; };
+  const arr = (k, max, itemMax) => {
+    if (Array.isArray(v[k])) {
+      const items = v[k].map((x) => String(x || '').slice(0, itemMax)).filter(Boolean).slice(0, max);
+      if (items.length) out[k] = items;
+    }
+  };
+  s('track_name', 120); s('genre', 60); s('subgenre', 60); s('feel', 60);
+  s('style_spec', 4000); s('lyrics', 8000); s('ending_type', 60); s('flavor_free_text', 500);
+  arr('emotional_arc', 8, 40); arr('flavor_tags', 10, 40);
+  arr('vocal_style', 8, 40); arr('texture_tags', 12, 60);
+  const bpmN = num(v.bpm);
+  if (bpmN != null) out.bpm = bpmN;
+  if (typeof v.phonetic_system === 'boolean') out.phonetic_system = v.phonetic_system;
+  if (typeof v.phonetic_protect === 'boolean') out.phonetic_protect = v.phonetic_protect;
+  if (Array.isArray(v.arrangement_structure)) out.arrangement_structure = sanitizeSections(v.arrangement_structure);
+  if (Array.isArray(v.lock_map)) out.lock_map = sanitizeLockMap(v.lock_map);
+  if (Array.isArray(v.timed_lyrics)) out.timed_lyrics = sanitizeTimedLyrics(v.timed_lyrics);
+  if (Array.isArray(v.delivery_anchors)) out.delivery_anchors = sanitizeAnchors(v.delivery_anchors);
+  if (Array.isArray(v.sanctioned_collisions)) {
+    const sc = v.sanctioned_collisions
+      .slice(0, 50)
+      .filter((c) => c && typeof c === 'object')
+      .map((c) => {
+        const o = {};
+        if (cleanStr(c.collision_type, 40)) o.collision_type = cleanStr(c.collision_type, 40);
+        if (cleanStr(c.element, 40)) o.element = cleanStr(c.element, 40);
+        if (cleanStr(c.zone, 40)) o.zone = cleanStr(c.zone, 40);
+        if (cleanStr(c.rationale, 500)) o.rationale = cleanStr(c.rationale, 500);
+        return o;
+      })
+      .filter((o) => Object.keys(o).length > 0);
+    if (sc.length) out.sanctioned_collisions = sc;
+  }
+  if (v.trigger_word_bans && typeof v.trigger_word_bans === 'object') {
+    const twb = {};
+    if (Array.isArray(v.trigger_word_bans.global)) {
+      twb.global = v.trigger_word_bans.global.map((x) => String(x || '').slice(0, 40)).filter(Boolean).slice(0, 30);
+    }
+    if (Array.isArray(v.trigger_word_bans.track)) {
+      twb.track = v.trigger_word_bans.track.map((x) => String(x || '').slice(0, 40)).filter(Boolean).slice(0, 30);
+    }
+    if (Object.keys(twb).length) out.trigger_word_bans = twb;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 // Append-only version bump lives in the shared lock service now
 // (../../shared/lockDeclaredIntent.ts) — integer major.minor, one code path
 // with the studio wizard and Pulse.
@@ -173,6 +226,16 @@ export default async function (req) {
         return bad('Scan measurements are required — the scan runs in your browser before you submit.');
       }
 
+      // Optional artist-uploaded intent file ( DeclaredIntent JSON, sanitized ).
+      let intentData = null;
+      if (form.get('intent_data')) {
+        try {
+          intentData = sanitizeIntentUpload(JSON.parse(String(form.get('intent_data'))));
+        } catch (_) {
+          return bad('The intent file is not valid JSON — re-export it from the studio.');
+        }
+      }
+
       // Abuse caps: queue depth + per-handle daily limit.
       const queued = await Sub.filter({ status: 'queued' }, 'created_date', MAX_QUEUED + 1);
       if (queued.length >= MAX_QUEUED) {
@@ -200,6 +263,7 @@ export default async function (req) {
         notes: cleanStr(form.get('notes'), 2000),
         lyrics: cleanStr(form.get('lyrics'), 8000),
         audio_file_url: up.file_url,
+        ...(intentData ? { intent_data: intentData } : {}),
         scan_lock_map: Array.isArray(scan?.lock_map) ? scan.lock_map : [],
         auto_sample_results: measured,
         status: 'queued',

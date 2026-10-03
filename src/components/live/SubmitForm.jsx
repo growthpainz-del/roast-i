@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Upload, Loader2, CheckCircle2, Music2 } from 'lucide-react';
+import { Upload, Loader2, CheckCircle2, Music2, FileJson, X } from 'lucide-react';
 import { autoSample, createScanAudioContext } from '@/lib/spectralAnalysis';
 import { buildZoneLockMap } from '@/lib/elementPreScan';
 
@@ -23,9 +23,65 @@ export default function SubmitForm({ onSubmitted }) {
   const [stageNote, setStageNote] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [intent, setIntent] = useState(null);
+  const [intentFileName, setIntentFileName] = useState('');
   const fileInputRef = useRef(null);
+  const intentInputRef = useRef(null);
 
   const validHandle = /^[a-zA-Z0-9._-]{2,30}$/.test(handle.replace(/^@+/, '').trim());
+
+  const onIntentFileChange = (e) => {
+    const f = e.target.files?.[0];
+    setError('');
+    if (!f) return;
+    if (f.size > 1024 * 1024) {
+      setError('Intent file too big — keep it under 1MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('not an object');
+        }
+        if (!parsed.track_name && !parsed.genre && !parsed.style_spec) {
+          throw new Error('missing fields');
+        }
+        // Prefill every field the intent declares.
+        if (parsed.track_name) setTrackName(String(parsed.track_name).slice(0, 120));
+        const genreMatch = GENRE_CHIPS.find(
+          (g) => g.toLowerCase() === String(parsed.genre || '').toLowerCase()
+        );
+        if (genreMatch) {
+          setGenre(genreMatch);
+        } else if (parsed.genre) {
+          setGenre('Other');
+          setCustomGenre(String(parsed.genre).slice(0, 60));
+        }
+        if (Array.isArray(parsed.flavor_tags) && parsed.flavor_tags.length > 0) {
+          setVibes(parsed.flavor_tags.slice(0, 8).join(', '));
+        }
+        if (parsed.style_spec) setNotes(String(parsed.style_spec).slice(0, 2000));
+        if (parsed.lyrics) setLyrics(String(parsed.lyrics).slice(0, 8000));
+        setIntent(parsed);
+        setIntentFileName(f.name);
+      } catch (err) {
+        setError(
+          err.message === 'missing fields'
+            ? 'That JSON doesn\'t look like an intent file — export it from the studio first.'
+            : 'Could not read the intent file — is it valid JSON?'
+        );
+      }
+    };
+    reader.readAsText(f);
+    e.target.value = '';
+  };
+
+  const clearIntent = () => {
+    setIntent(null);
+    setIntentFileName('');
+  };
 
   const onFileChange = (e) => {
     const f = e.target.files?.[0];
@@ -87,6 +143,7 @@ export default function SubmitForm({ onSubmitted }) {
       form.append('notes', notes);
       form.append('lyrics', lyrics);
       form.append('scan', JSON.stringify(scan));
+      if (intent) form.append('intent_data', JSON.stringify(intent));
       form.append('file', file);
       const res = await fetch('/functions/frenzySubmission', { method: 'POST', body: form });
       const data = await res.json().catch(() => null);
@@ -130,6 +187,44 @@ export default function SubmitForm({ onSubmitted }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {/* Intent file loader — prefills the form from a studio-exported intent JSON */}
+      <div className="border border-[#00ff00]/20 rounded-lg p-3 bg-black">
+        <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">
+          HAVE AN INTENT FILE? LOAD IT (OPTIONAL — SKIPS THE TYPING)
+        </label>
+        {intent ? (
+          <div className="flex items-center justify-between gap-2 border border-[#00ff00]/60 rounded-lg px-3 py-2.5 bg-[#00ff00]/5">
+            <span className="flex items-center gap-2 text-[#00ff00] font-mono text-sm truncate">
+              <FileJson className="w-4 h-4 shrink-0" />
+              {intentFileName || 'intent loaded'}
+            </span>
+            <button
+              type="button"
+              onClick={clearIntent}
+              className="shrink-0 text-zinc-500 hover:text-red-400 font-mono text-xs flex items-center gap-1 min-h-[24px]"
+            >
+              <X className="w-4 h-4" /> CLEAR
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => intentInputRef.current?.click()}
+            className="w-full flex items-center gap-2 border border-dashed border-zinc-700 rounded-lg px-3 py-2.5 text-zinc-400 hover:border-[#00ff00]/50 hover:text-[#00ff00]/70 font-mono text-sm transition-all"
+          >
+            <FileJson className="w-4 h-4 shrink-0" />
+            <span className="truncate">Load intent JSON — auto-fills name, genre, vibes, prompt & lyrics</span>
+          </button>
+        )}
+        <input
+          ref={intentInputRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={onIntentFileChange}
+        />
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-[#00ff00]/70 font-mono text-xs mb-1.5">YOUR TIKTOK HANDLE *</label>
