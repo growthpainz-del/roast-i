@@ -37,6 +37,10 @@ export const GENRE_TAXONOMY = [
     subs: ['Trapalachian', 'Dark Folk', 'Neofolk', 'Freak Folk', 'Ghost Folk', 'Electro-Folk'],
   },
   {
+    family: 'Rock',
+    subs: ['Alternative Rock', 'Art Rock', 'Indie Rock', 'Grunge', 'Post-Rock', 'Garage Rock'],
+  },
+  {
     family: 'Signature',
     subs: ['Hybrid Electronic Trap', 'Bilingual Femme Trap', 'West Coast Trap New Rap', 'Cold Pop / Industrial Pop', 'Nocturnal Club / Ethereal Trap'],
   },
