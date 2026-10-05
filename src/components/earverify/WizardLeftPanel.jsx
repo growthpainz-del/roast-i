@@ -1,5 +1,6 @@
 import React from 'react';
 import StepStepper from '@/components/earverify/StepStepper';
+import { formatHz } from '@/lib/earVerifyQuestions';
 
 // Desktop left rack panel: track info, active DeclaredIntent metadata
 // (genre / vibe / instrumentation badges), and the 3-step stepper.
@@ -31,9 +32,17 @@ export default function WizardLeftPanel({ submission, handle, instrumentation, s
               {v}
             </span>
           ))}
-          {(instrumentation || []).map((i) => (
-            <span key={i} className="border border-[#1E2830] bg-[#0B0F12] text-white font-data text-xs rounded-full px-3 py-1.5">
-              {i}
+          {(instrumentation || []).map((i, idx) => (
+            <span
+              key={`${i.name}-${idx}`}
+              className="border border-[#1E2830] bg-[#0B0F12] text-white font-data text-xs rounded-full px-3 py-1.5"
+            >
+              {i.name}
+              {i.hz_range && (
+                <span className="text-[#8B9A9A] ml-1.5">
+                  {formatHz(i.hz_range[0])}–{formatHz(i.hz_range[1])}
+                </span>
+              )}
             </span>
           ))}
         </div>

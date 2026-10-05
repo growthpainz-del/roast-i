@@ -363,9 +363,16 @@ export default async function (req) {
       const bpmNum = Number(intentIn.bpm);
       const noBpm = intentIn.bpm === '' || intentIn.bpm == null || isNaN(bpmNum);
 
+      // An imported intent file is its own identity: it always creates a NEW
+      // DeclaredIntent from the file's fields — never merges into the
+      // currently open record, and the idempotent re-lock below never swallows
+      // it.
+      const imported = !!body.imported;
+
       // Idempotent re-lock: an existing needs_calibration version is returned
-      // as-is — repeat taps never stack duplicate versions.
-      if (sub.intent_id) {
+      // as-is — repeat taps never stack duplicate versions. (Imported files
+      // bypass this: every import is a new record.)
+      if (!imported && sub.intent_id) {
         const existing = await Intent.get(sub.intent_id).catch(() => null);
         if (existing && existing.status === 'needs_calibration') {
           return Response.json({
@@ -385,7 +392,10 @@ export default async function (req) {
       // or tangle the studio family's version lineage.
       const locked = await lockIntent(Intent, {
         payload: {
-          track_name: sub.track_name,
+          // Imported files keep the file's own track_name (fall back to the
+          // submission's only when the file omits it); typed locks stay
+          // anchored to the submission's track name.
+          track_name: imported ? cleanStr(intentIn.track_name, 120) || sub.track_name : sub.track_name,
           genre,
         subgenre: cleanStr(intentIn.subgenre, 80) || (flavorTags.length ? flavorTags.join(', ') : null),
         bpm: noBpm ? null : bpmNum,

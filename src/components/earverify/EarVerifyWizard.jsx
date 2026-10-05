@@ -32,6 +32,31 @@ function matchInstrumentation(text) {
   return INSTRUMENT_MATCHERS.filter(([, re]) => re.test(t)).map(([label]) => label);
 }
 
+// Element cards from a lock map — one card per entry: element name with
+// underscores spaced for display, hz_range as the frequency band. Empty map
+// returns [] so the caller falls back to parsing style_spec.
+function cardsFromLockMap(lockMap) {
+  const lm = Array.isArray(lockMap) ? lockMap.filter((e) => e?.element) : [];
+  if (lm.length === 0) return [];
+  return lm.map((e) => ({
+    name: String(e.element).replace(/_/g, ' '),
+    hz_range: Array.isArray(e.hz_range) && e.hz_range[1] > e.hz_range[0] ? e.hz_range : null,
+  }));
+}
+
+// Fallback card source: style_spec phrases. Never splits on commas inside a
+// phrase — semicolons and periods are the only break points (the old comma
+// split produced fragments like "close dry male baritone with clipped").
+// slice(1) keeps the prior behavior of skipping the lead vocal descriptor.
+function cardsFromStyleSpec(spec) {
+  return String(spec || '')
+    .split(/[;.]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(1)
+    .map((s) => ({ name: s, hz_range: null }));
+}
+
 const inputCls =
   'flex-1 bg-[#141A1F] border border-[#1E2830] rounded-lg px-3 py-3 text-white placeholder:text-[#8B9A9A]/50 font-data text-base focus:outline-none focus:border-[#00FF66] transition-colors';
 
@@ -93,13 +118,8 @@ export default function EarVerifyWizard({ initialHandle }) {
         setHandle(h);
         setAnswers({});
         setQIndex(0);
-        const spec = d.intent?.style_spec
-          ? String(d.intent.style_spec)
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean)
-          : [];
-        setInstrumentation(spec.slice(1));
+        const lockEls = cardsFromLockMap(d.intent?.lock_map);
+        setInstrumentation(lockEls.length > 0 ? lockEls : cardsFromStyleSpec(d.intent?.style_spec));
       }
     } catch (e) {
       setError(e.response?.data?.error || 'Could not load your submission — try again.');
@@ -114,7 +134,7 @@ export default function EarVerifyWizard({ initialHandle }) {
 
   const questions = useMemo(() => {
     if (!submission || calibration === 'none') return [];
-    return deriveEarQuestions(submission.auto_sample_results, instrumentation);
+    return deriveEarQuestions(submission.auto_sample_results, instrumentation.map((i) => i.name));
   }, [submission, calibration, instrumentation]);
 
   const current = questions[qIndex] || null;
@@ -136,7 +156,7 @@ export default function EarVerifyWizard({ initialHandle }) {
 
   // The quick-mode wizard's confirmed intent — the SAME declared_intent object
   // the studio flow produces, persisted by frenzySubmission lock_intent.
-  const lockIntent = async (intentObj) => {
+  const lockIntent = async (intentObj, isImport = false) => {
     setBusy(true);
     setError('');
     try {
@@ -145,13 +165,24 @@ export default function EarVerifyWizard({ initialHandle }) {
         tiktok_handle: handle,
         submission_id: submission.id,
         intent: intentObj,
+        // Uploaded intent files are their own identity: the server creates a
+        // NEW DeclaredIntent from the file's fields instead of merging into
+        // the currently open one.
+        imported: isImport,
       });
-      // Ear-verify answer options: instruments matched from the fan's own
-      // prompt/lyrics, plus any elements from an uploaded intent's lock map.
-      const lockEls = Array.isArray(intentObj.lock_map)
-        ? intentObj.lock_map.map((e) => e?.element).filter(Boolean)
-        : [];
-      setInstrumentation([...new Set([...lockEls, ...matchInstrumentation(`${intentObj.style_spec || ''} ${intentObj.lyrics || ''}`)])]);
+      // Element cards come from the lock map; matched instrument labels from
+      // the fan's own prompt/lyrics are the fallback.
+      const lockEls = cardsFromLockMap(intentObj.lock_map);
+      if (lockEls.length > 0) {
+        setInstrumentation(lockEls);
+      } else {
+        setInstrumentation(
+          matchInstrumentation(`${intentObj.style_spec || ''} ${intentObj.lyrics || ''}`).map((label) => ({
+            name: label,
+            hz_range: null,
+          }))
+        );
+      }
       setState((prev) => ({
         ...prev,
         submission: { ...prev.submission, calibration_status: 'needs_calibration' },
@@ -386,7 +417,7 @@ export default function EarVerifyWizard({ initialHandle }) {
                 quickAudio={audio}
                 skipToReview={!!uploadedIntent}
                 initialIntent={uploadedIntent || prefill}
-                onSubmit={lockIntent}
+                onSubmit={(intentObj) => lockIntent(intentObj, !!uploadedIntent)}
               />
             </div>
           )}
