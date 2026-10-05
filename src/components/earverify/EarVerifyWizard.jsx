@@ -126,6 +126,20 @@ export default function EarVerifyWizard({ initialHandle }) {
     bpm_skipped: true,
   }), [submission]);
 
+  // An intent the fan ALREADY submitted (file upload / JSON paste on the
+  // submit page, stored as submission.intent_data) IS their declared intent —
+  // never re-ask it. Recover it into the wizard's shape and drop them on the
+  // review screen to confirm and lock.
+  const submittedIntent = useMemo(() => {
+    if (!submission?.intent_data) return null;
+    const { intent } = recoverIntent(submission.intent_data);
+    if (!intent) return null;
+    // Backfill the two submission-form fields the paste may not carry.
+    if (!intent.lyrics && submission.lyrics) intent.lyrics = submission.lyrics;
+    if (!intent.style_spec && submission.notes) intent.style_spec = submission.notes;
+    return intent;
+  }, [submission]);
+
   const load = useCallback(async (rawHandle) => {
     const h = norm(rawHandle);
     if (!h) {
@@ -471,11 +485,11 @@ export default function EarVerifyWizard({ initialHandle }) {
                 </div>
               )}
               <DeclareWizard
-                key={uploadedIntent ? 'uploaded' : 'quick'}
+                key={uploadedIntent ? 'uploaded' : submittedIntent ? 'submitted' : 'quick'}
                 quickMode
                 quickAudio={audio}
-                skipToReview={!!uploadedIntent}
-                initialIntent={uploadedIntent || prefill}
+                skipToReview={!!(uploadedIntent || submittedIntent)}
+                initialIntent={uploadedIntent || submittedIntent || prefill}
                 onSubmit={(intentObj) => lockIntent(intentObj, !!uploadedIntent)}
               />
             </div>
