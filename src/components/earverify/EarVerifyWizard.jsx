@@ -13,6 +13,33 @@ import DownloadPromptSheet from '@/components/earverify/DownloadPromptSheet';
 
 const norm = (h) => String(h || '').replace(/^@+/, '').trim().toLowerCase();
 
+// Mid-wizard resume: remember WHICH submission the fan was verifying (plus
+// their ear answers) in localStorage, keyed by handle — so a refresh or
+// accidental reload returns them to the same track with progress intact,
+// instead of swapping to the newest pending submission and wiping everything.
+const progressKey = (h) => `earverify_progress:${norm(h)}`;
+const loadProgress = (h) => {
+  try {
+    return JSON.parse(localStorage.getItem(progressKey(h)) || 'null');
+  } catch {
+    return null;
+  }
+};
+const saveProgress = (h, p) => {
+  try {
+    localStorage.setItem(progressKey(h), JSON.stringify(p));
+  } catch {
+    /* storage unavailable (private mode) — resume just won't work */
+  }
+};
+const clearProgress = (h) => {
+  try {
+    localStorage.removeItem(progressKey(h));
+  } catch {
+    /* no-op */
+  }
+};
+
 // Ear-verify answer options: instrument labels auto-matched from what the
 // fan already gave (generation prompt + lyrics). No match = generic list.
 const INSTRUMENT_MATCHERS = [
@@ -108,18 +135,44 @@ export default function EarVerifyWizard({ initialHandle }) {
     setLoading(true);
     setError('');
     setFinishResult(null);
+    const saved = loadProgress(h);
     try {
-      const res = await base44.functions.invoke('frenzySubmission', { action: 'wizard_state', tiktok_handle: h });
+      const res = await base44.functions.invoke('frenzySubmission', {
+        action: 'wizard_state',
+        tiktok_handle: h,
+        submission_id: saved?.submission_id || undefined,
+      });
       const d = res.data;
       if (!d?.found) {
         setState({ notFound: true });
       } else {
         setState(d);
         setHandle(h);
-        setAnswers({});
-        setQIndex(0);
+        const sub = d.submission || null;
+        const resumable =
+          saved &&
+          saved.submission_id === sub?.id &&
+          (sub?.calibration_status || 'none') === 'needs_calibration';
         const lockEls = cardsFromLockMap(d.intent?.lock_map);
-        setInstrumentation(lockEls.length > 0 ? lockEls : cardsFromStyleSpec(d.intent?.style_spec));
+        const inst = lockEls.length > 0 ? lockEls : cardsFromStyleSpec(d.intent?.style_spec);
+        setInstrumentation(inst);
+        if (resumable) {
+          // Same track, mid-verification: restore answers and land on the first
+          // unanswered question.
+          const restored = saved.answers || {};
+          setAnswers(restored);
+          const qs = deriveEarQuestions(sub.auto_sample_results, inst.map((i) => i.name));
+          const next = qs.findIndex((q) => !restored[q.zone]);
+          setQIndex(next === -1 ? 0 : next);
+        } else {
+          setAnswers({});
+          setQIndex(0);
+        }
+        saveProgress(h, {
+          submission_id: sub?.id,
+          answers: resumable ? (saved.answers || {}) : {},
+          qIndex: 0,
+        });
       }
     } catch (e) {
       setError(e.response?.data?.error || 'Could not load your submission — try again.');
@@ -216,8 +269,13 @@ export default function EarVerifyWizard({ initialHandle }) {
 
   const answer = (label) => {
     if (!current) return;
-    setAnswers((prev) => ({ ...prev, [current.zone]: label }));
-    if (qIndex < questions.length - 1) setQIndex(qIndex + 1);
+    const nextAnswers = { ...answers, [current.zone]: label };
+    const nextQ = qIndex < questions.length - 1 ? qIndex + 1 : qIndex;
+    setAnswers(nextAnswers);
+    setQIndex(nextQ);
+    if (submission?.id) {
+      saveProgress(handle, { submission_id: submission.id, answers: nextAnswers, qIndex: nextQ });
+    }
   };
   const back = () => setQIndex((i) => Math.max(0, i - 1));
 
@@ -239,6 +297,7 @@ export default function EarVerifyWizard({ initialHandle }) {
           .filter((a) => !!a.element),
       });
       setFinishResult(res.data);
+      clearProgress(handle);
     } catch (e) {
       setError(e.response?.data?.error || 'Could not lock your reads — try again.');
     } finally {

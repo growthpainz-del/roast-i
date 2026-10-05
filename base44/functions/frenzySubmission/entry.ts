@@ -315,7 +315,12 @@ export default async function (req) {
       const pending = rows.filter(
         (r) => r.status === 'queued' && (r.calibration_status || 'none') !== 'queue_ready'
       );
-      const target = pending.length > 0 ? pending[0] : null;
+      // Resume hint: when the fan reloads mid-verification, their browser passes
+      // the submission id it was working on — they come back to the SAME track
+      // instead of the wizard silently swapping to the newest pending one.
+      const hint = cleanStr(body.submission_id, 60);
+      const hinted = hint ? pending.find((r) => r.id === hint) : null;
+      const target = hinted || (pending.length > 0 ? pending[0] : null);
       const ready = rows.find((r) => r.calibration_status === 'queue_ready');
       const row = target || ready || rows[0];
       let intent = null;
