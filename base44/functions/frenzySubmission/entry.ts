@@ -310,11 +310,12 @@ export default async function (req) {
       if (!handle) return bad('A valid TikTok handle is required.');
       const rows = await Sub.filter({ tiktok_handle: handle }, '-created_date', 20);
       if (rows.length === 0) return Response.json({ found: false, pending: false });
-      // Oldest queued submission still awaiting ear-verification (Frenzy roasts in order).
+      // Newest queued submission still awaiting ear-verification — the fan
+      // expects to verify the track they just submitted, not an old one.
       const pending = rows.filter(
         (r) => r.status === 'queued' && (r.calibration_status || 'none') !== 'queue_ready'
       );
-      const target = pending.length > 0 ? pending[pending.length - 1] : null;
+      const target = pending.length > 0 ? pending[0] : null;
       const ready = rows.find((r) => r.calibration_status === 'queue_ready');
       const row = target || ready || rows[0];
       let intent = null;
