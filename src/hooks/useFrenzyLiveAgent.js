@@ -24,6 +24,9 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
   const [agentSpeaking, setAgentSpeaking] = useState(false);
   const [micMuted, setMicMuted] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(null);
+  // The real reason a call failed, verbatim (mic denied, agent not public,
+  // domain not allowlisted…) — a generic message hides the fixable cause.
+  const [errorMessage, setErrorMessage] = useState(null);
   const convRef = useRef(null);
   const mutedRef = useRef(false);
 
@@ -34,8 +37,11 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
   const start = useCallback(async ({ frenzyMode, clientTools } = {}) => {
     if (convRef.current) return;
     setStatus('connecting');
+    setErrorMessage(null);
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true });
+      // The SDK acquires the mic itself inside this call — asking for it here
+      // first made the browser prompt twice and, on iOS, outside the gesture
+      // that WebRTC needs, so the call died before it was even dialled.
       const conv = await Conversation.startSession({
         agentId: FRENZY_AGENT_ID,
         ...(frenzyMode ? { dynamicVariables: { frenzy_mode: frenzyMode } } : {}),
@@ -58,7 +64,9 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
           mutedRef.current = false;
         },
         onError: (e) => {
-          console.error('Frenzy live agent error:', e?.message || e);
+          const msg = String(e?.message || e || 'unknown error');
+          console.error('Frenzy live agent error:', msg);
+          setErrorMessage(msg);
           setStatus('error');
         },
       });
@@ -66,8 +74,10 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
       setStatus('connected');
     } catch (e) {
       // Mic denied or connection failed — the room keeps working without her.
-      console.error('Frenzy live call failed to start:', e?.message || e);
+      const msg = String(e?.message || e || 'unknown error');
+      console.error('Frenzy live call failed to start:', msg);
       convRef.current = null;
+      setErrorMessage(msg);
       setStatus('error');
       setAgentSpeaking(false);
     }
@@ -80,6 +90,7 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
     setAgentSpeaking(false);
     setMicMuted(false);
     setSecondsLeft(null);
+    setErrorMessage(null);
     mutedRef.current = false;
     try { await conv?.endSession(); } catch { /* already gone */ }
   }, []);
@@ -144,5 +155,5 @@ export function useFrenzyLiveAgent({ audioPlayerRef }) {
     convRef.current = null;
   }, []);
 
-  return { status, agentSpeaking, micMuted, secondsLeft, start, end, sendContext, toggleMic };
+  return { status, agentSpeaking, micMuted, secondsLeft, errorMessage, start, end, sendContext, toggleMic };
 }

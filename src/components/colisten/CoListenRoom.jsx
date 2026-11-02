@@ -250,6 +250,7 @@ export default function CoListenRoom({ session, onLeave }) {
     agentSpeaking: frenzyCallSpeaking,
     micMuted: frenzyMicMuted,
     secondsLeft: frenzyCallSecondsLeft,
+    errorMessage: frenzyCallError,
     start: startFrenzyCall,
     end: endFrenzyCall,
     sendContext: sendFrenzyContext,
@@ -1471,6 +1472,7 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
               agentSpeaking={frenzyCallSpeaking}
               micMuted={frenzyMicMuted}
               secondsLeft={frenzyCallSecondsLeft}
+              errorMessage={frenzyCallError}
               onStart={startLiveCall}
               onEnd={endFrenzyCall}
               onToggleMic={toggleFrenzyMic}

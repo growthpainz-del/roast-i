@@ -4,7 +4,7 @@ import { Bot, Phone, PhoneOff, Mic, MicOff } from 'lucide-react';
 // hybrid. Her measured timestamped roasts keep coming from the room engine;
 // this call lets anyone in the room talk with her live while song cues
 // (playhead, engine lines, fan chat) stream into her conversation.
-export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, agentSpeaking, micMuted, secondsLeft, onStart, onEnd, onToggleMic }) {
+export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, agentSpeaking, micMuted, secondsLeft, errorMessage, onStart, onEnd, onToggleMic }) {
   const connected = status === 'connected';
   const connecting = status === 'connecting';
 
@@ -102,9 +102,16 @@ export default function FrenzyLiveChat({ lineOpen, isHost, onOpenLine, status, a
       </div>
 
       {status === 'error' && (
-        <p className="mt-2 text-red-400 font-mono text-[10px]">
-          CALL FAILED — check mic permission and try again. The room keeps roasting without her.
-        </p>
+        <div className="mt-2">
+          <p className="text-red-400 font-mono text-[10px]">
+            CALL FAILED — check mic permission and try again. The room keeps roasting without her.
+          </p>
+          {errorMessage && (
+            <p className="text-red-400/70 font-mono text-[10px] mt-1 break-words">
+              REASON: {errorMessage}
+            </p>
+          )}
+        </div>
       )}
     </section>
   );
