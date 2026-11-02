@@ -404,6 +404,14 @@ export default function Home() {
       sessionStorage.removeItem('home_forceFresh');
       return;
     }
+    // Arriving from the Analysis Dashboard with an explicitly opened record: that
+    // roast is the authority. Syncing "the latest intent" here treated the clicked
+    // roast as the previous song and cleared it, so the dashboard always landed on
+    // an empty analyze view instead of the validation results.
+    if (sessionStorage.getItem('home_openAnalysis') === '1') {
+      sessionStorage.removeItem('home_openAnalysis');
+      return;
+    }
     // Don't override stage when arriving from "Generate Remix" — the act stage
     // with roastData should be preserved, not bounced back to analyze.
     if (loadSession('home_stage') === 'act' && loadSession('home_roastData')) return;

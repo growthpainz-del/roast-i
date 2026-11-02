@@ -110,6 +110,10 @@ export default function AnalysisDashboard() {
     if (a.declared_intent) sessionStorage.setItem('home_declaredIntent', JSON.stringify(a.declared_intent));
     sessionStorage.setItem('home_roastData', JSON.stringify(a));
     sessionStorage.setItem('home_stage', JSON.stringify('analyze'));
+    // The clicked record is the authority for this visit: drop any intent staged by
+    // an earlier import/edit so Home can't swap the intent out from under it.
+    sessionStorage.removeItem('home_importIntent');
+    sessionStorage.setItem('home_openAnalysis', '1');
     navigate('/Home');
   };
 
