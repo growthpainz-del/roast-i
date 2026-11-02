@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { Download, Activity, ChevronRight, RefreshCw, Waves, AlertCircle, FileText } from 'lucide-react';
 import { assessLockMapReliability } from '@/lib/spectralAnalysis';
 import { downloadCaptions } from '@/lib/captionsExport';
+import SheetsHistoryExport from '@/components/drive/SheetsHistoryExport';
 
 const STATUS_META = {
   INTENTIONAL: { label: 'INTENTIONAL', color: 'text-[#00ff00]', bg: 'bg-[#00ff00]/10', border: 'border-[#00ff00]/30' },
@@ -133,7 +134,8 @@ export default function AnalysisDashboard() {
               {analyses.length} roast{analyses.length !== 1 ? 's' : ''} · {spectralCount} with spectral · {remixCount} remix{remixCount !== 1 ? 'es' : ''}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <SheetsHistoryExport />
             <button
               onClick={load}
               disabled={loading}
