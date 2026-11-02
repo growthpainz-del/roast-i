@@ -9,6 +9,19 @@ import SessionCard from '../components/colisten/SessionCard';
 import CoListenRoom from '../components/colisten/CoListenRoom';
 import RoastPanQueue from '../components/colisten/RoastPanQueue';
 
+// Last known room list, kept for the tab's lifetime. Re-entering Co-Listen paints the
+// queue from this immediately instead of showing an empty list while the fetch runs.
+const ROOMS_CACHE_KEY = 'colisten_rooms_v1';
+
+const readRoomsCache = () => {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(ROOMS_CACHE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 export default function CoListen() {
   // Session creation is a host/artist action — anonymous fans only listen along,
   // Rooms for live-show tracks open from the roast pan (OPEN ROOM). The host's
@@ -16,8 +29,8 @@ export default function CoListen() {
   const { isAuthenticated, user: authUser } = useAuth();
   // The roast-pan queue is the show host's tool — admins only, not every signed-in artist.
   const isAdmin = authUser?.role === 'admin';
-  const [sessions, setSessions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [sessions, setSessions] = useState(readRoomsCache);
+  const [isLoading, setIsLoading] = useState(() => readRoomsCache().length === 0);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [activeSession, setActiveSession] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -78,12 +91,18 @@ export default function CoListen() {
   const loadSessions = async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const allSessions = await base44.entities.Session.filter(
+      const page = await base44.entities.Session.filter(
         { is_active: true },
-        '-created_date',
-        50
+        { sort: '-created_date', limit: 100 }
       );
+      // Newer SDK returns a page; older builds return the bare array.
+      const allSessions = Array.isArray(page) ? page : (page?.items || []);
       setSessions(allSessions);
+      try {
+        sessionStorage.setItem(ROOMS_CACHE_KEY, JSON.stringify(allSessions));
+      } catch {
+        // Cache is a convenience only — a full quota must never block the list.
+      }
     } catch (error) {
       console.error('Failed to load sessions:', error);
     } finally {
@@ -259,7 +278,7 @@ export default function CoListen() {
         {/* Sessions grid */}
         <div className="max-w-4xl mx-auto">
           <AnimatePresence mode="wait">
-            {isLoading ? (
+            {isLoading && sessions.length === 0 ? (
               <motion.div
                 key="loading"
                 initial={{ opacity: 0 }}
