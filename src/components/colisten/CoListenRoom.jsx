@@ -140,6 +140,20 @@ export default function CoListenRoom({ session, onLeave }) {
     );
   }, [currentSession.conceded_fingerprints]);
 
+  // Apply a persisted Spec-Sight scan (the queue-time Lab scan saved on the
+  // fan's submission, or an in-room scan saved on the record) as this room's
+  // scan reference. Returns false when nothing usable is saved yet.
+  const applyPersistedScan = (saved) => {
+    if (!saved || !Array.isArray(saved.elements) || saved.elements.length === 0) return false;
+    specRef.current = saved;
+    setSpecScan(saved);
+    setSpecStatus('ready');
+    setSpecSource(
+      saved.source === 'specno' || String(saved.engine_version || '').startsWith('specno') ? 'lab' : 'browser'
+    );
+    return true;
+  };
+
   // Resolve the lock map + fan scan + lyrics fallback.
   useEffect(() => {
     let cancelled = false;
@@ -155,15 +169,7 @@ export default function CoListenRoom({ session, onLeave }) {
           // previous room's saved browser scan): load it as the room's scan
           // reference — the in-browser re-scan below is skipped, and the
           // host sees which source is active.
-          const saved = sub?.spec_sight_scan;
-          if (saved && Array.isArray(saved.elements) && saved.elements.length > 0) {
-            specRef.current = saved;
-            setSpecScan(saved);
-            setSpecStatus('ready');
-            setSpecSource(
-              saved.source === 'specno' || String(saved.engine_version || '').startsWith('specno') ? 'lab' : 'browser'
-            );
-          }
+          applyPersistedScan(sub?.spec_sight_scan);
           if (!lyricsRef.current && sub?.lyrics) {
             lyricsRef.current = sub.lyrics;
             if (!cancelled) setLyricsDraft(sub.lyrics);
@@ -177,17 +183,12 @@ export default function CoListenRoom({ session, onLeave }) {
           if (!arrangementRef.current && sub?.intent_data?.arrangement_structure?.length) {
             arrangementRef.current = sub.intent_data.arrangement_structure;
           }
-        } else if (session.spec_sight_scan && Array.isArray(session.spec_sight_scan.elements) && session.spec_sight_scan.elements.length > 0) {
+        } else if (session.spec_sight_scan?.elements?.length > 0) {
           // Own-track room: a previous visit's saved in-room scan loads as the
           // scan reference — same tier as the submission path above. Without
           // this, a re-entered own-track room ran blind (nothing reloaded the
           // saved scan, so her commentary fell to "no measurements available").
-          specRef.current = session.spec_sight_scan;
-          setSpecScan(session.spec_sight_scan);
-          setSpecStatus('ready');
-          setSpecSource(
-            session.spec_sight_scan.source === 'specno' || String(session.spec_sight_scan.engine_version || '').startsWith('specno') ? 'lab' : 'browser'
-          );
+          applyPersistedScan(session.spec_sight_scan);
         }
         // Host's own-track room linked to an intent: use it directly (exact lock map + lyrics).
         if (!map && session.intent_id) {
@@ -361,6 +362,35 @@ export default function CoListenRoom({ session, onLeave }) {
       })
       .catch((e) => { console.error('Spec-Sight scan failed:', e); setSpecStatus('unavailable'); });
   }, [isHost, lockMapReady]);
+
+  // LATEST PERSISTED SCAN: the queue-time Lab scan lands on the record a few
+  // seconds AFTER a room opens, and a host's in-room scan saves there too — so
+  // re-read the room's record until a scan exists and adopt it immediately.
+  // Without this, whoever joined first sat with an empty dashboard for the
+  // whole track while the measurements were already saved.
+  useEffect(() => {
+    if (specScan?.elements?.length) return;
+    let cancelled = false;
+    let tries = 0;
+    const readRecord = () => (session.live_submission_id
+      ? base44.entities.LiveSubmission.get(session.live_submission_id)
+      : base44.entities.Session.get(session.id));
+    const tick = async () => {
+      try {
+        const rec = await readRecord();
+        if (cancelled) return;
+        if (applyPersistedScan(rec?.spec_sight_scan)) return;
+        // A pending Lab scan is real progress — say so instead of showing nothing.
+        if (!isHost && rec?.spec_scan_status === 'pending') setSpecStatus('scanning');
+      } catch (e) {
+        // keep polling — a transient read failure isn't a reason to go dark
+      }
+      tries += 1;
+      if (!cancelled && tries < 30) setTimeout(tick, 4000);
+    };
+    tick();
+    return () => { cancelled = true; };
+  }, [session.id, session.live_submission_id, specScan, isHost]);
 
   // Keep lyrics in step with the room record (host edits from any device).
   useEffect(() => {
