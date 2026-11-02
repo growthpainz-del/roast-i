@@ -11,6 +11,7 @@ import { useLiveSpectralAnalysis } from '@/hooks/useLiveSpectralAnalysis';
 import LiveSpectralOverlay from './LiveSpectralOverlay';
 import SpectralFlagToasts from './SpectralFlagToasts';
 import SpectralResultsPanel from './SpectralResultsPanel';
+import RoomScanPanel from './RoomScanPanel';
 import { describeUpcomingFromScan, describeFromSpecSight } from '@/lib/commentaryGrounding';
 import { stepScanToastGate } from '@/lib/scanToastGate';
 import { runSpecSightScan } from '@/lib/specSightScan';
@@ -1426,6 +1427,10 @@ ${lyrics ? `THE TRACK'S LYRICS:\n${lyrics.slice(0, 3000)}` : ''}${phoneticBlockR
                 )}
               </div>
             </CRTEffect>
+
+            {/* The saved scan, visible to everyone in the room — the numbers
+                Frenzy's commentary is actually grounded in */}
+            <RoomScanPanel scan={specScan} source={specSource} status={specStatus} />
 
             {/* Live mic banter with Frenzy — the hybrid layer on top of the measured engine */}
             <FrenzyLiveChat
