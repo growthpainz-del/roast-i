@@ -18,6 +18,7 @@ export default function SpecSightLab() {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  const [runs, setRuns] = useState([]);
 
   // Recent locked intents with lock maps — the natural element set to scan against
   useEffect(() => {
@@ -33,6 +34,82 @@ export default function SpecSightLab() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // A Lab scan used to die with the tab. Load the most recent saved run back
+  // into the page so leaving and returning shows the same numbers.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { items } = await base44.entities.SpecSightRun.filter({}, { sort: '-created_date', limit: 6 });
+        if (cancelled || !items?.length) return;
+        setRuns(items);
+        const last = items[0];
+        if (last.scan) {
+          setResult(last.scan);
+          if (last.lock_label) setLockLabel(last.lock_label);
+          if (last.audio_name) setAudioName(last.audio_name);
+          if (last.audio_url) setAudioUrl(last.audio_url);
+        }
+      } catch (e) {
+        console.warn('Saved scan runs could not load:', e?.message || e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const reopenRun = (run) => {
+    if (!run?.scan) return;
+    setResult(run.scan);
+    setError(null);
+    if (run.lock_label) setLockLabel(run.lock_label);
+    setAudioName(run.audio_name || null);
+    setAudioUrl(run.audio_url || null);
+  };
+
+  const downsample = (series, factor) => {
+    if (!Array.isArray(series)) return [];
+    const out = [];
+    for (let i = 0; i < series.length; i += factor) {
+      const slice = series.slice(i, i + factor);
+      out.push(+(slice.reduce((a, b) => a + b, 0) / slice.length).toFixed(4));
+    }
+    return out;
+  };
+
+  // Persist a finished scan: per-frame element series dropped, zone curves
+  // downsampled to 1s windows — the numbers the page shows, nothing heavier.
+  const saveRun = async (scan) => {
+    const thin = {
+      engine: scan.engine,
+      scan_info: scan.scan_info,
+      elements: (scan.elements || []).map((e) => ({
+        element: e.element,
+        declared_range: e.declared_range,
+        measured_peak_hz: e.measured_peak_hz,
+        measured_energy: e.measured_energy,
+        within_lock: e.within_lock,
+        note: e.note,
+      })),
+      zones: (scan.zones || []).map((z) => ({ ...z, time_series: downsample(z.time_series, 4) })),
+      collisions: scan.collisions || [],
+      inseparable_pairs: scan.inseparable_pairs || [],
+    };
+    try {
+      const created = await base44.entities.SpecSightRun.create({
+        track_name: lockLabel !== '7 STANDARD ZONES' ? lockLabel : (audioName || 'untitled scan'),
+        lock_label: lockLabel,
+        audio_name: audioName || null,
+        audio_url: audioUrl || null,
+        scanned_at: scan.scan_info?.scanned_at || new Date().toISOString(),
+        engine: scan.engine || null,
+        scan: thin,
+      });
+      setRuns((prev) => [created, ...prev].slice(0, 6));
+    } catch (e) {
+      console.warn('Scan save failed (result stays in this tab only):', e?.message || e);
+    }
+  };
 
   const handleUpload = async (file) => {
     setUploading(true);
@@ -86,6 +163,7 @@ export default function SpecSightLab() {
         onProgress: (f, total) => setProgress(`${f}/${total} frames`),
       });
       setResult(res);
+      saveRun(res);
     } catch (e) {
       setError(e?.message || String(e));
     } finally {
@@ -169,6 +247,25 @@ export default function SpecSightLab() {
       {error && (
         <div className="border border-red-400/40 bg-red-400/5 rounded p-3">
           <p className="font-mono text-[11px] text-red-400 break-words">{error}</p>
+        </div>
+      )}
+
+      {runs.length > 0 && (
+        <div className="bg-black border border-[#00ff00]/20 rounded-lg p-4 space-y-2">
+          <h2 className="font-mono text-sm font-bold text-[#00ff00]">SAVED RUNS</h2>
+          <div className="flex flex-wrap gap-2">
+            {runs.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => reopenRun(r)}
+                className="font-mono text-[11px] px-2.5 py-1.5 rounded border border-[#00ff00]/40 text-[#00ff00] hover:bg-[#00ff00]/10 transition-colors truncate max-w-[220px]"
+                title={r.scanned_at ? new Date(r.scanned_at).toLocaleString() : ''}
+              >
+                {r.track_name}
+                <span className="text-[#00ff00]/40"> · {(r.lock_label || '').slice(0, 22)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

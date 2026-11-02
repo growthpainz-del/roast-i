@@ -1,0 +1,68 @@
+{
+  "name": "SpecSightRun",
+  "type": "object",
+  "properties": {
+    "track_name": {
+      "type": "string",
+      "description": "Track (or lock label) this run scanned"
+    },
+    "lock_label": {
+      "type": "string",
+      "description": "Which lock map was scanned against \u2014 a track name or '7 STANDARD ZONES'"
+    },
+    "audio_name": {
+      "type": "string",
+      "description": "Original file name or URL tail of the scanned audio"
+    },
+    "audio_url": {
+      "type": "string",
+      "description": "Public storage URL / remote URL of the scanned audio, so a saved run can be reopened and re-scanned"
+    },
+    "scanned_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the scan itself ran"
+    },
+    "engine": {
+      "type": "string",
+      "description": "Scan engine version (e.g. spec-sight-native-v1)"
+    },
+    "scan": {
+      "type": "object",
+      "description": "The scan result \u2014 elements (no per-frame series; peaks, energies and notes only), zones (time series downsampled to 1s windows), collisions, inseparable_pairs and scan_info. Stored so a Lab scan survives leaving the page."
+    }
+  },
+  "required": [
+    "track_name"
+  ],
+  "rls": {
+    "create": {
+      "created_by_id": "{{user.id}}"
+    },
+    "read": null,
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

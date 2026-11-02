@@ -4,8 +4,10 @@ import { Headphones } from 'lucide-react';
 import SubmitForm from '@/components/live/SubmitForm';
 import StatusChecker from '@/components/live/StatusChecker';
 import FrenzyChatEmbed from '@/components/live/FrenzyChatEmbed';
+import YourScanPanel from '@/components/live/YourScanPanel';
 
 export default function LiveSubmit() {
+  const handleParam = new URLSearchParams(window.location.search).get('handle') || '';
   return (
     <div className="min-h-screen bg-[#0a0a0a] pb-16">
       {/* Header */}
@@ -47,6 +49,15 @@ export default function LiveSubmit() {
         {/* Submission form */}
         <section className="border border-zinc-800 rounded-xl p-5 bg-black/60">
           <SubmitForm />
+        </section>
+
+        {/* Saved scan for this handle */}
+        <section className="border border-zinc-800 rounded-xl p-5 bg-black/60">
+          <h2 className="text-[#00ff00] font-mono font-bold text-sm mb-1">YOUR SCAN</h2>
+          <p className="text-zinc-500 font-mono text-[10px] mb-3 leading-relaxed">
+            Exactly what the roaster measured on your latest track — no re-scan needed.
+          </p>
+          <YourScanPanel initialHandle={handleParam} />
         </section>
 
         {/* Frenzy chat */}
