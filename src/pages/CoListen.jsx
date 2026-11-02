@@ -40,22 +40,43 @@ export default function CoListen() {
   useEffect(() => {
     loadSessions();
 
-    // Subscribe to session updates
-    const unsubscribe = base44.entities.Session.subscribe((event) => {
-      if (event.type === 'create') {
-        setSessions(prev => [event.data, ...prev]);
-      } else if (event.type === 'update') {
-        setSessions(prev => prev.map(s => s.id === event.id ? event.data : s));
-      } else if (event.type === 'delete') {
+    const applyEvent = (event) => {
+      if (event.type === 'delete' || !event.data) {
         setSessions(prev => prev.filter(s => s.id !== event.id));
+        return;
       }
-    });
+      const session = event.data;
+      // A room closed or deactivated drops out — keeps the list honest.
+      if (session.is_active === false) {
+        setSessions(prev => prev.filter(s => s.id !== session.id));
+        return;
+      }
+      // Upsert, newest first: a room opened while this page sat open, or before the
+      // first fetch resolved, lands in the list without a manual REFRESH.
+      setSessions(prev => [session, ...prev.filter(s => s.id !== session.id)]
+        .sort((a, b) => new Date(b.created_date || 0) - new Date(a.created_date || 0)));
+    };
 
-    return unsubscribe;
+    const unsubscribe = base44.entities.Session.subscribe(applyEvent);
+
+    // Realtime sockets drop when a phone backgrounds the tab, so a fan coming back
+    // (or entering fresh) can be looking at a stale list. Re-sync quietly on return.
+    const resync = () => {
+      if (document.visibilityState === 'visible') loadSessions(true);
+    };
+    document.addEventListener('visibilitychange', resync);
+    window.addEventListener('focus', resync);
+
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', resync);
+      window.removeEventListener('focus', resync);
+    };
   }, []);
 
-  const loadSessions = async () => {
-    setIsLoading(true);
+  // silent = keep the current list on screen while re-fetching (no loading flash)
+  const loadSessions = async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const allSessions = await base44.entities.Session.filter(
         { is_active: true },
@@ -206,7 +227,7 @@ export default function CoListen() {
         {/* Actions */}
         <div className="flex flex-wrap gap-4 justify-center mb-8">
           <button
-            onClick={loadSessions}
+            onClick={() => loadSessions()}
             disabled={isLoading}
             className="px-6 py-3 bg-transparent border-2 border-[#00ff00]/30 hover:border-[#00ff00]/50 
                      text-[#00ff00]/70 hover:text-[#00ff00] font-mono rounded transition-all 
