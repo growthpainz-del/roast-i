@@ -38,11 +38,14 @@ export function buildRoasterCorrectionsBlock(corrections) {
     })
     .join('\n');
   return `
-ROASTER CORRECTIONS (artist-ratified, apply to EVERY track — not just the one each was argued on):
-These are standing house-style rulings the artist has confirmed. They are not
-per-track exemptions — they are corrections to how YOU judge, going forward,
-on any track. Follow them exactly; do not reason your way back to the
-behavior they were written to stop.
+ROASTER CORRECTIONS — READ THIS BLOCK FIRST, BEFORE FORMING ANY JUDGMENT:
+These are standing, artist-ratified production/review standards. Consult them
+BEFORE drawing any conclusion below — do not analyze the track first and
+check these second. They apply to EVERY track, not just the one each was
+originally argued on, and they are not per-track exemptions (those live in
+sanctioned_collisions, below). If anything here conflicts with your default
+instinct about what counts as a flaw, this block wins. Follow them exactly;
+do not reason your way back to the behavior they were written to stop.
 ${lines}
 `;
 }
