@@ -543,6 +543,7 @@ ROASTER FLAVOR RULES:
  const roasterCorrectionsCtx = buildRoasterCorrectionsBlock(intent._roaster_corrections);
 
  return `
+${roasterCorrectionsCtx}
  DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
 - Genre: ${intent.genre}${intent.subgenre ? ' / ' + intent.subgenre : ''}
@@ -563,7 +564,6 @@ ${dynamicsBiasOverride}
 ${flavorCtx}
 ${lockMapPrompt}
 ${phoneticLibCtx}
-${roasterCorrectionsCtx}
 ${timingAudit ? '\n' + buildTimingAuditContextBlock(timingAudit) + '\n' : ''}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
