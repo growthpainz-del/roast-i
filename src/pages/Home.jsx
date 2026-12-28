@@ -509,24 +509,17 @@ ANTI_DYNAMICS_BIAS_OVERRIDE ACTIVE:
 - These are INTENTIONAL architectural choices. Any detection of "low dynamics" = flag_type: intentional, NOT production_issue.
 - This is intentional architecture — noted in commentary, never as a bracket tag in remix_prompt.` : '';
 
-  const flavorCtx = intent.flavor_tags?.length ? `
-FLAVOR PROFILE (ground-truth check layer):
-Declared flavors (in order): ${intent.flavor_tags.join(' · ')}${intent.flavor_free_text ? `\nFree text: ${intent.flavor_free_text}` : ''}
-FLAVOR → FREQUENCY MAPPING:
-- Sweet → hi_hat 8k-16k + vocals 1k-3k energy high
-- Bitter → sub_bass 20-80 + minor harmonic content
-- Salty → kick transient sharpness + snare crack
-- Smoky → reverb_tail 500-8k energy + granular_echoes present
-- Creamy → bass 80-250 energy high + vocal intimacy
-- Sour → dissonance flags + unresolved tension
-- Spicy → distortion indicators + energy_level 7+
-- Dark → sub_bass dominant + hi_hat buried
-ROASTER FLAVOR RULES:
-- Cross-reference declared flavors against the spectral profile.
-- Flag contradictions (e.g. SMOKY declared but reverb_tail energy low → "drier than declared").
-- Confirm matches (e.g. CREAMY declared + bass 80Hz energy high → "Buttery floor confirmed").
-- Include flavor language in roast commentary.
-- Feed flavor language into the remix prompt automatically.
+  // FLAVOR PROFILE: descriptive color language only — no invented
+ // flavor→frequency physics. That mapping (Sweet→hi_hat, Creamy→bass, etc.)
+ // was a fabricated ground-truth layer that told the LLM to flag
+ // "contradictions" against an unmeasured, made-up correspondence — directly
+ // against this prompt's own rule elsewhere that deviation_classification
+ // must pin to measured deltas only, never to editorial flavor. Flavor tags
+ // are a vibe/tone cue for commentary language, same job as texture_tags —
+ // not a verdict source.
+ const flavorCtx = intent.flavor_tags?.length ? `
+Declared flavor/vibe (in order): ${intent.flavor_tags.join(' · ')}${intent.flavor_free_text ? `\nFree text: ${intent.flavor_free_text}` : ''}
+- Use this as color/tone language in commentary (e.g. a reverb tail can read as "smoky"). Do NOT treat flavor as a measurement or flag a spectral reading as "contradicting" the declared flavor — flavor is not ground truth and generates no production_issue or delta_mismatch flags on its own.
 ` : '';
 
  const lockMap = getLockMapForIntent(intent, trackName);
