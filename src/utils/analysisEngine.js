@@ -196,6 +196,13 @@ PHONETIC_PROTECT ACTIVE:
 - SUPPRESS any commentary flagging phonetic spelling, apostrophe slurring, intentional misspellings, or mid-word capitalization as errors.
 - These are performance notation, not typos. Any detection of phonetic spelling = flag_type: intentional, NOT production_issue.` : '';
 
+  // ROASTER CORRECTIONS (generalization layer): artist-ratified standing rules,
+  // fetched fresh and attached onto intent._roaster_corrections by the caller
+  // (see src/lib/roasterCorrections.js), same pattern as every other _-prefixed
+  // precomputed field this function reads. Distinct from sanctioned_collisions,
+  // which only exempts a flag on the one track it was ruled on.
+  const roasterCorrectionsCtx = buildRoasterCorrectionsBlock(intent._roaster_corrections);
+
   return `
 DECLARED INTENT (v2.0 — score against this FIRST):
 - Track: ${intent.track_name || trackName}
@@ -217,6 +224,7 @@ ${stageScoring}
 ${manicCtx}
 ${emotionalArcCtx}
 ${phoneticProtectCtx}
+${roasterCorrectionsCtx}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
 INSTEAD use architecture-aware language. Examples:
