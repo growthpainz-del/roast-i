@@ -256,6 +256,50 @@ export default function PendingRulingCard({ analysisData, onSanctionApplied }) {
     }
   };
 
+  // GENERALIZE: promote a confirmed ruling into a global RoasterCorrection so
+  // it changes future judgment on EVERY track, not just the one it was argued
+  // on. sanctioned_collisions (handleConfirm above) is deliberately per-render
+  // only — this is the other half, for when the artist's point is "the roaster
+  // should learn this generally," not "exempt this one collision on this one
+  // track." Confirms the underlying ruling too, since a generalized correction
+  // implies the specific instance is also resolved.
+  const handleConfirmAndGeneralize = async (ruling) => {
+    setActioningId(ruling.id);
+    setError(null);
+    try {
+      const flagRef = ruling.flag_ref || {};
+      const collisionType = flagRef.flag_type || flagRef.collision_type || 'tone';
+      const element = flagRef.spectral_element || flagRef.element || null;
+
+      await base44.entities.RoasterCorrection.create({
+        collision_type: collisionType,
+        element,
+        // rule_text is the artist's own correction, stated as a standing
+        // instruction. We don't paraphrase it into a new sentence — the
+        // verbatim artist_text IS the rule, framed as a directive.
+        rule_text: ruling.artist_text,
+        rationale: ruling.artist_text,
+        source_pending_ruling_id: ruling.id,
+        source_track_name: ruling.track_name || analysisData?.track_name || null,
+        status: 'active',
+        ruled_by: 'artist',
+        confirmed_at: new Date().toISOString(),
+      });
+
+      await base44.entities.PendingRuling.update(ruling.id, {
+        status: 'confirmed',
+        resolved_at: new Date().toISOString(),
+      });
+
+      setPendingRulings(prev => prev.filter(r => r.id !== ruling.id));
+      if (onSanctionApplied) onSanctionApplied();
+    } catch (err) {
+      setError(err?.message || 'Failed to generalize ruling');
+    } finally {
+      setActioningId(null);
+    }
+  };
+
   // DISCARD: mark ruling as discarded, log one line
   const handleDiscard = async (ruling) => {
     setActioningId(ruling.id);
@@ -343,6 +387,20 @@ export default function PendingRulingCard({ analysisData, onSanctionApplied }) {
                   <Shield className="w-3 h-3" />
                 )}
                 {actioningId === ruling.id ? 'SAVING' : 'CONFIRM RULING'}
+              </button>
+              <button
+                onClick={() => handleConfirmAndGeneralize(ruling)}
+                disabled={actioningId === ruling.id}
+                title="Applies to every future track, not just this one"
+                className="flex-1 px-3 py-1.5 border rounded font-mono text-[10px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5"
+                style={{ borderColor: '#4fd1ff', color: '#4fd1ff', background: 'transparent' }}
+              >
+                {actioningId === ruling.id ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Gavel className="w-3 h-3" />
+                )}
+                {actioningId === ruling.id ? 'SAVING' : 'APPLY TO ALL TRACKS'}
               </button>
               <button
                 onClick={() => handleDiscard(ruling)}
