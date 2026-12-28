@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords, BarChart3, FlaskConical, ListChecks, Activity } from 'lucide-react';
+import { Home, ScanLine, Waves, Library, Database, ChevronLeft, Bot, Headphones, Layers, Upload, Mic, Swords, BarChart3, FlaskConical, ListChecks, Activity, Gavel } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TabStateProvider } from './components/layout/TabStateProvider';
 
@@ -19,6 +19,7 @@ const TABS = [
   { key: 'battle', label: 'BATTLE', icon: Swords, path: '/BattleSessions' },
   { key: 'archi', label: 'ARCHI', icon: Bot, path: '/ArchiSuper' },
   { key: 'patterns', label: 'PATTERNS', icon: BarChart3, path: '/ProductionPatterns' },
+  { key: 'standards', label: 'STANDARDS', icon: Gavel, path: '/RoasterStandards' },
   { key: 'checklist', label: 'SHOW', icon: ListChecks, path: '/ShowNightChecklist' },
 ];
 
