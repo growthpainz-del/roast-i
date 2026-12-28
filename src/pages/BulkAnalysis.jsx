@@ -6,6 +6,7 @@ import BulkBatchInput from '@/components/bulk/BulkBatchInput';
 import BulkTrackCard from '@/components/bulk/BulkTrackCard';
 import { batchTrackToIntent } from '@/utils/batchToIntent';
 import { buildIntentContext, buildAnalysisPrompt } from '@/utils/analysisEngine';
+import { fetchActiveRoasterCorrections } from '@/lib/roasterCorrections';
 
 export default function BulkAnalysis() {
   const [batchId, setBatchId] = useState(null);
@@ -60,9 +61,13 @@ export default function BulkAnalysis() {
   const handleParsed = async (parsedBatch) => {
     setIsSubmitting(true);
     const newBatchId = `batch_${Date.now()}`;
+    // Fetched once for the whole batch — these are global, cross-track
+    // corrections, not per-track data, so every track in the batch shares them.
+    const roasterCorrections = await fetchActiveRoasterCorrections();
 
     const records = parsedBatch.tracks.map(track => {
       const intent = batchTrackToIntent(track);
+      intent._roaster_corrections = roasterCorrections;
       const intentCtx = buildIntentContext(intent, track.title, 0);
       const prompt = buildAnalysisPrompt(track.title, intentCtx, !!track.suno_link);
       return {
@@ -103,6 +108,7 @@ export default function BulkAnalysis() {
       style_spec: sourceRemixPrompt,
       remix_source_prompt: sourceRemixPrompt,
       _lyrics: originalIntent._lyrics || track.analysisData?.lyrics || null,
+      _roaster_corrections: await fetchActiveRoasterCorrections(),
     };
     const intentCtx = buildIntentContext(remixIntent, remixTitle, 0);
     const prompt = buildAnalysisPrompt(remixTitle, intentCtx, true);
