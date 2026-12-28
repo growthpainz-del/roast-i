@@ -33,6 +33,7 @@ import VocalDawgi from './pages/VocalDawgi';
 import BattleSessions from './pages/BattleSessions';
 import TrackFiles from './pages/TrackFiles';
 import ProductionPatterns from './pages/ProductionPatterns';
+import RoasterStandards from './pages/RoasterStandards';
 import OAuthConsent from './pages/OAuthConsent';
 import StatusReport from './pages/StatusReport';
 import SeparabilityDashboard from './pages/SeparabilityDashboard';
@@ -201,6 +202,11 @@ const AuthenticatedApp = () => {
         <Route path="/ProductionPatterns" element={
           <LayoutWrapper currentPageName="ProductionPatterns">
             <ProductionPatterns />
+          </LayoutWrapper>
+        } />
+        <Route path="/RoasterStandards" element={
+          <LayoutWrapper currentPageName="RoasterStandards">
+            <RoasterStandards />
           </LayoutWrapper>
         } />
         <Route path="/StatusReport" element={
