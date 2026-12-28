@@ -5,7 +5,7 @@ import { jsPDF } from 'jspdf';
 import {
   BookOpen, ScanLine, Waves, Database, Cpu, GitBranch, Mic2,
   ListMusic, Radio, FlaskConical, Shield, Zap, ChevronDown, Terminal, Music, Download,
-  BookMarked, Bug, Activity, FileText
+  BookMarked, Bug, Activity, FileText, Gavel
 } from 'lucide-react';
 
 const SECTIONS = [
