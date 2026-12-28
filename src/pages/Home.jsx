@@ -91,6 +91,7 @@ import DriveExportButton from '@/components/drive/DriveExportButton';
 import RecentUploadsList from '@/components/upload/RecentUploadsList';
 import { addRecentUpload } from '@/lib/uploadHistory';
 import { fetchPhoneticContextPairs, buildPhoneticContextBlock } from '@/lib/phoneticContext';
+import { fetchActiveRoasterCorrections, buildRoasterCorrectionsBlock } from '@/lib/roasterCorrections';
 import { resolveProperTrackName } from '@/lib/trackNameResolver';
 
 
@@ -535,6 +536,11 @@ ROASTER FLAVOR RULES:
  // this only lets the roaster recognize locked respellings instead of flagging
  // them as noise.
  const phoneticLibCtx = buildPhoneticContextBlock(intent._phonetic_overrides);
+ // ROASTER CORRECTIONS (generalization layer — see src/lib/roasterCorrections.js):
+ // artist-ratified standing rules fetched fresh on every roast, not just this
+ // track's own sanctioned_collisions. Attached onto intent._roaster_corrections
+ // ahead of this call, same pattern as _phonetic_overrides above.
+ const roasterCorrectionsCtx = buildRoasterCorrectionsBlock(intent._roaster_corrections);
 
  return `
  DECLARED INTENT (v2.0 — score against this FIRST):
@@ -557,6 +563,7 @@ ${dynamicsBiasOverride}
 ${flavorCtx}
 ${lockMapPrompt}
 ${phoneticLibCtx}
+${roasterCorrectionsCtx}
 ${timingAudit ? '\n' + buildTimingAuditContextBlock(timingAudit) + '\n' : ''}
 PERSONA VOICE — R'kZ Protocol:
 Speak in stage-aware language throughout all commentary. Do NOT use generic scoring phrases.
@@ -1081,6 +1088,7 @@ ${buildRoleBoundaryAddendum()}
       if (activeIntent.phonetic_system) {
         activeIntent._phonetic_overrides = await fetchPhoneticContextPairs(resolvedName);
       }
+      activeIntent._roaster_corrections = await fetchActiveRoasterCorrections();
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
@@ -1240,6 +1248,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       if (activeIntent.phonetic_system) {
         activeIntent._phonetic_overrides = await fetchPhoneticContextPairs(resolvedName);
       }
+      activeIntent._roaster_corrections = await fetchActiveRoasterCorrections();
       // SPECTRAL: read the local DSP scan result (null if no lock map or scan failed).
       const spectralForRoast = spectralForRoastRef.current;
       spectralForRoastRef.current = null;
@@ -1412,6 +1421,7 @@ Generate detection confidence. Trigger unconventional_architecture if BPM diverg
       const spectral = fresh || existing;
       try {
         const intentFresh = await refreshSanctionsFromDB(intent, resolvedName);
+        intentFresh._roaster_corrections = await fetchActiveRoasterCorrections();
         const { timingAudit } = buildTimingAuditForRoast({
           intent: intentFresh,
           spectralAnalysis: spectral,
